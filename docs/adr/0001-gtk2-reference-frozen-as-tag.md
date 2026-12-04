@@ -8,7 +8,8 @@ source file cannot compile as GTK2 in one build tree and GTK4 in another, so a
 *live* in-tree reference would have required holding roughly 10,500–22,000
 lines in two toolkits at once. We instead froze the last GTK2 state at tag
 `gtk2-reference` (`5f67e1a`), build and run it from its own worktree
-(`git worktree add ../xmms-gtk2 gtk2-reference`), and port the live tree to
+(`git worktree add ../xmms-gtk2-reference gtk2-reference`), and port the live
+tree to
 GTK4 in place — `xmms/` becomes the GTK4 frontend rather than sitting beside a
 `gui-gtk4/` copy.
 
