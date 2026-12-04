@@ -1,24 +1,32 @@
-# Issue tracker: GitHub
+# Issue tracker: beads (bd)
 
-Issues and specs for `tuunanet/xmms-gtk4` live as GitHub issues. Use the `gh` CLI for all operations.
+Issues and specs for `tuunanet/xmms-gtk4` live in the repository's beads database, `.beads/`, managed with the `bd` CLI (v1.3.x, installed as `bd` and `beads`). The database is committed to git, so issues travel with clones and are reviewable in pull requests.
+
+Issue IDs look like `xmms-gtk4-<hash>` (e.g. `xmms-gtk4-a3f2dd`); the prefix comes from `.beads/config.yaml`. Always quote IDs in full — there is no `#42` number space.
+
+GitHub remains the public face for humans (`SECURITY.md` and `docs/manual.md` point there). When an issue mirrors a GitHub issue, record it with `--external-ref gh-<n>` at creation time.
 
 ## Conventions
 
-- **Create an issue**: `gh issue create --title "..." --body "..."`. Use a heredoc for multi-line bodies.
-- **Read an issue**: `gh issue view <number> --json number,title,body,labels,comments`.
-- **List issues**: `gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'` with appropriate `--label` and `--state` filters.
-- **Make an issue a sub-issue of a parent**: `gh issue create --parent <parent> ...`, or `gh issue edit <parent> --add-sub-issue <child>` afterwards (`gh` 2.94+). Older `gh`: `gh api --method POST repos/<owner>/<repo>/issues/<parent>/sub_issues -F sub_issue_id=<child-db-id>` (database id, as in **Blocking** below). Without sub-issues, put `Part of #<parent>` at the top of the child body.
-- **Blocking**: GitHub's **native issue dependencies**, the canonical, UI-visible representation. Add an edge with `gh issue create --blocked-by <n>,<n> ...` or `gh issue edit <child> --add-blocked-by <blocker>` (`gh` 2.94+). Older `gh`: `gh api --method POST repos/<owner>/<repo>/issues/<child>/dependencies/blocked_by -F issue_id=<blocker-db-id>`, where `<blocker-db-id>` is the blocker's numeric **database id** (`gh api repos/<owner>/<repo>/issues/<n> --jq .id`, _not_ the `#number` or `node_id`). Where dependencies aren't available, fall back to a `Blocked by: #<n>, #<n>` line at the top of the child body. A ticket is unblocked when every blocker is closed.
-- **Count open blockers**: `gh api repos/<owner>/<repo>/issues/<n> --jq .issue_dependencies_summary.blocked_by` (open blockers only; 0 means startable). `gh issue view <n> --json blockedBy` also lists closed blockers, so filter it: `--jq '[.blockedBy.nodes[] | select(.state == "OPEN")] | length'`.
-- **Comment on an issue**: `gh issue comment <number> --body "..."`
-- **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
-- **Close**: post the explanation with `gh issue comment <number> --body "..."`, then `gh issue close <number>`. On an already-closed issue, `gh issue close --comment` drops the comment and still exits 0.
+- **Check the workspace first**: `bd context` prints the beads dir, repo root, and database (`xmms_gtk4`); `bd where` resolves the workspace. Run `bd` from inside this checkout only — never file issues into another repository's database. This replaces the old "confirm the GitHub repo before the first `gh issue create`" check.
+- **Create an issue**: `bd create "Title" --description "..." -t task -p 2 --json`. Long bodies: `--body-file -` reads stdin. Also useful: `--acceptance`, `--design`, `--parent`, `--deps`, `--external-ref`, `--due`. Types: `bug|feature|task|epic|chore|decision|spike|story|milestone`. Priorities: `0` critical … `4` backlog (default `2`). There is no `--labels` flag — apply labels afterwards with `bd tag`.
+- **Read an issue**: `bd show <id> --json`. Useful variants: `--children`, `--include-comments`, `--include-dependents`, `--refs` (reverse lookup), `--brief-deps`, `--long`.
+- **List issues**: `bd list --status open --json` (comma-separated for multiple statuses; `--all` includes closed), with `--label`, `--label-any`, `--parent`, `--type`, `--sort`, `--brief`. For anything more complex use the query language: `bd query "status=open AND priority<=2 AND assignee=none" --json`.
+- **Make an issue a sub-issue of a parent**: create with `bd create ... --parent <parent>`, or reparent afterwards with `bd update <child> --parent <parent>` (empty string removes the parent). List children with `bd children <parent>` or `bd list --parent <id>`. Without a parent link, put `Part of <parent-id>` at the top of the child description.
+- **Blocking**: `bd dep add <blocked> <blocker>` (equivalently `bd dep <blocker> --blocks <blocked>`; `bd dep relate` for a bidirectional `relates_to` link, `bd dep remove` to undo). Cycles are rejected. A ticket is unblocked when every blocker is closed. Dependency-blocked issues keep `status=open`, so find them with `bd blocked`, not with a status filter.
+- **Count open blockers**: `bd dep list <id> --json | jq '[.[] | select(.status != "closed")] | length'` (0 means startable). `bd show <id> --json` also embeds `dependencies[]` with each blocker's `status`.
+- **Comment on an issue**: `bd comment <id> "..."` (`--file` or `--stdin` for long text). Append to the notes field instead with `bd note <id> "..."`.
+- **Apply / remove labels**: `bd tag <id> <label>` / `bd label remove <id> <label>`; inspect with `bd label list <id>` and `bd label list-all`. Labels are free-form strings, so the vocabulary in `docs/agents/triage-labels.md` is enforced by convention, not by the tool.
+- **Claim / release / assign**: `bd update <id> --claim` atomically claims (sets assignee to you, status to `in_progress`); `bd unclaim <id>` releases; `bd assign <id> <name>` assigns to someone else; `bd reclaim` recovers a stale claim from a crashed worker. `bd heartbeat <id>` refreshes a lease.
+- **Close**: post the explanation first — `bd comment <id> "..."` — then `bd close <id> --reason "..."`. Reopen with `bd reopen <id>`.
 
-Infer the repo from `git remote -v`; `gh` does this automatically when run inside a clone.
+## Storage and sync
 
-File issues only into `tuunanet/xmms-gtk4`. Before the first `gh issue create` of a session, check the target with `gh repo view --json nameWithOwner` and confirm it with the user if it is not their repo. In a fork, `gh` can default to the upstream parent, so verify before creating anything.
+The Dolt database under `.beads/` is the source of truth; `.beads/issues.jsonl` is a passive export for viewers and interchange, **not** the sync protocol. Commit `.beads/` changes together with the work they describe. Once this repository has a git remote, `bd dolt push` publishes issue history to `refs/dolt/data` on that remote. Do not hand-edit `.beads/` files.
 
 ## Pull requests as a triage surface
+
+Pull requests still live on GitHub and are handled with the `gh` CLI; only issues moved to beads. A bare `#<n>` in PR discussion always means a pull request (or a GitHub issue that has not been migrated), never a bead — resolve with `gh pr view <n>`.
 
 On `gh` 2.46, `gh pr edit` can fail with a retired GraphQL field; update a
 pull request body through the REST API instead:
@@ -26,17 +34,15 @@ pull request body through the REST API instead:
 
 **PRs as a request surface: no.** _(Set to `yes` if this repo treats external PRs as feature requests; the `triage` skill reads this flag.)_
 
-When set to `yes`, PRs run through the same labels and states as issues, using the `gh pr` equivalents:
+When set to `yes`, PRs run through the same labels and states as issues, using the `gh pr` equivalents — but the tracking issue itself is a bead:
 
 - **Read a PR**: `gh pr view <number>`, then `gh pr view <number> --comments` (off a TTY, `--comments` prints only the comments, not the body), and `gh pr diff <number>` for the diff.
 - **List external PRs for triage**: `gh api --paginate 'repos/{owner}/{repo}/pulls?state=open' --jq '.[] | select(.author_association | IN("OWNER","MEMBER","COLLABORATOR") | not) | {number, title, author: .user.login, author_association, labels: [.labels[].name]}'`.
 - **Comment / label / close**: `gh pr comment`, `gh pr edit --add-label`/`--remove-label`, `gh pr close`.
 
-GitHub shares one number space across issues and PRs, so a bare `#42` may be either: resolve with `gh pr view 42` and fall back to `gh issue view 42`.
-
 ## When a skill says "publish to the issue tracker"
 
-Create a GitHub issue.
+Create a bead (see **Create an issue** above).
 
 ## When a skill says "fetch the relevant ticket"
 
@@ -44,11 +50,11 @@ Read it as in **Read an issue** above.
 
 ## Wayfinding operations
 
-Used by the `wayfinder` skill. The **map** is a single issue with **child** issues as tickets.
+Used by the `wayfinder` skill. The **map** is a single bead with **child** beads as tickets.
 
-- **Map**: a single issue labelled `wayfinder:map`, holding the Notes / Decisions-so-far / Fog body. `gh issue create --label wayfinder:map`.
-- **Child ticket**: an issue linked to the map as a GitHub sub-issue (see **Make an issue a sub-issue of a parent**). Where sub-issues aren't enabled, add the child to a task list in the map body and put `Part of #<map>` at the top of the child body. Labels: `wayfinder:<type>` (`research`/`prototype`/`grilling`/`task`). Once claimed, the ticket is assigned to the driving dev.
+- **Map**: a single bead labelled `wayfinder:map`, holding the Notes / Decisions-so-far / Fog body: `bd create "Wayfinding map ..." --description "..." --json`, then `bd tag <map> wayfinder:map`.
+- **Child ticket**: a bead parented to the map (`--parent <map>` or `bd update <child> --parent <map>`) and labelled `wayfinder:<type>` (`research`/`prototype`/`grilling`/`task`). Once claimed, the ticket's assignee is the driving dev.
 - **Blocking**: see **Blocking** under Conventions.
-- **Frontier query**: list the map's open children (`gh issue list --state open`, scoped to the map's sub-issues / task list), drop any with an open blocker (see **Count open blockers**, or an open issue in the `Blocked by` line) or an assignee; first in map order wins.
-- **Claim**: `gh issue edit <n> --add-assignee @me`, the session's first write.
-- **Resolve**: `gh issue comment <n> --body "<answer>"`, then `gh issue close <n>`, then append a context pointer (gist + link) to the map's Decisions-so-far.
+- **Frontier query**: `bd list --parent <map> --status open --json`, drop any with an open blocker (see **Count open blockers**) or an assignee (`bd query "parent=<map> AND status=open AND assignee=none" --json`); first in map order wins.
+- **Claim**: `bd update <id> --claim`, the session's first write.
+- **Resolve**: `bd comment <id> "<answer>"`, then `bd close <id> --reason "<answer>"`, then append a context pointer (gist + link) to the map's Decisions-so-far with `bd note <map> "..."`.

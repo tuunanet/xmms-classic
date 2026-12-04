@@ -39,7 +39,7 @@ NEVER delete or move release tags.
 MUST use `commit-message` before creating a commit.
 MUST use `release-branch` for integration decisions.
 NEVER force-push or run destructive Git commands without explicit human approval.
-NEVER create GitHub issues from automated workflows.
+NEVER create GitHub issues from automated workflows; track work in beads (`bd create`).
 Write investigations and plans under `specs/`.
 
 ## Agent Workflow
