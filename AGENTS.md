@@ -4,7 +4,65 @@ XMMS is a Linux multimedia audio player built with C and GTK2.
 It supports classic WinAmp skins, playlists, equalization, and dynamically loaded plugins.
 Stack: C, GTK2, GLib2, GNU Autotools, libtool, and GitHub Actions.
 
-## Commands
+## Preparing for a task
+
+Work happens in a fresh git worktree branched from `origin/main` under `.worktrees/`;
+After creating a worktree, run `vp install` at its root before running tests,
+and `just setup-hooks` once per clone to enable the git hooks.
+
+Work is tracked in bd (Beads), see `docs/agents/issue-tracker.md` for the workflow.
+Triage uses the five canonical roles as bd labels (`docs/agents/triage-labels.md`).
+
+## Completing a task
+
+1. Keep changes limited to the assigned task.
+2. If changed file is over 500 lines long, remove most of the comments from the
+   involved code files before planning refactoring and code architecture improvements.
+3. Run the full gate once: `just check` (run `just format` first if needed).
+   Skip it for docs-only changes, meaning the diff touches only `*.md` files
+   or other non-code scopes; `.github/workflows/ci.yml`'s classify step
+   defines that set and skips CI's heavy jobs for it. Proofread the diff
+   instead.
+4. Review the branch with the `code-review` skill (Standards + Spec, fixed
+   point `origin/main`) and fold findings in before pushing. Docs-only
+   changes use one pass instead of both axes: check each factual claim
+   against the doc it cites.
+5. Assemble the evidence captured along the way into before/after pairs.
+6. Commit with a clear message (conventional commits), rebase onto the latest
+   `origin/main`, and rerun the gate (the docs-only skip in step 2 applies).
+7. Push (`git push -u origin <branch>`; after rebasing a pushed branch,
+   `--force-with-lease`). Open the PR with the `pr` skill's body template
+   (summary, evidence, merge danger) and run the title and body through
+   `unslop` before posting. E2E in CI is opt-in: add the `run-e2e` label
+   when the diff touches app behavior (docs/TESTING.md).
+8. Tracker data rides Dolt, not git: `bd dolt pull` before tracker work in a
+   session, `bd dolt push` after it. Beads never adds files to a task PR
+   (`.beads/*.jsonl` are local-only). Full rules live in
+   `docs/agents/issue-tracker.md`.
+9. Remove the worktree after the PR merges.
+
+## Repository exploration and context guidelines
+
+Route the task, then work: Choose the cheapest path that fits. Do not explore "just in case".
+
+| Task                                        | First move                                                                                  |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| A symbol or behavior you can already name   | Locate it (`graft` or Grep), read only the range you need, edit, run one focused test.      |
+| An unfamiliar area                          | Delegate discovery to the `explore` agent, then read only the files and symbols it returns. |
+| Architecture, security, or reader contracts | Read the one relevant doc (below), then inspect only the affected module.                   |
+| Multi-file refactor                         | Plan first; keep discovery separate from editing.                                           |
+
+Exploration rules:
+
+- `Grep`/`Glob` respect `.gitignore`. Use them. Never `ls -R`, `find`, or crawl the tree.
+- Read the smallest range that answers the question, not whole large files.
+- Never run the same search with reworded queries. If 2-3 searches have not found it, stop and launch `explore`.
+- For structural questions (who calls what, where a behavior lives), use `graft` before grep or a file read.
+
+`graft/` is a prebuilt graph of this repo, kept in sync with the code. Use the **graft CLI**; most tasks need one call.
+Refer to the `graft` skill for the full guide. Trust the answer and act; do not re-open/re-grep a file to double-check a span graft already gave.
+
+## Commands and verification
 
 | Action | Command |
 | --- | --- |
@@ -19,182 +77,31 @@ Stack: C, GTK2, GLib2, GNU Autotools, libtool, and GitHub Actions.
 | CI checks | `gh pr checks` |
 | Issue tracker | `bd ready`, `bd list --status open`, `bd create "..."` |
 
-## Architecture
-
-`xmms/` contains GTK2 UI code and playback glue.
-`libxmms/` provides shared helpers and Unix-socket remote control.
-Input, Output, Effect, Visualization, and General plugins load dynamically.
-`tests/`, `packaging/`, and `tools/` protect build and release boundaries.
-
-## Conventions
-
-- Use Conventional Commits: `type(scope): imperative description`.
-- Follow nearby C style and subsystem-prefixed `snake_case` names.
-- Preserve historical compatibility before opportunistic modernization.
-- Record plans, decisions, and investigations under `specs/`.
-- Run the relevant checks after every change.
-
-## Never
-
-- Never commit directly to `main`.
-- Never force-push, rewrite shared history, delete release tags, or alter published releases.
-- Never break plugin vtable ABI, exported symbols, socket framing, configuration paths, or skin compatibility.
-- Never replace GTK2, Autotools, or historical modules without approved scope.
-- Never perform GTK work from background threads.
-- Never hold playlist locks across slow I/O.
-- Never ignore reproducible build, lint, test, CI, or distribution-gate failures.
-- Never commit credentials, binaries, package artifacts, or generated local build output.
-- Never publish GitHub Releases automatically.
-
-## Context Routing
-
-| Path | Read first |
-| --- | --- |
-| `xmms/` | `docs/architecture/ui-interaction.md` |
-| `Input/`, `Output/`, `Effect/`, `Visualization/`, `General/` | `docs/architecture/plugin-system.md` and `docs/architecture/processing-pipeline.md` |
-| `libxmms/`, `wmxmms/` | `docs/architecture/external-control.md` |
-
-## Agent skills
-
-### Issue tracker
-
-Issues and specs live as beads in this repository's `.beads/` database, managed with the `bd` CLI. See `docs/agents/issue-tracker.md`. Pull requests stay on GitHub (`gh`).
-
-### Triage labels
-
-Default five-role vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
-
-### Domain docs
-
-Single-context: one `GLOSSARY.md` plus `docs/adr/` at the repo root. See `docs/agents/domain.md`.
-
-<!-- BEGIN BEADS INTEGRATION v:1 profile:full hash:9c890b20 -->
-## Issue Tracking with bd (beads)
-
-**IMPORTANT**: This project uses **bd (beads)** for ALL issue tracking. Do NOT use markdown TODOs, task lists, or other tracking methods.
-
-### Why bd?
-
-- Dependency-aware: Track blockers and relationships between issues
-- Git-friendly: Dolt-powered version control with native sync
-- Agent-optimized: JSON output, ready work detection, discovered-from links
-- Prevents duplicate tracking systems and confusion
-
-### Quick Start
-
-**Check for ready work:**
-
-```bash
-bd ready --json
+```sh
+graft ask "<question>" --source   # one question per call; inlines the code crux
+graft skeleton <file>             # a file's API in ~200 tokens
+graft grep "<pattern>"            # exhaustive, ranked by coupling
+graft callers <symbol> --depth 2  # blast radius before a rename or refactor
+graft map                         # orientation in an unfamiliar area
 ```
 
-**Create new issues:**
+## Writing for humans
 
-```bash
-bd create "Issue title" --description="Detailed context" -t bug|feature|task -p 0-4 --json
-bd create "Issue title" --description="What this issue is about" -p 1 --deps discovered-from:bd-123 --json
-```
+Invoke the `unslop` skill over anything a person will read before you commit,
+post, or send it: commit messages, the PR title and body, README and doc edits,
+code comments, and the closing reply. Apply it to text you wrote or changed,
+not to prose you did not touch.
 
-**Claim and update:**
+## External knowledge
 
-```bash
-bd update <id> --claim --json
-bd update bd-42 --priority 1 --json
-```
+Only for library, API, or dependency questions, not routine repo work: Context7
+for current library docs, GitHits for dependency internals, Firecrawl
+(`firecrawl-search`) for the public web. Cross-check when more than one applies.
+Full policy: `docs/RESEARCH.md`.
 
-**Complete work:**
+## Lazy documentation
 
-```bash
-bd close bd-42 --reason "Completed" --json
-```
+Do not read docs at session start. Load only the one that matches the task, and skip it when `graft` already answers the question.
 
-### Issue Types
-
-- `bug` - Something broken
-- `feature` - New functionality
-- `task` - Work item (tests, docs, refactoring)
-- `epic` - Large feature with subtasks
-- `chore` - Maintenance (dependencies, tooling)
-
-### Priorities
-
-- `0` - Critical (security, data loss, broken builds)
-- `1` - High (major features, important bugs)
-- `2` - Medium (default, nice-to-have)
-- `3` - Low (polish, optimization)
-- `4` - Backlog (future ideas)
-
-### Workflow for AI Agents
-
-1. **Check ready work**: `bd ready` shows unblocked issues
-2. **Claim your task atomically**: `bd update <id> --claim`
-3. **Work on it**: Implement, test, document
-4. **Discover new work?** Create linked issue:
-   - `bd create "Found bug" --description="Details about what was found" -p 1 --deps discovered-from:<parent-id>`
-5. **Complete**: `bd close <id> --reason "Done"`
-
-### Quality
-- Use `--acceptance` and `--design` fields when creating issues
-- Use `--validate` to check description completeness
-
-### Lifecycle
-- `bd defer <id>` / `bd supersede <id>` for issue management
-- `bd stale` / `bd orphans` / `bd lint` for hygiene
-- `bd human <id>` to flag for human decisions
-- `bd formula list` / `bd mol pour <name>` for structured workflows
-
-### Sync
-
-bd stores issue history in Dolt:
-
-- Each write auto-commits to Dolt history
-- Do not treat `.beads/issues.jsonl` as the sync protocol
-
-**Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; `.beads/issues.jsonl` is a passive export. See https://github.com/gastownhall/beads/blob/main/docs/core-concepts/sync-concepts.md for details and anti-patterns.
-
-### Important Rules
-
-- ✅ Use bd for ALL task tracking
-- ✅ Always use `--json` flag for programmatic use
-- ✅ Link discovered work with `discovered-from` dependencies
-- ✅ Check `bd ready` before asking "what should I work on?"
-- ❌ Do NOT create markdown TODO lists
-- ❌ Do NOT use external issue trackers
-- ❌ Do NOT duplicate tracking systems
-
-For more details, see README.md and https://github.com/gastownhall/beads/blob/main/docs/getting-started/quickstart.md.
-
-## Agent Context Profiles
-
-The managed Beads block is task-tracking guidance, not permission to override repository, user, or orchestrator instructions.
-
-- **Conservative (default)**: Use `bd` for task tracking. Do not run git commits, git pushes, or Dolt remote sync unless explicitly asked. At handoff, report changed files, validation, and suggested next commands.
-- **Minimal**: Keep tool instruction files as pointers to `bd prime`; use the same conservative git policy unless active instructions say otherwise.
-- **Team-maintainer**: Only when the repository explicitly opts in, agents may close beads, run quality gates, commit, and push as part of session close. A current "do not commit" or "do not push" instruction still wins.
-
-## Session Completion
-
-This protocol applies when ending a Beads implementation workflow. It is subordinate to explicit user, repository, and orchestrator instructions.
-
-1. **File issues for remaining work** - Create beads for anything that needs follow-up
-2. **Run quality gates** (if code changed) - Tests, linters, builds
-3. **Update issue status** - Close finished work, update in-progress items
-4. **Handle git/sync by active profile**:
-   ```bash
-   # Conservative/minimal/default: report status and proposed commands; wait for approval.
-   git status
-
-   # Team-maintainer opt-in only, unless current instructions forbid it:
-   git pull --rebase
-   git push
-   git status
-   ```
-5. **Hand off** - Summarize changes, validation, issue status, and any blocked sync/commit/push step
-
-**Critical rules:**
-- Explicit user or orchestrator instructions override this Beads block.
-- Do not commit or push without clear authority from the active profile or the current user request.
-- If a required sync or push is blocked, stop and report the exact command and error.
-
-<!-- END BEADS INTEGRATION -->
-
+- Coding standards: `docs/STANDARDS.md`
+- Module boundaries and process model: `docs/ARCHITECTURE.md`.
