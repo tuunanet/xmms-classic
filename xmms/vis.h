@@ -63,7 +63,10 @@ FalloffSpeed;
 typedef struct
 {
 	Widget vs_widget;
-	GdkWindow *vs_window;
+	/* The strip composes over the owning window's background surface,
+	 * so clearing it means asking that window to recompose the rect;
+	 * set by the window that creates the widget. */
+	WidgetClearCb vs_clear_cb;
 	gfloat vs_data[75], vs_peak[75], vs_peak_speed[75];
 	gint vs_refresh_delay;
 	gint vs_scale;
@@ -72,11 +75,9 @@ Vis;
 
 void vis_draw(Widget * w);
 
-Vis *create_vis(GList ** wlist, GdkPixmap * parent, GdkWindow * window, GdkGC * gc, gint x, gint y, gint width, gint scale);
+Vis *create_vis(GList ** wlist, cairo_surface_t * parent, gint x, gint y, gint width);
 void vis_timeout_func(Vis * vis, guchar * data);
 void vis_clear_data(Vis * vis);
 void vis_clear(Vis * vis);
-void vis_set_scale(Vis * vis, gint scale);
-void vis_set_window(Vis * vis, GdkWindow * window);
 
 #endif

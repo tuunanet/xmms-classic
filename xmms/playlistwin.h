@@ -41,7 +41,7 @@ void playlistwin_set_time(gint time, gint length, TimerMode mode);
 void playlistwin_show(gboolean show);
 void playlistwin_real_show(void);
 void playlistwin_real_hide(void);
-void playlistwin_set_back_pixmap(void);
+void playlistwin_queue_redraw(void);
 void playlistwin_scroll(int num);
 void playlistwin_vis_disable(void);
 void playlistwin_vis_enable(void);

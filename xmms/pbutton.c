@@ -121,13 +121,12 @@ void pbutton_set_button_data(PButton *b, gint nx, gint ny, gint px, gint py)
 }
 	
 
-PButton *create_pbutton_ex(GList ** wlist, GdkPixmap * parent, GdkGC * gc, gint x, gint y, gint w, gint h, gint nx, gint ny, gint px, gint py, void (*cb) (void), SkinIndex si1, SkinIndex si2)
+PButton *create_pbutton_ex(GList ** wlist, cairo_surface_t * parent, gint x, gint y, gint w, gint h, gint nx, gint ny, gint px, gint py, void (*cb) (void), SkinIndex si1, SkinIndex si2)
 {
 	PButton *b;
 
 	b = (PButton *) g_malloc0(sizeof (PButton));
 	b->pb_widget.parent = parent;
-	b->pb_widget.gc = gc;
 	b->pb_widget.x = x;
 	b->pb_widget.y = y;
 	b->pb_widget.width = w;
@@ -149,7 +148,7 @@ PButton *create_pbutton_ex(GList ** wlist, GdkPixmap * parent, GdkGC * gc, gint 
 	return b;
 }
 
-PButton *create_pbutton(GList ** wlist, GdkPixmap * parent, GdkGC * gc, gint x, gint y, gint w, gint h, gint nx, gint ny, gint px, gint py, void (*cb) (void), SkinIndex si)
+PButton *create_pbutton(GList ** wlist, cairo_surface_t * parent, gint x, gint y, gint w, gint h, gint nx, gint ny, gint px, gint py, void (*cb) (void), SkinIndex si)
 {
 	return create_pbutton_ex(wlist, parent, gc, x, y, w, h, nx, ny, px, py, cb, si, si);
 }

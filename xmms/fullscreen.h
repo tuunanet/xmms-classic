@@ -26,7 +26,8 @@
 #define _XMMS_FULLSCREEN_H 1
 
 #include <gtk/gtk.h>
-#include <gdk/gdkx.h>
+/* GTK4 moved the X11 backend header one level down. */
+#include <gdk/x11/gdkx.h>
 
 typedef struct {
 	gint width, height;

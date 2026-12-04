@@ -21,7 +21,10 @@
 typedef struct
 {
 	GtkWidget *window;
-	GdkGC *gc;
+	GtkWidget *area;
+	/* The popup's 1x composition; its GtkDrawingArea scales it to
+	 * the skin scale on paint. */
+	cairo_surface_t *surface;
 	gint num_items;
 	gint *nx, *ny;
 	gint *sx, *sy;
@@ -35,60 +38,35 @@ static PlaylistPopup *popup = NULL;
 
 static void playlist_popup_draw(PlaylistPopup * popup)
 {
+	cairo_t *cr;
 	gint i;
-	gint scale = cfg.doublesize + 1;
 
-	if (scale == 1)
+	/* Composed at 1x exactly like the skinned windows; the drawing
+	 * area applies the integer skin scale, so there is no second,
+	 * hand-replicated copy of this to maintain. */
+	cr = cairo_create(popup->surface);
+	skin_draw_pixmap(cr, SKIN_PLEDIT,
+			 popup->barx, popup->bary, 0, 0, 3, popup->num_items * 18);
+	for (i = 0; i < popup->num_items; i++)
 	{
-		skin_draw_pixmap(popup->window->window, popup->gc, SKIN_PLEDIT,
-				 popup->barx, popup->bary, 0, 0, 3, popup->num_items * 18);
-		for (i = 0; i < popup->num_items; i++)
-		{
-			if (i == popup->active)
-				skin_draw_pixmap(popup->window->window, popup->gc,
-						 SKIN_PLEDIT, popup->sx[i], popup->sy[i],
-						 3, i * 18, 22, 18);
-			else
-				skin_draw_pixmap(popup->window->window, popup->gc,
-						 SKIN_PLEDIT, popup->nx[i], popup->ny[i],
-						 3, i * 18, 22, 18);
-		}
+		if (i == popup->active)
+			skin_draw_pixmap(cr, SKIN_PLEDIT,
+					 popup->sx[i], popup->sy[i],
+					 3, i * 18, 22, 18);
+		else
+			skin_draw_pixmap(cr, SKIN_PLEDIT,
+					 popup->nx[i], popup->ny[i],
+					 3, i * 18, 22, 18);
 	}
-	else
-	{
-		/* The skinned menu is composed at 1x and replicated into
-		 * the popup window, like the skinned window backing
-		 * pixmaps. */
-		GdkPixmap *tmp;
-		GdkGC *tmpgc;
-		GdkImage *img, *img2;
+	cairo_destroy(cr);
 
-		tmp = gdk_pixmap_new(popup->window->window, 25, popup->num_items * 18, -1);
-		tmpgc = gdk_gc_new(tmp);
-		skin_draw_pixmap(tmp, tmpgc, SKIN_PLEDIT,
-				 popup->barx, popup->bary, 0, 0, 3, popup->num_items * 18);
-		for (i = 0; i < popup->num_items; i++)
-		{
-			if (i == popup->active)
-				skin_draw_pixmap(tmp, tmpgc, SKIN_PLEDIT,
-						 popup->sx[i], popup->sy[i],
-						 3, i * 18, 22, 18);
-			else
-				skin_draw_pixmap(tmp, tmpgc, SKIN_PLEDIT,
-						 popup->nx[i], popup->ny[i],
-						 3, i * 18, 22, 18);
-		}
-		img = gdk_image_get(tmp, 0, 0, 25, popup->num_items * 18);
-		img2 = create_scaled_image(img, scale);
-		gdk_draw_image(popup->window->window, popup->gc, img2, 0, 0, 0, 0,
-			       25 * scale, popup->num_items * 18 * scale);
-		gdk_image_destroy(img2);
-		gdk_image_destroy(img);
-		gdk_gc_unref(tmpgc);
-		gdk_pixmap_unref(tmp);
-	}
-	/* FIXME: What is this flush doing here? */
-	gdk_flush();
+	gtk_widget_queue_draw(popup->window);
+}
+
+static void playlist_popup_paint(GtkDrawingArea * area, cairo_t *cr,
+				 gint width, gint height, gpointer data)
+{
+	widget_surface_paint(cr, popup->surface, cfg.doublesize + 1);
 }
 
 void playlist_popup_destroy(void)
@@ -98,7 +76,7 @@ void playlist_popup_destroy(void)
 		gdk_pointer_ungrab(GDK_CURRENT_TIME);
 		gdk_flush();
 		gtk_widget_destroy(popup->window);
-		gdk_gc_unref(popup->gc);
+		cairo_surface_destroy(popup->surface);
 		g_free(popup->nx);
 		g_free(popup->ny);
 		g_free(popup->sx);
@@ -108,11 +86,6 @@ void playlist_popup_destroy(void)
 		g_free(popup);
 		popup = NULL;
 	}
-}
-
-static void playlist_popup_expose(GtkWidget * widget, GdkEvent * event, gpointer callback_data)
-{
-	playlist_popup_draw(popup);
 }
 
 static void playlist_popup_motion(GtkWidget * widget, GdkEventMotion * event, gpointer callback_data)
@@ -174,9 +147,18 @@ void playlist_popup(gint x, gint y, gint num_items, gint * nx, gint * ny, gint *
 	gtk_widget_set_events(popup->window, GDK_BUTTON_MOTION_MASK | GDK_BUTTON_RELEASE_MASK | GDK_EXPOSURE_MASK);
 	gtk_widget_realize(popup->window);
 
+	popup->surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 25,
+						    num_items * 18);
 	gtk_widget_set_usize(popup->window, 25 * scale, num_items * 18 * scale);
-	popup->gc = gdk_gc_new(popup->window->window);
-	gtk_signal_connect(GTK_OBJECT(popup->window), "expose_event", GTK_SIGNAL_FUNC(playlist_popup_expose), NULL);
+	/* The popup is a skinned window too: a drawing area paints its 1x
+	 * surface scaled, which is what the old expose handler did through
+	 * set_back_pixmap(). */
+	popup->area = gtk_drawing_area_new();
+	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(popup->area),
+				       playlist_popup_paint, NULL, NULL);
+	gtk_widget_set_size_request(popup->area, 25 * scale,
+				    num_items * 18 * scale);
+	gtk_window_set_child(GTK_WINDOW(popup->window), popup->area);
 	gtk_signal_connect(GTK_OBJECT(popup->window), "motion_notify_event", GTK_SIGNAL_FUNC(playlist_popup_motion), NULL);
 	gtk_signal_connect(GTK_OBJECT(popup->window), "button_release_event", GTK_SIGNAL_FUNC(playlist_popup_release), NULL);
 	util_set_cursor(popup->window);

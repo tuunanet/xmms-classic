@@ -72,7 +72,6 @@ Config;
 extern Config cfg;
 
 extern GtkWidget *mainwin;
-extern GdkGC *mainwin_gc;
 extern gboolean mainwin_moving;
 extern GList *disabled_iplugins;
 extern GtkWidget *equalizerwin;
@@ -92,7 +91,7 @@ void mainwin_play_pushed(void);
 void mainwin_stop_pushed(void);
 void mainwin_eject_pushed(void);
 
-void mainwin_set_back_pixmap(void);
+void mainwin_queue_redraw(void);
 
 void mainwin_adjust_volume_motion(gint v);
 void mainwin_adjust_volume_release(void);

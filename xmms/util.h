@@ -131,9 +131,6 @@ gint util_skin_scale_for_dpi(gint dpi);
 gdouble util_skin_coefficient_for_resolution(gint width, gint height);
 gint util_skin_scale_for_coefficient(gdouble coefficient);
 gint util_skin_scale_for_display(gint width, gint height, gint dpi);
-GdkImage *create_scaled_image(GdkImage * img, gint scale);
-void util_expand_indexed_frame(const guchar *frame, gint width, gint height,
-			       guchar *dest, gint scale);
 
 #if ENABLE_NLS
     gchar* util_menu_translate(const gchar *path, gpointer func_data);

@@ -129,14 +129,14 @@ void draw_widget_list(GList * wlist, gboolean * redraw, gboolean force)
 	}
 }
 
-void widget_list_change_pixmap(GList * wlist, GdkPixmap * pixmap)
+void widget_list_change_surface(GList * wlist, cairo_surface_t * surface)
 {
 	GList *wl;
 
 	wl = wlist;
 	while (wl)
 	{
-		((Widget *) wl->data)->parent = pixmap;
+		((Widget *) wl->data)->parent = surface;
 		wl = wl->next;
 	}
 }
@@ -191,4 +191,79 @@ void unlock_widget_list(GList * wlist)
 		unlock_widget(wl->data);
 		wl = wl->next;
 	}
+}
+
+void widget_surface_paint(cairo_t *cr, cairo_surface_t *surface, gint scale)
+{
+	if (!surface || scale < 1)
+		return;
+
+	/* Widgets compose into the surface from their own contexts; make
+	 * sure those writes are visible before reading them back. */
+	cairo_surface_flush(surface);
+
+	cairo_save(cr);
+	cairo_scale(cr, scale, scale);
+	cairo_set_source_surface(cr, surface, 0, 0);
+	/* Integer pixel replication, which is what create_scaled_image()
+	 * did by hand before the window owned a drawing area. */
+	cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_NEAREST);
+	cairo_paint(cr);
+	cairo_restore(cr);
+}
+
+void widget_queue_draw_area(GtkWidget *area, gint x, gint y, gint width,
+			    gint height, gint scale)
+{
+	/* GTK4 dropped gtk_widget_queue_draw_area()/_region(), so
+	 * invalidation is whole-widget. The rect and scale still record
+	 * which part of the 1x surface changed: that is the granularity
+	 * the composition runs at (only dirty widgets re-render into the
+	 * surface), while the paint itself is a single scaled blit. */
+	(void) x;
+	(void) y;
+	(void) width;
+	(void) height;
+	(void) scale;
+
+	if (area)
+		gtk_widget_queue_draw(area);
+}
+
+/* Copies a 1x rect out of a backing surface so a widget that draws over
+ * the window background (the playlist scrollbar thumb) can put it back.
+ * The caller owns the returned surface. */
+cairo_surface_t *widget_surface_snapshot(cairo_surface_t *surface, gint x,
+					 gint y, gint width, gint height)
+{
+	cairo_surface_t *snapshot;
+	cairo_t *cr;
+
+	if (!surface || width <= 0 || height <= 0)
+		return NULL;
+
+	snapshot = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, width, height);
+	cr = cairo_create(snapshot);
+	cairo_set_source_surface(cr, surface, -x, -y);
+	cairo_paint(cr);
+	cairo_destroy(cr);
+
+	return snapshot;
+}
+
+/* Paints `src' with its top-left corner at (x, y) of `dest'. Only the
+ * source's own extent is written, so the surrounding pixels stay as
+ * they were. */
+void widget_surface_blit(cairo_surface_t *dest, cairo_surface_t *src, gint x,
+			 gint y)
+{
+	cairo_t *cr;
+
+	if (!dest || !src)
+		return;
+
+	cr = cairo_create(dest);
+	cairo_set_source_surface(cr, src, x, y);
+	cairo_paint(cr);
+	cairo_destroy(cr);
 }

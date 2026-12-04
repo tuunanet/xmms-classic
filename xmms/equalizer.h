@@ -39,7 +39,7 @@ void equalizerwin_show(gboolean show);
 void equalizerwin_real_show(void);
 void equalizerwin_real_hide(void);
 void equalizerwin_load_auto_preset(gchar * filename);
-void equalizerwin_set_back_pixmap(void);
+void equalizerwin_queue_redraw(void);
 void equalizerwin_set_volume_slider(gint percent);
 void equalizerwin_set_balance_slider(gint percent);
 void equalizerwin_eq_changed(void);

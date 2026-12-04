@@ -392,6 +392,13 @@ void playlist_list_draw_string(PlayList_List *pl, GdkFont *font, gint line, gint
 	gdk_draw_text(pl->pl_widget.parent, font, pl->pl_widget.gc, pl->pl_widget.x, pl->pl_widget.y + line * pl->pl_fheight + font->ascent, text, len);
 }
 
+/* TODO(xmms-gtk4-nki + xmms-gtk4-trq): row rendering is the one place
+ * the playlist does not go through skin_draw_pixmap(). It still draws
+ * with an X core GdkFont (gdk_draw_text/gdk_draw_text_wc/gdk_text_width)
+ * through the GdkGC Widget no longer carries, and get_skin_color() now
+ * returns GdkRGBA. Per ADR-0002 and trq's ticket this whole function is
+ * rewritten against the in-process bitmap-font module; the background and
+ * selection rectangles here are the parts that become plain cairo fills. */
 void playlist_list_draw(Widget * w)
 {
 	PlayList_List *pl = (PlayList_List *) w;
@@ -515,13 +522,12 @@ void playlist_list_draw(Widget * w)
 	PL_UNLOCK();
 }
 
-PlayList_List *create_playlist_list(GList ** wlist, GdkPixmap * parent, GdkGC * gc, gint x, gint y, gint w, gint h)
+PlayList_List *create_playlist_list(GList ** wlist, cairo_surface_t * parent, gint x, gint y, gint w, gint h)
 {
 	PlayList_List *pl;
 
 	pl = (PlayList_List *) g_malloc0(sizeof (PlayList_List));
 	pl->pl_widget.parent = parent;
-	pl->pl_widget.gc = gc;
 	pl->pl_widget.x = x;
 	pl->pl_widget.y = y;
 	pl->pl_widget.width = w;

@@ -112,24 +112,22 @@ void vis_timeout_func(Vis * vis, guchar * data)
 void vis_draw(Widget * w)
 {
 	Vis *vis = (Vis *) w;
-	gint x, y, h = 0, h2, scale = vis->vs_scale;
-	guchar vis_color[24][3];
+	gint x, y, h = 0, h2;
 	guchar frame[76 * 16], *ptr, c;
-	guchar scaled[76 * XMMS_SKIN_MAX_SCALE * 16 * XMMS_SKIN_MAX_SCALE];
-	guint32 colors[24];
-	GdkRgbCmap *cmap;
+	guchar vis_color[24][3];
+	guint32 colors[24], argb[76 * 16];
+	gint i;
+	cairo_surface_t *frame_surface;
+	cairo_t *cr;
 
 	if (!vis->vs_widget.visible)
 		return;
-
-	GDK_THREADS_ENTER();
 
 	get_skin_viscolor(vis_color);
 	for (y = 0; y < 24; y++)
 	{
 		colors[y] = vis_color[y][0] << 16 | vis_color[y][1] << 8 | vis_color[y][2];
 	}
-	cmap = gdk_rgb_cmap_new(colors, 24);
 
 	/* The analyzer/scope frame is always computed at 1x. */
 	{
@@ -235,18 +233,25 @@ void vis_draw(Widget * w)
 		}
 	}
 
-	/* A scale above 1x expands the frame through pixel replication
-	 * and draws the scaled rect. */
-	if (scale > 1)
-	{
-		util_expand_indexed_frame(frame, 76, 16, scaled, scale);
-		gdk_draw_indexed_image(vis->vs_window, vis->vs_widget.gc, vis->vs_widget.x * scale, vis->vs_widget.y * scale, vis->vs_widget.width * scale, vis->vs_widget.height * scale, GDK_RGB_DITHER_NONE, (guchar *) scaled, 76 * scale, cmap);
-	}
-	else
-		gdk_draw_indexed_image(vis->vs_window, vis->vs_widget.gc, vis->vs_widget.x, vis->vs_widget.y, vis->vs_widget.width, vis->vs_widget.height, GDK_RGB_DITHER_NORMAL, (guchar *) frame, 76, cmap);
-	gdk_rgb_cmap_free(cmap);
-	GDK_THREADS_LEAVE();
+	/* Run the indexed frame through the vis palette and blit it into
+	 * the window's 1x background surface; the GtkDrawingArea applies
+	 * the skin scale, so the frame's hardcoded 76-pixel row stride is
+	 * the only stride cairo is told about. */
+	for (i = 0; i < 76 * 16; i++)
+		argb[i] = 0xff000000u | colors[frame[i]];
 
+	frame_surface = cairo_image_surface_create_for_data((guint8 *) argb,
+							    CAIRO_FORMAT_ARGB32,
+							    76, 16, 76 * 4);
+	cr = cairo_create(vis->vs_widget.parent);
+	cairo_set_source_surface(cr, frame_surface, vis->vs_widget.x,
+				 vis->vs_widget.y);
+	cairo_rectangle(cr, vis->vs_widget.x, vis->vs_widget.y,
+			vis->vs_widget.width, vis->vs_widget.height);
+	cairo_clip(cr);
+	cairo_paint(cr);
+	cairo_destroy(cr);
+	cairo_surface_destroy(frame_surface);
 }
 
 void vis_clear_data(Vis * vis)
@@ -260,38 +265,26 @@ void vis_clear_data(Vis * vis)
 	}
 }
 
-void vis_set_scale(Vis * vis, gint scale)
-{
-	vis->vs_scale = scale;
-}
-
 void vis_clear(Vis * vis)
 {
-	if (vis->vs_scale > 1)
-		gdk_window_clear_area(vis->vs_window, vis->vs_widget.x * vis->vs_scale, vis->vs_widget.y * vis->vs_scale, vis->vs_widget.width * vis->vs_scale, vis->vs_widget.height * vis->vs_scale);
-	else
-		gdk_window_clear_area(vis->vs_window, vis->vs_widget.x, vis->vs_widget.y, vis->vs_widget.width, vis->vs_widget.height);
+	/* The strip drew over the owning window's background surface, so
+	 * ask that window to recompose the rect it covered. */
+	if (vis->vs_clear_cb)
+		vis->vs_clear_cb(vis->vs_widget.x, vis->vs_widget.y,
+				 vis->vs_widget.width, vis->vs_widget.height);
 }
 
-void vis_set_window(Vis * vis, GdkWindow * window)
-{
-	vis->vs_window = window;
-}
-
-Vis *create_vis(GList ** wlist, GdkPixmap * parent, GdkWindow * window, GdkGC * gc, gint x, gint y, gint width, gint scale)
+Vis *create_vis(GList ** wlist, cairo_surface_t * parent, gint x, gint y, gint width)
 {
 	Vis *vis;
 
 	vis = (Vis *) g_malloc0(sizeof (Vis));
 	vis->vs_widget.parent = parent;
-	vis->vs_window = window;
-	vis->vs_widget.gc = gc;
 	vis->vs_widget.x = x;
 	vis->vs_widget.y = y;
 	vis->vs_widget.width = width;
 	vis->vs_widget.height = 16;
 	vis->vs_widget.visible = 1;
-	vis->vs_scale = scale;
 	add_widget(wlist, vis);
 	return vis;
 }
