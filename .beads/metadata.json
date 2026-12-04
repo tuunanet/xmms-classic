@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "xmms_gtk4",
+  "project_id": "c9df481d-9a52-423f-b904-18d8d8a34723"
+}
