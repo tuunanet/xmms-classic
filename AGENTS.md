@@ -18,11 +18,9 @@ Triage uses the five canonical roles as bd labels (`docs/agents/triage-labels.md
 1. Keep changes limited to the assigned task.
 2. If changed file is over 500 lines long, remove most of the comments from the
    involved code files before planning refactoring and code architecture improvements.
-3. Run the full gate once: `just check` (run `just format` first if needed).
-   Skip it for docs-only changes, meaning the diff touches only `*.md` files
-   or other non-code scopes; `.github/workflows/ci.yml`'s classify step
-   defines that set and skips CI's heavy jobs for it. Proofread the diff
-   instead.
+3. Run the full gate once: Skip it for docs-only changes, meaning the diff touches 
+   only `*.md` files or other non-code scopes; `.github/workflows/ci.yml`'s classify 
+   step defines that set and skips CI's heavy jobs for it. Proofread the diff instead.
 4. Review the branch with the `code-review` skill (Standards + Spec, fixed
    point `origin/main`) and fold findings in before pushing. Docs-only
    changes use one pass instead of both axes: check each factual claim
