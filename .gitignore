@@ -44,6 +44,7 @@
 /tests/test-xentry
 /tests/test-filebrowser
 /tests/test-font-load
+/tests/test-golden-parity
 /tests/test-mpg123-fileinfo
 /tests/test-hidpi-scale
 /tests/test-hidpi-startup

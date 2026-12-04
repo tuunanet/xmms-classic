@@ -57,6 +57,25 @@ EXTRA_DIST = \
 	tests/test-charset-repair.c \
 	tests/test-filebrowser.c \
 	tests/test-font-load.c \
+	tests/test-golden-parity.c \
+	tests/baselines/equalizer-1x-normal.png \
+	tests/baselines/equalizer-1x-windowshaded.png \
+	tests/baselines/equalizer-2x-normal.png \
+	tests/baselines/equalizer-2x-windowshaded.png \
+	tests/baselines/equalizer-3x-normal.png \
+	tests/baselines/equalizer-3x-windowshaded.png \
+	tests/baselines/main-1x-normal.png \
+	tests/baselines/main-1x-windowshaded.png \
+	tests/baselines/main-2x-normal.png \
+	tests/baselines/main-2x-windowshaded.png \
+	tests/baselines/main-3x-normal.png \
+	tests/baselines/main-3x-windowshaded.png \
+	tests/baselines/playlist-1x-normal.png \
+	tests/baselines/playlist-1x-windowshaded.png \
+	tests/baselines/playlist-2x-normal.png \
+	tests/baselines/playlist-2x-windowshaded.png \
+	tests/baselines/playlist-3x-normal.png \
+	tests/baselines/playlist-3x-windowshaded.png \
 	tests/test-hidpi-scale.c \
 	tests/test-hidpi-startup.c \
 	tests/test-dock-resnap.c \
