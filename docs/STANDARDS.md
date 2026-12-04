@@ -3,7 +3,7 @@
 - Use Conventional Commits: `type(scope): imperative description`.
 - Follow nearby C style and subsystem-prefixed `snake_case` names.
 - Preserve historical compatibility before opportunistic modernization.
-- Record plans, decisions, and investigations under `specs/`.
+- Record plans, decisions, and investigations as beads issues (`bd create`); see `docs/agents/issue-tracker.md`.
 - Run the relevant checks after every change.
 - Never commit directly to `main`.
 - Never force-push, rewrite shared history, delete release tags, or alter published releases.
