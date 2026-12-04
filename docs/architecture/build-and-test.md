@@ -155,6 +155,60 @@ xvfb-run --auto-servernum make check
 `make distcheck` rebuilds from a tarball and re-runs checks—the stricter bar
 used in CI.
 
+### Golden-image parity baselines
+
+`tests/test-golden-parity` gates pixel parity for the three skinned windows
+(main, playlist, equalizer) at skin scales 1x/2x/3x, shaded and unshaded:
+18 PNGs under `tests/baselines/`, named `<window>-<scale>-<shade>.png`.
+Each capture comes from a real XMMS instance on a private Xvfb with a
+default-only configuration (epic `xmms-gtk4-pzb` decision D5: no custom
+fonts, `mainwin_use_xfont` off), read straight out of the X window with
+`XGetImage`, so no resampling or colour management can touch the pixels.
+
+The test compares every capture byte for byte against its baseline in two
+test cases:
+
+- `/golden-parity/reference-self-check` runs against the frozen
+  `gtk2-reference` build (see
+  [ADR-0001](../adr/0001-gtk2-reference-frozen-as-tag.md)). This proves
+  the harness is not vacuously passing. It needs the reference worktree
+  built from the tag:
+
+  ```sh
+  git worktree add ../xmms-gtk2 gtk2-reference
+  (cd ../xmms-gtk2 && ./configure && make -j"$(nproc)")
+  ```
+
+  A different location can be supplied at runtime with
+  `XMMS_REFERENCE_BINARY=<path>`; `XMMS_REFERENCE=<path>` changes the
+  path baked in at build time (rebuild `test-golden-parity` after
+  changing it). Without a reference binary the test skips with a
+  message instead of failing.
+- `/golden-parity/current-build` runs against `xmms/xmms` from the build
+  tree. While that binary is absent or still linked against GTK2 (a stale
+  pre-migration build), the test skips with a message, so a mid-migration
+  tree never fails here; once the tree builds against GTK4 the comparison
+  runs and fails loudly, naming every window/scale/shade that differs and
+  how many pixels.
+
+Regenerate the baselines only from the frozen reference, and only when
+an intentional rendering change has landed:
+
+```sh
+make -C tests test-golden-parity
+tests/test-golden-parity --capture ../xmms-gtk2/xmms/xmms tests/baselines
+git add tests/baselines   # review the PNG diff before committing
+```
+
+`--capture <xmms-binary> <output-dir>` writes all 18 PNGs and exits
+non-zero if any window cannot be captured. Re-running it against the same
+build must produce byte-identical files; the comparison depends on it.
+The captures are specific to the machine that takes them: playlist rows
+use the default `misc-fixed` X bitmap font, and the volume sliders follow
+whatever `read_volume()` reports at startup (hardware mixer where one
+exists, software volume otherwise), so regenerate and review baselines on
+the machine that runs the gate.
+
 Building re-merges the translation catalogs: after almost any source change,
 and always on `make dist`, `po/*.po` and `po/*.gmo` show as modified. Those
 files are tracked; never include the churn in a commit.
