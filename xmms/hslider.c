@@ -35,28 +35,29 @@ gint hslider_get_position(HSlider * hs)
 void hslider_draw(Widget * w)
 {
 	HSlider *hs = (HSlider *) w;
-	GdkPixmap *obj;
+	cairo_t *cr;
 
-	obj = hs->hs_widget.parent;
+	cr = cairo_create(hs->hs_widget.parent);
 
-	skin_draw_pixmap(obj, hs->hs_widget.gc, hs->hs_skin_index,
+	skin_draw_pixmap(cr, hs->hs_skin_index,
 			 hs->hs_frame_offset, hs->hs_frame * hs->hs_frame_height,
 			 hs->hs_widget.x, hs->hs_widget.y, hs->hs_widget.width,
 			 hs->hs_widget.height);
 	if (hs->hs_pressed)
-		skin_draw_pixmap(obj, hs->hs_widget.gc,
+		skin_draw_pixmap(cr,
 				 hs->hs_skin_index, hs->hs_knob_px,
 				 hs->hs_knob_py, hs->hs_widget.x + hs->hs_position,
 				 hs->hs_widget.y +
 				 ((hs->hs_widget.height - hs->hs_knob_height) / 2),
 				 hs->hs_knob_width, hs->hs_knob_height);
 	else
-		skin_draw_pixmap(obj, hs->hs_widget.gc, hs->hs_skin_index,
+		skin_draw_pixmap(cr, hs->hs_skin_index,
 				 hs->hs_knob_nx, hs->hs_knob_ny,
 				 hs->hs_widget.x + hs->hs_position,
 				 hs->hs_widget.y +
 				 ((hs->hs_widget.height - hs->hs_knob_height) / 2),
 				 hs->hs_knob_width, hs->hs_knob_height);
+	cairo_destroy(cr);
 }
 
 void hslider_button_press_cb(GtkWidget * w, WidgetEvent * event, gpointer data)

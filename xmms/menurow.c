@@ -21,24 +21,24 @@ void menurow_draw(Widget * w)
 {
 	MenuRow *mr = (MenuRow *) w;
 
-	GdkPixmap *obj = mr->mr_widget.parent;
+	cairo_t *cr = cairo_create(mr->mr_widget.parent);
 
 	if (mr->mr_selected == MENUROW_NONE)
 	{
 		if (cfg.always_show_cb || mr->mr_bpushed)
-			skin_draw_pixmap(obj, mr->mr_widget.gc,
+			skin_draw_pixmap(cr,
 					 mr->mr_skin_index,
 					 mr->mr_nx, mr->mr_ny,
 					 mr->mr_widget.x, mr->mr_widget.y, 8, 43);
 		else
-			skin_draw_pixmap(obj, mr->mr_widget.gc,
+			skin_draw_pixmap(cr,
 					 mr->mr_skin_index,
 					 mr->mr_nx + 8, mr->mr_ny,
 					 mr->mr_widget.x, mr->mr_widget.y, 8, 43);
 	}
 	else
 	{
-		skin_draw_pixmap(obj, mr->mr_widget.gc,
+		skin_draw_pixmap(cr,
 				 mr->mr_skin_index,
 				 mr->mr_sx + ((mr->mr_selected - 1) * 8), mr->mr_sy,
 				 mr->mr_widget.x, mr->mr_widget.y, 8, 43);
@@ -46,16 +46,17 @@ void menurow_draw(Widget * w)
 	if (cfg.always_show_cb || mr->mr_bpushed)
 	{
 		if (mr->mr_always_selected)
-			skin_draw_pixmap(obj, mr->mr_widget.gc,
+			skin_draw_pixmap(cr,
 					 mr->mr_skin_index,
 					 mr->mr_sx + 8, mr->mr_sy + 10,
 					 mr->mr_widget.x, mr->mr_widget.y + 10, 8, 8);
 		if (mr->mr_doublesize_selected)
-			skin_draw_pixmap(obj, mr->mr_widget.gc,
+			skin_draw_pixmap(cr,
 					 mr->mr_skin_index,
 					 mr->mr_sx + 24, mr->mr_sy + 26,
 					 mr->mr_widget.x, mr->mr_widget.y + 26, 8, 8);
 	}
+	cairo_destroy(cr);
 
 }
 
