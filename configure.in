@@ -74,7 +74,12 @@ AM_PROG_LIBTOOL
 AC_CHECK_HEADER([pthread.h],,[AC_MSG_ERROR([*** POSIX threads support not installed - please install first ***])])
 
 AM_PATH_GLIB_2_0([2.0.0],,[AC_MSG_ERROR([*** GLIB >= 2.0.0 not installed - please install first ***])])
-AM_PATH_GTK_2_0([2.0.0],,[AC_MSG_ERROR([*** GTK+ >= 2.0.0 not installed - please install first ***])],[gthread])
+dnl GTK4: pkg-config module is "gtk4" (gtk+-4.0.pc is a compatibility alias
+dnl that not every distribution ships). GTK_CFLAGS/GTK_LIBS keep their names so
+dnl every Makefile.am continues to work unchanged.
+PKG_PROG_PKG_CONFIG
+PKG_CHECK_MODULES([GTK], [gtk4 >= 4.0.0],,
+	[AC_MSG_ERROR([*** GTK4 >= 4.0.0 not installed - please install first ***])])
 AC_PATH_PROG([XMMS_PATH],[xmms],[no])
 
 
@@ -82,7 +87,8 @@ dnl ***
 dnl *** X11 features
 dnl ***
 LIBS_save=$LIBS
-LIBS="$LIBS $GTK_LIBS -lX11 -lm -lgthread-2.0"
+dnl GTK4 links GLib threading itself; gthread-2.0 is not required.
+LIBS="$LIBS $GTK_LIBS -lX11 -lm"
 SM_LIBS=""
 AC_CHECK_LIB([SM], [SmcOpenConnection],[
 	AC_DEFINE([WITH_SM],, [Define if building with support for X11R6 session management])

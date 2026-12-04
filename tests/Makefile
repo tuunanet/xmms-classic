@@ -3,8 +3,8 @@ top_srcdir ?= ..
 top_builddir ?= $(top_srcdir)
 
 CPPFLAGS += -I$(top_builddir) -I$(top_builddir)/xmms -I$(top_srcdir) -I$(top_srcdir)/libxmms -I$(top_srcdir)/xmms
-override CFLAGS += $(shell pkg-config --cflags gtk+-2.0)
-LDLIBS += $(shell pkg-config --libs gtk+-2.0)
+override CFLAGS += $(shell pkg-config --cflags gtk4)
+LDLIBS += $(shell pkg-config --libs gtk4)
 
 .PHONY: check clean test-c-lint test-intl-generated-sources test-package-recipes test-plugin-linkage test-release-tools
 
