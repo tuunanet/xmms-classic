@@ -81,7 +81,7 @@ MenuRowItem menurow_find_selected(MenuRow * mr, gint x, gint y)
 	return ret;
 }
 
-void menurow_button_press(GtkWidget * w, GdkEventButton * event, gpointer data)
+void menurow_button_press(GtkWidget * w, WidgetEvent * event, gpointer data)
 {
 	MenuRow *mr = (MenuRow *) data;
 
@@ -97,7 +97,7 @@ void menurow_button_press(GtkWidget * w, GdkEventButton * event, gpointer data)
 	}
 }
 
-void menurow_motion(GtkWidget * w, GdkEventMotion * event, gpointer data)
+void menurow_motion(GtkWidget * w, WidgetEvent * event, gpointer data)
 {
 	MenuRow *mr = (MenuRow *) data;
 
@@ -110,7 +110,7 @@ void menurow_motion(GtkWidget * w, GdkEventMotion * event, gpointer data)
 	}
 }
 
-void menurow_button_release(GtkWidget * w, GdkEventButton * event, gpointer data)
+void menurow_button_release(GtkWidget * w, WidgetEvent * event, gpointer data)
 {
 	MenuRow *mr = (MenuRow *) data;
 

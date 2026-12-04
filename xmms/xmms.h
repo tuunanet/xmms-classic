@@ -41,6 +41,9 @@
 
 #include <math.h>
 
+/* widget.h defines WidgetEvent, which util.h and dock.h refer to, so it
+ * has to come before them. */
+#include "widget.h"
 #include "bmp.h"
 #include "util.h"
 #include "skin.h"
@@ -55,7 +58,6 @@
 #include "playlist.h"
 #include "controlsocket.h"
 #include "dock.h"
-#include "widget.h"
 #include "sbutton.h"
 #include "pbutton.h"
 #include "tbutton.h"

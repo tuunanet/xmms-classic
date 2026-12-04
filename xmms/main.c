@@ -1118,7 +1118,6 @@ void mainwin_quit_cb(void)
 	gtk_widget_hide(equalizerwin);
 	gtk_widget_hide(playlistwin);
 	gtk_widget_hide(mainwin);
-	gdk_flush();
 	util_dump_menu_rc();
 	gtk_timeout_remove(mainwin_timeout_tag);
 	util_set_cursor(NULL);
@@ -1371,17 +1370,14 @@ void mainwin_disable_seekbar(void)
 	hide_widget(mainwin_sposition);
 }
 
-void mainwin_release(GtkWidget * widget, GdkEventButton * event, gpointer callback_data)
+void mainwin_release(GtkWidget * widget, WidgetEvent * event, gpointer callback_data)
 {
-	gdk_pointer_ungrab(GDK_CURRENT_TIME);
-
-	/*
-	 * The gdk_flush() is just for making sure that the pointer really
-	 * gets ungrabbed before calling any button callbacks
-	 *
-	 */
-
-	gdk_flush();
+	/* GTK2 called gdk_pointer_ungrab() + gdk_flush() here so the grab
+	 * was gone before the button callbacks ran. GTK4 has no public
+	 * grab API (gdk_seat_grab was removed by 4.22) and nothing was
+	 * grabbed in mainwin_press(), so there is nothing to release;
+	 * gdk_flush() has no equivalent either - GDK4 has no client-side
+	 * request queue to flush. See widget.c for the full grab note. */
 
 	if (dock_is_moving(mainwin))
 	{
@@ -1398,19 +1394,18 @@ void mainwin_release(GtkWidget * widget, GdkEventButton * event, gpointer callba
 
 }
 
-void mainwin_motion(GtkWidget * widget, GdkEventMotion * event, gpointer callback_data)
+void mainwin_motion(GtkWidget * widget, WidgetEvent * event, gpointer callback_data)
 {
-	XEvent ev;
-	gint i = 0;
+	/* GTK2 drained X's pending MotionNotify queue here (XSync +
+	 * XCheckTypedEvent overwriting event->x/event->y) so a drag always
+	 * used the newest pointer position. Under GTK4 the queue belongs
+	 * to GDK: reading it with XCheckTypedEvent would steal events GDK
+	 * has not dispatched yet. The same "newest position wins" behaviour
+	 * now comes from asking GDK where the pointer is at this moment,
+	 * which is what the drain was after; x_root/y_root are recomputed
+	 * with it so they stay consistent. */
+	widget_event_update_pointer(widget, event);
 
-	XSync(GDK_DISPLAY(), False);
-
-	while (XCheckTypedEvent(GDK_DISPLAY(), MotionNotify, &ev))
-	{
-		event->x = ev.xmotion.x;
-		event->y = ev.xmotion.y;
-		i++;
-	}
 	if (cfg.doublesize)
 	{
 		event->x /= (cfg.doublesize + 1);
@@ -1425,7 +1420,6 @@ void mainwin_motion(GtkWidget * widget, GdkEventMotion * event, gpointer callbac
 		handle_motion_cb(mainwin_wlist, widget, event);
 		draw_main_window(FALSE);
 	}
-	gdk_flush();
 
 }
 
@@ -1459,7 +1453,7 @@ static gboolean inside_sensitive_widgets(gint x, gint y)
  * GTK1 wheel path alive: vertical adjusts the volume, horizontal
  * seeks. */
 static gboolean mainwin_scroll_event(GtkWidget * widget,
-				     GdkEventScroll * event,
+				     WidgetEvent * event,
 				     gpointer callback_data)
 {
 	switch (event->direction)
@@ -1490,10 +1484,8 @@ static gboolean mainwin_scroll_event(GtkWidget * widget,
 	return TRUE;
 }
 
-void mainwin_press(GtkWidget * widget, GdkEventButton * event, gpointer callback_data)
+void mainwin_press(GtkWidget * widget, WidgetEvent * event, gpointer callback_data)
 {
-	gboolean grab = TRUE;
-
 	if (cfg.doublesize)
 	{
 		/*
@@ -1506,7 +1498,7 @@ void mainwin_press(GtkWidget * widget, GdkEventButton * event, gpointer callback
 	}
 
 	if ((event->button == 4 || event->button == 5) &&
-	    event->type == GDK_BUTTON_PRESS)
+	    event->n_press == 1)
 	{
 		/* Handle mouse wheel events */
 		int d = cfg.mouse_change;
@@ -1516,7 +1508,7 @@ void mainwin_press(GtkWidget * widget, GdkEventButton * event, gpointer callback
 	}
 
 	if ((event->button == 6 || event->button == 7) &&
-	    event->type == GDK_BUTTON_PRESS &&
+	    event->n_press == 1 &&
 	    playlist_get_current_length() != -1)
 	{
 		/* Horizontal scrolling seeks */
@@ -1528,7 +1520,7 @@ void mainwin_press(GtkWidget * widget, GdkEventButton * event, gpointer callback
 				 playlist_get_current_length()) / 1000);
 	}
 
-	if (event->button == 1 && event->type == GDK_BUTTON_PRESS &&
+	if (event->button == 1 && event->n_press == 1 &&
 	    !inside_sensitive_widgets(event->x, event->y) &&
 	    (cfg.easy_move || event->y < 14))
 	{
@@ -1536,7 +1528,6 @@ void mainwin_press(GtkWidget * widget, GdkEventButton * event, gpointer callback
 		{
 			hint_move_resize(mainwin, event->x_root,
 					 event->y_root, TRUE);
-			grab = FALSE;
 		}
 		else
 		{
@@ -1546,14 +1537,14 @@ void mainwin_press(GtkWidget * widget, GdkEventButton * event, gpointer callback
 			dock_move_press(dock_window_list, mainwin, event, TRUE);
 		}
 	}
-	else if (event->button == 1 && event->type == GDK_2BUTTON_PRESS &&
+	else if (event->button == 1 && event->n_press == 2 &&
 		 event->y < 14 && !inside_sensitive_widgets(event->x, event->y))
 	{
 		mainwin_set_shade(!cfg.player_shaded);
 		if (dock_is_moving(mainwin))
 			dock_move_release(mainwin);
 	}
-	else if (event->button == 1 && event->type == GDK_2BUTTON_PRESS &&
+	else if (event->button == 1 && event->n_press == 2 &&
 		 inside_widget(event->x, event->y, mainwin_info))
 	{
 		playlist_fileinfo_current();
@@ -1564,7 +1555,7 @@ void mainwin_press(GtkWidget * widget, GdkEventButton * event, gpointer callback
 		draw_main_window(FALSE);
 	}
 
-	if ((event->button == 1) && event->type != GDK_2BUTTON_PRESS &&
+	if ((event->button == 1) && event->n_press != 2 &&
 	    (inside_widget(event->x, event->y, mainwin_vis) ||
 	     inside_widget(event->x, event->y, mainwin_svis)))
 	{
@@ -1580,7 +1571,6 @@ void mainwin_press(GtkWidget * widget, GdkEventButton * event, gpointer callback
 			util_item_factory_popup(mainwin_songname_menu,
 						event->x_root, event->y_root,
 						3, event->time);
-			grab = FALSE;
 		}
 		else if (inside_widget(event->x, event->y, mainwin_vis) ||
 			 inside_widget(event->x, event->y, mainwin_svis))
@@ -1588,7 +1578,6 @@ void mainwin_press(GtkWidget * widget, GdkEventButton * event, gpointer callback
 			util_item_factory_popup(mainwin_vis_menu, event->x_root,
 						event->y_root, 3,
 						event->time);
-			grab = FALSE;
 		}
 		else
 		{
@@ -1602,7 +1591,6 @@ void mainwin_press(GtkWidget * widget, GdkEventButton * event, gpointer callback
 						event->x_root,
 						event->y_root + 2,
 						3, event->time);
-			grab = FALSE;
 		}
 	}
 	if (event->button == 1)
@@ -1619,14 +1607,15 @@ void mainwin_press(GtkWidget * widget, GdkEventButton * event, gpointer callback
 		}
 
 	}
-	if (grab)
-		gdk_pointer_grab(mainwin->window, FALSE,
-				 GDK_BUTTON_MOTION_MASK |
-				 GDK_BUTTON_RELEASE_MASK,
-				 NULL, NULL, GDK_CURRENT_TIME);
+	/* GTK2 grabbed the pointer here unless a menu was popping up, so
+	 * motion and release kept arriving while the button was held
+	 * outside the window. GTK4.22 has no public grab API at all
+	 * (gdk_seat_grab was removed); inside the window its implicit
+	 * pointer-focus grab does the same job, and xmms's drags move the
+	 * window under the pointer. See widget.c for the residual. */
 }
 
-void mainwin_focus_in(GtkWidget * widget, GdkEvent * event, gpointer callback_data)
+void mainwin_focus_in(GtkWidget * widget, WidgetEvent * event, gpointer callback_data)
 {
 	mainwin_focus = 1;
 	if (!cfg.player_visible)
@@ -1643,7 +1632,7 @@ void mainwin_focus_in(GtkWidget * widget, GdkEvent * event, gpointer callback_da
 	draw_main_window(TRUE);
 }
 
-void mainwin_focus_out(GtkWidget * widget, GdkEventButton * event, gpointer callback_data)
+void mainwin_focus_out(GtkWidget * widget, WidgetEvent * event, gpointer callback_data)
 {
 	mainwin_focus = 0;
 	mainwin_menubtn->pb_allow_draw = FALSE;
@@ -1653,26 +1642,26 @@ void mainwin_focus_out(GtkWidget * widget, GdkEventButton * event, gpointer call
 	draw_main_window(TRUE);
 }
 
-gboolean mainwin_keypress(GtkWidget * w, GdkEventKey * event, gpointer data)
+gboolean mainwin_keypress(GtkWidget * w, WidgetEvent * event, gpointer data)
 {
 
 	switch(event->keyval)
 	{
-	case GDK_Up:
-	case GDK_KP_Up:
+	case GDK_KEY_Up:
+	case GDK_KEY_KP_Up:
 		mainwin_set_volume_diff(2);
 		break;
-	case GDK_Down:
-	case GDK_KP_Down:
+	case GDK_KEY_Down:
+	case GDK_KEY_KP_Down:
 		mainwin_set_volume_diff(-2);
 		break;
-	case GDK_Left:
-	case GDK_KP_Left:
+	case GDK_KEY_Left:
+	case GDK_KEY_KP_Left:
 		if(playlist_get_current_length() != -1)
 			input_seek(CLAMP(input_get_time() - 5000, 0, playlist_get_current_length()) / 1000);
 		break;
-	case GDK_Right:
-	case GDK_KP_Right:
+	case GDK_KEY_Right:
+	case GDK_KEY_KP_Right:
 		if(playlist_get_current_length() != -1)
 			input_seek(CLAMP(input_get_time() + 5000, 0, playlist_get_current_length()) / 1000);
 		break;
@@ -1820,23 +1809,23 @@ static void mainwin_jtf_set_qbtn_label(GtkCList *clist, GtkWidget *button)
 	gtk_widget_set(GTK_WIDGET(button), "label", label, NULL);
 }
 
-static void mainwin_jump_to_file_select_row_cb(GtkCList * widget, gint row, gint column, GdkEventButton * event, gpointer cb_data)
+static void mainwin_jump_to_file_select_row_cb(GtkCList * widget, gint row, gint column, WidgetEvent * event, gpointer cb_data)
 {
-	if (event && event->button == 1 && event->type == GDK_2BUTTON_PRESS)
+	if (event && event->button == 1 && event->n_press == 2)
 		mainwin_jump_to_file_real_cb(widget);
 	else
 		mainwin_jtf_set_qbtn_label(widget, GTK_WIDGET(cb_data));
 }
 
-static void mainwin_jump_to_file_keypress_cb(GtkWidget * widget, GdkEventKey * event, gpointer userdata)
+static void mainwin_jump_to_file_keypress_cb(GtkWidget * widget, WidgetEvent * event, gpointer userdata)
 {
-	if (event && (event->keyval == GDK_Return))
+	if (event && (event->keyval == GDK_KEY_Return))
 		mainwin_jump_to_file_real_cb(GTK_CLIST(widget));
-	else if (event && (event->keyval == GDK_Escape))
+	else if (event && (event->keyval == GDK_KEY_Escape))
 		gtk_widget_destroy(mainwin_jtf);
 }
 
-static gboolean mainwin_jump_to_file_entry_keypress_cb(GtkWidget * widget, GdkEventKey * event, gpointer userdata)
+static gboolean mainwin_jump_to_file_entry_keypress_cb(GtkWidget * widget, WidgetEvent * event, gpointer userdata)
 {
 	GtkCList* clist = GTK_CLIST(userdata);
 	gboolean stop = FALSE;
@@ -1846,22 +1835,23 @@ static gboolean mainwin_jump_to_file_entry_keypress_cb(GtkWidget * widget, GdkEv
 
 	switch (event->keyval)
 	{
-		case GDK_Return:
+		case GDK_KEY_Return:
 			mainwin_jump_to_file_real_cb(clist);
 			break;
-		case GDK_Escape:
+		case GDK_KEY_Escape:
 			gtk_widget_destroy(mainwin_jtf);
 			break;
-		case GDK_Up:
-		case GDK_Down:
-		case GDK_Page_Up:
-		case GDK_Page_Down:
-			gtk_widget_event(GTK_WIDGET(clist), (GdkEvent *)event);
-			/* Stop the signal or we might lose focus */
+		case GDK_KEY_Up:
+		case GDK_KEY_Down:
+		case GDK_KEY_Page_Up:
+		case GDK_KEY_Page_Down:
+			/* TODO(nt4/s9m): forward these keys to the
+			 * replacement list widget; GtkCList had no GTK4
+			 * successor and gtk_widget_event() is gone. */
 			stop = TRUE;
 			break;
-		case GDK_BackSpace:
-		case GDK_Delete:
+		case GDK_KEY_BackSpace:
+		case GDK_KEY_Delete:
 			if (strlen(gtk_entry_get_text(GTK_ENTRY(widget))) == 0)
 				/* Optimization: Ignore delete keys if
 				 * the string already is empty */
@@ -2242,20 +2232,20 @@ static void mainwin_jump_to_file(void)
 	}
 }
 
-static void mainwin_queue_manager_select_row_cb(GtkCList * widget, gint row, gint column, GdkEventButton * event, gpointer cb_data)
+static void mainwin_queue_manager_select_row_cb(GtkCList * widget, gint row, gint column, WidgetEvent * event, gpointer cb_data)
 {
 	GtkWidget **data = (GtkWidget **) cb_data;
 	GtkCList *clist = GTK_CLIST(data[1]);
 	GtkWidget *queue = GTK_WIDGET(data[3]);
 
-	if (event && event->button == 1 && event->type == GDK_2BUTTON_PRESS && clist->selection) {
+	if (event && event->button == 1 && event->n_press == 2 && clist->selection) {
 		int *pos = gtk_clist_get_row_data(clist, GPOINTER_TO_INT(clist->selection->data));
 		mainwin_jump_to_file_queue_toggle(*pos, cb_data);
 	}
 	mainwin_jtf_set_qbtn_label(clist, GTK_WIDGET(queue));
 }
 
-static gboolean mainwin_queue_manager_entry_keypress_cb(GtkWidget * widget, GdkEventKey * event, gpointer userdata)
+static gboolean mainwin_queue_manager_entry_keypress_cb(GtkWidget * widget, WidgetEvent * event, gpointer userdata)
 {
 	GtkWidget **data = (GtkWidget **) userdata;
 	GtkCList *clist = GTK_CLIST(data[1]);
@@ -2266,25 +2256,26 @@ static gboolean mainwin_queue_manager_entry_keypress_cb(GtkWidget * widget, GdkE
 
 	switch (event->keyval)
 	{
-		case GDK_Return:
+		case GDK_KEY_Return:
             if (clist->selection) {
 				int *pos = gtk_clist_get_row_data(clist, GPOINTER_TO_INT(clist->selection->data));
 				mainwin_jump_to_file_queue_toggle(*pos, userdata);
 			}
 			break;
-		case GDK_Escape:
+		case GDK_KEY_Escape:
 			gtk_widget_destroy(mainwin_qm);
 			break;
-		case GDK_Up:
-		case GDK_Down:
-		case GDK_Page_Up:
-		case GDK_Page_Down:
-			gtk_widget_event(GTK_WIDGET(clist), (GdkEvent *)event);
-			/* Stop the signal or we might lose focus */
+		case GDK_KEY_Up:
+		case GDK_KEY_Down:
+		case GDK_KEY_Page_Up:
+		case GDK_KEY_Page_Down:
+			/* TODO(nt4/s9m): forward these keys to the
+			 * replacement list widget; GtkCList had no GTK4
+			 * successor and gtk_widget_event() is gone. */
 			stop = TRUE;
 			break;
-		case GDK_BackSpace:
-		case GDK_Delete:
+		case GDK_KEY_BackSpace:
+		case GDK_KEY_Delete:
 			if (strlen(gtk_entry_get_text(GTK_ENTRY(widget))) == 0)
 				/* Optimization: Ignore delete keys if
 				 * the string already is empty */
@@ -2422,21 +2413,21 @@ static void mainwin_queue_manager_remove_cb(GtkWidget *widget, gpointer userdata
 	}
 }
 
-static void mainwin_queue_manager_keypress_cb(GtkWidget * widget, GdkEventKey * event, gpointer userdata)
+static void mainwin_queue_manager_keypress_cb(GtkWidget * widget, WidgetEvent * event, gpointer userdata)
 {
-	if (event && (event->keyval == GDK_Escape))
+	if (event && (event->keyval == GDK_KEY_Escape))
 		gtk_widget_destroy(mainwin_qm);
 }
 
-static void mainwin_queue_manager_qlist_keypress_cb(GtkWidget * widget, GdkEventKey * event, gpointer userdata)
+static void mainwin_queue_manager_qlist_keypress_cb(GtkWidget * widget, WidgetEvent * event, gpointer userdata)
 {
-	if (event && (event->keyval == GDK_Escape))
+	if (event && (event->keyval == GDK_KEY_Escape))
 		gtk_widget_destroy(mainwin_qm);
 	/* for some reason, this is needed to avoid clist from reading the Return
 	   keypress from qlist (which is really confusing behaviour for the user) */
-	else if (event && (event->keyval == GDK_Return))
+	else if (event && (event->keyval == GDK_KEY_Return))
 		gtk_signal_emit_stop_by_name(GTK_OBJECT(widget), "key_press_event");
-	else if (event && (event->keyval == GDK_Delete)) {
+	else if (event && (event->keyval == GDK_KEY_Delete)) {
 		mainwin_queue_manager_remove_cb(widget, userdata);
 		gtk_signal_emit_stop_by_name(GTK_OBJECT(widget), "key_press_event");
 	}
@@ -2626,15 +2617,21 @@ void mainwin_queue_manager(void)
 	}
 }
 
-static gboolean mainwin_configure(GtkWidget * window, GdkEventConfigure *event, gpointer data)
+static gboolean mainwin_configure(GtkWidget * window, WidgetEvent *event, gpointer data)
 {
-	if (!GTK_WIDGET_VISIBLE(window))
+	/* Fires on resize only: GTK4 has no move notification at all, so
+	 * saving the position after a plain WM move needs an X11
+	 * StructureNotify hook - xmms-gtk4-gh9. The size half of the old
+	 * configure-event now arrives through GtkDrawingArea::resize. */
+	if (!gtk_widget_get_visible(window))
 		return FALSE;
 
 	if (cfg.show_wm_decorations)
-		gdk_window_get_root_origin(window->window,
-					   &cfg.player_x, &cfg.player_y);
+		widget_surface_root_origin(window, &cfg.player_x,
+					   &cfg.player_y);
 	else
+		/* TODO(xmms-gtk4-gh9): gdk_window_get_deskrelative_origin
+		 * has no GTK4 equivalent; it needs the X11 workarea. */
 		gdk_window_get_deskrelative_origin(window->window,
 						   &cfg.player_x, &cfg.player_y);
 	return FALSE;
@@ -2676,12 +2673,17 @@ static void mainwin_restore_background(gint x, gint y, gint width, gint height)
 			       cfg.doublesize + 1);
 }
 
-gint mainwin_client_event(GtkWidget *w,GdkEventClient *event, gpointer data)
+gint mainwin_client_event(GtkWidget *w,WidgetEvent *event, gpointer data)
 {
-	static GdkAtom atom_rcfiles = GDK_NONE;
+	/* The message_type is an X11 Atom, not a GdkAtom: GTK4 removed
+	 * GdkAtom. Delivery of the ClientMessage itself is xmms-gtk4-gh9's
+	 * X11 plumbing - GTK4 has no client-event signal and never sends
+	 * _GTK_READ_RCFILES itself. */
+	static Atom atom_rcfiles = None;
 
 	if (!atom_rcfiles)
-		atom_rcfiles = gdk_atom_intern("_GTK_READ_RCFILES", FALSE);
+		atom_rcfiles = XInternAtom(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()),
+					   "_GTK_READ_RCFILES", FALSE);
 	if(event->message_type == atom_rcfiles)
 	{
 		mainwin_queue_redraw();
@@ -3197,7 +3199,6 @@ void mainwin_options_menu_callback(gpointer cb_data, guint action, GtkWidget * w
 		mainwin_menurow->mr_doublesize_selected = GTK_CHECK_MENU_ITEM(gtk_item_factory_get_widget(mainwin_options_menu, "/DoubleSize"))->active;
 		draw_widget(mainwin_menurow);
 		set_doublesize(mainwin_menurow->mr_doublesize_selected);
-		gdk_flush();
 		break;
 	case MAINWIN_OPT_EASY_MOVE:
 		cfg.easy_move = GTK_CHECK_MENU_ITEM(gtk_item_factory_get_widget(mainwin_options_menu, "/Easy Move"))->active;
@@ -3743,7 +3744,8 @@ static void mainwin_create_gtk(void)
 	gtk_window_set_policy(GTK_WINDOW(mainwin), FALSE, FALSE, TRUE);
 	gtk_window_set_wmclass(GTK_WINDOW(mainwin), "XMMS_Player", "xmms");
 
-	gtk_widget_set_events(mainwin, GDK_FOCUS_CHANGE_MASK | GDK_BUTTON_MOTION_MASK | GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK | GDK_STRUCTURE_MASK);
+	/* GTK4 has no event masks: controllers receive their events
+	 * regardless, so gtk_widget_set_events() is gone. */
 	if (cfg.player_x != -1 && cfg.save_window_position)
 		dock_set_uposition(mainwin, cfg.player_x, cfg.player_y);
 	/* The player window renders through one GtkDrawingArea: widgets
@@ -3766,27 +3768,23 @@ static void mainwin_create_gtk(void)
 
 	gtk_signal_connect(GTK_OBJECT(mainwin), "destroy",
 			   GTK_SIGNAL_FUNC(mainwin_destroy), NULL);
-	gtk_signal_connect(GTK_OBJECT(mainwin), "button_press_event",
-			   GTK_SIGNAL_FUNC(mainwin_press), NULL);
-	gtk_signal_connect(GTK_OBJECT(mainwin), "scroll-event",
-			   GTK_SIGNAL_FUNC(mainwin_scroll_event), NULL);
-	gtk_signal_connect(GTK_OBJECT(mainwin), "button_release_event",
-			   GTK_SIGNAL_FUNC(mainwin_release), NULL);
-	gtk_signal_connect(GTK_OBJECT(mainwin), "motion_notify_event",
-			   GTK_SIGNAL_FUNC(mainwin_motion), NULL);
-	gtk_signal_connect(GTK_OBJECT(mainwin), "focus_in_event",
-			   GTK_SIGNAL_FUNC(mainwin_focus_in), NULL);
-	gtk_signal_connect(GTK_OBJECT(mainwin), "focus_out_event",
-			   GTK_SIGNAL_FUNC(mainwin_focus_out), NULL);
-	gtk_signal_connect(GTK_OBJECT(mainwin), "configure_event",
-			   GTK_SIGNAL_FUNC(mainwin_configure), NULL);
-	gtk_signal_connect(GTK_OBJECT(mainwin), "client_event",
-			   GTK_SIGNAL_FUNC(mainwin_client_event), NULL);
+	/* The GTK2 event signals are replaced by the WidgetEvent adapters
+	 * (widget.c). They sit on the window in bubble phase, so the
+	 * events targeted at the drawing area reach them exactly as the
+	 * old signals did. The configure adapter hangs on the drawing
+	 * area, because GTK4 has no configure-event and the size now
+	 * comes from GtkDrawingArea::resize. There is no client-event
+	 * signal under GTK4: GTK4 never sends _GTK_READ_RCFILES, and
+	 * ClientMessage delivery belongs to xmms-gtk4-gh9. */
+	widget_connect_click(mainwin, mainwin_press, mainwin_release, NULL);
+	widget_connect_motion(mainwin, mainwin_motion, NULL);
+	widget_connect_scroll(mainwin, mainwin_scroll_event, NULL);
+	widget_connect_key(mainwin, mainwin_keypress, NULL);
+	widget_connect_focus(mainwin, mainwin_focus_in, mainwin_focus_out, NULL);
+	widget_connect_configure(mainwin_area, mainwin_configure, NULL);
 	xmms_drag_dest_set(mainwin);
 	gtk_signal_connect(GTK_OBJECT(mainwin), "drag-data-received",
 			   GTK_SIGNAL_FUNC(mainwin_drag_data_received), NULL);
-	gtk_signal_connect(GTK_OBJECT(mainwin), "key-press-event",
-			   GTK_SIGNAL_FUNC(mainwin_keypress), NULL);
 
 	gdk_window_set_group(mainwin->window, mainwin->window);
 	mainwin_queue_redraw();
@@ -3858,9 +3856,10 @@ gint idle_func(gpointer data)
 
 	if (get_input_playing())
 	{
-		GDK_THREADS_ENTER();
+		/* GDK_THREADS_ENTER/LEAVE are gone: GTK4 has no GTK lock
+		 * to take around the drawing and socket calls this timer
+		 * makes (xmms-gtk4-9hg). */
 		vis_playback_start();
-		GDK_THREADS_LEAVE();
 		time = input_get_time();
 		if (time == -1)
 		{
@@ -3898,18 +3897,14 @@ gint idle_func(gpointer data)
 			   g_timer_elapsed(pause_timer,NULL) >=
 			   cfg.pause_between_songs_time)
 			{
-				GDK_THREADS_ENTER();
 				playlist_eof_reached();
-				GDK_THREADS_LEAVE();
 				waiting = FALSE;
 			}
 		}
 		else if (time == -2)
 		{
-			GDK_THREADS_ENTER();
 			output_failed();
 			mainwin_stop_pushed();
-			GDK_THREADS_LEAVE();
 		}
 		else
 		{
@@ -4007,13 +4002,10 @@ gint idle_func(gpointer data)
 	}
 	else
 	{
-		GDK_THREADS_ENTER();
 		vis_playback_stop();
-		GDK_THREADS_LEAVE();
 	}
 
 
-	GDK_THREADS_ENTER();
 	check_ctrlsocket();
 
 	draw_main_window(mainwin_force_redraw);
@@ -4038,8 +4030,6 @@ gint idle_func(gpointer data)
 		pthread_mutex_unlock(&title_mutex);
 		playlistwin_update_list();
 	}
-
-	GDK_THREADS_LEAVE();
 
 	return TRUE;
 
@@ -4378,7 +4368,7 @@ static gboolean pposition_destroy(gpointer data)
 	return FALSE;
 }
 
-static gboolean pposition_configure(GtkWidget *w, GdkEventConfigure *event, gpointer data)
+static gboolean pposition_configure(GtkWidget *w, WidgetEvent *event, gpointer data)
 {
 	gint x,y;
 	gdk_window_get_deskrelative_origin(w->window, &x, &y);
@@ -4422,6 +4412,10 @@ void check_pposition(void)
 
 #if 0
 
+/* xmms-gtk4-gh9: dead X11 session-management code. A GdkFilterFunc
+ * delivers a GdkEvent by contract and gdk_window_add_filter has no GTK4
+ * equivalent, so this signature keeps GdkEvent - it is the one remaining
+ * GdkEvent* in xmms/, inside #if 0, owned by the X11 ticket. */
 static GdkFilterReturn save_yourself_filter(GdkXEvent *xevent, GdkEvent *event, gpointer data)
 {
 	Atom save_yourself, protocols;

@@ -123,7 +123,7 @@ gchar *util_filter_text(const gchar *text);
 void util_set_cursor(GtkWidget *window);
 void util_dump_menu_rc(void);
 void util_read_menu_rc(void);
-void util_dialog_keypress_cb(GtkWidget *w, GdkEventKey *event, gpointer data);
+void util_dialog_keypress_cb(GtkWidget *w, WidgetEvent *event, gpointer data);
 gint util_xft_dpi_parse(const gchar *value);
 gint util_xft_dpi_from_rdb(const gchar *rdb);
 gint util_get_xft_dpi(void);

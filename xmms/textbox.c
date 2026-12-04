@@ -94,7 +94,7 @@ static gint textbox_scroll(gpointer data)
 	return TRUE;
 }
 
-static void textbox_button_press(GtkWidget * w, GdkEventButton * event, gpointer data)
+static void textbox_button_press(GtkWidget * w, WidgetEvent * event, gpointer data)
 {
 	TextBox *tb = (TextBox *) data;
 
@@ -110,7 +110,7 @@ static void textbox_button_press(GtkWidget * w, GdkEventButton * event, gpointer
 	}
 }
 
-static void textbox_motion(GtkWidget * w, GdkEventMotion * event, gpointer data)
+static void textbox_motion(GtkWidget * w, WidgetEvent * event, gpointer data)
 {
 	TextBox *tb = (TextBox *) data;
 
@@ -129,7 +129,7 @@ static void textbox_motion(GtkWidget * w, GdkEventMotion * event, gpointer data)
 	}
 }
 
-static void textbox_button_release(GtkWidget * w, GdkEventButton * event, gpointer data)
+static void textbox_button_release(GtkWidget * w, WidgetEvent * event, gpointer data)
 {
 	TextBox *tb = (TextBox *) data;
 

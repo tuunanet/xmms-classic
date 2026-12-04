@@ -35,6 +35,16 @@ typedef struct
 PlaylistPopup;
 
 static PlaylistPopup *popup = NULL;
+static guint popup_poll_tag = 0;
+
+/* TRUE while a drag-menu popup is on screen. The playlist window uses
+ * this to reproduce what the popup's pointer grab used to do: swallow
+ * presses, leave motion to the popup and turn releases into a popup
+ * close. */
+gboolean playlist_popup_open(void)
+{
+	return popup != NULL;
+}
 
 static void playlist_popup_draw(PlaylistPopup * popup)
 {
@@ -73,8 +83,16 @@ void playlist_popup_destroy(void)
 {
 	if (popup)
 	{
-		gdk_pointer_ungrab(GDK_CURRENT_TIME);
-		gdk_flush();
+		/* The GTK2 pointer grab (gdk_pointer_ungrab/gdk_flush
+		 * here, gdk_pointer_grab in playlist_popup()) is replaced
+		 * by the button poll below: GTK4.22 has no public grab
+		 * API, and the poll notices the release wherever it
+		 * lands. */
+		if (popup_poll_tag)
+		{
+			g_source_remove(popup_poll_tag);
+			popup_poll_tag = 0;
+		}
 		gtk_widget_destroy(popup->window);
 		cairo_surface_destroy(popup->surface);
 		g_free(popup->nx);
@@ -88,20 +106,27 @@ void playlist_popup_destroy(void)
 	}
 }
 
-static void playlist_popup_motion(GtkWidget * widget, GdkEventMotion * event, gpointer callback_data)
+/* Highlight the item under (wx, wy), coordinates in popup window pixels.
+ * Fed by the popup's own motion controller and by the button poll, so the
+ * highlight tracks the pointer both while it is over the popup and after
+ * it leaves - which is what the GTK2 pointer grab used to deliver. */
+static void playlist_popup_update(gdouble wx, gdouble wy)
 {
 	gint active;
 	gint scale = cfg.doublesize + 1;
 
+	if (!popup)
+		return;
+
 	if (cfg.doublesize)
 	{
-		event->x /= scale;
-		event->y /= scale;
+		wx /= scale;
+		wy /= scale;
 	}
 
-	if (event->x >= 0 && event->x < 25 && event->y >= 0 && event->y < popup->num_items * 18)
+	if (wx >= 0 && wx < 25 && wy >= 0 && wy < popup->num_items * 18)
 	{
-		active = event->y / 18;
+		active = wy / 18;
 		if (popup->active != active)
 		{
 			popup->active = active;
@@ -115,9 +140,55 @@ static void playlist_popup_motion(GtkWidget * widget, GdkEventMotion * event, gp
 	}
 }
 
-static void playlist_popup_release(GtkWidget * widget, GdkEventButton * event, gpointer callback_data)
+static void playlist_popup_motion(GtkWidget * widget, WidgetEvent * event, gpointer callback_data)
+{
+	playlist_popup_update(event->x, event->y);
+}
+
+static void playlist_popup_release(GtkWidget * widget, WidgetEvent * event, gpointer callback_data)
 {
 	playlist_popup_destroy();
+}
+
+/* Replaces the popup's pointer grab. GTK2 grabbed the pointer when the
+ * popup appeared, so motion and release reached it even with the pointer
+ * somewhere else (the drag-menu is released wherever the user lets go).
+ * GTK4.22 has no public grab API, so while the popup is up this poll
+ * asks GDK where the pointer is and whether button 1 is still down: the
+ * highlight follows the pointer across the popup and the release closes
+ * the popup and fires the selected item no matter where it lands - the
+ * observable behaviour the grab produced. Runs only while a popup
+ * exists; the event-driven motion/release handlers are faster paths for
+ * the pointer when it is over the popup itself. */
+static gboolean playlist_popup_poll(gpointer data)
+{
+	GdkSurface *surface;
+	GdkSeat *seat;
+	GdkDevice *pointer;
+	GdkModifierType mask;
+	gdouble x, y;
+
+	if (!popup)
+	{
+		popup_poll_tag = 0;
+		return FALSE;
+	}
+
+	surface = gtk_native_get_surface(GTK_NATIVE(popup->window));
+	seat = surface ? gdk_display_get_default_seat(gdk_surface_get_display(surface)) : NULL;
+	pointer = seat ? gdk_seat_get_pointer(seat) : NULL;
+	if (!surface || !pointer ||
+	    !gdk_surface_get_device_position(surface, pointer, &x, &y, &mask))
+		return TRUE;
+
+	if (!(mask & GDK_BUTTON1_MASK))
+	{
+		playlist_popup_destroy();
+		return FALSE;
+	}
+
+	playlist_popup_update(x, y);
+	return TRUE;
 }
 
 void playlist_popup(gint x, gint y, gint num_items, gint * nx, gint * ny, gint * sx, gint * sy,
@@ -144,7 +215,8 @@ void playlist_popup(gint x, gint y, gint num_items, gint * nx, gint * ny, gint *
 	popup->base = base;
 	popup->window = gtk_window_new(GTK_WINDOW_POPUP);
 	gtk_widget_set_app_paintable(popup->window, TRUE);
-	gtk_widget_set_events(popup->window, GDK_BUTTON_MOTION_MASK | GDK_BUTTON_RELEASE_MASK | GDK_EXPOSURE_MASK);
+	/* GTK4 has no event masks: controllers receive their events
+	 * regardless, so gtk_widget_set_events() is gone. */
 	gtk_widget_realize(popup->window);
 
 	popup->surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 25,
@@ -159,14 +231,15 @@ void playlist_popup(gint x, gint y, gint num_items, gint * nx, gint * ny, gint *
 	gtk_widget_set_size_request(popup->area, 25 * scale,
 				    num_items * 18 * scale);
 	gtk_window_set_child(GTK_WINDOW(popup->window), popup->area);
-	gtk_signal_connect(GTK_OBJECT(popup->window), "motion_notify_event", GTK_SIGNAL_FUNC(playlist_popup_motion), NULL);
-	gtk_signal_connect(GTK_OBJECT(popup->window), "button_release_event", GTK_SIGNAL_FUNC(playlist_popup_release), NULL);
+	/* The GTK2 event signals are replaced by the WidgetEvent adapters
+	 * (widget.c); the grab they used to rely on is the button poll
+	 * started below. */
+	widget_connect_motion(popup->window, playlist_popup_motion, NULL);
+	widget_connect_click(popup->window, NULL, playlist_popup_release, NULL);
 	util_set_cursor(popup->window);
 	util_move_popup_window(popup->window, x - scale, y - scale);
 	gtk_widget_show(popup->window);
 	gdk_window_raise(popup->window->window);
-	gdk_flush();
 	playlist_popup_draw(popup);
-	gdk_pointer_grab(popup->window->window, FALSE, GDK_BUTTON_MOTION_MASK | GDK_BUTTON_RELEASE_MASK, NULL, NULL, GDK_CURRENT_TIME);
-	gdk_flush();
+	popup_poll_tag = g_timeout_add(10, playlist_popup_poll, NULL);
 }

@@ -17,7 +17,7 @@
  */
 #include "xmms.h"
 
-void sbutton_button_press_cb(GtkWidget * widget, GdkEventButton * event, gpointer data)
+void sbutton_button_press_cb(GtkWidget * widget, WidgetEvent * event, gpointer data)
 {
 	SButton *button = data;
 
@@ -30,7 +30,7 @@ void sbutton_button_press_cb(GtkWidget * widget, GdkEventButton * event, gpointe
 	}
 }
 
-void sbutton_button_release_cb(GtkWidget * widget, GdkEventButton * event, gpointer data)
+void sbutton_button_release_cb(GtkWidget * widget, WidgetEvent * event, gpointer data)
 {
 	SButton *button = data;
 
@@ -46,7 +46,7 @@ void sbutton_button_release_cb(GtkWidget * widget, GdkEventButton * event, gpoin
 		button->sb_pressed = 0;
 }
 
-void sbutton_motion_cb(GtkWidget * widget, GdkEventMotion * event, gpointer data)
+void sbutton_motion_cb(GtkWidget * widget, WidgetEvent * event, gpointer data)
 {
 	SButton *button = data;
 	int inside;

@@ -540,9 +540,10 @@ static void filebrowser_changed(GtkFileSelection * filesel)
 
 static int filebrowser_idle_changed(gpointer data)
 {
-	GDK_THREADS_ENTER();
+	/* GDK_THREADS_ENTER/LEAVE are gone: GTK4 has no GTK lock (the
+	 * file browser port, xmms-gtk4-s9m, drops the GTK2 widgets this
+	 * feeds as well). */
 	filebrowser_changed(GTK_FILE_SELECTION(data));
-	GDK_THREADS_LEAVE();
 
 	return FALSE;
 }
@@ -1101,10 +1102,10 @@ void util_read_menu_rc(void)
 	*/
 }
 
-void util_dialog_keypress_cb(GtkWidget *w, GdkEventKey *event, gpointer data)
+void util_dialog_keypress_cb(GtkWidget *w, WidgetEvent *event, gpointer data)
 {
-	if (event && event->keyval == GDK_Escape)
-		gtk_widget_destroy(w);
+	if (event && event->keyval == GDK_KEY_Escape)
+		gtk_window_destroy(GTK_WINDOW(w));
 }
 
 /* Strict Xft.dpi value parse: unusable values fall back to the default

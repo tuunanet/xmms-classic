@@ -527,7 +527,7 @@ void dock_resize(GList *window_list, GtkWidget *widget, gint new_w, gint new_h)
 	dock_window_resize(widget, new_w, new_h, w, h);
 }
 	
-void dock_move_press(GList *window_list, GtkWidget *w, GdkEventButton *event, gboolean move_list)
+void dock_move_press(GList *window_list, GtkWidget *w, WidgetEvent *event, gboolean move_list)
 {
 	gint mx,my;
 	DockedWindow *dwin;
@@ -551,7 +551,7 @@ void dock_move_press(GList *window_list, GtkWidget *w, GdkEventButton *event, gb
 	gtk_object_set_data(GTK_OBJECT(w), "is_moving", GINT_TO_POINTER(1));
 }
 
-void dock_move_motion(GtkWidget *w, GdkEventMotion *event)
+void dock_move_motion(GtkWidget *w, WidgetEvent *event)
 {
 	gint offset_x, offset_y, win_x, win_y, x, y, mx, my;
 	GList *dlist;
@@ -602,7 +602,7 @@ gboolean dock_is_moving(GtkWidget *w)
 	return FALSE;
 }
 
-static gboolean configure_event(GtkWidget *w, GdkEventConfigure *event, gpointer data)
+static gboolean configure_event(GtkWidget *w, WidgetEvent *event, gpointer data)
 {
 	gint x, y;
 
