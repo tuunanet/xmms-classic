@@ -5,7 +5,7 @@ top_builddir ?= $(top_srcdir)
 # Frozen gtk2-reference worktree used by test-golden-parity's self-check
 # (docs/adr/0001-gtk2-reference-frozen-as-tag.md). Override with
 # XMMS_REFERENCE=<path>, or at runtime with XMMS_REFERENCE_BINARY=<path>.
-XMMS_REFERENCE ?= $(top_srcdir)/../xmms-gtk2/xmms/xmms
+XMMS_REFERENCE ?= $(top_srcdir)/../xmms-gtk2-reference/xmms/xmms
 
 CPPFLAGS += -I$(top_builddir) -I$(top_builddir)/xmms -I$(top_srcdir) -I$(top_srcdir)/libxmms -I$(top_srcdir)/xmms
 override CFLAGS += $(shell pkg-config --cflags gtk4)

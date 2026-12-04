@@ -175,8 +175,8 @@ test cases:
   built from the tag:
 
   ```sh
-  git worktree add ../xmms-gtk2 gtk2-reference
-  (cd ../xmms-gtk2 && ./configure && make -j"$(nproc)")
+  git worktree add ../xmms-gtk2-reference gtk2-reference
+  (cd ../xmms-gtk2-reference && ./configure && make -j"$(nproc)")
   ```
 
   A different location can be supplied at runtime with
@@ -196,7 +196,7 @@ an intentional rendering change has landed:
 
 ```sh
 make -C tests test-golden-parity
-tests/test-golden-parity --capture ../xmms-gtk2/xmms/xmms tests/baselines
+tests/test-golden-parity --capture ../xmms-gtk2-reference/xmms/xmms tests/baselines
 git add tests/baselines   # review the PNG diff before committing
 ```
 

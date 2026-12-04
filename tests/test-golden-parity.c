@@ -34,7 +34,7 @@
 #define XMMS_BINARY "../xmms/xmms"
 #endif
 #ifndef XMMS_REFERENCE_BINARY
-#define XMMS_REFERENCE_BINARY "../xmms-gtk2/xmms/xmms"
+#define XMMS_REFERENCE_BINARY "../xmms-gtk2-reference/xmms/xmms"
 #endif
 #ifndef GOLDEN_BASELINE_DIR
 #define GOLDEN_BASELINE_DIR "baselines"
