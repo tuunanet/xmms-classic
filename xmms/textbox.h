@@ -26,7 +26,7 @@
 typedef struct
 {
 	Widget tb_widget;
-	GdkPixmap *tb_pixmap;
+	cairo_surface_t *tb_pixmap;
 	gchar *tb_text, *tb_pixmap_text;
 	gint tb_pixmap_width;
 	gint tb_offset;
@@ -42,7 +42,7 @@ TextBox;
 
 void textbox_set_text(TextBox * tb, gchar * text);
 void textbox_set_scroll(TextBox * tb, gboolean s);
-TextBox *create_textbox(GList ** wlist, GdkPixmap * parent, GdkGC * gc, gint x, gint y, gint w, gboolean allow_scroll, SkinIndex si);
+TextBox *create_textbox(GList ** wlist, cairo_surface_t * parent, gint x, gint y, gint w, gboolean allow_scroll, SkinIndex si);
 void textbox_set_xfont(TextBox * tb, gboolean use_xfont, gchar *fontname);
 void free_textbox(TextBox * tb);
 

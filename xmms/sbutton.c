@@ -60,13 +60,12 @@ void sbutton_motion_cb(GtkWidget * widget, GdkEventMotion * event, gpointer data
 	}
 }
 
-SButton *create_sbutton(GList ** wlist, GdkPixmap * parent, GdkGC * gc, gint x, gint y, gint w, gint h, void (*cb) (void))
+SButton *create_sbutton(GList ** wlist, cairo_surface_t * parent, gint x, gint y, gint w, gint h, void (*cb) (void))
 {
 	SButton *b;
 
 	b = (SButton *) g_malloc0(sizeof (SButton));
 	b->sb_widget.parent = parent;
-	b->sb_widget.gc = gc;
 	b->sb_widget.x = x;
 	b->sb_widget.y = y;
 	b->sb_widget.width = w;

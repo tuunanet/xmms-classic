@@ -130,7 +130,7 @@ void hslider_button_release_cb(GtkWidget * w, GdkEventButton * event, gpointer d
 	}
 }
 
-HSlider *create_hslider(GList ** wlist, GdkPixmap * parent, GdkGC * gc, gint x,
+HSlider *create_hslider(GList ** wlist, cairo_surface_t * parent, gint x,
 			gint y, gint w, gint h,	gint knx, gint kny, gint kpx,
 			gint kpy, gint kw, gint kh, gint fh, gint fo, gint min,
 			gint max, gint(*fcb) (gint), void (*mcb) (gint),
@@ -140,7 +140,6 @@ HSlider *create_hslider(GList ** wlist, GdkPixmap * parent, GdkGC * gc, gint x,
 
 	hs = (HSlider *) g_malloc0(sizeof (HSlider));
 	hs->hs_widget.parent = parent;
-	hs->hs_widget.gc = gc;
 	hs->hs_widget.x = x;
 	hs->hs_widget.y = y;
 	hs->hs_widget.width = w;

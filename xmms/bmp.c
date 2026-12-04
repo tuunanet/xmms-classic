@@ -42,8 +42,6 @@ struct bitfieldmask {
 #define BI_RLE4       2L
 #define BI_BITFIELDS  3L
 
-static GdkGC *bmp_gc = NULL;
-
 static int read_le_short(FILE * file, guint16 * ret)
 {
 	guint16 tmp;
@@ -110,7 +108,36 @@ static void read_32b_rgb(guint8 *input, int input_size, guint8 *output,
 			 guint32 w, guint32 h, struct bitfieldmask *mask);
 
 
-GdkPixmap *read_bmp(gchar * filename)
+/* Copies the decoded 24-bit RGB buffer into an opaque ARGB32 image
+ * surface. read_*b_rgb() already emit rows top-down, which is the order
+ * cairo wants, and CAIRO_FORMAT_ARGB32 is native-endian premultiplied --
+ * alpha is opaque here, so the components are stored verbatim. The old
+ * gdk_draw_rgb_image(..., GDK_RGB_DITHER_MAX, ...) only dithered on
+ * 8-bit pseudocolor visuals, so TrueColor output was a straight copy
+ * too. */
+static cairo_surface_t *surface_from_rgb(const guint8 * data, guint32 w, guint32 h)
+{
+	cairo_surface_t *surface;
+	guint8 *base;
+	guint32 x, y;
+
+	surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, w, h);
+	base = cairo_image_surface_get_data(surface);
+	for (y = 0; y < h; y++)
+	{
+		const guint8 *src = data + y * w * 3;
+		guint32 *dst = (guint32 *) (base +
+					 y * cairo_image_surface_get_stride(surface));
+
+		for (x = 0; x < w; x++)
+			dst[x] = 0xff000000u | ((guint32) src[x * 3] << 16) |
+				((guint32) src[x * 3 + 1] << 8) | src[x * 3 + 2];
+	}
+	cairo_surface_mark_dirty(surface);
+	return surface;
+}
+
+cairo_surface_t *read_bmp(gchar * filename)
 {
 	FILE *file;
 	gchar type[2];
@@ -121,7 +148,7 @@ GdkPixmap *read_bmp(gchar * filename)
 
 	struct rgb_quad rgb_quads[256];
 	struct bitfieldmask mask = {0};
-	GdkPixmap *ret = NULL;
+	cairo_surface_t *ret = NULL;
 
 	if (stat(filename, &statbuf) == -1)
 		return NULL;
@@ -248,12 +275,7 @@ GdkPixmap *read_bmp(gchar * filename)
 	else
 		g_warning("read_bmp(): Unsupported bitdepth: %d", bitcount);
 
-	ret = gdk_pixmap_new(mainwin->window, w, h, gdk_rgb_get_visual()->depth);
-
-	if (!bmp_gc)
-		bmp_gc = gdk_gc_new(mainwin->window);
-
-	gdk_draw_rgb_image(ret, bmp_gc, 0, 0, w, h, GDK_RGB_DITHER_MAX, data, w * 3);
+	ret = surface_from_rgb(data, w, h);
 
 	g_free(data);
 	g_free(buffer);

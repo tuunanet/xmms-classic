@@ -128,13 +128,12 @@ void menurow_button_release(GtkWidget * w, GdkEventButton * event, gpointer data
 	}
 }
 
-MenuRow *create_menurow(GList ** wlist, GdkPixmap * parent, GdkGC * gc, gint x, gint y, gint nx, gint ny, gint sx, gint sy, void (*ccb) (MenuRowItem), void (*rcb) (MenuRowItem), SkinIndex si)
+MenuRow *create_menurow(GList ** wlist, cairo_surface_t * parent, gint x, gint y, gint nx, gint ny, gint sx, gint sy, void (*ccb) (MenuRowItem), void (*rcb) (MenuRowItem), SkinIndex si)
 {
 	MenuRow *mr;
 
 	mr = (MenuRow *) g_malloc0(sizeof (MenuRow));
 	mr->mr_widget.parent = parent;
-	mr->mr_widget.gc = gc;
 	mr->mr_widget.x = x;
 	mr->mr_widget.y = y;
 	mr->mr_widget.width = 8;

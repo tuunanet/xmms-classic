@@ -19,7 +19,7 @@
  */
 #include "xmms.h"
 
-#include <gdk/gdkx.h>
+#include <gdk/x11/gdkx.h>
 #include <gdk/gdk.h>
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
@@ -49,12 +49,11 @@ GtkWidget *mainwin, *mainwin_url_window = NULL, *mainwin_dir_browser = NULL;
 GtkWidget *mainwin_jtt = NULL, *mainwin_jtf = NULL, *mainwin_qm = NULL;
 GtkItemFactory *mainwin_options_menu, *mainwin_songname_menu, *mainwin_vis_menu;
 GtkItemFactory *mainwin_general_menu;
-GdkPixmap *mainwin_bg = NULL, *mainwin_bg_scaled;
-GdkGC *mainwin_gc;
-
-/* Size the player's scaled backing pixmap was allocated for; 0 when
- * none is allocated (1x mode). */
-static gint mainwin_bg_scaled_w = 0, mainwin_bg_scaled_h = 0;
+/* The player's 1x composition surface and the GtkDrawingArea that paints
+ * it at the skin scale. This replaces the GdkPixmap backing store, its
+ * hand-scaled copy and gdk_window_set_back_pixmap(). */
+cairo_surface_t *mainwin_bg = NULL;
+static GtkWidget *mainwin_area = NULL;
 /* Scale the DoubleSize toggle switches to when turned on: the startup
  * decision, or 2x when startup was 1x. */
 static gint skin_scale_target = 2;
@@ -908,22 +907,6 @@ static void resnap_dock_group(const DockGeom *main_old, const DockGeom *eq_old,
 			 pl_new.w, pl_new.h, main_old, &main_new);
 }
 
-/* Allocates (or re-allocates) the player's scaled backing pixmap for
- * the given scale. The full unshaded size is allocated; the shaded
- * mode only uses the top rows. */
-static void mainwin_ensure_scaled_bg(gint scale)
-{
-	gint w = 275 * scale, h = 116 * scale;
-
-	if (mainwin_bg_scaled && mainwin_bg_scaled_w == w && mainwin_bg_scaled_h == h)
-		return;
-	if (mainwin_bg_scaled)
-		gdk_pixmap_unref(mainwin_bg_scaled);
-	mainwin_bg_scaled = gdk_pixmap_new(NULL, w, h, gdk_rgb_get_visual()->depth);
-	mainwin_bg_scaled_w = w;
-	mainwin_bg_scaled_h = h;
-}
-
 void set_doublesize(gboolean ds)
 {
 	gint height, old_scale, new_scale;
@@ -953,23 +936,15 @@ void set_doublesize(gboolean ds)
 	pl_old.h = (cfg.playlist_shaded ? 14 : cfg.playlist_height) * old_scale;
 
 	if (cfg.doublesize)
-	{
-		mainwin_ensure_scaled_bg(new_scale);
 		dock_resize(dock_window_list, mainwin, 275 * new_scale, height * new_scale);
-		gdk_window_set_back_pixmap(mainwin->window, mainwin_bg_scaled, 0);
-	}
 	else
-	{
 		dock_resize(dock_window_list, mainwin, 275, height);
-		gdk_window_set_back_pixmap(mainwin->window, mainwin_bg, 0);
-	}
 	/* Apply the shape mask only after the resize: XWayland compositors
 	 * (mutter) keep the pre-resize shape region if the mask changes
 	 * while the window still has its old size, which makes a doubled
 	 * window render cropped to the previous mask. */
 	mainwin_set_shape_mask();
 	draw_main_window(TRUE);
-	vis_set_scale(mainwin_vis, cfg.doublesize + 1);
 
 	if (eq_resized)
 		equalizerwin_set_scale(cfg.doublesize);
@@ -1161,19 +1136,26 @@ void mainwin_destroy(GtkWidget * widget, gpointer data)
 	mainwin_quit_cb();
 }
 
-void draw_mainwin_titlebar(int focus)
+static void mainwin_paint_titlebar(cairo_t *cr, int focus)
 {
 	if (focus || !cfg.dim_titlebar)
-		skin_draw_pixmap(mainwin_bg, mainwin_gc, SKIN_TITLEBAR,
+		skin_draw_pixmap(cr, SKIN_TITLEBAR,
 				 27, 29 * cfg.player_shaded, 0, 0, 275, 14);
 	else
-		skin_draw_pixmap(mainwin_bg, mainwin_gc, SKIN_TITLEBAR,
+		skin_draw_pixmap(cr, SKIN_TITLEBAR,
 				 27, (27 * cfg.player_shaded) + 15, 0, 0, 275, 14);
+}
+
+void draw_mainwin_titlebar(int focus)
+{
+	cairo_t *cr = cairo_create(mainwin_bg);
+
+	mainwin_paint_titlebar(cr, focus);
+	cairo_destroy(cr);
 }
 
 void draw_main_window(gboolean force)
 {
-	GdkImage *img, *img2;
 	GList *wl;
 	Widget *w;
 	gboolean redraw;
@@ -1183,9 +1165,12 @@ void draw_main_window(gboolean force)
 	lock_widget_list(mainwin_wlist);
 	if (force)
 	{
-		skin_draw_pixmap(mainwin_bg, mainwin_gc, SKIN_MAIN,
+		cairo_t *cr = cairo_create(mainwin_bg);
+
+		skin_draw_pixmap(cr, SKIN_MAIN,
 				 0, 0, 0, 0, 275, cfg.player_shaded ? 14 : 116);
-		draw_mainwin_titlebar(mainwin_focus);
+		mainwin_paint_titlebar(cr, mainwin_focus);
+		cairo_destroy(cr);
 		draw_widget_list(mainwin_wlist, &redraw, TRUE);
 	}
 	else
@@ -1196,44 +1181,28 @@ void draw_main_window(gboolean force)
 		gint scale = cfg.doublesize + 1;
 
 		if (force)
-		{
-			if (cfg.doublesize)
-			{
-				img = gdk_image_get(mainwin_bg, 0, 0, 275, cfg.player_shaded ? 14 : 116);
-				img2 = create_scaled_image(img, scale);
-				gdk_draw_image(mainwin_bg_scaled, mainwin_gc, img2, 0, 0, 0, 0, 275 * scale, (cfg.player_shaded ? 14 : 116) * scale);
-				gdk_image_destroy(img2);
-				gdk_image_destroy(img);
-			}
-		}
+			widget_queue_draw_area(mainwin_area, 0, 0, 275,
+					       cfg.player_shaded ? 14 : 116, scale);
 		else
 		{
+			/* Only the widgets that actually redrew recompose
+			 * their rect; everything else in the surface is
+			 * already current. */
 			wl = mainwin_wlist;
 			while (wl)
 			{
 				w = (Widget *) wl->data;
 				if (w->redraw && w->visible)
 				{
-					if (cfg.doublesize)
-					{
-						img = gdk_image_get(mainwin_bg, w->x, w->y, w->width, w->height);
-						img2 = create_scaled_image(img, scale);
-						gdk_draw_image(mainwin_bg_scaled, mainwin_gc, img2, 0, 0, w->x * scale, w->y * scale, w->width * scale, w->height * scale);
-						gdk_image_destroy(img2);
-						gdk_image_destroy(img);
-						gdk_window_clear_area(mainwin->window, w->x * scale, w->y * scale, w->width * scale, w->height * scale);
-					}
-					else
-						gdk_window_clear_area(mainwin->window, w->x, w->y, w->width, w->height);
+					widget_queue_draw_area(mainwin_area,
+							       w->x, w->y,
+							       w->width, w->height,
+							       scale);
 					w->redraw = FALSE;
-
 				}
 				wl = wl->next;
 			}
 		}
-		if (force)
-			gdk_window_clear(mainwin->window);
-		gdk_flush();
 	}
 	unlock_widget_list(mainwin_wlist);
 }
@@ -2671,13 +2640,40 @@ static gboolean mainwin_configure(GtkWidget * window, GdkEventConfigure *event, 
 	return FALSE;
 }
 
-void mainwin_set_back_pixmap(void)
+static void mainwin_paint(GtkDrawingArea *area, cairo_t *cr, gint width,
+			  gint height, gpointer data)
 {
-	if (cfg.doublesize)
-		gdk_window_set_back_pixmap(mainwin->window, mainwin_bg_scaled, 0);
-	else
-		gdk_window_set_back_pixmap(mainwin->window, mainwin_bg, 0);
-	gdk_window_clear(mainwin->window);
+	widget_surface_paint(cr, mainwin_bg, cfg.doublesize + 1);
+}
+
+/* Queues the whole player for display. Replaces the set_back_pixmap() +
+ * gdk_window_clear() pair: the window paints its composition surface
+ * rather than relying on X's background pixmap. */
+void mainwin_queue_redraw(void)
+{
+	widget_queue_draw_area(mainwin_area, 0, 0, 275,
+			       cfg.player_shaded ? 14 : 116,
+			       cfg.doublesize + 1);
+}
+
+/* Recomposes the player background over one 1x rect and queues it. The vis
+ * strips draw over the background surface, so clearing them means putting
+ * the skin back; they reach this through WidgetClearCb. */
+static void mainwin_restore_background(gint x, gint y, gint width, gint height)
+{
+	cairo_t *cr;
+
+	if (!mainwin_bg)
+		return;
+	cr = cairo_create(mainwin_bg);
+	cairo_rectangle(cr, x, y, width, height);
+	cairo_clip(cr);
+	skin_draw_pixmap(cr, SKIN_MAIN, x, y, x, y, width, height);
+	if (y < 14)
+		mainwin_paint_titlebar(cr, mainwin_focus);
+	cairo_destroy(cr);
+	widget_queue_draw_area(mainwin_area, x, y, width, height,
+			       cfg.doublesize + 1);
 }
 
 gint mainwin_client_event(GtkWidget *w,GdkEventClient *event, gpointer data)
@@ -2688,9 +2684,9 @@ gint mainwin_client_event(GtkWidget *w,GdkEventClient *event, gpointer data)
 		atom_rcfiles = gdk_atom_intern("_GTK_READ_RCFILES", FALSE);
 	if(event->message_type == atom_rcfiles)
 	{
-		mainwin_set_back_pixmap();
-		equalizerwin_set_back_pixmap();
-		playlistwin_set_back_pixmap();
+		mainwin_queue_redraw();
+		equalizerwin_queue_redraw();
+		playlistwin_queue_redraw();
 		return TRUE;
 
 	}
@@ -3604,26 +3600,22 @@ void create_popups(void)
 /* The window icon in increasing sizes, published as _NET_WM_ICON so that
  * panels pick a size-matched rendition instead of upscaling the 16x16
  * pixmap the legacy WM hints carry. Created once, smallest first. */
-static GList *mainwin_icon_pixbufs (GtkWidget *win)
+static GList *mainwin_icon_pixbufs (void)
 {
 	static gchar **xpms[] =
 		{ xmms_mini_xpm, xmms_icon_32_xpm, xmms_icon_48_xpm,
 		  xmms_icon_64_xpm, xmms_icon_128_xpm, NULL };
 	static GList *pixbufs = NULL;
-	GdkPixmap *pixmap;
-	GdkPixbuf *pixbuf;
 	gint i;
 
 	if (!pixbufs)
 		for (i = 0; xpms[i]; i++)
 		{
-			pixmap = gdk_pixmap_create_from_xpm_d (win->window, NULL, NULL, xpms[i]);
-			if (!pixmap)
-				continue;
-			pixbuf = gdk_pixbuf_get_from_drawable (NULL, pixmap, NULL, 0, 0, 0, 0, -1, -1);
+			GdkPixbuf *pixbuf = gdk_pixbuf_new_from_xpm_data (
+				(const char **) xpms[i]);
+
 			if (pixbuf)
 				pixbufs = g_list_append (pixbufs, pixbuf);
-			gdk_pixmap_unref (pixmap);
 		}
 	return pixbufs;
 }
@@ -3644,87 +3636,88 @@ static void mainwin_set_icon (GtkWidget *win)
 	gdk_property_change (win->window, icon_atom, icon_atom, 32,
 			     GDK_PROP_MODE_REPLACE, (guchar *)data, 2);
 	gdk_window_set_icon(win->window, NULL, icon, mask);
-	gdk_window_set_icon_list(win->window, mainwin_icon_pixbufs (win));
+	gdk_window_set_icon_list(win->window, mainwin_icon_pixbufs ());
 	gdk_window_set_icon_name(win->window, PACKAGE);
 }
 
 static void mainwin_create_widgets(void)
 {
-	mainwin_gc = gdk_gc_new(mainwin->window);
 
-	mainwin_menubtn = create_pbutton(&mainwin_wlist, mainwin_bg, mainwin_gc, 6, 3, 9, 9, 0, 0, 0, 9, mainwin_menubtn_cb, SKIN_TITLEBAR);
+	mainwin_menubtn = create_pbutton(&mainwin_wlist, mainwin_bg, 6, 3, 9, 9, 0, 0, 0, 9, mainwin_menubtn_cb, SKIN_TITLEBAR);
 	mainwin_menubtn->pb_allow_draw = FALSE;
-	mainwin_minimize = create_pbutton(&mainwin_wlist, mainwin_bg, mainwin_gc, 244, 3, 9, 9, 9, 0, 9, 9, mainwin_minimize_cb, SKIN_TITLEBAR);
+	mainwin_minimize = create_pbutton(&mainwin_wlist, mainwin_bg, 244, 3, 9, 9, 9, 0, 9, 9, mainwin_minimize_cb, SKIN_TITLEBAR);
 	mainwin_minimize->pb_allow_draw = FALSE;
-	mainwin_shade = create_pbutton(&mainwin_wlist, mainwin_bg, mainwin_gc, 254, 3, 9, 9, 0, cfg.player_shaded ? 27 : 18, 9, cfg.player_shaded ? 27 : 18, mainwin_shade_toggle, SKIN_TITLEBAR);
+	mainwin_shade = create_pbutton(&mainwin_wlist, mainwin_bg, 254, 3, 9, 9, 0, cfg.player_shaded ? 27 : 18, 9, cfg.player_shaded ? 27 : 18, mainwin_shade_toggle, SKIN_TITLEBAR);
 	mainwin_shade->pb_allow_draw = FALSE;
-	mainwin_close = create_pbutton(&mainwin_wlist, mainwin_bg, mainwin_gc, 264, 3, 9, 9, 18, 0, 18, 9, mainwin_quit_cb, SKIN_TITLEBAR);
+	mainwin_close = create_pbutton(&mainwin_wlist, mainwin_bg, 264, 3, 9, 9, 18, 0, 18, 9, mainwin_quit_cb, SKIN_TITLEBAR);
 	mainwin_close->pb_allow_draw = FALSE;
 
-	mainwin_rew = create_pbutton(&mainwin_wlist, mainwin_bg, mainwin_gc, 16, 88, 23, 18, 0, 0, 0, 18, playlist_prev, SKIN_CBUTTONS);
-	mainwin_play = create_pbutton(&mainwin_wlist, mainwin_bg, mainwin_gc, 39, 88, 23, 18, 23, 0, 23, 18, mainwin_play_pushed, SKIN_CBUTTONS);
-	mainwin_pause = create_pbutton(&mainwin_wlist, mainwin_bg, mainwin_gc, 62, 88, 23, 18, 46, 0, 46, 18, input_pause, SKIN_CBUTTONS);
-	mainwin_stop = create_pbutton(&mainwin_wlist, mainwin_bg, mainwin_gc, 85, 88, 23, 18, 69, 0, 69, 18, mainwin_stop_pushed, SKIN_CBUTTONS);
-	mainwin_fwd = create_pbutton(&mainwin_wlist, mainwin_bg, mainwin_gc, 108, 88, 22, 18, 92, 0, 92, 18, playlist_next, SKIN_CBUTTONS);
-	mainwin_eject = create_pbutton(&mainwin_wlist, mainwin_bg, mainwin_gc, 136, 89, 22, 16, 114, 0, 114, 16, mainwin_eject_pushed, SKIN_CBUTTONS);
+	mainwin_rew = create_pbutton(&mainwin_wlist, mainwin_bg, 16, 88, 23, 18, 0, 0, 0, 18, playlist_prev, SKIN_CBUTTONS);
+	mainwin_play = create_pbutton(&mainwin_wlist, mainwin_bg, 39, 88, 23, 18, 23, 0, 23, 18, mainwin_play_pushed, SKIN_CBUTTONS);
+	mainwin_pause = create_pbutton(&mainwin_wlist, mainwin_bg, 62, 88, 23, 18, 46, 0, 46, 18, input_pause, SKIN_CBUTTONS);
+	mainwin_stop = create_pbutton(&mainwin_wlist, mainwin_bg, 85, 88, 23, 18, 69, 0, 69, 18, mainwin_stop_pushed, SKIN_CBUTTONS);
+	mainwin_fwd = create_pbutton(&mainwin_wlist, mainwin_bg, 108, 88, 22, 18, 92, 0, 92, 18, playlist_next, SKIN_CBUTTONS);
+	mainwin_eject = create_pbutton(&mainwin_wlist, mainwin_bg, 136, 89, 22, 16, 114, 0, 114, 16, mainwin_eject_pushed, SKIN_CBUTTONS);
 
-	mainwin_srew = create_sbutton(&mainwin_wlist, mainwin_bg, mainwin_gc, 169, 4, 8, 7, playlist_prev);
-	mainwin_splay = create_sbutton(&mainwin_wlist, mainwin_bg, mainwin_gc, 177, 4, 10, 7, mainwin_play_pushed);
-	mainwin_spause = create_sbutton(&mainwin_wlist, mainwin_bg, mainwin_gc, 187, 4, 10, 7, input_pause);
-	mainwin_sstop = create_sbutton(&mainwin_wlist, mainwin_bg, mainwin_gc, 197, 4, 9, 7, mainwin_stop_pushed);
-	mainwin_sfwd = create_sbutton(&mainwin_wlist, mainwin_bg, mainwin_gc, 206, 4, 8, 7, playlist_next);
-	mainwin_seject = create_sbutton(&mainwin_wlist, mainwin_bg, mainwin_gc, 216, 4, 9, 7, mainwin_eject_pushed);
+	mainwin_srew = create_sbutton(&mainwin_wlist, mainwin_bg, 169, 4, 8, 7, playlist_prev);
+	mainwin_splay = create_sbutton(&mainwin_wlist, mainwin_bg, 177, 4, 10, 7, mainwin_play_pushed);
+	mainwin_spause = create_sbutton(&mainwin_wlist, mainwin_bg, 187, 4, 10, 7, input_pause);
+	mainwin_sstop = create_sbutton(&mainwin_wlist, mainwin_bg, 197, 4, 9, 7, mainwin_stop_pushed);
+	mainwin_sfwd = create_sbutton(&mainwin_wlist, mainwin_bg, 206, 4, 8, 7, playlist_next);
+	mainwin_seject = create_sbutton(&mainwin_wlist, mainwin_bg, 216, 4, 9, 7, mainwin_eject_pushed);
 
-	mainwin_shuffle = create_tbutton(&mainwin_wlist, mainwin_bg, mainwin_gc, 164, 89, 46, 15, 28, 0, 28, 15, 28, 30, 28, 45, mainwin_shuffle_pushed, SKIN_SHUFREP);
-	mainwin_repeat = create_tbutton(&mainwin_wlist, mainwin_bg, mainwin_gc, 210, 89, 28, 15, 0, 0, 0, 15, 0, 30, 0, 45, mainwin_repeat_pushed, SKIN_SHUFREP);
+	mainwin_shuffle = create_tbutton(&mainwin_wlist, mainwin_bg, 164, 89, 46, 15, 28, 0, 28, 15, 28, 30, 28, 45, mainwin_shuffle_pushed, SKIN_SHUFREP);
+	mainwin_repeat = create_tbutton(&mainwin_wlist, mainwin_bg, 210, 89, 28, 15, 0, 0, 0, 15, 0, 30, 0, 45, mainwin_repeat_pushed, SKIN_SHUFREP);
 
-	mainwin_eq = create_tbutton(&mainwin_wlist, mainwin_bg, mainwin_gc, 219, 58, 23, 12, 0, 61, 46, 61, 0, 73, 46, 73, equalizerwin_show, SKIN_SHUFREP);
+	mainwin_eq = create_tbutton(&mainwin_wlist, mainwin_bg, 219, 58, 23, 12, 0, 61, 46, 61, 0, 73, 46, 73, equalizerwin_show, SKIN_SHUFREP);
 	tbutton_set_toggled(mainwin_eq, cfg.equalizer_visible);
-	mainwin_pl = create_tbutton(&mainwin_wlist, mainwin_bg, mainwin_gc, 242, 58, 23, 12, 23, 61, 69, 61, 23, 73, 69, 73, mainwin_pl_pushed, SKIN_SHUFREP);
+	mainwin_pl = create_tbutton(&mainwin_wlist, mainwin_bg, 242, 58, 23, 12, 23, 61, 69, 61, 23, 73, 69, 73, mainwin_pl_pushed, SKIN_SHUFREP);
 	tbutton_set_toggled(mainwin_pl, cfg.playlist_visible);
 
-	mainwin_info = create_textbox(&mainwin_wlist, mainwin_bg, mainwin_gc, 112, 27, 153, 1, SKIN_TEXT);
+	mainwin_info = create_textbox(&mainwin_wlist, mainwin_bg, 112, 27, 153, 1, SKIN_TEXT);
 	textbox_set_scroll(mainwin_info, cfg.autoscroll);
 	textbox_set_xfont(mainwin_info, cfg.mainwin_use_xfont, cfg.mainwin_font);
-	mainwin_rate_text = create_textbox(&mainwin_wlist, mainwin_bg, mainwin_gc, 111, 43, 15, 0, SKIN_TEXT);
-	mainwin_freq_text = create_textbox(&mainwin_wlist, mainwin_bg, mainwin_gc, 156, 43, 10, 0, SKIN_TEXT);
+	mainwin_rate_text = create_textbox(&mainwin_wlist, mainwin_bg, 111, 43, 15, 0, SKIN_TEXT);
+	mainwin_freq_text = create_textbox(&mainwin_wlist, mainwin_bg, 156, 43, 10, 0, SKIN_TEXT);
 
-	mainwin_menurow = create_menurow(&mainwin_wlist, mainwin_bg, mainwin_gc, 10, 22, 304, 0, 304, 44, mainwin_mr_change, mainwin_mr_release, SKIN_TITLEBAR);
+	mainwin_menurow = create_menurow(&mainwin_wlist, mainwin_bg, 10, 22, 304, 0, 304, 44, mainwin_mr_change, mainwin_mr_release, SKIN_TITLEBAR);
 	mainwin_menurow->mr_doublesize_selected = (cfg.doublesize != 0);
 	mainwin_menurow->mr_always_selected = cfg.always_on_top;
 
-	mainwin_volume = create_hslider(&mainwin_wlist, mainwin_bg, mainwin_gc, 107, 57, 68, 13, 15, 422, 0, 422, 14, 11, 15, 0, 0, 51, mainwin_volume_framecb, mainwin_volume_motioncb, mainwin_volume_releasecb, SKIN_VOLUME);
-	mainwin_balance = create_hslider(&mainwin_wlist, mainwin_bg, mainwin_gc, 177, 57, 38, 13, 15, 422, 0, 422, 14, 11, 15, 9, 0, 24, mainwin_balance_framecb, mainwin_balance_motioncb, mainwin_balance_releasecb, SKIN_BALANCE);
+	mainwin_volume = create_hslider(&mainwin_wlist, mainwin_bg, 107, 57, 68, 13, 15, 422, 0, 422, 14, 11, 15, 0, 0, 51, mainwin_volume_framecb, mainwin_volume_motioncb, mainwin_volume_releasecb, SKIN_VOLUME);
+	mainwin_balance = create_hslider(&mainwin_wlist, mainwin_bg, 177, 57, 38, 13, 15, 422, 0, 422, 14, 11, 15, 9, 0, 24, mainwin_balance_framecb, mainwin_balance_motioncb, mainwin_balance_releasecb, SKIN_BALANCE);
 
-	mainwin_monostereo = create_monostereo(&mainwin_wlist, mainwin_bg, mainwin_gc, 212, 41, SKIN_MONOSTEREO);
+	mainwin_monostereo = create_monostereo(&mainwin_wlist, mainwin_bg, 212, 41, SKIN_MONOSTEREO);
 
-	mainwin_playstatus = create_playstatus(&mainwin_wlist, mainwin_bg, mainwin_gc, 24, 28);
+	mainwin_playstatus = create_playstatus(&mainwin_wlist, mainwin_bg, 24, 28);
 
-	mainwin_minus_num = create_number(&mainwin_wlist, mainwin_bg, mainwin_gc, 36, 26, SKIN_NUMBERS);
+	mainwin_minus_num = create_number(&mainwin_wlist, mainwin_bg, 36, 26, SKIN_NUMBERS);
 	hide_widget(mainwin_minus_num);
-	mainwin_10min_num = create_number(&mainwin_wlist, mainwin_bg, mainwin_gc, 48, 26, SKIN_NUMBERS);
+	mainwin_10min_num = create_number(&mainwin_wlist, mainwin_bg, 48, 26, SKIN_NUMBERS);
 	hide_widget(mainwin_10min_num);
-	mainwin_min_num = create_number(&mainwin_wlist, mainwin_bg, mainwin_gc, 60, 26, SKIN_NUMBERS);
+	mainwin_min_num = create_number(&mainwin_wlist, mainwin_bg, 60, 26, SKIN_NUMBERS);
 	hide_widget(mainwin_min_num);
-	mainwin_10sec_num = create_number(&mainwin_wlist, mainwin_bg, mainwin_gc, 78, 26, SKIN_NUMBERS);
+	mainwin_10sec_num = create_number(&mainwin_wlist, mainwin_bg, 78, 26, SKIN_NUMBERS);
 	hide_widget(mainwin_10sec_num);
-	mainwin_sec_num = create_number(&mainwin_wlist, mainwin_bg, mainwin_gc, 90, 26, SKIN_NUMBERS);
+	mainwin_sec_num = create_number(&mainwin_wlist, mainwin_bg, 90, 26, SKIN_NUMBERS);
 	hide_widget(mainwin_sec_num);
 
-	mainwin_about = create_sbutton(&mainwin_wlist, mainwin_bg, mainwin_gc, 247, 83, 20, 25, show_about_window);
+	mainwin_about = create_sbutton(&mainwin_wlist, mainwin_bg, 247, 83, 20, 25, show_about_window);
 
-	mainwin_vis = create_vis(&mainwin_wlist, mainwin_bg, mainwin->window, mainwin_gc, 24, 43, 76, cfg.doublesize + 1);
-	mainwin_svis = create_svis(&mainwin_wlist, mainwin_bg, mainwin_gc, 79, 5);
+	mainwin_vis = create_vis(&mainwin_wlist, mainwin_bg, 24, 43, 76);
+	mainwin_vis->vs_clear_cb = mainwin_restore_background;
+	mainwin_svis = create_svis(&mainwin_wlist, mainwin_bg, 79, 5);
+	mainwin_svis->vs_clear_cb = mainwin_restore_background;
 	active_vis = mainwin_vis;
 
-	mainwin_position = create_hslider(&mainwin_wlist, mainwin_bg, mainwin_gc, 16, 72, 248, 10, 248, 0, 278, 0, 29, 10, 10, 0, 0, 219, NULL, mainwin_position_motioncb, mainwin_position_releasecb, SKIN_POSBAR);
+	mainwin_position = create_hslider(&mainwin_wlist, mainwin_bg, 16, 72, 248, 10, 248, 0, 278, 0, 29, 10, 10, 0, 0, 219, NULL, mainwin_position_motioncb, mainwin_position_releasecb, SKIN_POSBAR);
 	hide_widget(mainwin_position);
 
-	mainwin_sposition = create_hslider(&mainwin_wlist, mainwin_bg, mainwin_gc, 226, 4, 17, 7, 17, 36, 17, 36, 3, 7, 36, 0, 1, 13, mainwin_spos_frame_cb, mainwin_spos_motion_cb, mainwin_spos_release_cb, SKIN_TITLEBAR);
+	mainwin_sposition = create_hslider(&mainwin_wlist, mainwin_bg, 226, 4, 17, 7, 17, 36, 17, 36, 3, 7, 36, 0, 1, 13, mainwin_spos_frame_cb, mainwin_spos_motion_cb, mainwin_spos_release_cb, SKIN_TITLEBAR);
 	hide_widget(mainwin_sposition);
 
-	mainwin_stime_min = create_textbox(&mainwin_wlist, mainwin_bg, mainwin_gc, 130, 4, 15, FALSE, SKIN_TEXT);
-	mainwin_stime_sec = create_textbox(&mainwin_wlist, mainwin_bg, mainwin_gc, 147, 4, 10, FALSE, SKIN_TEXT);
+	mainwin_stime_min = create_textbox(&mainwin_wlist, mainwin_bg, 130, 4, 15, FALSE, SKIN_TEXT);
+	mainwin_stime_sec = create_textbox(&mainwin_wlist, mainwin_bg, 147, 4, 10, FALSE, SKIN_TEXT);
 
 	if (!cfg.player_shaded)
 	{
@@ -3753,6 +3746,14 @@ static void mainwin_create_gtk(void)
 	gtk_widget_set_events(mainwin, GDK_FOCUS_CHANGE_MASK | GDK_BUTTON_MOTION_MASK | GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK | GDK_STRUCTURE_MASK);
 	if (cfg.player_x != -1 && cfg.save_window_position)
 		dock_set_uposition(mainwin, cfg.player_x, cfg.player_y);
+	/* The player window renders through one GtkDrawingArea: widgets
+	 * compose into mainwin_bg at 1x and this scales it to the skin
+	 * scale on paint. It replaces set_back_pixmap(). */
+	mainwin_area = gtk_drawing_area_new();
+	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(mainwin_area),
+				       mainwin_paint, NULL, NULL);
+	gtk_window_set_child(GTK_WINDOW(mainwin), mainwin_area);
+
 	gtk_widget_realize(mainwin);
 
 	mainwin_set_icon(mainwin);
@@ -3788,15 +3789,12 @@ static void mainwin_create_gtk(void)
 			   GTK_SIGNAL_FUNC(mainwin_keypress), NULL);
 
 	gdk_window_set_group(mainwin->window, mainwin->window);
-	mainwin_set_back_pixmap();
+	mainwin_queue_redraw();
 }
 
 void mainwin_create(void)
 {
-	mainwin_bg = gdk_pixmap_new(NULL, 275, 116, gdk_rgb_get_visual()->depth);
-	mainwin_bg_scaled = NULL;
-	if (cfg.doublesize)
-		mainwin_ensure_scaled_bg(cfg.doublesize + 1);
+	mainwin_bg = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 275, 116);
 	mainwin_create_gtk();
 	mainwin_create_widgets();
 }
@@ -3807,7 +3805,6 @@ void mainwin_recreate(void)
 	dock_window_list = g_list_remove(dock_window_list, mainwin);
 	gtk_widget_destroy(mainwin);
 	mainwin_create_gtk();
-	vis_set_window(mainwin_vis, mainwin->window);
 	mainwin_set_shape_mask();
 	draw_main_window(TRUE);
 }
@@ -4609,9 +4606,9 @@ int main(int argc, char **argv)
 	if (options.quit)
 		return 0;
 
-	gdk_rgb_init();
-	gtk_widget_set_default_colormap(gdk_rgb_get_cmap());
-	gtk_widget_set_default_visual(gdk_rgb_get_visual());
+	/* The gdk_rgb_* module, default visual and default colormap
+	 * setup that used to live here went with GdkPixmap: skin art is
+	 * decoded straight into ARGB32 surfaces now. */
 
 	if (gtk_major_version == 1 && (gtk_minor_version < 2 || (gtk_minor_version == 2 && gtk_micro_version < 2)))
 	{

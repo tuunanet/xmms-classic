@@ -56,13 +56,12 @@ void playstatus_set_status(PlayStatus * ps, PStatus status)
 	draw_widget(ps);
 }
 
-PlayStatus *create_playstatus(GList ** wlist, GdkPixmap * parent, GdkGC * gc, gint x, gint y)
+PlayStatus *create_playstatus(GList ** wlist, cairo_surface_t * parent, gint x, gint y)
 {
 	PlayStatus *ps;
 
 	ps = g_malloc0(sizeof (PlayStatus));
 	ps->ps_widget.parent = parent;
-	ps->ps_widget.gc = gc;
 	ps->ps_widget.x = x;
 	ps->ps_widget.y = y;
 	ps->ps_widget.width = 11;

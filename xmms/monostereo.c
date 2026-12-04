@@ -60,13 +60,12 @@ void monostereo_set_num_channels(MonoStereo * ms, gint nch)
 	draw_widget(ms);
 }
 
-MonoStereo *create_monostereo(GList ** wlist, GdkPixmap * parent, GdkGC * gc, gint x, gint y, SkinIndex si)
+MonoStereo *create_monostereo(GList ** wlist, cairo_surface_t * parent, gint x, gint y, SkinIndex si)
 {
 	MonoStereo *ms;
 
 	ms = (MonoStereo *) g_malloc0(sizeof (MonoStereo));
 	ms->ms_widget.parent = parent;
-	ms->ms_widget.gc = gc;
 	ms->ms_widget.x = x;
 	ms->ms_widget.y = y;
 	ms->ms_widget.width = 56;

@@ -168,13 +168,12 @@ void eqslider_button_release_cb(GtkWidget * w, GdkEventButton * event, gpointer 
 	}
 }
 
-EqSlider *create_eqslider(GList ** wlist, GdkPixmap * parent, GdkGC * gc, gint x, gint y)
+EqSlider *create_eqslider(GList ** wlist, cairo_surface_t * parent, gint x, gint y)
 {
 	EqSlider *es;
 
 	es = (EqSlider *) g_malloc0(sizeof (EqSlider));
 	es->es_widget.parent = parent;
-	es->es_widget.gc = gc;
 	es->es_widget.x = x;
 	es->es_widget.y = y;
 	es->es_widget.width = 14;

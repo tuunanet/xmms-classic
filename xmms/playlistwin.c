@@ -27,13 +27,12 @@ static GtkItemFactory *playlistwin_sort_menu, *playlistwin_sub_menu;
 static GtkItemFactory *playlistwin_popup_menu, *playlistwin_save_menu;
 static GtkAccelGroup *playlistwin_accel;
 
-static GdkPixmap *playlistwin_bg;
-/* Scaled backing pixmap for scale > 1, plus the size it was allocated
- * for (0 when none is allocated). */
-static GdkPixmap *playlistwin_bg_scaled;
-static gint playlistwin_bg_scaled_w = 0, playlistwin_bg_scaled_h = 0;
+/* The playlist's 1x composition surface and the GtkDrawingArea that
+ * paints it at the skin scale; replaces the GdkPixmap backing store, its
+ * hand-scaled copy and gdk_window_set_back_pixmap(). */
+static cairo_surface_t *playlistwin_bg;
+static GtkWidget *playlistwin_area = NULL;
 static GdkBitmap *playlistwin_mask;
-static GdkGC *playlistwin_gc;
 static int playlistwin_resizing, playlistwin_resize_x, playlistwin_resize_y;
 static int playlistwin_save_type;
 
@@ -84,6 +83,12 @@ static void playlistwin_set_hints(void);
 static void playlistwin_set_shade(gboolean shaded);
 static void playlistwin_popup_menu_callback(gpointer cb_data, guint action, GtkWidget * w);
 static void playlistwin_draw_frame(void);
+
+static void playlistwin_paint(GtkDrawingArea *area, cairo_t *cr, gint width,
+			      gint height, gpointer data)
+{
+	widget_surface_paint(cr, playlistwin_bg, cfg.doublesize + 1);
+}
 
 
 enum
@@ -361,46 +366,6 @@ static void playlistwin_create_mask(void)
 		gdk_bitmap_unref(tmp);
 }
 
-/* Allocates the scaled backing pixmap for the given scale if the
- * current one does not match. */
-static void playlistwin_ensure_scaled_bg(gint scale)
-{
-	gint w = cfg.playlist_width * scale, h = cfg.playlist_height * scale;
-	gint cw, ch;
-
-	if (playlistwin_bg_scaled)
-	{
-		gdk_drawable_get_size((GdkDrawable *) playlistwin_bg_scaled,
-				      &cw, &ch);
-		if (cw == w && ch == h)
-			return;
-		gdk_pixmap_unref(playlistwin_bg_scaled);
-	}
-	playlistwin_bg_scaled = gdk_pixmap_new(NULL, w, h,
-					       gdk_rgb_get_visual()->depth);
-	playlistwin_bg_scaled_w = w;
-	playlistwin_bg_scaled_h = h;
-}
-
-/* Re-allocates the scaled backing pixmap as needed and replicates the
- * current 1x background into it (the shaded mode uses the top rows). */
-static void playlistwin_update_scaled_bg(void)
-{
-	gint scale = cfg.doublesize + 1;
-	gint src_h = cfg.playlist_shaded ? 14 : cfg.playlist_height;
-	GdkImage *img, *img2;
-
-	if (scale == 1)
-		return;
-	playlistwin_ensure_scaled_bg(scale);
-	img = gdk_image_get(playlistwin_bg, 0, 0, cfg.playlist_width, src_h);
-	img2 = create_scaled_image(img, scale);
-	gdk_draw_image(playlistwin_bg_scaled, playlistwin_gc, img2, 0, 0, 0, 0,
-		       cfg.playlist_width * scale, src_h * scale);
-	gdk_image_destroy(img2);
-	gdk_image_destroy(img);
-}
-
 void playlistwin_set_shade_menu_cb(gboolean shaded)
 {
 	cfg.playlist_shaded = shaded;
@@ -526,7 +491,7 @@ static void playlistwin_inverse_selection(void)
 static void playlistwin_resize(int width, int height)
 {
 	int bx, by, nw, nh;
-	GdkPixmap *oldbg;
+	cairo_surface_t *oldbg;
 	gboolean dummy;
 
 	bx = (width - 275) / 25;
@@ -578,18 +543,17 @@ static void playlistwin_resize(int width, int height)
 		hide_widget(playlistwin_vis);
 
 	oldbg = playlistwin_bg;
-	playlistwin_bg = gdk_pixmap_new(playlistwin->window, cfg.playlist_width, cfg.playlist_height,
-					gdk_rgb_get_visual()->depth);
-	widget_list_change_pixmap(playlistwin_wlist, playlistwin_bg);
+	playlistwin_bg = cairo_image_surface_create(CAIRO_FORMAT_ARGB32,
+						    cfg.playlist_width,
+						    cfg.playlist_height);
+	widget_list_change_surface(playlistwin_wlist, playlistwin_bg);
 	playlistwin_create_mask();
 
 	playlistwin_draw_frame();
 	draw_widget_list(playlistwin_wlist, &dummy, TRUE);
 	clear_widget_list_redraw(playlistwin_wlist);
-	playlistwin_update_scaled_bg();
-	gdk_window_set_back_pixmap(playlistwin->window, cfg.doublesize ? playlistwin_bg_scaled : playlistwin_bg, 0);
-	gdk_window_clear(playlistwin->window);
-	gdk_pixmap_unref(oldbg);
+	playlistwin_queue_redraw();
+	cairo_surface_destroy(oldbg);
 }
 
 static gboolean playlistwin_resize_handler(gpointer data)
@@ -641,7 +605,7 @@ static void playlistwin_motion(GtkWidget * widget, GdkEventMotion * event, gpoin
 		 * XWayland compositors do not keep clipping to the
 		 * pre-resize shape region. */
 		playlistwin_create_mask();
-		playlistwin_set_back_pixmap();
+		playlistwin_queue_redraw();
 		draw_playlist_window(TRUE);
 	}
 	else if (dock_is_moving(playlistwin))
@@ -1437,13 +1401,26 @@ static gboolean playlistwin_configure(GtkWidget * window, GdkEventConfigure *eve
 	return FALSE;
 }
 
-void playlistwin_set_back_pixmap()
+/* Queues the whole playlist for display. Replaces set_back_pixmap() +
+ * gdk_window_clear(): the window paints its composition surface. */
+void playlistwin_queue_redraw(void)
 {
-	if (cfg.doublesize)
-		gdk_window_set_back_pixmap(playlistwin->window, playlistwin_bg_scaled, 0);
-	else
-		gdk_window_set_back_pixmap(playlistwin->window, playlistwin_bg, 0);
-	gdk_window_clear(playlistwin->window);
+	widget_queue_draw_area(playlistwin_area, 0, 0, cfg.playlist_width,
+			       cfg.playlist_shaded ? 14 : cfg.playlist_height,
+			       cfg.doublesize + 1);
+}
+
+/* Recomposes the playlist background and queues the rect the vis strip
+ * covered; WidgetClearCb is how the strip asks for it. The background is
+ * a single skin composition, so recomposing it is the restore. */
+static void playlistwin_restore_background(gint x, gint y, gint width,
+					   gint height)
+{
+	if (!playlistwin_bg)
+		return;
+	playlistwin_draw_frame();
+	widget_queue_draw_area(playlistwin_area, x, y, width, height,
+			       cfg.doublesize + 1);
 }
 
 /* Rescales the playlist window to the player's scale (extra_scale is
@@ -1453,15 +1430,13 @@ void playlistwin_set_scale(gint extra_scale)
 {
 	gint scale = extra_scale + 1;
 
-	vis_set_scale(playlistwin_vis, scale);
 	/* Reload the list font so the text tracks the new skin scale. */
 	playlist_list_set_font(cfg.playlist_font, cfg.playlist_font_scale);
 	playlistwin_set_hints();
 	dock_resize(dock_window_list, playlistwin, PLAYLIST_WIDTH, PLAYLIST_HEIGHT);
 	gtk_widget_set_usize(playlistwin, PLAYLIST_WIDTH, PLAYLIST_HEIGHT);
 	playlistwin_create_mask();
-	playlistwin_update_scaled_bg();
-	playlistwin_set_back_pixmap();
+	playlistwin_queue_redraw();
 	draw_playlist_window(TRUE);
 }
 
@@ -1473,9 +1448,9 @@ static int playlistwin_client_event(GtkWidget *w, GdkEventClient *event, gpointe
 		atom_rcfiles = gdk_atom_intern("_GTK_READ_RCFILES", FALSE);
 	if(event->message_type == atom_rcfiles)
 	{
-		mainwin_set_back_pixmap();
-		equalizerwin_set_back_pixmap();
-		playlistwin_set_back_pixmap();
+		mainwin_queue_redraw();
+		equalizerwin_queue_redraw();
+		playlistwin_queue_redraw();
 		return TRUE;
 
 	}
@@ -1766,18 +1741,20 @@ static void playlistwin_draw_frame(void)
 {
 	int w, h, y, i, c;
 	SkinIndex src;
+	cairo_t *cr;
 
+	cr = cairo_create(playlistwin_bg);
 	w = cfg.playlist_width;
 	h = cfg.playlist_height;
 	src = SKIN_PLEDIT;
 
 	if (cfg.playlist_shaded)
 	{
-		skin_draw_pixmap(playlistwin_bg, playlistwin_gc, src, 72, 42, 0, 0, 25, 14);
+		skin_draw_pixmap(cr, src, 72, 42, 0, 0, 25, 14);
 		c = (w - 75) / 25;
 		for (i = 0; i < c; i++)
-			skin_draw_pixmap(playlistwin_bg, playlistwin_gc, src, 72, 57, (i * 25) + 25, 0, 25, 14);
-		skin_draw_pixmap(playlistwin_bg, playlistwin_gc, src, 99, (!playlistwin_focus && cfg.dim_titlebar) ? 57 : 42, w - 50, 0, 50, 14);
+			skin_draw_pixmap(cr, src, 72, 57, (i * 25) + 25, 0, 25, 14);
+		skin_draw_pixmap(cr, src, 99, (!playlistwin_focus && cfg.dim_titlebar) ? 57 : 42, w - 50, 0, 50, 14);
 	}
 	else
 	{
@@ -1786,46 +1763,48 @@ static void playlistwin_draw_frame(void)
 		else
 			y = 21;
 		/* Titlebar left corner */
-		skin_draw_pixmap(playlistwin_bg, playlistwin_gc, src, 0, y, 0, 0, 25, 20);
+		skin_draw_pixmap(cr, src, 0, y, 0, 0, 25, 20);
 		c = (w - 150) / 25;
 		/* Titlebar, left and right of the title */
 		for (i = 0; i < c / 2; i++)
 		{
-			skin_draw_pixmap(playlistwin_bg, playlistwin_gc, src, 127, y, (i * 25) + 25, 0, 25, 20);
-			skin_draw_pixmap(playlistwin_bg, playlistwin_gc, src, 127, y, (i * 25) + (w / 2) + 50, 0, 25, 20);
+			skin_draw_pixmap(cr, src, 127, y, (i * 25) + 25, 0, 25, 20);
+			skin_draw_pixmap(cr, src, 127, y, (i * 25) + (w / 2) + 50, 0, 25, 20);
 		}
 		if (c & 1)
 		{
-			skin_draw_pixmap(playlistwin_bg, playlistwin_gc, src, 127, y, ((c / 2) * 25) + 25, 0, 12, 20);
-			skin_draw_pixmap(playlistwin_bg, playlistwin_gc, src, 127, y, (w / 2) + ((c / 2) * 25) + 50, 0, 13, 20);
+			skin_draw_pixmap(cr, src, 127, y, ((c / 2) * 25) + 25, 0, 12, 20);
+			skin_draw_pixmap(cr, src, 127, y, (w / 2) + ((c / 2) * 25) + 50, 0, 13, 20);
 		}
 
 		/* Titlebar title */
-		skin_draw_pixmap(playlistwin_bg, playlistwin_gc, src, 26, y, (w / 2) - 50, 0, 100, 20);
+		skin_draw_pixmap(cr, src, 26, y, (w / 2) - 50, 0, 100, 20);
 		/* Titlebar, right corner */
-		skin_draw_pixmap(playlistwin_bg, playlistwin_gc, src, 153, y, w - 25, 0, 25, 20);
+		skin_draw_pixmap(cr, src, 153, y, w - 25, 0, 25, 20);
 
 		/* Left and right side */
 		for (i = 0; i < (h - 58) / 29; i++)
 		{
-			skin_draw_pixmap(playlistwin_bg, playlistwin_gc, src, 0, 42, 0, (i * 29) + 20, 12, 29);
-			skin_draw_pixmap(playlistwin_bg, playlistwin_gc, src, 32, 42, w - 19, (i * 29) + 20, 19, 29);
+			skin_draw_pixmap(cr, src, 0, 42, 0, (i * 29) + 20, 12, 29);
+			skin_draw_pixmap(cr, src, 32, 42, w - 19, (i * 29) + 20, 19, 29);
 		}
 		/* Bottom left corner (menu buttons) */
-		skin_draw_pixmap(playlistwin_bg, playlistwin_gc, src, 0, 72, 0, h - 38, 125, 38);
+		skin_draw_pixmap(cr, src, 0, 72, 0, h - 38, 125, 38);
 		c = (w - 275) / 25;
 		/* Visualization window */
 		if (c >= 3)
 		{
 			c -= 3;
-			skin_draw_pixmap(playlistwin_bg, playlistwin_gc, src, 205, 0, w - 225, h - 38, 75, 38);
+			skin_draw_pixmap(cr, src, 205, 0, w - 225, h - 38, 75, 38);
 		}
 		/* Bottom blank parts */
 		for (i = 0; i < c; i++)
-			skin_draw_pixmap(playlistwin_bg, playlistwin_gc, src, 179, 0, (i * 25) + 125, h - 38, 25, 38);
+			skin_draw_pixmap(cr, src, 179, 0, (i * 25) + 125, h - 38, 25, 38);
 		/* Bottom right corner (playbuttons etc) */
-		skin_draw_pixmap(playlistwin_bg, playlistwin_gc, src, 126, 72, w - 150, h - 38, 150, 38);
+		skin_draw_pixmap(cr, src, 126, 72, w - 150, h - 38, 150, 38);
 	}
+
+	cairo_destroy(cr);
 }
 
 void draw_playlist_window(gboolean force)
@@ -1850,41 +1829,30 @@ void draw_playlist_window(gboolean force)
 	if (redraw || force)
 	{
 		if (force)
-		{
-			playlistwin_update_scaled_bg();
-			gdk_window_clear(playlistwin->window);
-		}
+			widget_queue_draw_area(playlistwin_area, 0, 0,
+					       cfg.playlist_width,
+					       cfg.playlist_shaded ? 14 : cfg.playlist_height,
+					       scale);
 		else
 		{
+			/* Only the widgets that actually redrew recompose
+			 * their rect; everything else in the surface is
+			 * already current. */
 			wl = playlistwin_wlist;
 			while (wl)
 			{
 				w = (Widget *) wl->data;
 				if (w->redraw && w->visible)
 				{
-					if (cfg.doublesize)
-					{
-						GdkImage *img, *img2;
-
-						/* Replicate the widget's
-						 * updated 1x rectangle into
-						 * the scaled backing
-						 * pixmap. */
-						img = gdk_image_get(playlistwin_bg, w->x, w->y, w->width, w->height);
-						img2 = create_scaled_image(img, scale);
-						gdk_draw_image(playlistwin_bg_scaled, playlistwin_gc, img2, 0, 0, w->x * scale, w->y * scale, w->width * scale, w->height * scale);
-						gdk_image_destroy(img2);
-						gdk_image_destroy(img);
-						gdk_window_clear_area(playlistwin->window, w->x * scale, w->y * scale, w->width * scale, w->height * scale);
-					}
-					else
-						gdk_window_clear_area(playlistwin->window, w->x, w->y, w->width, w->height);
+					widget_queue_draw_area(playlistwin_area,
+							       w->x, w->y,
+							       w->width, w->height,
+							       scale);
 					w->redraw = FALSE;
 				}
 				wl = wl->next;
 			}
 		}
-		gdk_flush();
 	}
 	unlock_widget_list(playlistwin_wlist);
 }
@@ -2038,33 +2006,34 @@ static void playlistwin_close_cb(void)
 
 static void playlistwin_create_widgets(void)
 {
-	playlistwin_sinfo = create_textbox(&playlistwin_wlist, playlistwin_bg, playlistwin_gc, 4, 4, cfg.playlist_width - 35, FALSE, SKIN_TEXT);
+	playlistwin_sinfo = create_textbox(&playlistwin_wlist, playlistwin_bg, 4, 4, cfg.playlist_width - 35, FALSE, SKIN_TEXT);
 	if (!cfg.playlist_shaded)
 		hide_widget(playlistwin_sinfo);
 	if (cfg.playlist_shaded)
-		playlistwin_shade = create_pbutton(&playlistwin_wlist, playlistwin_bg, playlistwin_gc, cfg.playlist_width - 21, 3, 9, 9, 128, 45, 150, 42, playlistwin_shade_toggle, SKIN_PLEDIT);
+		playlistwin_shade = create_pbutton(&playlistwin_wlist, playlistwin_bg, cfg.playlist_width - 21, 3, 9, 9, 128, 45, 150, 42, playlistwin_shade_toggle, SKIN_PLEDIT);
 	else
-		playlistwin_shade = create_pbutton(&playlistwin_wlist, playlistwin_bg, playlistwin_gc, cfg.playlist_width - 21, 3, 9, 9, 157, 3, 62, 42, playlistwin_shade_toggle, SKIN_PLEDIT);
+		playlistwin_shade = create_pbutton(&playlistwin_wlist, playlistwin_bg, cfg.playlist_width - 21, 3, 9, 9, 157, 3, 62, 42, playlistwin_shade_toggle, SKIN_PLEDIT);
 	playlistwin_shade->pb_allow_draw = FALSE;
-	playlistwin_close = create_pbutton(&playlistwin_wlist, playlistwin_bg, playlistwin_gc, cfg.playlist_width - 11, 3, 9, 9, cfg.playlist_shaded ? 138 : 167, cfg.playlist_shaded ? 45 : 3, 52, 42, playlistwin_close_cb, SKIN_PLEDIT);
+	playlistwin_close = create_pbutton(&playlistwin_wlist, playlistwin_bg, cfg.playlist_width - 11, 3, 9, 9, cfg.playlist_shaded ? 138 : 167, cfg.playlist_shaded ? 45 : 3, 52, 42, playlistwin_close_cb, SKIN_PLEDIT);
 	playlistwin_close->pb_allow_draw = FALSE;
-	playlistwin_list = create_playlist_list(&playlistwin_wlist, playlistwin_bg, playlistwin_gc, 12, 20, cfg.playlist_width - 31, cfg.playlist_height - 58);
+	playlistwin_list = create_playlist_list(&playlistwin_wlist, playlistwin_bg, 12, 20, cfg.playlist_width - 31, cfg.playlist_height - 58);
 	playlist_list_set_font(cfg.playlist_font, cfg.playlist_font_scale);
-	playlistwin_slider = create_playlistslider(&playlistwin_wlist, playlistwin_bg, playlistwin_gc, cfg.playlist_width - 15, 20, cfg.playlist_height - 58, playlistwin_list);
-	playlistwin_time_min = create_textbox(&playlistwin_wlist, playlistwin_bg, playlistwin_gc, cfg.playlist_width - 82, cfg.playlist_height - 15, 15, FALSE, SKIN_TEXT);
-	playlistwin_time_sec = create_textbox(&playlistwin_wlist, playlistwin_bg, playlistwin_gc, cfg.playlist_width - 64, cfg.playlist_height - 15, 10, FALSE, SKIN_TEXT);
-	playlistwin_info = create_textbox(&playlistwin_wlist, playlistwin_bg, playlistwin_gc, cfg.playlist_width - 143, cfg.playlist_height - 28, 85, FALSE, SKIN_TEXT);
-	playlistwin_vis = create_vis(&playlistwin_wlist, playlistwin_bg, playlistwin->window, playlistwin_gc, cfg.playlist_width - 223, cfg.playlist_height - 26, 72, cfg.doublesize + 1);
+	playlistwin_slider = create_playlistslider(&playlistwin_wlist, playlistwin_bg, cfg.playlist_width - 15, 20, cfg.playlist_height - 58, playlistwin_list);
+	playlistwin_time_min = create_textbox(&playlistwin_wlist, playlistwin_bg, cfg.playlist_width - 82, cfg.playlist_height - 15, 15, FALSE, SKIN_TEXT);
+	playlistwin_time_sec = create_textbox(&playlistwin_wlist, playlistwin_bg, cfg.playlist_width - 64, cfg.playlist_height - 15, 10, FALSE, SKIN_TEXT);
+	playlistwin_info = create_textbox(&playlistwin_wlist, playlistwin_bg, cfg.playlist_width - 143, cfg.playlist_height - 28, 85, FALSE, SKIN_TEXT);
+	playlistwin_vis = create_vis(&playlistwin_wlist, playlistwin_bg, cfg.playlist_width - 223, cfg.playlist_height - 26, 72);
+	playlistwin_vis->vs_clear_cb = playlistwin_restore_background;
 	hide_widget(playlistwin_vis);
 
-	playlistwin_srew = create_sbutton(&playlistwin_wlist, playlistwin_bg, playlistwin_gc, cfg.playlist_width - 144, cfg.playlist_height - 16, 8, 7, playlist_prev);
-	playlistwin_splay = create_sbutton(&playlistwin_wlist, playlistwin_bg, playlistwin_gc, cfg.playlist_width - 138, cfg.playlist_height - 16, 10, 7, mainwin_play_pushed);
-	playlistwin_spause = create_sbutton(&playlistwin_wlist, playlistwin_bg, playlistwin_gc, cfg.playlist_width - 128, cfg.playlist_height - 16, 10, 7, input_pause);
-	playlistwin_sstop = create_sbutton(&playlistwin_wlist, playlistwin_bg, playlistwin_gc, cfg.playlist_width - 118, cfg.playlist_height - 16, 9, 7, mainwin_stop_pushed);
-	playlistwin_sfwd = create_sbutton(&playlistwin_wlist, playlistwin_bg, playlistwin_gc, cfg.playlist_width - 109, cfg.playlist_height - 16, 8, 7, playlist_next);
-	playlistwin_seject = create_sbutton(&playlistwin_wlist, playlistwin_bg, playlistwin_gc, cfg.playlist_width - 100, cfg.playlist_height - 16, 9, 7, mainwin_eject_pushed);
-	playlistwin_sscroll_up = create_sbutton(&playlistwin_wlist, playlistwin_bg, playlistwin_gc, cfg.playlist_width - 14, cfg.playlist_height - 35, 8, 5, playlistwin_scroll_up_pushed);
-	playlistwin_sscroll_down = create_sbutton(&playlistwin_wlist, playlistwin_bg, playlistwin_gc, cfg.playlist_width - 14, cfg.playlist_height - 30, 8, 5, playlistwin_scroll_down_pushed);
+	playlistwin_srew = create_sbutton(&playlistwin_wlist, playlistwin_bg, cfg.playlist_width - 144, cfg.playlist_height - 16, 8, 7, playlist_prev);
+	playlistwin_splay = create_sbutton(&playlistwin_wlist, playlistwin_bg, cfg.playlist_width - 138, cfg.playlist_height - 16, 10, 7, mainwin_play_pushed);
+	playlistwin_spause = create_sbutton(&playlistwin_wlist, playlistwin_bg, cfg.playlist_width - 128, cfg.playlist_height - 16, 10, 7, input_pause);
+	playlistwin_sstop = create_sbutton(&playlistwin_wlist, playlistwin_bg, cfg.playlist_width - 118, cfg.playlist_height - 16, 9, 7, mainwin_stop_pushed);
+	playlistwin_sfwd = create_sbutton(&playlistwin_wlist, playlistwin_bg, cfg.playlist_width - 109, cfg.playlist_height - 16, 8, 7, playlist_next);
+	playlistwin_seject = create_sbutton(&playlistwin_wlist, playlistwin_bg, cfg.playlist_width - 100, cfg.playlist_height - 16, 9, 7, mainwin_eject_pushed);
+	playlistwin_sscroll_up = create_sbutton(&playlistwin_wlist, playlistwin_bg, cfg.playlist_width - 14, cfg.playlist_height - 35, 8, 5, playlistwin_scroll_up_pushed);
+	playlistwin_sscroll_down = create_sbutton(&playlistwin_wlist, playlistwin_bg, cfg.playlist_width - 14, cfg.playlist_height - 30, 8, 5, playlistwin_scroll_down_pushed);
 
 }
 
@@ -2113,9 +2082,13 @@ static void playlistwin_create_gtk(void)
 	if (!cfg.show_wm_decorations)
 		gdk_window_set_decorations(playlistwin->window, 0);
 
-	if (cfg.doublesize)
-		playlistwin_ensure_scaled_bg(cfg.doublesize + 1);
-	gdk_window_set_back_pixmap(playlistwin->window, cfg.doublesize ? playlistwin_bg_scaled : playlistwin_bg, 0);
+	/* The playlist renders through one GtkDrawingArea: widgets compose
+	 * into playlistwin_bg at 1x and this scales it to the skin scale
+	 * on paint. It replaces set_back_pixmap(). */
+	playlistwin_area = gtk_drawing_area_new();
+	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(playlistwin_area),
+				       playlistwin_paint, NULL, NULL);
+	gtk_window_set_child(GTK_WINDOW(playlistwin), playlistwin_area);
 	playlistwin_create_mask();
 }
 
@@ -2139,9 +2112,9 @@ void playlistwin_create(void)
 	gtk_item_factory_create_items(GTK_ITEM_FACTORY(playlistwin_sub_menu),
 				      playlistwin_sub_menu_entries_num,
 				      playlistwin_sub_menu_entries, NULL);
-	playlistwin_bg = gdk_pixmap_new(NULL, cfg.playlist_width,
-					cfg.playlist_height,
-					gdk_rgb_get_visual()->depth);
+	playlistwin_bg = cairo_image_surface_create(CAIRO_FORMAT_ARGB32,
+						   cfg.playlist_width,
+						   cfg.playlist_height);
 
 	playlistwin_popup_menu =
 		gtk_item_factory_new(GTK_TYPE_MENU, "<Main>", playlistwin_accel);
@@ -2169,7 +2142,6 @@ void playlistwin_create(void)
 				      playlistwin_playlist_filetypes, NULL);
 
 	playlistwin_create_gtk();
-	playlistwin_gc = gdk_gc_new(playlistwin->window);
 	playlistwin_create_widgets();
 
 	playlistwin_update_info();
@@ -2180,7 +2152,6 @@ void playlistwin_recreate(void)
 	dock_window_list = g_list_remove(dock_window_list, playlistwin);
 	gtk_widget_destroy(playlistwin);
 	playlistwin_create_gtk();
-	vis_set_window(playlistwin_vis, playlistwin->window);
 }
 
 

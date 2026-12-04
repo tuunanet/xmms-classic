@@ -22,7 +22,7 @@
 void playlistslider_draw(Widget * w)
 {
 	PlaylistSlider *ps = (PlaylistSlider *) w;
-	GdkPixmap *obj;
+	cairo_t *cr;
 	int y, skinx;
 
 	if (get_playlist_length() > ps->ps_list->pl_num_visible)
@@ -30,30 +30,32 @@ void playlistslider_draw(Widget * w)
 	else
 		y = 0;
 
-	obj = ps->ps_widget.parent;
+	cr = cairo_create(ps->ps_widget.parent);
 
-	if (ps->ps_back_image)
+	if (ps->ps_back_surface)
 	{
 		if (skin_get_id() != ps->ps_skin_id)
 			ps->ps_skin_id = skin_get_id();
 		else if (ps->ps_widget.height == ps->ps_prev_height)
-			gdk_draw_image(obj, ps->ps_widget.gc,
-				       ps->ps_back_image, 0, 0,
-				       ps->ps_widget.x,
-				       ps->ps_widget.y + ps->ps_prev_y, 8, 18);
-		gdk_image_destroy(ps->ps_back_image);
+			widget_surface_blit(ps->ps_widget.parent,
+					    ps->ps_back_surface,
+					    ps->ps_widget.x,
+					    ps->ps_widget.y + ps->ps_prev_y);
+		cairo_surface_destroy(ps->ps_back_surface);
 	}
 
 	ps->ps_prev_y = y;
 	ps->ps_prev_height = ps->ps_widget.height;
-	ps->ps_back_image = gdk_image_get(obj, ps->ps_widget.x,
-					  ps->ps_widget.y + y, 8, 18);
+	ps->ps_back_surface = widget_surface_snapshot(ps->ps_widget.parent,
+						      ps->ps_widget.x,
+						      ps->ps_widget.y + y, 8, 18);
 	if (ps->ps_is_draging)
 		skinx = 61;
 	else
 		skinx = 52;
-	skin_draw_pixmap(obj, ps->ps_widget.gc, SKIN_PLEDIT, skinx, 53,
+	skin_draw_pixmap(cr, SKIN_PLEDIT, skinx, 53,
 			 ps->ps_widget.x, ps->ps_widget.y + y, 8, 18);
+	cairo_destroy(cr);
 }
 
 static void playlistslider_set_pos(PlaylistSlider * ps, int y)
@@ -124,13 +126,12 @@ void playlistslider_motion_cb(GtkWidget * widget, GdkEventMotion * event, gpoint
 	playlistslider_set_pos(ps, y);
 }
 
-PlaylistSlider *create_playlistslider(GList ** wlist, GdkPixmap * parent, GdkGC * gc, gint x, gint y, gint h, PlayList_List * list)
+PlaylistSlider *create_playlistslider(GList ** wlist, cairo_surface_t * parent, gint x, gint y, gint h, PlayList_List * list)
 {
 	PlaylistSlider *ps;
 
 	ps = g_malloc0(sizeof (PlaylistSlider));
 	ps->ps_widget.parent = parent;
-	ps->ps_widget.gc = gc;
 	ps->ps_widget.x = x;
 	ps->ps_widget.y = y;
 	ps->ps_widget.width = 8;

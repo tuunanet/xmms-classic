@@ -18,7 +18,6 @@
  *  Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
  */
 #include "xmms.h"
-#include <gdk/gdkprivate.h>
 #include <ctype.h>
 
 static void textbox_generate_pixmap(TextBox * tb);
@@ -27,8 +26,8 @@ static void textbox_draw(Widget * w)
 {
 	TextBox *tb = (TextBox *) w;
 	gint cw;
-	GdkPixmap *obj;
-	GdkPixmap *src;
+	cairo_t *cr;
+	cairo_surface_t *src;
 
 	if (tb->tb_text &&
 	    (!tb->tb_pixmap_text ||
@@ -42,20 +41,39 @@ static void textbox_draw(Widget * w)
 			tb->tb_skin_id = skin_get_id();
 			textbox_generate_pixmap(tb);
 		}
-		obj = tb->tb_widget.parent;
+		cr = cairo_create(tb->tb_widget.parent);
 		src = tb->tb_pixmap;
 
+		/* The strip wraps: the tail from the current offset first,
+		 * then the head, exactly as the two gdk_draw_pixmap()
+		 * calls did. */
 		cw = tb->tb_pixmap_width - tb->tb_offset;
 		if (cw > tb->tb_widget.width)
 			cw = tb->tb_widget.width;
-		gdk_draw_pixmap(obj, tb->tb_widget.gc, src, tb->tb_offset, 0,
-				tb->tb_widget.x, tb->tb_widget.y, cw,
+		cairo_save(cr);
+		cairo_rectangle(cr, tb->tb_widget.x, tb->tb_widget.y, cw,
 				tb->tb_widget.height);
+		cairo_clip(cr);
+		cairo_set_source_surface(cr, src,
+					 tb->tb_widget.x - tb->tb_offset,
+					 tb->tb_widget.y);
+		cairo_paint(cr);
+		cairo_restore(cr);
 		if (cw < tb->tb_widget.width)
-			gdk_draw_pixmap(obj, tb->tb_widget.gc, src, 0, 0,
-					tb->tb_widget.x + cw, tb->tb_widget.y,
+		{
+			cairo_save(cr);
+			cairo_rectangle(cr, tb->tb_widget.x + cw,
+					tb->tb_widget.y,
 					tb->tb_widget.width - cw,
 					tb->tb_widget.height);
+			cairo_clip(cr);
+			cairo_set_source_surface(cr, src,
+						 tb->tb_widget.x + cw,
+						 tb->tb_widget.y);
+			cairo_paint(cr);
+			cairo_restore(cr);
+		}
+		cairo_destroy(cr);
 	}
 }
 
@@ -166,6 +184,11 @@ void textbox_set_text(TextBox * tb, gchar * text)
 	draw_widget(tb);
 }
 
+/* TODO(xmms-gtk4-nki): the X-font path (mainwin_use_xfont, default off)
+ * is still GdkFont/GdkGC based -- gdk_text_width(), the 1-bit glyph mask
+ * and gdk_draw_text() have no GTK4 equivalent. Per ADR-0002 the glyphs
+ * come from the in-process bitmap-font module, which replaces this whole
+ * function; the skinned-font path above is the converted one. */
 static void textbox_generate_xfont_pixmap(TextBox * tb, gchar *pixmaptext)
 {
 	gint length, i;
@@ -338,10 +361,10 @@ static void textbox_generate_pixmap(TextBox * tb)
 {
 	gint length, i, x, y, wl;
 	gchar *pixmaptext;
-	GdkGC *gc;
+	cairo_t *cr;
 
 	if (tb->tb_pixmap)
-		gdk_pixmap_unref(tb->tb_pixmap);
+		cairo_surface_destroy(tb->tb_pixmap);
 	tb->tb_pixmap = NULL;
 
 	/*
@@ -421,10 +444,9 @@ static void textbox_generate_pixmap(TextBox * tb)
 	}
 
 	tb->tb_pixmap_width = length * 5;
-	tb->tb_pixmap = gdk_pixmap_new(mainwin->window,
-				       tb->tb_pixmap_width, 6,
-				       gdk_rgb_get_visual()->depth);
-	gc = tb->tb_widget.gc;
+	tb->tb_pixmap = cairo_image_surface_create(CAIRO_FORMAT_ARGB32,
+						   tb->tb_pixmap_width, 6);
+	cr = cairo_create(tb->tb_pixmap);
 
 	for (i = 0; i < length; i++)
 	{
@@ -444,9 +466,10 @@ static void textbox_generate_pixmap(TextBox * tb)
 		else
 			textbox_handle_special_char(c, &x, &y);
 
-		skin_draw_pixmap(tb->tb_pixmap, gc, tb->tb_skin_index,
+		skin_draw_pixmap(cr, tb->tb_skin_index,
 				 x, y, i * 5, 0, 5, 6);
 	}
+	cairo_destroy(cr);
 	g_free(pixmaptext);
 }
 
@@ -501,13 +524,12 @@ void textbox_set_xfont(TextBox *tb, gboolean use_xfont, gchar *fontname)
 		tb->tb_widget.height = tb->tb_nominal_height;
 }
 
-TextBox *create_textbox(GList ** wlist, GdkPixmap * parent, GdkGC * gc, gint x, gint y, gint w, gboolean allow_scroll, SkinIndex si)
+TextBox *create_textbox(GList ** wlist, cairo_surface_t * parent, gint x, gint y, gint w, gboolean allow_scroll, SkinIndex si)
 {
 	TextBox *tb;
 
 	tb = g_malloc0(sizeof (TextBox));
 	tb->tb_widget.parent = parent;
-	tb->tb_widget.gc = gc;
 	tb->tb_widget.x = x;
 	tb->tb_widget.y = y;
 	tb->tb_widget.width = w;
@@ -529,7 +551,7 @@ TextBox *create_textbox(GList ** wlist, GdkPixmap * parent, GdkGC * gc, gint x, 
 void free_textbox(TextBox * tb)
 {
 	if (tb->tb_pixmap)
-		gdk_pixmap_unref(tb->tb_pixmap);
+		cairo_surface_destroy(tb->tb_pixmap);
 	if (tb->tb_font)
 		gdk_font_unref(tb->tb_font);	
 	g_free(tb->tb_text);

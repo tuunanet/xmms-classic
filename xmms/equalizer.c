@@ -32,12 +32,11 @@ static GtkWidget *equalizerwin_configure_window = NULL;
 
 static GtkWidget *eqconfwin_options_eqdf_entry, *eqconfwin_options_eqef_entry;
 
-GdkPixmap *equalizerwin_bg, *equalizerwin_bg_scaled;
-
-/* Size the equalizer's scaled backing pixmap was allocated for; 0
- * when none is allocated (1x mode). */
-static gint equalizerwin_bg_scaled_w = 0, equalizerwin_bg_scaled_h = 0;
-GdkGC *equalizerwin_gc;
+/* The equalizer's 1x composition surface and the GtkDrawingArea that
+ * paints it at the skin scale; replaces the GdkPixmap backing store, its
+ * hand-scaled copy and gdk_window_set_back_pixmap(). */
+cairo_surface_t *equalizerwin_bg;
+static GtkWidget *equalizerwin_area = NULL;
 
 GList *equalizerwin_wlist = NULL;
 
@@ -121,21 +120,6 @@ void equalizerwin_set_shape_mask(void)
 	gtk_widget_shape_combine_mask(equalizerwin, skin_get_mask(SKIN_MASK_EQ, EQUALIZER_SCALE + 1, cfg.equalizer_shaded), 0, 0);
 }
 
-/* Allocates (or re-allocates) the equalizer's scaled backing pixmap
- * for the given scale; the shaded mode reuses the top rows. */
-static void equalizerwin_ensure_scaled_bg(gint scale)
-{
-	gint w = 275 * scale, h = 116 * scale;
-
-	if (equalizerwin_bg_scaled && equalizerwin_bg_scaled_w == w && equalizerwin_bg_scaled_h == h)
-		return;
-	if (equalizerwin_bg_scaled)
-		gdk_pixmap_unref(equalizerwin_bg_scaled);
-	equalizerwin_bg_scaled = gdk_pixmap_new(NULL, w, h, gdk_rgb_get_visual()->depth);
-	equalizerwin_bg_scaled_w = w;
-	equalizerwin_bg_scaled_h = h;
-}
-
 void equalizerwin_set_scale(gint extra_scale)
 {
 	gint height, scale = extra_scale + 1;
@@ -146,16 +130,9 @@ void equalizerwin_set_scale(gint extra_scale)
 		height = 116;
 
 	if (extra_scale)
-	{
-		equalizerwin_ensure_scaled_bg(scale);
 		dock_resize(dock_window_list, equalizerwin, 275 * scale, height * scale);
-		gdk_window_set_back_pixmap(equalizerwin->window, equalizerwin_bg_scaled, 0);
-	}
 	else
-	{
 		dock_resize(dock_window_list, equalizerwin, 275, height);
-		gdk_window_set_back_pixmap(equalizerwin->window, equalizerwin_bg, 0);
-	}
 	/* After the resize, for the same XWayland shape-region reason as
 	 * set_doublesize(). */
 	equalizerwin_set_shape_mask();
@@ -245,7 +222,6 @@ void equalizerwin_auto_pushed(gboolean toggled)
 
 void draw_equalizer_window(gboolean force)
 {
-	GdkImage *img, *img2;
 	GList *wl;
 	Widget *w;
 	gboolean redraw;
@@ -253,27 +229,29 @@ void draw_equalizer_window(gboolean force)
 	lock_widget_list(equalizerwin_wlist);
 	if (force)
 	{
-		skin_draw_pixmap(equalizerwin_bg, equalizerwin_gc, SKIN_EQMAIN,
-				 0, 0, 0, 0, 275, 116);
+		cairo_t *cr = cairo_create(equalizerwin_bg);
+
+		skin_draw_pixmap(cr, SKIN_EQMAIN, 0, 0, 0, 0, 275, 116);
 		if (equalizerwin_focus || !cfg.dim_titlebar)
 		{
 			if (!cfg.equalizer_shaded)
-				skin_draw_pixmap(equalizerwin_bg, equalizerwin_gc,
-						 SKIN_EQMAIN, 0, 134, 0, 0, 275, 14);
+				skin_draw_pixmap(cr, SKIN_EQMAIN,
+						 0, 134, 0, 0, 275, 14);
 			else
-				skin_draw_pixmap(equalizerwin_bg, equalizerwin_gc,
-						 SKIN_EQ_EX, 0, 0, 0, 0, 275, 14);
+				skin_draw_pixmap(cr, SKIN_EQ_EX,
+						 0, 0, 0, 0, 275, 14);
 		}
 		else
 		{
 			if(!cfg.equalizer_shaded)
-				skin_draw_pixmap(equalizerwin_bg, equalizerwin_gc,
-						 SKIN_EQMAIN, 0, 149, 0, 0, 275, 14);
+				skin_draw_pixmap(cr, SKIN_EQMAIN,
+						 0, 149, 0, 0, 275, 14);
 			else
-				skin_draw_pixmap(equalizerwin_bg, equalizerwin_gc,
-						 SKIN_EQ_EX, 0, 15, 0, 0, 275, 14);
+				skin_draw_pixmap(cr, SKIN_EQ_EX,
+						 0, 15, 0, 0, 275, 14);
 
 		}
+		cairo_destroy(cr);
 		draw_widget_list(equalizerwin_wlist, &redraw, TRUE);
 	}
 	else
@@ -283,39 +261,29 @@ void draw_equalizer_window(gboolean force)
 	{
 		gint scale = EQUALIZER_SCALE + 1;
 
-		if (EQUALIZER_SCALE)
+		if (force)
+			widget_queue_draw_area(equalizerwin_area, 0, 0, 275,
+					       116, scale);
+		else
 		{
-			if (force)
+			/* Only the widgets that actually redrew recompose
+			 * their rect; everything else in the surface is
+			 * already current. */
+			wl = equalizerwin_wlist;
+			while (wl)
 			{
-				img = gdk_image_get(equalizerwin_bg, 0, 0, 275, 116);
-				img2 = create_scaled_image(img, scale);
-				gdk_draw_image(equalizerwin_bg_scaled, equalizerwin_gc, img2, 0, 0, 0, 0, 275 * scale, 116 * scale);
-				gdk_image_destroy(img2);
-				gdk_image_destroy(img);
-			}
-			else
-			{
-				wl = equalizerwin_wlist;
-				while (wl)
+				w = (Widget *) wl->data;
+				if (w->redraw && w->visible)
 				{
-					w = (Widget *) wl->data;
-					if (w->redraw && w->visible)
-					{
-						img = gdk_image_get(equalizerwin_bg, w->x, w->y, w->width, w->height);
-						img2 = create_scaled_image(img, scale);
-						gdk_draw_image(equalizerwin_bg_scaled, equalizerwin_gc, img2, 0, 0, w->x * scale, w->y * scale, w->width * scale, w->height * scale);
-						gdk_image_destroy(img2);
-						gdk_image_destroy(img);
-						w->redraw = FALSE;
-					}
-					wl = wl->next;
+					widget_queue_draw_area(equalizerwin_area,
+							       w->x, w->y,
+							       w->width, w->height,
+							       scale);
+					w->redraw = FALSE;
 				}
+				wl = wl->next;
 			}
 		}
-		else
-			clear_widget_list_redraw(equalizerwin_wlist);
-		gdk_window_clear(equalizerwin->window);
-		gdk_flush();
 	}
 	unlock_widget_list(equalizerwin_wlist);
 }
@@ -621,13 +589,18 @@ static gboolean equalizerwin_configure(GtkWidget * window, GdkEventConfigure *ev
 	return FALSE;
 }
 
-void equalizerwin_set_back_pixmap(void)
+static void equalizerwin_paint(GtkDrawingArea *area, cairo_t *cr, gint width,
+			       gint height, gpointer data)
 {
-	if (EQUALIZER_SCALE)
-		gdk_window_set_back_pixmap(equalizerwin->window, equalizerwin_bg_scaled, 0);
-	else
-		gdk_window_set_back_pixmap(equalizerwin->window, equalizerwin_bg, 0);
-	gdk_window_clear(equalizerwin->window);
+	widget_surface_paint(cr, equalizerwin_bg, EQUALIZER_SCALE + 1);
+}
+
+/* Queues the whole equalizer for display. Replaces set_back_pixmap() +
+ * gdk_window_clear(): the window paints its composition surface. */
+void equalizerwin_queue_redraw(void)
+{
+	widget_queue_draw_area(equalizerwin_area, 0, 0, 275, 116,
+			       EQUALIZER_SCALE + 1);
 }
 
 gint equalizerwin_client_event(GtkWidget *w, GdkEventClient *event, gpointer data)
@@ -639,9 +612,9 @@ gint equalizerwin_client_event(GtkWidget *w, GdkEventClient *event, gpointer dat
 
 	if(event->message_type == atom_rcfiles)
 	{
-		mainwin_set_back_pixmap();
-		equalizerwin_set_back_pixmap();
-		playlistwin_set_back_pixmap();
+		mainwin_queue_redraw();
+		equalizerwin_queue_redraw();
+		playlistwin_queue_redraw();
 		return TRUE;
 	}
 	return FALSE;
@@ -772,28 +745,28 @@ static void equalizerwin_create_widgets(void)
 {
 	int i;
 
-	equalizerwin_on = create_tbutton(&equalizerwin_wlist, equalizerwin_bg, equalizerwin_gc, 14, 18, 25, 12, 10, 119, 128, 119, 69, 119, 187, 119, equalizerwin_on_pushed, SKIN_EQMAIN);
+	equalizerwin_on = create_tbutton(&equalizerwin_wlist, equalizerwin_bg, 14, 18, 25, 12, 10, 119, 128, 119, 69, 119, 187, 119, equalizerwin_on_pushed, SKIN_EQMAIN);
 	tbutton_set_toggled(equalizerwin_on, cfg.equalizer_active);
-	equalizerwin_auto = create_tbutton(&equalizerwin_wlist, equalizerwin_bg, equalizerwin_gc, 39, 18, 33, 12, 35, 119, 153, 119, 94, 119, 212, 119, equalizerwin_auto_pushed, SKIN_EQMAIN);
+	equalizerwin_auto = create_tbutton(&equalizerwin_wlist, equalizerwin_bg, 39, 18, 33, 12, 35, 119, 153, 119, 94, 119, 212, 119, equalizerwin_auto_pushed, SKIN_EQMAIN);
 	tbutton_set_toggled(equalizerwin_auto, cfg.equalizer_autoload);
-	equalizerwin_presets = create_pbutton(&equalizerwin_wlist, equalizerwin_bg, equalizerwin_gc, 217, 18, 44, 12, 224, 164, 224, 176, equalizerwin_presets_pushed, SKIN_EQMAIN);
-	equalizerwin_close = create_pbutton(&equalizerwin_wlist, equalizerwin_bg, equalizerwin_gc, 264, 3, 9, 9, 0, 116, 0, 125, equalizerwin_close_cb, SKIN_EQMAIN);
+	equalizerwin_presets = create_pbutton(&equalizerwin_wlist, equalizerwin_bg, 217, 18, 44, 12, 224, 164, 224, 176, equalizerwin_presets_pushed, SKIN_EQMAIN);
+	equalizerwin_close = create_pbutton(&equalizerwin_wlist, equalizerwin_bg, 264, 3, 9, 9, 0, 116, 0, 125, equalizerwin_close_cb, SKIN_EQMAIN);
 	equalizerwin_close->pb_allow_draw = FALSE;
 
-	equalizerwin_shade = create_pbutton_ex(&equalizerwin_wlist, equalizerwin_bg, equalizerwin_gc, 254, 3, 9, 9, 254, 137, 1, 38, equalizerwin_shade_toggle, SKIN_EQMAIN, SKIN_EQ_EX);
+	equalizerwin_shade = create_pbutton_ex(&equalizerwin_wlist, equalizerwin_bg, 254, 3, 9, 9, 254, 137, 1, 38, equalizerwin_shade_toggle, SKIN_EQMAIN, SKIN_EQ_EX);
 	equalizerwin_shade->pb_allow_draw = FALSE;
 
-	equalizerwin_graph = create_eqgraph(&equalizerwin_wlist, equalizerwin_bg, equalizerwin_gc, 86, 17);
-	equalizerwin_preamp = create_eqslider(&equalizerwin_wlist, equalizerwin_bg, equalizerwin_gc, 21, 38);
+	equalizerwin_graph = create_eqgraph(&equalizerwin_wlist, equalizerwin_bg, 86, 17);
+	equalizerwin_preamp = create_eqslider(&equalizerwin_wlist, equalizerwin_bg, 21, 38);
 	eqslider_set_position(equalizerwin_preamp, cfg.equalizer_preamp);
 	for (i = 0; i < 10; i++)
 	{
-		equalizerwin_bands[i] = create_eqslider(&equalizerwin_wlist, equalizerwin_bg, equalizerwin_gc, 78 + (i * 18), 38);
+		equalizerwin_bands[i] = create_eqslider(&equalizerwin_wlist, equalizerwin_bg, 78 + (i * 18), 38);
 		eqslider_set_position(equalizerwin_bands[i], cfg.equalizer_bands[i]);
 	}
 
-	equalizerwin_volume = create_hslider(&equalizerwin_wlist, equalizerwin_bg, equalizerwin_gc, 61, 4, 97, 8, 1, 30, 1, 30, 3, 7, 4, 61, 0, 94, equalizerwin_volume_frame_cb, equalizerwin_volume_motion_cb, equalizerwin_volume_release_cb, SKIN_EQ_EX);
-	equalizerwin_balance = create_hslider(&equalizerwin_wlist, equalizerwin_bg, equalizerwin_gc, 164, 4, 42, 8, 11, 30, 11, 30, 3, 7, 4, 164, 0, 39, equalizerwin_balance_frame_cb, equalizerwin_balance_motion_cb, equalizerwin_balance_release_cb, SKIN_EQ_EX);
+	equalizerwin_volume = create_hslider(&equalizerwin_wlist, equalizerwin_bg, 61, 4, 97, 8, 1, 30, 1, 30, 3, 7, 4, 61, 0, 94, equalizerwin_volume_frame_cb, equalizerwin_volume_motion_cb, equalizerwin_volume_release_cb, SKIN_EQ_EX);
+	equalizerwin_balance = create_hslider(&equalizerwin_wlist, equalizerwin_bg, 164, 4, 42, 8, 11, 30, 11, 30, 3, 7, 4, 164, 0, 39, equalizerwin_balance_frame_cb, equalizerwin_balance_motion_cb, equalizerwin_balance_release_cb, SKIN_EQ_EX);
 
 	if (!cfg.equalizer_shaded)
 	{
@@ -834,7 +807,14 @@ static void equalizerwin_create_gtk(void)
 
 	gtk_window_add_accel_group(GTK_WINDOW(equalizerwin), equalizerwin_accel);
 
-	equalizerwin_set_back_pixmap();
+	/* The equalizer renders through one GtkDrawingArea: widgets compose
+	 * into equalizerwin_bg at 1x and this scales it to the skin scale
+	 * on paint. It replaces set_back_pixmap(). */
+	equalizerwin_area = gtk_drawing_area_new();
+	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(equalizerwin_area),
+				       equalizerwin_paint, NULL, NULL);
+	gtk_window_set_child(GTK_WINDOW(equalizerwin), equalizerwin_area);
+	equalizerwin_queue_redraw();
 
 	gtk_signal_connect(GTK_OBJECT(equalizerwin), "delete_event",
 			   GTK_SIGNAL_FUNC(equalizerwin_delete), NULL);
@@ -870,12 +850,8 @@ void equalizerwin_create(void)
 	equalizer_presets = equalizerwin_read_presets("eq.preset");
 	equalizer_auto_presets = equalizerwin_read_presets("eq.auto_preset");
 
-	equalizerwin_bg = gdk_pixmap_new(NULL, 275, 116, gdk_rgb_get_visual()->depth);
-	equalizerwin_bg_scaled = NULL;
-	if (EQUALIZER_SCALE)
-		equalizerwin_ensure_scaled_bg(EQUALIZER_SCALE + 1);
+	equalizerwin_bg = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 275, 116);
 	equalizerwin_create_gtk();
-	equalizerwin_gc = gdk_gc_new(equalizerwin->window);
 	equalizerwin_create_widgets();
 }
 
