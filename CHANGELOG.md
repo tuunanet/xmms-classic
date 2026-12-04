@@ -31,8 +31,9 @@ for XMMS GTK2.
   unchanged from the old Latin-1 default. Stored Latin-1 defaults
   migrate automatically. GDK's per-load "missing character sets"
   reports (emitted via g_printerr, covering legacy charsets no
-  installable font provides) are suppressed. See
-  `specs/2026-11-29-unicode-fontset-defaults.md`.
+  installable font provides) are suppressed. The originating spec
+  (`specs/2026-11-29-unicode-fontset-defaults.md`) was removed along
+  with the rest of the `specs/` directory.
 - Double-encoded playlist titles are repaired at load and when live
   metadata updates them: titles stored by tools that misread UTF-8 as
   ISO8859-1 and re-encoded it ("The worldâ€™s #1") recover their
@@ -49,8 +50,9 @@ for XMMS GTK2.
 - Package builds run their test suite under `LC_ALL=C.UTF-8`, so the
   fontset tests are deterministic on any runner: the bare Ubuntu 26.04
   build container sets no locale, and under the resulting `C` locale
-  GDK cannot bind the default fontset's Unicode entry (measured in
-  `specs/2026-11-29-package-test-utf8-locale.md`).
+  GDK cannot bind the default fontset's Unicode entry (originally
+  measured in `specs/2026-11-29-package-test-utf8-locale.md`, since
+  removed with the rest of the `specs/` directory).
 - The reviewed cppcheck baseline tracks the playlist `readdir` call
   after the fontset edit moved it (C bright-line check no longer fails
   the Mint package build).
