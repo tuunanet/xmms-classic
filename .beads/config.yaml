@@ -73,3 +73,5 @@
 
 export:
     auto: true
+sync:
+    remote: "https://github.com/tuunanet/xmms-gtk4.git"
