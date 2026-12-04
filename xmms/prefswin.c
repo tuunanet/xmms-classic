@@ -61,13 +61,13 @@ void add_effect_plugins(GtkCList *clist);
 void add_output_plugins(GtkOptionMenu *omenu);
 static void prefswin_options_write_data(void);
 
-gint prefswin_delete_event(GtkWidget * widget, GdkEvent * event, gpointer data)
+gint prefswin_delete_event(GtkWidget * widget, WidgetEvent * event, gpointer data)
 {
 	gtk_widget_hide(prefswin);
 	return (TRUE);
 }
 
-void prefswin_ilist_clicked(GtkCList *clist, gint row, gint column, GdkEventButton *event, gpointer data)
+void prefswin_ilist_clicked(GtkCList *clist, gint row, gint column, WidgetEvent *event, gpointer data)
 {
 	InputPlugin *ip;
 	gint index;
@@ -94,7 +94,7 @@ void prefswin_ilist_clicked(GtkCList *clist, gint row, gint column, GdkEventButt
 		else
 			gtk_widget_set_sensitive(prefswin_audio_iabout, 0);
 
-		if (event && event->type == GDK_2BUTTON_PRESS)
+		if (event && event->n_press == 2)
 			gtk_signal_emit_by_name(GTK_OBJECT(prefswin_audio_iconfig), "clicked");
 	}
 	else
@@ -145,7 +145,7 @@ void prefswin_gabout(GtkButton * w, gpointer data)
 	general_about(sel);
 }
 
-void prefswin_glist_clicked(GtkCList * clist, gint row, gint column, GdkEventButton *event, gpointer data)
+void prefswin_glist_clicked(GtkCList * clist, gint row, gint column, WidgetEvent *event, gpointer data)
 {
 	GeneralPlugin *gp;
 	gint index;
@@ -172,7 +172,7 @@ void prefswin_glist_clicked(GtkCList * clist, gint row, gint column, GdkEventBut
 		else
 			gtk_widget_set_sensitive(prefswin_gplugins_about, 0);
 
-		if (event && event->type == GDK_2BUTTON_PRESS)
+		if (event && event->n_press == 2)
 			gtk_signal_emit_by_name(GTK_OBJECT(prefswin_gplugins_config), "clicked");
 	}
 	else
@@ -199,7 +199,7 @@ void prefswin_vabout(GtkButton * w, gpointer data)
 	vis_about(sel);
 }
 
-void prefswin_vlist_clicked(GtkCList * clist, gint row, gint column, GdkEventButton *event, gpointer data)
+void prefswin_vlist_clicked(GtkCList * clist, gint row, gint column, WidgetEvent *event, gpointer data)
 {
 	VisPlugin *vp;
 	gint index;
@@ -226,7 +226,7 @@ void prefswin_vlist_clicked(GtkCList * clist, gint row, gint column, GdkEventBut
 		else
 			gtk_widget_set_sensitive(prefswin_vplugins_about, 0);
 
-		if (event && event->type == GDK_2BUTTON_PRESS)
+		if (event && event->n_press == 2)
 			gtk_signal_emit_by_name(GTK_OBJECT(prefswin_vplugins_config), "clicked");
 	}
 	else
@@ -253,7 +253,7 @@ void prefswin_eabout(GtkButton * w, gpointer data)
 	effect_about(sel);
 }
 
-void prefswin_elist_clicked(GtkCList * clist, gint row, gint column, GdkEventButton *event, gpointer data)
+void prefswin_elist_clicked(GtkCList * clist, gint row, gint column, WidgetEvent *event, gpointer data)
 {
 	EffectPlugin *ep;
 	gint index;
@@ -280,7 +280,7 @@ void prefswin_elist_clicked(GtkCList * clist, gint row, gint column, GdkEventBut
 		else
 			gtk_widget_set_sensitive(prefswin_eplugins_about, 0);
 
-		if (event && event->type == GDK_2BUTTON_PRESS)
+		if (event && event->n_press == 2)
 			gtk_signal_emit_by_name(GTK_OBJECT(prefswin_eplugins_config), "clicked");
 	}
 	else

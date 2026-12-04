@@ -59,7 +59,7 @@ void hslider_draw(Widget * w)
 				 hs->hs_knob_width, hs->hs_knob_height);
 }
 
-void hslider_button_press_cb(GtkWidget * w, GdkEventButton * event, gpointer data)
+void hslider_button_press_cb(GtkWidget * w, WidgetEvent * event, gpointer data)
 {
 	HSlider *hs = (HSlider *) data;
 	gint x;
@@ -91,7 +91,7 @@ void hslider_button_press_cb(GtkWidget * w, GdkEventButton * event, gpointer dat
 	}
 }
 
-void hslider_motion_cb(GtkWidget * w, GdkEventMotion * event, gpointer data)
+void hslider_motion_cb(GtkWidget * w, WidgetEvent * event, gpointer data)
 {
 	HSlider *hs = (HSlider *) data;
 	gint x;
@@ -117,7 +117,7 @@ void hslider_motion_cb(GtkWidget * w, GdkEventMotion * event, gpointer data)
 	}
 }
 
-void hslider_button_release_cb(GtkWidget * w, GdkEventButton * event, gpointer data)
+void hslider_button_release_cb(GtkWidget * w, WidgetEvent * event, gpointer data)
 {
 	HSlider *hs = (HSlider *) data;
 

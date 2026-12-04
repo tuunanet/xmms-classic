@@ -118,7 +118,7 @@ void playlist_list_move_down(PlayList_List *pl)
 		pl->pl_prev_max++;
 }
 
-void playlist_list_button_press_cb(GtkWidget * widget, GdkEventButton * event, gpointer data)
+void playlist_list_button_press_cb(GtkWidget * widget, WidgetEvent * event, gpointer data)
 {
 	PlayList_List *pl = data;
 
@@ -165,15 +165,12 @@ void playlist_list_button_press_cb(GtkWidget * widget, GdkEventButton * event, g
 				pl->pl_drag_pos = nr - pl->pl_first;
 			}
 		}
-		if (event->type == GDK_2BUTTON_PRESS)
+		if (event->n_press == 2)
 		{
-			/*
-			 * Ungrab the pointer to prevent us from
-			 * hanging on to it during the sometimes slow
-			 * playlist_play().
-			 */
-			gdk_pointer_ungrab(GDK_CURRENT_TIME);
-			gdk_flush();
+			/* GTK2 ungrabbed the pointer here so a slow
+			 * playlist_play() could not hold input hostage;
+			 * GTK4 has no grab to release (gdk_pointer_ungrab
+			 * and gdk_flush are gone - see widget.c). */
 			playlist_set_position(nr);
 			if (!get_input_playing())
 				playlist_play();
@@ -197,7 +194,7 @@ int playlist_list_get_playlist_position(PlayList_List *pl, int x, int y)
 	return(MIN((iy / pl->pl_fheight) + pl->pl_first, length - 1));
 }
 
-void playlist_list_motion_cb(GtkWidget * widget, GdkEventMotion * event, gpointer data)
+void playlist_list_motion_cb(GtkWidget * widget, WidgetEvent * event, gpointer data)
 {
 	PlayList_List *pl = data;
 	gint nr, y, off, i;
@@ -247,7 +244,7 @@ void playlist_list_motion_cb(GtkWidget * widget, GdkEventMotion * event, gpointe
 	}
 }
 
-void playlist_list_button_release_cb(GtkWidget * widget, GdkEventButton * event, gpointer data)
+void playlist_list_button_release_cb(GtkWidget * widget, WidgetEvent * event, gpointer data)
 {
 	PlayList_List *pl = data;
 

@@ -110,6 +110,9 @@ void mainwin_clear_song_info(void);
 void mainwin_set_always_on_top(gboolean always);
 void mainwin_set_volume_diff(gint diff);
 void mainwin_set_balance_diff(gint diff);
+/* The playlist and equalizer windows forward keys they do not handle
+ * here; the old path was gtk_widget_event(mainwin, ...). */
+gboolean mainwin_keypress(GtkWidget * w, WidgetEvent * event, gpointer data);
 
 void mainwin_show(gboolean);
 void mainwin_real_show(void);

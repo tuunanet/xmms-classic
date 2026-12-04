@@ -88,7 +88,7 @@ void eqslider_set_mainwin_text(EqSlider * es)
 	g_free(tmp);
 }
 
-void eqslider_button_press_cb(GtkWidget * w, GdkEventButton * event, gpointer data)
+void eqslider_button_press_cb(GtkWidget * w, WidgetEvent * event, gpointer data)
 {
 	EqSlider *es = (EqSlider *) data;
 	gint y;
@@ -135,7 +135,7 @@ void eqslider_button_press_cb(GtkWidget * w, GdkEventButton * event, gpointer da
 	}
 }
 
-void eqslider_motion_cb(GtkWidget * w, GdkEventMotion * event, gpointer data)
+void eqslider_motion_cb(GtkWidget * w, WidgetEvent * event, gpointer data)
 {
 	EqSlider *es = (EqSlider *) data;
 	gint y;
@@ -156,7 +156,7 @@ void eqslider_motion_cb(GtkWidget * w, GdkEventMotion * event, gpointer data)
 	}
 }
 
-void eqslider_button_release_cb(GtkWidget * w, GdkEventButton * event, gpointer data)
+void eqslider_button_release_cb(GtkWidget * w, WidgetEvent * event, gpointer data)
 {
 	EqSlider *es = (EqSlider *) data;
 

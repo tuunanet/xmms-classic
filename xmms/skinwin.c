@@ -21,13 +21,13 @@
 GtkWidget *skinwin, *skinwin_list, *skinwin_close;
 GList *skinlist = NULL;
 
-gint skinwin_delete_event(GtkWidget * widget, GdkEvent * event, gpointer data)
+gint skinwin_delete_event(GtkWidget * widget, WidgetEvent * event, gpointer data)
 {
 	gtk_widget_hide(skinwin);
 	return (TRUE);
 }
 
-void change_skin_event(GtkWidget * widget, gint row, gint column, GdkEventButton * event)
+void change_skin_event(GtkWidget * widget, gint row, gint column, WidgetEvent * event)
 {
 	if (row == 0)
 		load_skin(NULL);

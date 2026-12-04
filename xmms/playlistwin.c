@@ -420,8 +420,19 @@ void playlistwin_raise(void)
 		gdk_window_raise(playlistwin->window);
 }
 
-static void playlistwin_release(GtkWidget * widget, GdkEventButton * event, gpointer callback_data)
+static void playlistwin_release(GtkWidget * widget, WidgetEvent * event, gpointer callback_data)
 {
+	/* While the playlist popup is up its pointer grab (GTK2) sent every
+	 * release to the popup, which destroyed it and fired the selected
+	 * item. Without a grab API the popup polls the button itself (see
+	 * playlist_popup.c); a release that lands here closes it the same
+	 * way. */
+	if (playlist_popup_open())
+	{
+		playlist_popup_destroy();
+		return;
+	}
+
 	if (event->button == 3)
 		return;
 
@@ -431,8 +442,8 @@ static void playlistwin_release(GtkWidget * widget, GdkEventButton * event, gpoi
 		event->y /= (cfg.doublesize + 1);
 	}
 
-	gdk_pointer_ungrab(GDK_CURRENT_TIME);
-	gdk_flush();
+	/* gdk_pointer_ungrab() + gdk_flush() removed with the grab: see
+	 * mainwin_release and widget.c. */
 	if (playlistwin_resizing)
 		playlistwin_resizing = FALSE;
 	else if (dock_is_moving(playlistwin))
@@ -558,13 +569,12 @@ static void playlistwin_resize(int width, int height)
 
 static gboolean playlistwin_resize_handler(gpointer data)
 {
-	GDK_THREADS_ENTER();
+	/* GDK_THREADS_ENTER/LEAVE are gone: GTK4 has no GTK lock. */
 	playlistwin_resize(playlistwin_resizeq.w, playlistwin_resizeq.h);
 
 	playlistwin_resizeq.w = -1;
 	playlistwin_resizeq.h = -1;
 
-	GDK_THREADS_LEAVE();
 	return FALSE;
 }
 
@@ -578,9 +588,12 @@ static void playlistwin_queue_resize(int width, int height)
 	playlistwin_resizeq.h = height;
 }
 
-static void playlistwin_motion(GtkWidget * widget, GdkEventMotion * event, gpointer callback_data)
+static void playlistwin_motion(GtkWidget * widget, WidgetEvent * event, gpointer callback_data)
 {
-	XEvent ev;
+	/* The popup's grab used to swallow this motion; the popup tracks
+	 * the pointer itself now (playlist_popup.c). */
+	if (playlist_popup_open())
+		return;
 
 	if (cfg.doublesize)
 	{
@@ -617,8 +630,11 @@ static void playlistwin_motion(GtkWidget * widget, GdkEventMotion * event, gpoin
 		handle_motion_cb(playlistwin_wlist, widget, event);
 		draw_playlist_window(FALSE);
 	}
-	gdk_flush();
-	while (XCheckMaskEvent(GDK_DISPLAY(), ButtonMotionMask, &ev)) ;
+	/* GTK2 discarded the backlog of MotionNotify events here
+	 * (gdk_flush() + XCheckMaskEvent). GTK4 owns the event queue and
+	 * there is nothing to discard: every dispatched motion carries its
+	 * own coordinates, so the drag converges on the same final
+	 * position. */
 }
 
 static void playlistwin_show_filebrowser(void)
@@ -1133,11 +1149,15 @@ static gboolean inside_sensitive_widgets(int x, int y)
  event->y >= cfg.playlist_height - (y1) &&	\
  event->y < cfg.playlist_height - (y2))
 
-static void playlistwin_press(GtkWidget * widget, GdkEventButton * event, gpointer callback_data)
+static void playlistwin_press(GtkWidget * widget, WidgetEvent * event, gpointer callback_data)
 {
-	gboolean grab = TRUE;
 	int xpos, ypos;
 	int scale = cfg.doublesize + 1;
+
+	/* While the playlist popup is up, its pointer grab (GTK2) dropped
+	 * presses; the popup owns the interaction until the release. */
+	if (playlist_popup_open())
+		return;
 
 	if (cfg.doublesize)
 	{
@@ -1157,7 +1177,6 @@ static void playlistwin_press(GtkWidget * widget, GdkEventButton * event, gpoint
 		{
 			hint_move_resize(playlistwin, event->x_root,
 					 event->y_root, FALSE);
-			grab = FALSE;
 		}
 		else
 		{
@@ -1177,7 +1196,6 @@ static void playlistwin_press(GtkWidget * widget, GdkEventButton * event, gpoint
 			       ypos + (cfg.playlist_height - (3 * 18) - 11) * scale, 3,
 			       nx, ny, sx, sy, barx, bary,
 			       ADD_URL, playlistwin_popup_handler);
-		grab = FALSE;
 	}
 	else if (event->button == 1 && REGION_L(41, 66, 29, 11))
 	{
@@ -1189,7 +1207,6 @@ static void playlistwin_press(GtkWidget * widget, GdkEventButton * event, gpoint
 			       ypos + (cfg.playlist_height - (4 * 18) - 11) * scale,  4,
 			       nx, ny, sx, sy, barx, bary,
 			       SUB_MISC, playlistwin_popup_handler);
-		grab = FALSE;
 	}
 	else if (event->button == 1 && REGION_L(70, 95, 29, 11))
 	{
@@ -1201,7 +1218,6 @@ static void playlistwin_press(GtkWidget * widget, GdkEventButton * event, gpoint
 			       ypos + (cfg.playlist_height - (3 * 18) - 11) * scale, 3,
 			       nx, ny, sx, sy, barx, bary,
 			       SEL_INV, playlistwin_popup_handler);
-		grab = FALSE;
 	}
 	else if (event->button == 1 && REGION_L(99, 124, 29, 11))
 	{
@@ -1213,7 +1229,6 @@ static void playlistwin_press(GtkWidget * widget, GdkEventButton * event, gpoint
 			       ypos + (cfg.playlist_height - (3 * 18) - 11) * scale, 3,
 			       nx, ny, sx, sy, barx, bary,
 			       MISC_SORT, playlistwin_popup_handler);
-		grab = FALSE;
 	}
 	else if (event->button == 1 && REGION_R(46, 23, 29, 11))
 	{
@@ -1225,7 +1240,6 @@ static void playlistwin_press(GtkWidget * widget, GdkEventButton * event, gpoint
 			       ypos + (cfg.playlist_height - (3 * 18) - 11) * scale, 3,
 			       nx, ny, sx, sy, barx, bary,
 			       PLIST_NEW, playlistwin_popup_handler);
-		grab = FALSE;
 	}
 	else if (event->button == 1 && REGION_R(82, 54, 15, 9))
 	{
@@ -1234,7 +1248,7 @@ static void playlistwin_press(GtkWidget * widget, GdkEventButton * event, gpoint
 		else
 			cfg.timer_mode = TIMER_ELAPSED;
 	}
-	else if (event->button == 2 && (event->type == GDK_BUTTON_PRESS) &&
+	else if (event->button == 2 && (event->n_press == 1) &&
 		inside_widget(event->x, event->y, playlistwin_list))
 	{
 		gtk_selection_convert(widget, GDK_SELECTION_PRIMARY,
@@ -1256,10 +1270,9 @@ static void playlistwin_press(GtkWidget * widget, GdkEventButton * event, gpoint
 
 			gdk_window_get_pointer(NULL, &mx, &my, &modmask);
 			util_item_factory_popup(mainwin_vis_menu, mx, my, 3, event->time);
-			grab = FALSE;
 		}
 	}
-	else if (event->button == 1 && event->type == GDK_BUTTON_PRESS &&
+	else if (event->button == 1 && event->n_press == 1 &&
 		 !inside_sensitive_widgets(event->x, event->y) &&
 		 (cfg.easy_move || event->y < 14))
 	{
@@ -1267,7 +1280,6 @@ static void playlistwin_press(GtkWidget * widget, GdkEventButton * event, gpoint
 		{
 			hint_move_resize(playlistwin, event->x_root,
 					 event->y_root, TRUE);
-			grab = FALSE;
 		}
 		else
 		{
@@ -1276,7 +1288,7 @@ static void playlistwin_press(GtkWidget * widget, GdkEventButton * event, gpoint
 					event, FALSE);
 		}
 	}
-	else if (event->button == 1 && event->type == GDK_2BUTTON_PRESS &&
+	else if (event->button == 1 && event->n_press == 2 &&
 		 !inside_sensitive_widgets(event->x, event->y) && event->y < 14)
 	{
 		playlistwin_set_shade(!cfg.playlist_shaded);
@@ -1319,7 +1331,6 @@ static void playlistwin_press(GtkWidget * widget, GdkEventButton * event, gpoint
 							  event->y_root + 5,
 							  3, event->time);
 		}
-		grab = FALSE;
 	}
 	else if (event->button == 4) /* Scrollwheel up */
 		playlistwin_scroll(-3);
@@ -1330,11 +1341,9 @@ static void playlistwin_press(GtkWidget * widget, GdkEventButton * event, gpoint
 		handle_press_cb(playlistwin_wlist, widget, event);
 		draw_playlist_window(FALSE);
 	}
-	if (grab)
-		gdk_pointer_grab(playlistwin->window, FALSE,
-				 GDK_BUTTON_MOTION_MASK | GDK_BUTTON_RELEASE_MASK,
-				 NULL, NULL, GDK_CURRENT_TIME);
-
+	/* No gdk_pointer_grab(): GTK4.22 has no public grab API, and the
+	 * implicit pointer-focus grab keeps motion and release on this
+	 * window while the button is held. See widget.c. */
 }
 
 /* Mouse wheel events arrive as GDK scroll events under GTK2 (the X
@@ -1342,7 +1351,7 @@ static void playlistwin_press(GtkWidget * widget, GdkEventButton * event, gpoint
  * the GTK1 wheel path alive: three list rows per notch, and the
  * window-level skinned buttons keep handling clicks as before. */
 static gboolean playlistwin_scroll_event(GtkWidget * widget,
-					 GdkEventScroll * event,
+					 WidgetEvent * event,
 					 gpointer callback_data)
 {
 	if (cfg.playlist_shaded)
@@ -1358,7 +1367,7 @@ static gboolean playlistwin_scroll_event(GtkWidget * widget,
 	return TRUE;
 }
 
-static void playlistwin_focus_in(GtkWidget * widget, GdkEvent * event, gpointer callback_data)
+static void playlistwin_focus_in(GtkWidget * widget, WidgetEvent * event, gpointer callback_data)
 {
 	playlistwin_close->pb_allow_draw = TRUE;
 	playlistwin_shade->pb_allow_draw = TRUE;
@@ -1366,7 +1375,7 @@ static void playlistwin_focus_in(GtkWidget * widget, GdkEvent * event, gpointer 
 	draw_playlist_window(TRUE);
 }
 
-static void playlistwin_focus_out(GtkWidget * widget, GdkEventButton * event, gpointer callback_data)
+static void playlistwin_focus_out(GtkWidget * widget, WidgetEvent * event, gpointer callback_data)
 {
 	playlistwin_close->pb_allow_draw = FALSE;
 	playlistwin_shade->pb_allow_draw = FALSE;
@@ -1374,9 +1383,12 @@ static void playlistwin_focus_out(GtkWidget * widget, GdkEventButton * event, gp
 	draw_playlist_window(TRUE);
 }
 
-static gboolean playlistwin_configure(GtkWidget * window, GdkEventConfigure *event, gpointer data)
+static gboolean playlistwin_configure(GtkWidget * window, WidgetEvent *event, gpointer data)
 {
-	if (!GTK_WIDGET_VISIBLE(window))
+	/* Fires on resize only: GTK4 has no move notification at all, so
+	 * saving the position after a plain WM move needs an X11
+	 * StructureNotify hook - xmms-gtk4-gh9. */
+	if (!gtk_widget_get_visible(window))
 		return FALSE;
 
 	if (cfg.show_wm_decorations || hint_move_resize_available())
@@ -1391,9 +1403,11 @@ static gboolean playlistwin_configure(GtkWidget * window, GdkEventConfigure *eve
 	}
 
 	if (cfg.show_wm_decorations)
-		gdk_window_get_root_origin(window->window,
-					   &cfg.playlist_x, &cfg.playlist_y);
+		widget_surface_root_origin(window, &cfg.playlist_x,
+					   &cfg.playlist_y);
 	else
+		/* TODO(xmms-gtk4-gh9): gdk_window_get_deskrelative_origin
+		 * has no GTK4 equivalent; it needs the X11 workarea. */
 		gdk_window_get_deskrelative_origin(window->window,
 						   &cfg.playlist_x,
 						   &cfg.playlist_y);
@@ -1440,12 +1454,15 @@ void playlistwin_set_scale(gint extra_scale)
 	draw_playlist_window(TRUE);
 }
 
-static int playlistwin_client_event(GtkWidget *w, GdkEventClient *event, gpointer data)
+static int playlistwin_client_event(GtkWidget *w, WidgetEvent *event, gpointer data)
 {
-	static GdkAtom atom_rcfiles = GDK_NONE;
+	/* X11 Atom, not GdkAtom: GTK4 removed GdkAtom. Delivery of the
+	 * ClientMessage itself is xmms-gtk4-gh9's X11 plumbing. */
+	static Atom atom_rcfiles = None;
 
 	if (!atom_rcfiles)
-		atom_rcfiles = gdk_atom_intern("_GTK_READ_RCFILES", FALSE);
+		atom_rcfiles = XInternAtom(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()),
+					   "_GTK_READ_RCFILES", FALSE);
 	if(event->message_type == atom_rcfiles)
 	{
 		mainwin_queue_redraw();
@@ -1601,14 +1618,14 @@ static void playlistwin_physically_delete(void)
 
 static void playlistwin_keypress_up_down_handler(PlayList_List *pl, gboolean up, guint state)
 {
-	if ((state & GDK_MOD1_MASK) && (state & GDK_SHIFT_MASK))
+	if ((state & GDK_ALT_MASK) && (state & GDK_SHIFT_MASK))
 		return;
-	if (!(state & GDK_MOD1_MASK))
+	if (!(state & GDK_ALT_MASK))
 		playlist_select_all(FALSE);
 
 	if (pl->pl_prev_selected == -1 ||
 	    (!playlistwin_item_visible(pl->pl_prev_selected) &&
-	     !(state & (GDK_SHIFT_MASK | GDK_MOD1_MASK) &&
+	     !(state & (GDK_SHIFT_MASK | GDK_ALT_MASK) &&
 	       pl->pl_prev_min != -1)))
 	{
 		pl->pl_prev_selected = pl->pl_first;
@@ -1630,7 +1647,7 @@ static void playlistwin_keypress_up_down_handler(PlayList_List *pl, gboolean up,
 		playlist_select_range(pl->pl_prev_min, pl->pl_prev_max, TRUE);
 		return;
 	}
-	else if (state & GDK_MOD1_MASK)
+	else if (state & GDK_ALT_MASK)
 	{
 		if (up)
 			playlist_list_move_up(pl);
@@ -1664,42 +1681,42 @@ static void playlistwin_keypress_up_down_handler(PlayList_List *pl, gboolean up,
 
 }
 
-static gboolean playlistwin_keypress(GtkWidget * w, GdkEventKey * event, gpointer data)
+static gboolean playlistwin_keypress(GtkWidget * w, WidgetEvent * event, gpointer data)
 {
 	guint keyval;
 	gboolean refresh = TRUE;
 
 	if (cfg.playlist_shaded)
 	{
-		gtk_widget_event(mainwin, (GdkEvent *) event);
+		mainwin_keypress(mainwin, event, NULL);
 		return TRUE;
 	}
 
 	switch (keyval = event->keyval)
 	{
-		case GDK_KP_Up:
-		case GDK_KP_Down:
-		case GDK_Up:
-		case GDK_Down:
+		case GDK_KEY_KP_Up:
+		case GDK_KEY_KP_Down:
+		case GDK_KEY_Up:
+		case GDK_KEY_Down:
 			playlistwin_keypress_up_down_handler(
 				playlistwin_list,
-				keyval == GDK_Up || keyval == GDK_KP_Up,
+				keyval == GDK_KEY_Up || keyval == GDK_KEY_KP_Up,
 				event->state);
 			break;
-		case GDK_Page_Up:
+		case GDK_KEY_Page_Up:
 			playlistwin_scroll(-playlistwin_list->pl_num_visible);
 			break;
-		case GDK_Page_Down:
+		case GDK_KEY_Page_Down:
 			playlistwin_scroll(playlistwin_list->pl_num_visible);
 			break;
-		case GDK_Home:
+		case GDK_KEY_Home:
 			playlistwin_list->pl_first = 0;
 			break;
-		case GDK_End:
+		case GDK_KEY_End:
 			playlistwin_list->pl_first = get_playlist_length() - playlistwin_list->pl_num_visible;
 			break;
-		case GDK_Return:
-		case GDK_KP_Enter:
+		case GDK_KEY_Return:
+		case GDK_KEY_KP_Enter:
 			if (playlistwin_list->pl_prev_selected > -1)
 			{
 				playlist_set_position(playlistwin_list->pl_prev_selected);
@@ -1708,17 +1725,17 @@ static gboolean playlistwin_keypress(GtkWidget * w, GdkEventKey * event, gpointe
 			}
 			refresh = FALSE;
 			break;
-		case GDK_Delete:
+		case GDK_KEY_Delete:
 			if (event->state & GDK_CONTROL_MASK)
 				playlist_delete(TRUE);
 			else
 				playlist_delete(FALSE);
 			refresh = FALSE;
 			break;
-		case GDK_Insert:
+		case GDK_KEY_Insert:
 			if(event->state & GDK_SHIFT_MASK)
 				playlistwin_show_dirbrowser();
-			else if(event->state & GDK_MOD1_MASK)
+			else if(event->state & GDK_ALT_MASK)
 				playlistwin_show_add_url_window();
 			else
 				playlistwin_show_filebrowser();
@@ -1727,7 +1744,7 @@ static gboolean playlistwin_keypress(GtkWidget * w, GdkEventKey * event, gpointe
 		default:
 			/* TODO give a non-null quark? */
 			if (!gtk_accel_group_activate(playlistwin_accel, 0, G_OBJECT(playlistwin), event->keyval, event->state))
-				gtk_widget_event(mainwin, (GdkEvent *) event);
+				mainwin_keypress(mainwin, event, NULL);
 			refresh = FALSE;
 			break;
 	}
@@ -2059,24 +2076,28 @@ static void playlistwin_create_gtk(void)
 	if (cfg.playlist_x != -1 && cfg.save_window_position)
 		dock_set_uposition(playlistwin, cfg.playlist_x, cfg.playlist_y);
 	gtk_widget_set_usize(playlistwin, PLAYLIST_WIDTH, PLAYLIST_HEIGHT);
-	gtk_widget_set_events(playlistwin, GDK_FOCUS_CHANGE_MASK | GDK_BUTTON_MOTION_MASK | GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK);
+	/* GTK4 has no event masks: controllers receive their events
+	 * regardless, so gtk_widget_set_events() is gone. */
 	gtk_widget_realize(playlistwin);
 	hint_set_skip_winlist(playlistwin);
 	playlistwin_set_hints();
 	util_set_cursor(playlistwin);
 
-	gtk_signal_connect(GTK_OBJECT(playlistwin), "delete_event", GTK_SIGNAL_FUNC(playlistwin_delete), NULL);
-	gtk_signal_connect(GTK_OBJECT(playlistwin), "button_press_event", GTK_SIGNAL_FUNC(playlistwin_press), NULL);
-	gtk_signal_connect(GTK_OBJECT(playlistwin), "scroll-event", GTK_SIGNAL_FUNC(playlistwin_scroll_event), NULL);
-	gtk_signal_connect(GTK_OBJECT(playlistwin), "button_release_event", GTK_SIGNAL_FUNC(playlistwin_release), NULL);
-	gtk_signal_connect(GTK_OBJECT(playlistwin), "motion_notify_event", GTK_SIGNAL_FUNC(playlistwin_motion), NULL);
-	gtk_signal_connect(GTK_OBJECT(playlistwin), "focus_in_event", GTK_SIGNAL_FUNC(playlistwin_focus_in), NULL);
-	gtk_signal_connect(GTK_OBJECT(playlistwin), "focus_out_event", GTK_SIGNAL_FUNC(playlistwin_focus_out), NULL);
-	gtk_signal_connect(GTK_OBJECT(playlistwin), "configure_event", GTK_SIGNAL_FUNC(playlistwin_configure), NULL);
-	gtk_signal_connect(GTK_OBJECT(playlistwin), "client_event", GTK_SIGNAL_FUNC(playlistwin_client_event), NULL);
+	/* The GTK2 event signals are replaced by the WidgetEvent adapters
+	 * (widget.c), attached to the window in bubble phase so events
+	 * targeted at the drawing area reach them. The configure adapter
+	 * hangs on the drawing area below: GTK4 has no configure-event
+	 * and the size comes from GtkDrawingArea::resize. There is no
+	 * client-event signal under GTK4 - ClientMessage delivery belongs
+	 * to xmms-gtk4-gh9. */
+	widget_connect_close(playlistwin, playlistwin_delete, NULL);
+	widget_connect_click(playlistwin, playlistwin_press, playlistwin_release, NULL);
+	widget_connect_motion(playlistwin, playlistwin_motion, NULL);
+	widget_connect_scroll(playlistwin, playlistwin_scroll_event, NULL);
+	widget_connect_focus(playlistwin, playlistwin_focus_in, playlistwin_focus_out, NULL);
+	widget_connect_key(playlistwin, playlistwin_keypress, NULL);
 	xmms_drag_dest_set(playlistwin);
 	gtk_signal_connect(GTK_OBJECT(playlistwin), "drag-data-received", GTK_SIGNAL_FUNC(playlistwin_drag_data_received), NULL);
-	gtk_signal_connect(GTK_OBJECT(playlistwin), "key-press-event", GTK_SIGNAL_FUNC(playlistwin_keypress), NULL);
 	gtk_signal_connect(GTK_OBJECT(playlistwin), "selection_received", GTK_SIGNAL_FUNC(selection_received), NULL);
 
 	if (!cfg.show_wm_decorations)
@@ -2089,6 +2110,7 @@ static void playlistwin_create_gtk(void)
 	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(playlistwin_area),
 				       playlistwin_paint, NULL, NULL);
 	gtk_window_set_child(GTK_WINDOW(playlistwin), playlistwin_area);
+	widget_connect_configure(playlistwin_area, playlistwin_configure, NULL);
 	playlistwin_create_mask();
 }
 
@@ -2172,7 +2194,6 @@ void playlistwin_real_show(void)
 	if (pposition_broken && cfg.playlist_x != -1 && cfg.save_window_position)
 		dock_set_uposition(playlistwin, cfg.playlist_x, cfg.playlist_y);
 	gtk_widget_set_usize(playlistwin, PLAYLIST_WIDTH, PLAYLIST_HEIGHT);
-	gdk_flush();
 	draw_playlist_window(TRUE);
 	tbutton_set_toggled(mainwin_pl, TRUE);
 	cfg.playlist_visible = TRUE;

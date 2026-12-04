@@ -66,7 +66,7 @@ void add_widget(GList ** list, void *w)
 	pthread_mutex_init(&((Widget *)w)->mutex,NULL);
 }
 
-void handle_press_cb(GList * wlist, GtkWidget * widget, GdkEventButton * event)
+void handle_press_cb(GList * wlist, GtkWidget * widget, WidgetEvent * event)
 {
 	GList *wl;
 
@@ -79,7 +79,7 @@ void handle_press_cb(GList * wlist, GtkWidget * widget, GdkEventButton * event)
 	}
 }
 
-void handle_release_cb(GList * wlist, GtkWidget * widget, GdkEventButton * event)
+void handle_release_cb(GList * wlist, GtkWidget * widget, WidgetEvent * event)
 {
 	GList *wl;
 
@@ -92,7 +92,7 @@ void handle_release_cb(GList * wlist, GtkWidget * widget, GdkEventButton * event
 	}
 }
 
-void handle_motion_cb(GList * wlist, GtkWidget * widget, GdkEventMotion * event)
+void handle_motion_cb(GList * wlist, GtkWidget * widget, WidgetEvent * event)
 {
 	GList *wl;
 
@@ -103,6 +103,518 @@ void handle_motion_cb(GList * wlist, GtkWidget * widget, GdkEventMotion * event)
 			((Widget *) wl->data)->motion_cb(widget, event, (Widget *) wl->data);
 		wl = wl->next;
 	}
+}
+
+/* --------------------------------------------------------------------------
+ * GTK4 event adapters
+ *
+ * Each adapter attaches the controller that replaces one GTK2 event signal
+ * and hands the legacy handler a WidgetEvent (see widget.h for the
+ * contract). The GdkEvent pointer that appears below is GTK4's own opaque
+ * event, used only to read fields out of it (time, state, position,
+ * scroll direction); no handler outside this file ever sees one.
+ *
+ * There is deliberately no pointer grab in this layer: GTK4.22 has no
+ * public grab API (gdk_seat_grab was removed), and inside a window
+ * GTK4's implicit pointer-focus grab already routes motion and release to
+ * the widget that took the press. xmms's drags keep the window under the
+ * pointer, so the events keep arriving; a drag that leaves the window
+ * entirely would need an X11 grab (XIGrabDevice, owner_events=False),
+ * which belongs to xmms-gtk4-gh9 if manual testing asks for it.
+ */
+
+typedef struct
+{
+	WidgetEventCb press;
+	WidgetEventCb release;
+	gpointer data;
+}
+WidgetClickAdapter;
+
+typedef struct
+{
+	WidgetEventCb cb;
+	gpointer data;
+}
+WidgetSimpleAdapter;
+
+typedef struct
+{
+	WidgetEventCb focus_in;
+	WidgetEventCb focus_out;
+	gpointer data;
+}
+WidgetFocusAdapter;
+
+typedef struct
+{
+	WidgetEventReturnCb cb;
+	gpointer data;
+}
+WidgetReturnAdapter;
+
+typedef struct
+{
+	WidgetCloseCb cb;
+	gpointer data;
+}
+WidgetCloseAdapter;
+
+/* Root (screen) coordinates of a point in widget coordinates. GTK4 dropped
+ * GdkEvent.x_root/y_root; on X11 the only way back is a coordinate
+ * translation through the root window. */
+static void widget_root_coords(GtkWidget * widget, gdouble x, gdouble y,
+			       gdouble * rx, gdouble * ry)
+{
+	GtkNative *native;
+	GdkSurface *surface;
+	GdkDisplay *display;
+	Window child;
+	int ix, iy, ox = 0, oy = 0;
+
+	*rx = x;
+	*ry = y;
+
+	native = gtk_widget_get_native(widget);
+	if (!native)
+		return;
+	surface = gtk_native_get_surface(native);
+	if (!surface || !GDK_IS_X11_SURFACE(surface))
+		return;
+
+	display = gdk_surface_get_display(surface);
+	ix = (int) x;
+	iy = (int) y;
+	if (XTranslateCoordinates(GDK_DISPLAY_XDISPLAY(display),
+				  GDK_SURFACE_XID(surface),
+				  gdk_x11_display_get_xrootwindow(display),
+				  ix, iy, &ox, &oy, &child))
+	{
+		*rx = ox;
+		*ry = oy;
+	}
+}
+
+static void widget_fill_event(WidgetEvent * event, GtkWidget * widget,
+			      GdkEvent * gev, WidgetEventType type)
+{
+	event->type = type;
+	event->n_press = 0;
+	event->button = 0;
+	event->x = 0;
+	event->y = 0;
+	event->x_root = 0;
+	event->y_root = 0;
+	event->time = 0;
+	event->state = 0;
+	event->keyval = 0;
+	event->direction = GDK_SCROLL_SMOOTH;
+	event->width = 0;
+	event->height = 0;
+	event->message_type = None;
+
+	if (gev)
+	{
+		event->time = gdk_event_get_time(gev);
+		event->state = gdk_event_get_modifier_state(gev);
+		gdk_event_get_position(gev, &event->x, &event->y);
+		widget_root_coords(widget, event->x, event->y,
+				   &event->x_root, &event->y_root);
+	}
+}
+
+/* --- GtkGestureClick: press and release ------------------------------- */
+
+static void widget_click_pressed(GtkGestureClick * gesture, gint n_press,
+				 gdouble x, gdouble y, gpointer data)
+{
+	WidgetClickAdapter *adapter = data;
+	GtkWidget *widget;
+	WidgetEvent event;
+
+	if (!adapter->press)
+		return;
+
+	widget = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(gesture));
+	widget_fill_event(&event, widget,
+			  gtk_event_controller_get_current_event(GTK_EVENT_CONTROLLER(gesture)),
+			  WIDGET_EVENT_PRESS);
+	event.x = x;
+	event.y = y;
+	widget_root_coords(widget, x, y, &event.x_root, &event.y_root);
+	/* GTK2 delivered GDK_2BUTTON_PRESS for the second click of a
+	 * double-click; GtkGestureClick reports the same thing as
+	 * n_press == 2. */
+	event.n_press = n_press;
+	event.button = gtk_gesture_single_get_current_button(GTK_GESTURE_SINGLE(gesture));
+
+	adapter->press(widget, &event, adapter->data);
+}
+
+static void widget_click_released(GtkGestureClick * gesture, gint n_press,
+				  gdouble x, gdouble y, gpointer data)
+{
+	WidgetClickAdapter *adapter = data;
+	GtkWidget *widget;
+	WidgetEvent event;
+
+	if (!adapter->release)
+		return;
+
+	widget = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(gesture));
+	widget_fill_event(&event, widget,
+			  gtk_event_controller_get_current_event(GTK_EVENT_CONTROLLER(gesture)),
+			  WIDGET_EVENT_RELEASE);
+	event.x = x;
+	event.y = y;
+	widget_root_coords(widget, x, y, &event.x_root, &event.y_root);
+	event.n_press = n_press;
+	event.button = gtk_gesture_single_get_current_button(GTK_GESTURE_SINGLE(gesture));
+
+	adapter->release(widget, &event, adapter->data);
+}
+
+void widget_connect_click(GtkWidget * widget, WidgetEventCb press,
+			  WidgetEventCb release, gpointer data)
+{
+	WidgetClickAdapter *adapter;
+	GtkGesture *gesture;
+
+	if (!press && !release)
+		return;
+
+	adapter = g_new0(WidgetClickAdapter, 1);
+	adapter->press = press;
+	adapter->release = release;
+	adapter->data = data;
+
+	gesture = gtk_gesture_click_new();
+	g_object_set_data_full(G_OBJECT(gesture), "xmms-widget-adapter",
+			       adapter, g_free);
+	if (press)
+		g_signal_connect(gesture, "pressed",
+				 G_CALLBACK(widget_click_pressed), adapter);
+	if (release)
+		g_signal_connect(gesture, "released",
+				 G_CALLBACK(widget_click_released), adapter);
+	gtk_widget_add_controller(widget, GTK_EVENT_CONTROLLER(gesture));
+}
+
+/* --- GtkEventControllerMotion ------------------------------------------ */
+
+static void widget_motion_motion(GtkEventControllerMotion * motion,
+				 gdouble x, gdouble y, gpointer data)
+{
+	WidgetSimpleAdapter *adapter = data;
+	GtkWidget *widget;
+	WidgetEvent event;
+
+	if (!adapter->cb)
+		return;
+
+	widget = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(motion));
+	widget_fill_event(&event, widget,
+			  gtk_event_controller_get_current_event(GTK_EVENT_CONTROLLER(motion)),
+			  WIDGET_EVENT_MOTION);
+	event.x = x;
+	event.y = y;
+	widget_root_coords(widget, x, y, &event.x_root, &event.y_root);
+
+	adapter->cb(widget, &event, adapter->data);
+}
+
+void widget_connect_motion(GtkWidget * widget, WidgetEventCb cb, gpointer data)
+{
+	WidgetSimpleAdapter *adapter;
+	GtkEventController *controller;
+
+	if (!cb)
+		return;
+
+	adapter = g_new0(WidgetSimpleAdapter, 1);
+	adapter->cb = cb;
+	adapter->data = data;
+
+	controller = gtk_event_controller_motion_new();
+	g_object_set_data_full(G_OBJECT(controller), "xmms-widget-adapter",
+			       adapter, g_free);
+	g_signal_connect(controller, "motion",
+			 G_CALLBACK(widget_motion_motion), adapter);
+	gtk_widget_add_controller(widget, controller);
+}
+
+/* --- GtkEventControllerScroll ------------------------------------------ */
+
+static gboolean widget_scroll_scroll(GtkEventControllerScroll * scroll,
+				     gdouble dx, gdouble dy, gpointer data)
+{
+	WidgetReturnAdapter *adapter = data;
+	GtkWidget *widget;
+	GdkEvent *gev;
+	WidgetEvent event;
+
+	if (!adapter->cb)
+		return FALSE;
+
+	widget = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(scroll));
+	gev = gtk_event_controller_get_current_event(GTK_EVENT_CONTROLLER(scroll));
+	widget_fill_event(&event, widget, gev, WIDGET_EVENT_SCROLL);
+
+	/* The direction comes from the WidgetEvent, not from dx/dy, so a
+	 * smooth scroll reports GDK_SCROLL_SMOOTH and the handlers ignore
+	 * it exactly as they did in GTK2. */
+	if (gev)
+		event.direction = gdk_scroll_event_get_direction(gev);
+	else if (dx < 0)
+		event.direction = GDK_SCROLL_LEFT;
+	else if (dx > 0)
+		event.direction = GDK_SCROLL_RIGHT;
+	else if (dy < 0)
+		event.direction = GDK_SCROLL_UP;
+	else if (dy > 0)
+		event.direction = GDK_SCROLL_DOWN;
+
+	return adapter->cb(widget, &event, adapter->data);
+}
+
+void widget_connect_scroll(GtkWidget * widget, WidgetEventReturnCb cb,
+			   gpointer data)
+{
+	WidgetReturnAdapter *adapter;
+	GtkEventController *controller;
+
+	if (!cb)
+		return;
+
+	adapter = g_new0(WidgetReturnAdapter, 1);
+	adapter->cb = cb;
+	adapter->data = data;
+
+	controller = gtk_event_controller_scroll_new(GTK_EVENT_CONTROLLER_SCROLL_BOTH_AXES);
+	g_object_set_data_full(G_OBJECT(controller), "xmms-widget-adapter",
+			       adapter, g_free);
+	g_signal_connect(controller, "scroll",
+			 G_CALLBACK(widget_scroll_scroll), adapter);
+	gtk_widget_add_controller(widget, controller);
+}
+
+/* --- GtkEventControllerKey --------------------------------------------- */
+
+static gboolean widget_key_pressed(GtkEventControllerKey * key, guint keyval,
+				   guint keycode, GdkModifierType state,
+				   gpointer data)
+{
+	WidgetReturnAdapter *adapter = data;
+	GtkWidget *widget;
+	WidgetEvent event;
+
+	if (!adapter->cb)
+		return FALSE;
+
+	(void) keycode;
+	widget = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(key));
+	widget_fill_event(&event, widget,
+			  gtk_event_controller_get_current_event(GTK_EVENT_CONTROLLER(key)),
+			  WIDGET_EVENT_KEY);
+	event.keyval = keyval;
+	event.state = state;
+
+	return adapter->cb(widget, &event, adapter->data);
+}
+
+void widget_connect_key(GtkWidget * widget, WidgetEventReturnCb cb,
+			gpointer data)
+{
+	WidgetReturnAdapter *adapter;
+	GtkEventController *controller;
+
+	if (!cb)
+		return;
+
+	adapter = g_new0(WidgetReturnAdapter, 1);
+	adapter->cb = cb;
+	adapter->data = data;
+
+	controller = gtk_event_controller_key_new();
+	g_object_set_data_full(G_OBJECT(controller), "xmms-widget-adapter",
+			       adapter, g_free);
+	g_signal_connect(controller, "key-pressed",
+			 G_CALLBACK(widget_key_pressed), adapter);
+	gtk_widget_add_controller(widget, controller);
+}
+
+/* --- GtkEventControllerFocus ------------------------------------------- */
+
+static void widget_focus_enter(GtkEventControllerFocus * focus, gpointer data)
+{
+	WidgetFocusAdapter *adapter = data;
+	GtkWidget *widget;
+	WidgetEvent event;
+
+	if (!adapter->focus_in)
+		return;
+
+	widget = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(focus));
+	widget_fill_event(&event, widget,
+			  gtk_event_controller_get_current_event(GTK_EVENT_CONTROLLER(focus)),
+			  WIDGET_EVENT_FOCUS_IN);
+	adapter->focus_in(widget, &event, adapter->data);
+}
+
+static void widget_focus_leave(GtkEventControllerFocus * focus, gpointer data)
+{
+	WidgetFocusAdapter *adapter = data;
+	GtkWidget *widget;
+	WidgetEvent event;
+
+	if (!adapter->focus_out)
+		return;
+
+	widget = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(focus));
+	widget_fill_event(&event, widget,
+			  gtk_event_controller_get_current_event(GTK_EVENT_CONTROLLER(focus)),
+			  WIDGET_EVENT_FOCUS_OUT);
+	adapter->focus_out(widget, &event, adapter->data);
+}
+
+void widget_connect_focus(GtkWidget * widget, WidgetEventCb focus_in,
+			  WidgetEventCb focus_out, gpointer data)
+{
+	WidgetFocusAdapter *adapter;
+	GtkEventController *controller;
+
+	if (!focus_in && !focus_out)
+		return;
+
+	adapter = g_new0(WidgetFocusAdapter, 1);
+	adapter->focus_in = focus_in;
+	adapter->focus_out = focus_out;
+	adapter->data = data;
+
+	controller = gtk_event_controller_focus_new();
+	g_object_set_data_full(G_OBJECT(controller), "xmms-widget-adapter",
+			       adapter, g_free);
+	if (focus_in)
+		g_signal_connect(controller, "enter",
+				 G_CALLBACK(widget_focus_enter), adapter);
+	if (focus_out)
+		g_signal_connect(controller, "leave",
+				 G_CALLBACK(widget_focus_leave), adapter);
+	gtk_widget_add_controller(widget, controller);
+}
+
+/* --- GtkDrawingArea::resize: the configure event ------------------------ */
+
+static void widget_configure_resize(GtkDrawingArea * area, gint width,
+				    gint height, gpointer data)
+{
+	WidgetReturnAdapter *adapter = data;
+	GtkWidget *widget;
+	GtkRoot *root;
+	WidgetEvent event;
+
+	if (!adapter->cb)
+		return;
+
+	widget = GTK_WIDGET(area);
+	/* The old configure signal ran on the window; the size now comes
+	 * from its drawing area, so hand the window back to the handler. */
+	root = gtk_widget_get_root(widget);
+	if (root)
+		widget = GTK_WIDGET(root);
+
+	widget_fill_event(&event, widget, NULL, WIDGET_EVENT_CONFIGURE);
+	event.width = width;
+	event.height = height;
+
+	adapter->cb(widget, &event, adapter->data);
+}
+
+void widget_connect_configure(GtkWidget * area, WidgetEventReturnCb cb,
+			      gpointer data)
+{
+	WidgetReturnAdapter *adapter;
+
+	if (!cb)
+		return;
+
+	adapter = g_new0(WidgetReturnAdapter, 1);
+	adapter->cb = cb;
+	adapter->data = data;
+
+	g_object_set_data_full(G_OBJECT(area), "xmms-widget-configure-adapter",
+			       adapter, g_free);
+	g_signal_connect(area, "resize", G_CALLBACK(widget_configure_resize),
+			 adapter);
+}
+
+/* --- GtkWindow::close-request: the delete event ------------------------- */
+
+static gboolean widget_close_request(GtkWindow * window, gpointer data)
+{
+	WidgetCloseAdapter *adapter = data;
+
+	if (!adapter->cb)
+		return FALSE;
+
+	return adapter->cb(GTK_WIDGET(window), adapter->data);
+}
+
+void widget_connect_close(GtkWidget * widget, WidgetCloseCb cb, gpointer data)
+{
+	WidgetCloseAdapter *adapter;
+
+	if (!cb)
+		return;
+
+	adapter = g_new0(WidgetCloseAdapter, 1);
+	adapter->cb = cb;
+	adapter->data = data;
+
+	g_object_set_data_full(G_OBJECT(widget), "xmms-widget-close-adapter",
+			       adapter, g_free);
+	g_signal_connect(widget, "close-request",
+			 G_CALLBACK(widget_close_request), adapter);
+}
+
+/* --- The mainwin motion drain ------------------------------------------ */
+
+void widget_event_update_pointer(GtkWidget * widget, WidgetEvent * event)
+{
+	GtkNative *native;
+	GdkSurface *surface;
+	GdkSeat *seat;
+	GdkDevice *pointer;
+	GdkModifierType mask;
+	gdouble x, y;
+
+	native = gtk_widget_get_native(widget);
+	if (!native)
+		return;
+	surface = gtk_native_get_surface(native);
+	if (!surface)
+		return;
+	seat = gdk_display_get_default_seat(gdk_surface_get_display(surface));
+	if (!seat)
+		return;
+	pointer = gdk_seat_get_pointer(seat);
+	if (!pointer)
+		return;
+	if (!gdk_surface_get_device_position(surface, pointer, &x, &y, &mask))
+		return;
+
+	event->x = x;
+	event->y = y;
+	widget_root_coords(widget, x, y, &event->x_root, &event->y_root);
+}
+
+void widget_surface_root_origin(GtkWidget * widget, gint * x, gint * y)
+{
+	gdouble rx, ry;
+
+	widget_root_coords(widget, 0, 0, &rx, &ry);
+	*x = (gint) rx;
+	*y = (gint) ry;
 }
 
 void draw_widget_list(GList * wlist, gboolean * redraw, gboolean force)

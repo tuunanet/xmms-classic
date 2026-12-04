@@ -70,7 +70,7 @@ static void playlistslider_set_pos(PlaylistSlider * ps, int y)
 }
 
 
-void playlistslider_button_press_cb(GtkWidget * widget, GdkEventButton * event, gpointer data)
+void playlistslider_button_press_cb(GtkWidget * widget, WidgetEvent * event, gpointer data)
 {
 	PlaylistSlider *ps = data;
 	int y = event->y - ps->ps_widget.y;
@@ -103,7 +103,7 @@ void playlistslider_button_press_cb(GtkWidget * widget, GdkEventButton * event, 
 	}
 }
 
-void playlistslider_button_release_cb(GtkWidget * widget, GdkEventButton * event, gpointer data)
+void playlistslider_button_release_cb(GtkWidget * widget, WidgetEvent * event, gpointer data)
 {
 	PlaylistSlider *ps = data;
 
@@ -114,7 +114,7 @@ void playlistslider_button_release_cb(GtkWidget * widget, GdkEventButton * event
 	}
 }
 
-void playlistslider_motion_cb(GtkWidget * widget, GdkEventMotion * event, gpointer data)
+void playlistslider_motion_cb(GtkWidget * widget, WidgetEvent * event, gpointer data)
 {
 	PlaylistSlider *ps = data;
 	int y;

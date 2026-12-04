@@ -69,7 +69,7 @@ void tbutton_draw(Widget * w)
 	}
 }
 
-void tbutton_button_press_cb(GtkWidget * widget, GdkEventButton * event, gpointer data)
+void tbutton_button_press_cb(GtkWidget * widget, WidgetEvent * event, gpointer data)
 {
 	TButton *button = data;
 
@@ -83,7 +83,7 @@ void tbutton_button_press_cb(GtkWidget * widget, GdkEventButton * event, gpointe
 	}
 }
 
-void tbutton_button_release_cb(GtkWidget * widget, GdkEventButton * event, gpointer data)
+void tbutton_button_release_cb(GtkWidget * widget, WidgetEvent * event, gpointer data)
 {
 	TButton *button = data;
 
@@ -101,7 +101,7 @@ void tbutton_button_release_cb(GtkWidget * widget, GdkEventButton * event, gpoin
 		button->tb_pressed = 0;
 }
 
-void tbutton_motion_cb(GtkWidget * widget, GdkEventMotion * event, gpointer data)
+void tbutton_motion_cb(GtkWidget * widget, WidgetEvent * event, gpointer data)
 {
 	TButton *button = data;
 	int inside;

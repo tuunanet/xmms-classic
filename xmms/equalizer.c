@@ -315,7 +315,7 @@ static gboolean inside_sensitive_widgets(gint x, gint y)
  * the GTK1 wheel path alive: the slider under the pointer steps two
  * pixels per notch. */
 static gboolean equalizerwin_scroll_event(GtkWidget * widget,
-					  GdkEventScroll * event,
+					  WidgetEvent * event,
 					  gpointer callback_data)
 {
 	EqSlider *sliders[11];
@@ -353,10 +353,9 @@ static gboolean equalizerwin_scroll_event(GtkWidget * widget,
 	return FALSE;
 }
 
-void equalizerwin_press(GtkWidget * widget, GdkEventButton * event, gpointer callback_data)
+void equalizerwin_press(GtkWidget * widget, WidgetEvent * event, gpointer callback_data)
 {
 	gint mx, my;
-	gboolean grab = TRUE;
 
 	mx = event->x;
 	my = event->y;
@@ -366,7 +365,7 @@ void equalizerwin_press(GtkWidget * widget, GdkEventButton * event, gpointer cal
 		event->y /= (EQUALIZER_SCALE + 1);
 	}
 
-	if (event->button == 1 && event->type == GDK_BUTTON_PRESS &&
+	if (event->button == 1 && event->n_press == 1 &&
 	    ((cfg.easy_move || cfg.equalizer_shaded || event->y < 14) &&
 	     !inside_sensitive_widgets(event->x, event->y)))
 	{
@@ -374,7 +373,6 @@ void equalizerwin_press(GtkWidget * widget, GdkEventButton * event, gpointer cal
 		{
 			hint_move_resize(equalizerwin, event->x_root,
 					 event->y_root, TRUE);
-			grab = FALSE;
 		}
 		else
 		{
@@ -382,7 +380,7 @@ void equalizerwin_press(GtkWidget * widget, GdkEventButton * event, gpointer cal
 			dock_move_press(dock_window_list, equalizerwin, event, FALSE);
 		}
 	}
-	else if (event->button == 1 && event->type == GDK_2BUTTON_PRESS && event->y < 14)
+	else if (event->button == 1 && event->n_press == 2 && event->y < 14)
 	{
 		equalizerwin_set_shade(!cfg.equalizer_shaded);
 		if(dock_is_moving(equalizerwin))
@@ -397,23 +395,19 @@ void equalizerwin_press(GtkWidget * widget, GdkEventButton * event, gpointer cal
 		 * anything to be selected initially.
 		 */
 		util_item_factory_popup(mainwin_general_menu, event->x_root, event->y_root + 2, 3, event->time);
-		grab = FALSE;
 	}
 	else
 	{
 		handle_press_cb(equalizerwin_wlist, widget, event);
 		draw_equalizer_window(FALSE);
 	}
-	if (grab)
-		gdk_pointer_grab(equalizerwin->window, FALSE,
-				 GDK_BUTTON_MOTION_MASK | GDK_BUTTON_RELEASE_MASK,
-				 NULL, NULL, GDK_CURRENT_TIME);
+	/* No gdk_pointer_grab(): GTK4.22 has no public grab API, and the
+	 * implicit pointer-focus grab keeps motion and release on this
+	 * window while the button is held. See widget.c. */
 }
 
-void equalizerwin_motion(GtkWidget * widget, GdkEventMotion * event, gpointer callback_data)
+void equalizerwin_motion(GtkWidget * widget, WidgetEvent * event, gpointer callback_data)
 {
-	XEvent ev;
-
 	if (cfg.doublesize && cfg.eq_doublesize_linked)
 	{
 		event->x /= (EQUALIZER_SCALE + 1);
@@ -428,15 +422,17 @@ void equalizerwin_motion(GtkWidget * widget, GdkEventMotion * event, gpointer ca
 		handle_motion_cb(equalizerwin_wlist, widget, event);
 		draw_main_window(FALSE);
 	}
-	gdk_flush();
-	while (XCheckMaskEvent(GDK_DISPLAY(), ButtonMotionMask, &ev)) ;
-
+	/* GTK2 discarded the backlog of MotionNotify events here
+	 * (gdk_flush() + XCheckMaskEvent). GTK4 owns the event queue and
+	 * there is nothing to discard: every dispatched motion carries its
+	 * own coordinates, so the drag converges on the same final
+	 * position. */
 }
 
-void equalizerwin_release(GtkWidget * widget, GdkEventButton * event, gpointer callback_data)
+void equalizerwin_release(GtkWidget * widget, WidgetEvent * event, gpointer callback_data)
 {
-	gdk_pointer_ungrab(GDK_CURRENT_TIME);
-	gdk_flush();
+	/* gdk_pointer_ungrab() + gdk_flush() removed with the grab: see
+	 * mainwin_release and widget.c. */
 	if (dock_is_moving(equalizerwin))
 	{
 		dock_move_release(equalizerwin);
@@ -448,7 +444,7 @@ void equalizerwin_release(GtkWidget * widget, GdkEventButton * event, gpointer c
 	}
 }
 
-void equalizerwin_focus_in(GtkWidget * widget, GdkEvent * event, gpointer callback_data)
+void equalizerwin_focus_in(GtkWidget * widget, WidgetEvent * event, gpointer callback_data)
 {
 	equalizerwin_close->pb_allow_draw = TRUE;
 	equalizerwin_shade->pb_allow_draw = TRUE;
@@ -456,7 +452,7 @@ void equalizerwin_focus_in(GtkWidget * widget, GdkEvent * event, gpointer callba
 	draw_equalizer_window(TRUE);
 }
 
-void equalizerwin_focus_out(GtkWidget * widget, GdkEventButton * event, gpointer callback_data)
+void equalizerwin_focus_out(GtkWidget * widget, WidgetEvent * event, gpointer callback_data)
 {
 	equalizerwin_close->pb_allow_draw = FALSE;
 	equalizerwin_shade->pb_allow_draw = FALSE;
@@ -476,88 +472,88 @@ do {										\
 	equalizerwin_eq_changed();						\
 } while (0)
 
-gboolean equalizerwin_keypress(GtkWidget * w, GdkEventKey * event, gpointer data)
+gboolean equalizerwin_keypress(GtkWidget * w, WidgetEvent * event, gpointer data)
 {
 	switch (event->keyval)
 	{
-		case GDK_Left:
-		case GDK_KP_Left:
+		case GDK_KEY_Left:
+		case GDK_KEY_KP_Left:
 			if (cfg.equalizer_shaded)
 				mainwin_set_balance_diff(-4);
 			else
-				gtk_widget_event(mainwin, (GdkEvent*) event);
+				mainwin_keypress(mainwin, event, NULL);
 			break;
-		case GDK_Right:
-		case GDK_KP_Right:
+		case GDK_KEY_Right:
+		case GDK_KEY_KP_Right:
 			if (cfg.equalizer_shaded)
 				mainwin_set_balance_diff(4);
 			else
-				gtk_widget_event(mainwin, (GdkEvent*) event);
+				mainwin_keypress(mainwin, event, NULL);
 			break;
-		case GDK_quoteleft:
+		case GDK_KEY_quoteleft:
 			EQ_SLIDER_UP(equalizerwin_preamp);
 			break;
-		case GDK_Tab:
+		case GDK_KEY_Tab:
 			EQ_SLIDER_DOWN(equalizerwin_preamp);
 			break;
-		case GDK_1:
+		case GDK_KEY_1:
 			EQ_SLIDER_UP(equalizerwin_bands[0]);
 			break;
-		case GDK_q:
+		case GDK_KEY_q:
 			EQ_SLIDER_DOWN(equalizerwin_bands[0]);
 			break;
-		case GDK_2:
+		case GDK_KEY_2:
 			EQ_SLIDER_UP(equalizerwin_bands[1]);
 			break;
-		case GDK_w:
+		case GDK_KEY_w:
 			EQ_SLIDER_DOWN(equalizerwin_bands[1]);
 			break;
-		case GDK_3:
+		case GDK_KEY_3:
 			EQ_SLIDER_UP(equalizerwin_bands[2]);
 			break;
-		case GDK_e:
+		case GDK_KEY_e:
 			EQ_SLIDER_DOWN(equalizerwin_bands[2]);
 			break;
-		case GDK_4:
+		case GDK_KEY_4:
 			EQ_SLIDER_UP(equalizerwin_bands[3]);
 			break;
-		case GDK_r:
+		case GDK_KEY_r:
 			EQ_SLIDER_DOWN(equalizerwin_bands[3]);
 			break;
-		case GDK_5:
+		case GDK_KEY_5:
 			EQ_SLIDER_UP(equalizerwin_bands[4]);
 			break;
-		case GDK_t:
+		case GDK_KEY_t:
 			EQ_SLIDER_DOWN(equalizerwin_bands[4]);
 			break;
-		case GDK_6:
+		case GDK_KEY_6:
 			EQ_SLIDER_UP(equalizerwin_bands[5]);
 			break;
-		case GDK_y:
+		case GDK_KEY_y:
 			EQ_SLIDER_DOWN(equalizerwin_bands[5]);
 			break;
-		case GDK_7:
+		case GDK_KEY_7:
 			EQ_SLIDER_UP(equalizerwin_bands[6]);
 			break;
-		case GDK_u:
+		case GDK_KEY_u:
 			EQ_SLIDER_DOWN(equalizerwin_bands[6]);
 			break;
-		case GDK_8:
+		case GDK_KEY_8:
 			EQ_SLIDER_UP(equalizerwin_bands[7]);
 			break;
-		case GDK_i:
+		case GDK_KEY_i:
 			EQ_SLIDER_DOWN(equalizerwin_bands[7]);
 			break;
-		case GDK_9:
+		case GDK_KEY_9:
 			EQ_SLIDER_UP(equalizerwin_bands[8]);
 			break;
-		case GDK_o:
+		case GDK_KEY_o:
 			EQ_SLIDER_DOWN(equalizerwin_bands[8]);
 			break;
-		case GDK_0:
+		case GDK_KEY_0:
 			EQ_SLIDER_UP(equalizerwin_bands[9]);
 			break;
-		case GDK_p:
+		case GDK_KEY_p:
 			EQ_SLIDER_DOWN(equalizerwin_bands[9]);
 			break;
 		default:
@@ -567,22 +563,27 @@ gboolean equalizerwin_keypress(GtkWidget * w, GdkEventKey * event, gpointer data
 						      G_OBJECT(equalizerwin),
 						      event->keyval,
 						      event->state))
-				gtk_widget_event(mainwin, (GdkEvent*) event);
+				mainwin_keypress(mainwin, event, NULL);
 			break;
 	}
 
 	return TRUE;
 }
 
-static gboolean equalizerwin_configure(GtkWidget * window, GdkEventConfigure *event, gpointer data)
+static gboolean equalizerwin_configure(GtkWidget * window, WidgetEvent *event, gpointer data)
 {
-	if (!GTK_WIDGET_VISIBLE(window))
+	/* Fires on resize only: GTK4 has no move notification at all, so
+	 * saving the position after a plain WM move needs an X11
+	 * StructureNotify hook - xmms-gtk4-gh9. */
+	if (!gtk_widget_get_visible(window))
 		return FALSE;
 
 	if (cfg.show_wm_decorations)
-		gdk_window_get_root_origin(window->window,
-					   &cfg.equalizer_x, &cfg.equalizer_y);
+		widget_surface_root_origin(window, &cfg.equalizer_x,
+					   &cfg.equalizer_y);
 	else
+		/* TODO(xmms-gtk4-gh9): gdk_window_get_deskrelative_origin
+		 * has no GTK4 equivalent; it needs the X11 workarea. */
 		gdk_window_get_deskrelative_origin(window->window,
 						   &cfg.equalizer_x,
 						   &cfg.equalizer_y);
@@ -603,12 +604,15 @@ void equalizerwin_queue_redraw(void)
 			       EQUALIZER_SCALE + 1);
 }
 
-gint equalizerwin_client_event(GtkWidget *w, GdkEventClient *event, gpointer data)
+gint equalizerwin_client_event(GtkWidget *w, WidgetEvent *event, gpointer data)
 {
-	static GdkAtom atom_rcfiles = GDK_NONE;
+	/* X11 Atom, not GdkAtom: GTK4 removed GdkAtom. Delivery of the
+	 * ClientMessage itself is xmms-gtk4-gh9's X11 plumbing. */
+	static Atom atom_rcfiles = None;
 
 	if (!atom_rcfiles)
-		atom_rcfiles = gdk_atom_intern("_GTK_READ_RCFILES", FALSE);
+		atom_rcfiles = XInternAtom(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()),
+					   "_GTK_READ_RCFILES", FALSE);
 
 	if(event->message_type == atom_rcfiles)
 	{
@@ -798,7 +802,8 @@ static void equalizerwin_create_gtk(void)
 		dock_set_uposition(equalizerwin, cfg.equalizer_x, cfg.equalizer_y);
 	gtk_widget_set_usize(equalizerwin, EQUALIZER_WIDTH, EQUALIZER_HEIGHT);
 
-	gtk_widget_set_events(equalizerwin, GDK_FOCUS_CHANGE_MASK | GDK_BUTTON_MOTION_MASK | GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK);
+	/* GTK4 has no event masks: controllers receive their events
+	 * regardless, so gtk_widget_set_events() is gone. */
 	gtk_widget_realize(equalizerwin);
 	hint_set_skip_winlist(equalizerwin);
 	util_set_cursor(equalizerwin);
@@ -816,26 +821,18 @@ static void equalizerwin_create_gtk(void)
 	gtk_window_set_child(GTK_WINDOW(equalizerwin), equalizerwin_area);
 	equalizerwin_queue_redraw();
 
-	gtk_signal_connect(GTK_OBJECT(equalizerwin), "delete_event",
-			   GTK_SIGNAL_FUNC(equalizerwin_delete), NULL);
-	gtk_signal_connect(GTK_OBJECT(equalizerwin), "button_press_event",
-			   GTK_SIGNAL_FUNC(equalizerwin_press), NULL);
-	gtk_signal_connect(GTK_OBJECT(equalizerwin), "scroll-event",
-			   GTK_SIGNAL_FUNC(equalizerwin_scroll_event), NULL);
-	gtk_signal_connect(GTK_OBJECT(equalizerwin), "button_release_event",
-			   GTK_SIGNAL_FUNC(equalizerwin_release), NULL);
-	gtk_signal_connect(GTK_OBJECT(equalizerwin), "motion_notify_event",
-			   GTK_SIGNAL_FUNC(equalizerwin_motion), NULL);
-	gtk_signal_connect(GTK_OBJECT(equalizerwin), "focus_in_event",
-			   GTK_SIGNAL_FUNC(equalizerwin_focus_in), NULL);
-	gtk_signal_connect(GTK_OBJECT(equalizerwin), "focus_out_event",
-			   GTK_SIGNAL_FUNC(equalizerwin_focus_out), NULL);
-	gtk_signal_connect(GTK_OBJECT(equalizerwin), "configure_event",
-			   GTK_SIGNAL_FUNC(equalizerwin_configure), NULL);
-	gtk_signal_connect(GTK_OBJECT(equalizerwin), "client_event",
-			   GTK_SIGNAL_FUNC(equalizerwin_client_event), NULL);
-	gtk_signal_connect(GTK_OBJECT(equalizerwin), "key-press-event",
-			   GTK_SIGNAL_FUNC(equalizerwin_keypress), NULL);
+	/* The GTK2 event signals are replaced by the WidgetEvent adapters
+	 * (widget.c), attached to the window in bubble phase so events
+	 * targeted at the drawing area reach them; the configure adapter
+	 * hangs on the drawing area. There is no client-event signal
+	 * under GTK4 - ClientMessage delivery belongs to xmms-gtk4-gh9. */
+	widget_connect_close(equalizerwin, equalizerwin_delete, NULL);
+	widget_connect_click(equalizerwin, equalizerwin_press, equalizerwin_release, NULL);
+	widget_connect_motion(equalizerwin, equalizerwin_motion, NULL);
+	widget_connect_scroll(equalizerwin, equalizerwin_scroll_event, NULL);
+	widget_connect_focus(equalizerwin, equalizerwin_focus_in, equalizerwin_focus_out, NULL);
+	widget_connect_key(equalizerwin, equalizerwin_keypress, NULL);
+	widget_connect_configure(equalizerwin_area, equalizerwin_configure, NULL);
 }
 
 void equalizerwin_create(void)
@@ -882,7 +879,6 @@ void equalizerwin_real_show(void)
 	if (pposition_broken && cfg.equalizer_x != -1 && cfg.save_window_position)
 		dock_set_uposition(equalizerwin, cfg.equalizer_x, cfg.equalizer_y);
 	gtk_widget_set_usize(equalizerwin, EQUALIZER_WIDTH, EQUALIZER_HEIGHT);
-	gdk_flush();
 	draw_equalizer_window(TRUE);
 	cfg.equalizer_visible = TRUE;
 	tbutton_set_toggled(mainwin_eq, TRUE);
@@ -1084,14 +1080,14 @@ static void equalizerwin_save_ok(GtkWidget * widget, gpointer data)
 	gtk_widget_destroy(equalizerwin_save_window);
 }
 
-static void equalizerwin_save_select(GtkCList * clist, gint row, gint column, GdkEventButton * event, gpointer data)
+static void equalizerwin_save_select(GtkCList * clist, gint row, gint column, WidgetEvent * event, gpointer data)
 {
 	gchar *text;
 
 	gtk_clist_get_text(clist, row, 0, &text);
 
 	gtk_entry_set_text(GTK_ENTRY(equalizerwin_save_entry), text);
-	if (event && event->type == GDK_2BUTTON_PRESS)
+	if (event && event->n_press == 2)
 		equalizerwin_save_ok(NULL, NULL);
 
 }
@@ -1109,9 +1105,9 @@ static void equalizerwin_load_ok(GtkWidget * widget, gpointer data)
 	gtk_widget_destroy(equalizerwin_load_window);
 }
 
-static void equalizerwin_load_select(GtkCList * widget, gint row, gint column, GdkEventButton * event, gpointer data)
+static void equalizerwin_load_select(GtkCList * widget, gint row, gint column, WidgetEvent * event, gpointer data)
 {
-	if (event && event->type == GDK_2BUTTON_PRESS)
+	if (event && event->n_press == 2)
 		equalizerwin_load_ok(NULL, widget);
 }
 
@@ -1147,14 +1143,14 @@ static void equalizerwin_save_auto_ok(GtkWidget * widget, gpointer data)
 	gtk_widget_destroy(equalizerwin_save_auto_window);
 }
 
-static void equalizerwin_save_auto_select(GtkCList * clist, gint row, gint column, GdkEventButton * event, gpointer data)
+static void equalizerwin_save_auto_select(GtkCList * clist, gint row, gint column, WidgetEvent * event, gpointer data)
 {
 	gchar *text;
 
 	gtk_clist_get_text(clist, row, 0, &text);
 
 	gtk_entry_set_text(GTK_ENTRY(equalizerwin_save_auto_entry), text);
-	if (event && event->type == GDK_2BUTTON_PRESS)
+	if (event && event->n_press == 2)
 		equalizerwin_save_auto_ok(NULL, NULL);
 
 }
@@ -1172,9 +1168,9 @@ static void equalizerwin_load_auto_ok(GtkWidget * widget, gpointer data)
 	gtk_widget_destroy(equalizerwin_load_auto_window);
 }
 
-static void equalizerwin_load_auto_select(GtkWidget * widget, gint row, gint column, GdkEventButton * event, gpointer data)
+static void equalizerwin_load_auto_select(GtkWidget * widget, gint row, gint column, WidgetEvent * event, gpointer data)
 {
-	if (event && event->type == GDK_2BUTTON_PRESS)
+	if (event && event->n_press == 2)
 		equalizerwin_load_auto_ok(NULL, widget);
 }
 
