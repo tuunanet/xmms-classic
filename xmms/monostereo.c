@@ -21,37 +21,38 @@
 void monostereo_draw(Widget * w)
 {
 	MonoStereo *ms = (MonoStereo *) w;
-	GdkPixmap *obj;
+	cairo_t *cr;
 
-	obj = ms->ms_widget.parent;
+	cr = cairo_create(ms->ms_widget.parent);
 
 	switch (ms->ms_num_channels)
 	{
 		case 0:
-			skin_draw_pixmap(obj, ms->ms_widget.gc,
+			skin_draw_pixmap(cr,
 					 ms->ms_skin_index, 29, 12,
 					 ms->ms_widget.x, ms->ms_widget.y, 27, 12);
-			skin_draw_pixmap(obj, ms->ms_widget.gc,
+			skin_draw_pixmap(cr,
 					 ms->ms_skin_index, 0, 12,
 					 ms->ms_widget.x + 27, ms->ms_widget.y, 29, 12);
 			break;
 		case 1:
-			skin_draw_pixmap(obj, ms->ms_widget.gc,
+			skin_draw_pixmap(cr,
 					 ms->ms_skin_index, 29, 0,
 					 ms->ms_widget.x, ms->ms_widget.y, 27, 12);
-			skin_draw_pixmap(obj, ms->ms_widget.gc,
+			skin_draw_pixmap(cr,
 					 ms->ms_skin_index, 0, 12,
 					 ms->ms_widget.x + 27, ms->ms_widget.y, 29, 12);
 			break;
 		case 2:
-			skin_draw_pixmap(obj, ms->ms_widget.gc,
+			skin_draw_pixmap(cr,
 					 ms->ms_skin_index, 29, 12,
 					 ms->ms_widget.x, ms->ms_widget.y, 27, 12);
-			skin_draw_pixmap(obj, ms->ms_widget.gc,
+			skin_draw_pixmap(cr,
 					 ms->ms_skin_index, 0, 0,
 					 ms->ms_widget.x + 27, ms->ms_widget.y, 29, 12);
 			break;
 	}
+	cairo_destroy(cr);
 }
 
 void monostereo_set_num_channels(MonoStereo * ms, gint nch)

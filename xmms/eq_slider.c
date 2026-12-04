@@ -53,22 +53,23 @@ gfloat eqslider_get_position(EqSlider * es)
 void eqslider_draw(Widget * w)
 {
 	EqSlider *es = (EqSlider *) w;
-	GdkPixmap *obj;
+	cairo_t *cr;
 	SkinIndex src;
 	gint frame;
 
 	src = SKIN_EQMAIN;
-	obj = es->es_widget.parent;
+	cr = cairo_create(es->es_widget.parent);
 
 	frame = 27 - ((es->es_position * 27) / 50);
 	if (frame < 14)
-		skin_draw_pixmap(obj, es->es_widget.gc, src, (frame * 15) + 13, 164, es->es_widget.x, es->es_widget.y, es->es_widget.width, es->es_widget.height);
+		skin_draw_pixmap(cr, src, (frame * 15) + 13, 164, es->es_widget.x, es->es_widget.y, es->es_widget.width, es->es_widget.height);
 	else
-		skin_draw_pixmap(obj, es->es_widget.gc, src, ((frame - 14) * 15) + 13, 229, es->es_widget.x, es->es_widget.y, es->es_widget.width, es->es_widget.height);
+		skin_draw_pixmap(cr, src, ((frame - 14) * 15) + 13, 229, es->es_widget.x, es->es_widget.y, es->es_widget.width, es->es_widget.height);
 	if (es->es_isdragging)
-		skin_draw_pixmap(obj, es->es_widget.gc, src, 0, 176, es->es_widget.x + 1, es->es_widget.y + es->es_position, 11, 11);
+		skin_draw_pixmap(cr, src, 0, 176, es->es_widget.x + 1, es->es_widget.y + es->es_position, 11, 11);
 	else
-		skin_draw_pixmap(obj, es->es_widget.gc, src, 0, 164, es->es_widget.x + 1, es->es_widget.y + es->es_position, 11, 11);
+		skin_draw_pixmap(cr, src, 0, 164, es->es_widget.x + 1, es->es_widget.y + es->es_position, 11, 11);
+	cairo_destroy(cr);
 }
 
 void eqslider_set_mainwin_text(EqSlider * es)

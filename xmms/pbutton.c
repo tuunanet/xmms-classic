@@ -20,15 +20,15 @@
 void pbutton_draw(Widget * w)
 {
 	PButton *button = (PButton *) w;
-	GdkPixmap *obj;
+	cairo_t *cr;
 
 	if (button->pb_allow_draw)
 	{
-		obj = button->pb_widget.parent;
+		cr = cairo_create(button->pb_widget.parent);
 
 		if (button->pb_pressed && button->pb_inside)
 		{
-			skin_draw_pixmap(obj, button->pb_widget.gc,
+			skin_draw_pixmap(cr,
 					 button->pb_skin_index2, button->pb_px,
 					 button->pb_py, button->pb_widget.x,
 					 button->pb_widget.y,
@@ -37,13 +37,14 @@ void pbutton_draw(Widget * w)
 		}
 		else
 		{
-			skin_draw_pixmap(obj, button->pb_widget.gc,
+			skin_draw_pixmap(cr,
 					 button->pb_skin_index1,
 					 button->pb_nx, button->pb_ny,
 					 button->pb_widget.x, button->pb_widget.y,
 					 button->pb_widget.width,
 					 button->pb_widget.height);
 		}
+		cairo_destroy(cr);
 	}
 }
 
@@ -150,7 +151,7 @@ PButton *create_pbutton_ex(GList ** wlist, cairo_surface_t * parent, gint x, gin
 
 PButton *create_pbutton(GList ** wlist, cairo_surface_t * parent, gint x, gint y, gint w, gint h, gint nx, gint ny, gint px, gint py, void (*cb) (void), SkinIndex si)
 {
-	return create_pbutton_ex(wlist, parent, gc, x, y, w, h, nx, ny, px, py, cb, si, si);
+	return create_pbutton_ex(wlist, parent, x, y, w, h, nx, ny, px, py, cb, si, si);
 }
 
 void free_pbutton(PButton * b)
