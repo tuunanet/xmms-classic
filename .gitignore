@@ -83,3 +83,6 @@
 
 # graft's local graph cache — regenerable, not committed (run `graft build`).
 /graft/
+
+# Agent worktrees (implement-spec): one per implementer subagent, cleaned up after merge
+/.worktrees/
