@@ -3468,8 +3468,6 @@ void mainwin_show_dirbrowser(void)
 {
 	if (!mainwin_dir_browser)
 	{
-		/* TODO(xmms-gtk4-59s): GTK_SELECTION_SINGLE is the
-		 * libxmms dirbrowser's selection mode, ported with it. */
 		mainwin_dir_browser = xmms_create_dir_browser(_("Select directory to add:"), cfg.filesel_path, GTK_SELECTION_SINGLE, mainwin_add_dir_handler);
 		g_signal_connect(mainwin_dir_browser, "destroy",
 				 G_CALLBACK(mainwin_widget_destroyed),
