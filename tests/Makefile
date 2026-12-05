@@ -13,7 +13,7 @@ LDLIBS += $(shell pkg-config --libs gtk4)
 
 .PHONY: check clean test-c-lint test-intl-generated-sources test-package-recipes test-plugin-linkage test-release-tools
 
-check: test-xentry test-filebrowser test-font-load test-equalizer-presets test-bitmap-font test-playlist-font-scale test-popup-position test-keyboard-shortcuts test-pluginenum test-outputplugin test-output-pacing test-alsa-pcm-state test-alsa-volume test-mpg123-file-duration test-mpg123-fileinfo test-mpg123-stream-position test-hidpi-scale test-hidpi-startup test-dock-resnap test-playlist-wheel test-app-icon test-golden-parity test-charset-repair test-text-filter test-c-lint test-intl-generated-sources test-package-recipes test-plugin-linkage test-release-tools
+check: test-xentry test-filebrowser test-font-load test-equalizer-presets test-bitmap-font test-playlist-font-scale test-popup-position test-menu-popup test-keyboard-shortcuts test-pluginenum test-outputplugin test-output-pacing test-alsa-pcm-state test-alsa-volume test-mpg123-file-duration test-mpg123-fileinfo test-mpg123-stream-position test-hidpi-scale test-hidpi-startup test-dock-resnap test-playlist-wheel test-app-icon test-golden-parity test-charset-repair test-text-filter test-c-lint test-intl-generated-sources test-package-recipes test-plugin-linkage test-release-tools
 	./test-xentry
 	./test-filebrowser
 	./test-font-load
@@ -21,6 +21,7 @@ check: test-xentry test-filebrowser test-font-load test-equalizer-presets test-b
 	./test-bitmap-font
 	./test-playlist-font-scale
 	./test-popup-position
+	./test-menu-popup
 	./test-keyboard-shortcuts
 	./test-pluginenum
 	./test-outputplugin
@@ -111,6 +112,14 @@ test-popup-position: LDFLAGS += -Wl,--gc-sections
 test-popup-position: $(srcdir)/test-popup-position.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/util.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-popup-position.c $(top_srcdir)/xmms/util.c $(LDLIBS) -lX11
 
+# Menu popups (xmms-gtk4-nt4): util_menu_popup() against a real X
+# server. Blocked on the same shared headers as test-filebrowser until
+# xmms-gtk4-s9m lands (util.h's GtkSignalFunc/GtkFileSelection).
+test-menu-popup: override CFLAGS += -ffunction-sections -fdata-sections
+test-menu-popup: LDFLAGS += -Wl,--gc-sections
+test-menu-popup: $(srcdir)/test-menu-popup.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/util.h $(top_srcdir)/xmms/widget.c $(top_srcdir)/xmms/widget.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-menu-popup.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/widget.c $(LDLIBS) -lX11
+
 test-keyboard-shortcuts: override CFLAGS += -DXMMS_BINARY=\"$(top_builddir)/xmms/xmms\"
 test-keyboard-shortcuts: $(srcdir)/test-keyboard-shortcuts.c $(top_builddir)/xmms/xmms
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-keyboard-shortcuts.c $(LDLIBS) -lX11
@@ -177,4 +186,4 @@ test-release-tools:
 	$(srcdir)/test-release-tools.sh $(top_srcdir)
 
 clean:
-	rm -rf test-xentry test-filebrowser test-font-load test-equalizer-presets test-bitmap-font test-playlist-font-scale test-popup-position test-keyboard-shortcuts test-pluginenum test-outputplugin test-output-pacing test-alsa-pcm-state test-alsa-volume test-mpg123-file-duration test-mpg123-fileinfo test-mpg123-stream-position test-hidpi-scale test-hidpi-startup test-dock-resnap test-playlist-wheel test-app-icon test-golden-parity test-charset-repair test-text-filter test-plugins test-outputplugin-plugins
+	rm -rf test-xentry test-filebrowser test-font-load test-equalizer-presets test-bitmap-font test-playlist-font-scale test-popup-position test-menu-popup test-keyboard-shortcuts test-pluginenum test-outputplugin test-output-pacing test-alsa-pcm-state test-alsa-volume test-mpg123-file-duration test-mpg123-fileinfo test-mpg123-stream-position test-hidpi-scale test-hidpi-startup test-dock-resnap test-playlist-wheel test-app-icon test-golden-parity test-charset-repair test-text-filter test-plugins test-outputplugin-plugins

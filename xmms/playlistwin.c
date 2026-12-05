@@ -315,14 +315,12 @@ static void playlistwin_shade_toggle(void)
 
 static void playlistwin_set_shade(gboolean shaded)
 {
-	/* TODO(xmms-gtk4-nt4): syncs the check item in mainwin's Options
-	 * menu. The mainwin menus are still GtkItemFactory (main.h's
-	 * type); this becomes an action activation when nt4 converts
-	 * them. */
-	GtkWidget *widget;
-	widget = gtk_item_factory_get_widget(mainwin_options_menu,
-					    "/Playlist WindowShade Mode");
-	gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(widget), shaded);
+	/* GTK2 set the check item in mainwin's Options menu and the
+	 * item's callback ran playlistwin_set_shade_menu_cb(); setting
+	 * the state is silent now, so the work runs here (the same
+	 * split kzl took in equalizerwin_set_shade()). */
+	mainwin_menu_set_checked("opt-playlist-shade", shaded);
+	playlistwin_set_shade_menu_cb(shaded);
 }
 
 void playlistwin_raise(void)
@@ -1207,12 +1205,10 @@ static void playlistwin_press(GtkWidget * widget, WidgetEvent * event, gpointer 
 		}
 		else if (event->button == 3)
 		{
-			/* TODO(xmms-gtk4-nt4): pops mainwin's vis menu;
-			 * GtkItemFactory popup goes with nt4's mainwin
-			 * menu conversion. The event already carries the
-			 * root coordinates GTK2 queried the pointer for. */
-			util_item_factory_popup(mainwin_vis_menu, event->x_root,
-						event->y_root, 3, event->time);
+			/* The event already carries the root coordinates
+			 * GTK2 queried the pointer for. */
+			util_menu_popup(mainwin_vis_menu, event->x_root,
+					event->y_root);
 		}
 	}
 	else if (event->button == 1 && event->n_press == 1 &&
@@ -1244,14 +1240,9 @@ static void playlistwin_press(GtkWidget * widget, WidgetEvent * event, gpointer 
 			/*
 			 * Pop up the main menu a few pixels down to avoid
 			 * anything to be selected initially.
-			 *
-			 * TODO(xmms-gtk4-nt4): pops mainwin's general
-			 * menu; GtkItemFactory popup goes with nt4's
-			 * mainwin menu conversion.
 			 */
-			util_item_factory_popup(mainwin_general_menu,
-						event->x_root, event->y_root + 2,
-						3, event->time);
+			util_menu_popup(mainwin_general_menu,
+					event->x_root, event->y_root + 2);
 		else
 		{
 			int pos, sensitive;
@@ -2399,14 +2390,15 @@ void playlistwin_recreate(void)
 
 void playlistwin_show(gboolean show)
 {
-	/* TODO(xmms-gtk4-nt4): toggles the check item in mainwin's
-	 * General menu. The mainwin menus are still GtkItemFactory
-	 * (main.h's type); this becomes an action activation when nt4
-	 * converts them. */
-	GtkWidget *widget;
-	widget = gtk_item_factory_get_widget(mainwin_general_menu,
-					     "/Playlist Editor");
-	gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(widget), show);
+	/* GTK2 set the check item in mainwin's General menu and the
+	 * item's callback ran real_show()/real_hide(); setting the
+	 * state is silent now, so the work runs here (the same split
+	 * kzl took in equalizerwin_show()). */
+	mainwin_menu_set_checked("gen-show-playlist", show);
+	if (show)
+		playlistwin_real_show();
+	else
+		playlistwin_real_hide();
 }
 
 void playlistwin_real_show(void)
