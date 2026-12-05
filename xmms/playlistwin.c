@@ -1149,6 +1149,9 @@ static gboolean inside_sensitive_widgets(int x, int y)
  event->y >= cfg.playlist_height - (y1) &&	\
  event->y < cfg.playlist_height - (y2))
 
+static void playlistwin_paste_ready(GObject * source, GAsyncResult * res,
+				    gpointer user_data);
+
 static void playlistwin_press(GtkWidget * widget, WidgetEvent * event, gpointer callback_data)
 {
 	int xpos, ypos;
@@ -1251,8 +1254,10 @@ static void playlistwin_press(GtkWidget * widget, WidgetEvent * event, gpointer 
 	else if (event->button == 2 && (event->n_press == 1) &&
 		inside_widget(event->x, event->y, playlistwin_list))
 	{
-		gtk_selection_convert(widget, GDK_SELECTION_PRIMARY,
-				      GDK_TARGET_STRING, event->time);
+		gdk_clipboard_read_text_async(gdk_display_get_primary_clipboard
+					      (gdk_display_get_default()),
+					      NULL, playlistwin_paste_ready,
+					      NULL);
 	}
 	else if (cfg.playlist_width >= 350 && REGION_R(223, 151, 26, 10))
 	{
@@ -1987,33 +1992,34 @@ void playlistwin_set_time(int time, int length, TimerMode mode)
 	g_free(text);
 }
 
-static void playlistwin_drag_data_received(GtkWidget * widget,
-					   GdkDragContext * context,
-					   gint x,
-					   gint y,
-					   GtkSelectionData * selection_data,
-					   guint info,
-					   guint time,
-					   gpointer user_data)
+/* Dropping on the playlist inserts at the row under the pointer when the
+ * drop lands on the list, and appends otherwise - the old
+ * "drag-data-received" behaviour, with the same skin-coordinate test. */
+static gboolean playlistwin_drop(GtkDropTarget * target, const GValue * value,
+				 gdouble x, gdouble y, gpointer user_data)
 {
+	gchar *text = xmms_drop_text(value);
+	gint scale;
 	guint pos;
 
-	if (selection_data->data)
-	{
-		gint scale = cfg.doublesize + 1;
+	if (!text)
+		return FALSE;
 
-		x /= scale;
-		y /= scale;
-		if (inside_widget(x, y, playlistwin_list))
-		{
-			pos = ((y - ((Widget *) playlistwin_list)->y) / playlistwin_list->pl_fheight) + playlistwin_list->pl_first;
-			if (pos > get_playlist_length())
-				pos = get_playlist_length();
-			playlist_ins_url_string(selection_data->data, pos);
-		}
-		else
-			playlist_add_url_string(selection_data->data);
+	scale = cfg.doublesize + 1;
+	x /= scale;
+	y /= scale;
+	if (inside_widget(x, y, playlistwin_list))
+	{
+		pos = ((y - ((Widget *) playlistwin_list)->y) / playlistwin_list->pl_fheight) + playlistwin_list->pl_first;
+		if (pos > get_playlist_length())
+			pos = get_playlist_length();
+		playlist_ins_url_string(text, pos);
 	}
+	else
+		playlist_add_url_string(text);
+
+	g_free(text);
+	return TRUE;
 }
 
 static void playlistwin_close_cb(void)
@@ -2054,11 +2060,30 @@ static void playlistwin_create_widgets(void)
 
 }
 
-static void selection_received(GtkWidget *widget, GtkSelectionData *selection_data, gpointer data)
+/* Middle-click paste. GTK2 asked X for the PRIMARY selection with
+ * gtk_selection_convert() and got the answer in "selection_received";
+ * GTK4 dropped the widget selection API, so the same paste reads PRIMARY
+ * through the display's primary clipboard (xmms-gtk4-zxd). The result
+ * arrives on the main context, so playlist_add_url_string() still runs on
+ * the main thread. */
+static void playlistwin_paste_ready(GObject * source, GAsyncResult * res,
+				    gpointer user_data)
 {
-	if (selection_data->type == GDK_SELECTION_TYPE_STRING &&
-	    selection_data->length > 0)
-		playlist_add_url_string(selection_data->data);
+	GError *error = NULL;
+	gchar *text;
+
+	text = gdk_clipboard_read_text_finish(GDK_CLIPBOARD(source), res,
+					      &error);
+	if (error)
+	{
+		g_error_free(error);
+		return;
+	}
+	if (text)
+	{
+		playlist_add_url_string(text);
+		g_free(text);
+	}
 }
 
 static void playlistwin_create_gtk(void)
@@ -2096,9 +2121,7 @@ static void playlistwin_create_gtk(void)
 	widget_connect_scroll(playlistwin, playlistwin_scroll_event, NULL);
 	widget_connect_focus(playlistwin, playlistwin_focus_in, playlistwin_focus_out, NULL);
 	widget_connect_key(playlistwin, playlistwin_keypress, NULL);
-	xmms_drag_dest_set(playlistwin);
-	gtk_signal_connect(GTK_OBJECT(playlistwin), "drag-data-received", GTK_SIGNAL_FUNC(playlistwin_drag_data_received), NULL);
-	gtk_signal_connect(GTK_OBJECT(playlistwin), "selection_received", GTK_SIGNAL_FUNC(selection_received), NULL);
+	xmms_drop_dest_set(playlistwin, G_CALLBACK(playlistwin_drop));
 
 	if (!cfg.show_wm_decorations)
 		gdk_window_set_decorations(playlistwin->window, 0);

@@ -333,8 +333,19 @@ struct MenuPos
 
 void util_move_popup_window(GtkWidget *window, gint x, gint y)
 {
-	/* Preserve the requested initial position when GTK maps the popup. */
-	gtk_window_move(GTK_WINDOW(window), x, y);
+	GdkSurface *surface;
+
+	/* GTK4 dropped gtk_window_move() and offers no other way to place
+	 * a window at absolute coordinates, so this is a direct XMoveWindow
+	 * on the native surface - the same Xlib route the rest of the
+	 * migration takes (see the epic's X11 decision). The callers
+	 * realize first; on an unmapped window XMoveWindow is applied when
+	 * the window maps, which is exactly what gtk_window_move() did. */
+	surface = gtk_native_get_surface(GTK_NATIVE(window));
+	if (!surface)
+		return;
+	XMoveWindow(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()),
+		    GDK_SURFACE_XID(surface), x, y);
 }
 
 static void util_menu_position(GtkMenu *menu, gint *x, gint *y,
@@ -1071,17 +1082,19 @@ void util_set_cursor(GtkWidget *window)
 
 	if (!window)
 	{
+		/* Shutdown: drop the one cursor every window shares. */
 		if (cursor)
 		{
-			gdk_cursor_destroy(cursor);
+			g_object_unref(cursor);
 			cursor = NULL;
 		}
 		return;
 	}
 	if (!cursor)
-		cursor = gdk_cursor_new(GDK_LEFT_PTR);
-
-	gdk_window_set_cursor(window->window, cursor);
+		cursor = gdk_cursor_new_from_name("left_ptr", NULL);
+	if (!cursor)
+		return;
+	gtk_widget_set_cursor(window, cursor);
 }
 
 void util_dump_menu_rc(void)
