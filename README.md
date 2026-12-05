@@ -4,13 +4,13 @@
 
 > [!IMPORTANT]
 > This project is **not actively maintained**. Issues and pull requests may not
-> be reviewed. If you want to continue developing XMMS GTK2, please fork this
+> be reviewed. If you want to continue developing XMMS GTK4, please fork this
 > repository and maintain your own open-source fork under the terms of the
 > [GPL-2.0-or-later license](COPYING).
 
 ![License](https://img.shields.io/badge/license-GPL--2.0--or--later-blue)
 ![Language](https://img.shields.io/badge/language-C-555555)
-![Toolkit](https://img.shields.io/badge/toolkit-GTK2-729fcf)
+![Toolkit](https://img.shields.io/badge/toolkit-GTK4-729fcf)
 ![Platform](https://img.shields.io/badge/platform-Linux-4c9e2f)
 
 ![The classic XMMS interface](docs/images/xmms.png)
@@ -29,8 +29,8 @@ plugin architecture for input, output, effect, general, and visualization
 plugins. It supports MP3, Ogg Vorbis, WAV, module formats (MOD, XM, S3M, IT and
 others via libmikmod), CD audio, and HTTP/Icecast/Shoutcast streaming.
 
-XMMS GTK2 is based on the last upstream release, **XMMS 1.2.11**, and
-currently uses the **GTK2 / GLib2** port of the original GTK1 codebase so that
+XMMS GTK4 is based on the last upstream release, **XMMS 1.2.11**, and
+currently uses a **GTK4 / GLib2** port of the original GTK1 codebase so that
 it continues to compile and run on contemporary Linux distributions.
 The `xmms` executable, source-package name, configuration paths, and plugin
 interfaces retain their historical identifiers for compatibility.
@@ -149,7 +149,7 @@ XMMS uses the GNU Autotools build system. This repository ships a pre-generated
 
 - A C compiler (GCC or Clang)
 - `pkg-config`
-- **GTK+ ≥ 2.0** and **GLib ≥ 2.0** (with `gthread`)
+- **GTK 4 ≥ 4.10** and **GLib ≥ 2.0**
 - POSIX threads (`pthread`)
 - `zlib`
 
