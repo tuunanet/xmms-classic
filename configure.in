@@ -75,11 +75,12 @@ AC_CHECK_HEADER([pthread.h],,[AC_MSG_ERROR([*** POSIX threads support not instal
 
 AM_PATH_GLIB_2_0([2.0.0],,[AC_MSG_ERROR([*** GLIB >= 2.0.0 not installed - please install first ***])])
 dnl GTK4: pkg-config module is "gtk4" (gtk+-4.0.pc is a compatibility alias
-dnl that not every distribution ships). GTK_CFLAGS/GTK_LIBS keep their names so
-dnl every Makefile.am continues to work unchanged.
+dnl that not every distribution ships). The floor is 4.10 because the code uses
+dnl GtkFileDialog (GDK_AVAILABLE_IN_4_10). GTK_CFLAGS/GTK_LIBS keep their names
+dnl so every Makefile.am continues to work unchanged.
 PKG_PROG_PKG_CONFIG
-PKG_CHECK_MODULES([GTK], [gtk4 >= 4.0.0],,
-	[AC_MSG_ERROR([*** GTK4 >= 4.0.0 not installed - please install first ***])])
+PKG_CHECK_MODULES([GTK], [gtk4 >= 4.10],,
+	[AC_MSG_ERROR([*** GTK4 >= 4.10 not installed - please install first ***])])
 AC_PATH_PROG([XMMS_PATH],[xmms],[no])
 
 
