@@ -93,7 +93,7 @@ void playlist_popup_destroy(void)
 			g_source_remove(popup_poll_tag);
 			popup_poll_tag = 0;
 		}
-		gtk_widget_destroy(popup->window);
+		gtk_window_destroy(GTK_WINDOW(popup->window));
 		cairo_surface_destroy(popup->surface);
 		g_free(popup->nx);
 		g_free(popup->ny);
@@ -213,15 +213,44 @@ void playlist_popup(gint x, gint y, gint num_items, gint * nx, gint * ny, gint *
 	popup->handler = handler;
 	popup->active = num_items - 1;
 	popup->base = base;
-	popup->window = gtk_window_new(GTK_WINDOW_POPUP);
-	gtk_widget_set_app_paintable(popup->window, TRUE);
-	/* GTK4 has no event masks: controllers receive their events
-	 * regardless, so gtk_widget_set_events() is gone. */
+	/* GTK_WINDOW_POPUP was an override-redirect window: no WM frame,
+	 * no focus, no taskbar entry, exact placement. GTK4 removed
+	 * override-redirect entirely (no API in the 4.22 headers), so the
+	 * replacement is an ordinary undecorated transient toplevel:
+	 * placement stays exact through util_move_popup_window's
+	 * XMoveWindow, the X11 skip hints keep it out of taskbar and
+	 * pager, and XRaiseWindow below stacks it without the focus
+	 * change gtk_window_present() would make. Residual differences
+	 * from override-redirect - the WM may hand it input focus while
+	 * the drag lasts, and another window can raise over it - are
+	 * bounded by the popup's one-drag lifetime and playlistwin's
+	 * playlist_popup_open() guards. GtkPopover was rejected: GTK4
+	 * only places a popover adjacent to an anchor rect, and these
+	 * drag menus must land pixel-exactly on the skin buttons at every
+	 * skin scale. */
+	popup->window = gtk_window_new();
+	gtk_window_set_decorated(GTK_WINDOW(popup->window), FALSE);
+	gtk_window_set_transient_for(GTK_WINDOW(popup->window),
+				     GTK_WINDOW(playlistwin));
+	gtk_window_set_resizable(GTK_WINDOW(popup->window), FALSE);
 	gtk_widget_realize(popup->window);
+	{
+		GdkSurface *surface =
+			gtk_native_get_surface(GTK_NATIVE(popup->window));
+
+		if (surface)
+		{
+			gdk_x11_surface_set_skip_taskbar_hint(surface, TRUE);
+			gdk_x11_surface_set_skip_pager_hint(surface, TRUE);
+		}
+	}
+	/* GTK4 has no gtk_widget_set_app_paintable: the drawing area
+	 * below paints the popup's content. */
 
 	popup->surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 25,
 						    num_items * 18);
-	gtk_widget_set_usize(popup->window, 25 * scale, num_items * 18 * scale);
+	gtk_window_set_default_size(GTK_WINDOW(popup->window), 25 * scale,
+				    num_items * 18 * scale);
 	/* The popup is a skinned window too: a drawing area paints its 1x
 	 * surface scaled, which is what the old expose handler did through
 	 * set_back_pixmap(). */
@@ -239,7 +268,16 @@ void playlist_popup(gint x, gint y, gint num_items, gint * nx, gint * ny, gint *
 	util_set_cursor(popup->window);
 	util_move_popup_window(popup->window, x - scale, y - scale);
 	gtk_widget_show(popup->window);
-	gdk_window_raise(popup->window->window);
+	/* gdk_window_raise() is gone; XRaiseWindow stacks the surface
+	 * without the focus change gtk_window_present() would make. */
+	{
+		GdkSurface *surface =
+			gtk_native_get_surface(GTK_NATIVE(popup->window));
+
+		if (surface)
+			XRaiseWindow(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()),
+				     GDK_SURFACE_XID(surface));
+	}
 	playlist_popup_draw(popup);
 	popup_poll_tag = g_timeout_add(10, playlist_popup_poll, NULL);
 }

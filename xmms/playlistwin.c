@@ -20,19 +20,33 @@
 #include "xmms.h"
 #include "libxmms/dirbrowser.h"
 #include "libxmms/util.h"
+/* XSetWMProperties: gtk_window_set_wmclass() is gone in GTK4. */
+#include <X11/Xutil.h>
 
 GtkWidget *playlistwin;
 static GtkWidget *playlistwin_url_window = NULL;
-static GtkItemFactory *playlistwin_sort_menu, *playlistwin_sub_menu;
-static GtkItemFactory *playlistwin_popup_menu, *playlistwin_save_menu;
-static GtkAccelGroup *playlistwin_accel;
+/* GTK4 menus (xmms-gtk4-trq): GtkItemFactory is gone. Each menu is a
+ * GMenu model; every item activates through its own GSimpleAction in
+ * one group inserted on the window, so the old gtk_widget_set_sensitive()
+ * rules map onto g_simple_action_set_enabled(). Menus pop as
+ * GtkPopoverMenu anchored on a one-pixel rect at the pointer - GTK4 has
+ * no absolute menu positioning, so a menu opens beside the pointer
+ * instead of with its top-left exactly on it (menus are outside the D4
+ * pixel gate). */
+static GSimpleActionGroup *playlistwin_menu_actions;
+static GMenu *playlistwin_sort_menu, *playlistwin_sub_menu;
+static GMenu *playlistwin_popup_menu, *playlistwin_save_menu;
+static GtkWidget *playlistwin_sort_popover, *playlistwin_sub_popover;
+static GtkWidget *playlistwin_popup_popover;
+/* Row under the right-click, as gtk_item_factory_popup_data_from_widget()
+ * used to carry into the callbacks; 0 means "via accelerator". */
+static gint playlistwin_popup_pos;
 
 /* The playlist's 1x composition surface and the GtkDrawingArea that
  * paints it at the skin scale; replaces the GdkPixmap backing store, its
  * hand-scaled copy and gdk_window_set_back_pixmap(). */
 static cairo_surface_t *playlistwin_bg;
 static GtkWidget *playlistwin_area = NULL;
-static GdkBitmap *playlistwin_mask;
 static int playlistwin_resizing, playlistwin_resize_x, playlistwin_resize_y;
 static int playlistwin_save_type;
 
@@ -75,18 +89,23 @@ enum
 };
 
 static void playlistwin_sort_menu_callback(gpointer cb_data, guint action, GtkWidget * w);
-/* GtkItemFactory stores callbacks as void (*)(void). */
-#define playlistwin_sort_menu_callback ((GtkItemFactoryCallback) playlistwin_sort_menu_callback)
 static void playlistwin_sub_menu_callback(gpointer cb_data, guint action, GtkWidget * w);
 static void playlistwin_save_type_cb(gpointer cb_data, guint action, GtkWidget * w);
 static void playlistwin_set_hints(void);
 static void playlistwin_set_shade(gboolean shaded);
 static void playlistwin_popup_menu_callback(gpointer cb_data, guint action, GtkWidget * w);
 static void playlistwin_draw_frame(void);
+static void playlistwin_pop_menu(GtkWidget ** slot, GMenu * model,
+				 gint x_root, gint y_root);
 
 static void playlistwin_paint(GtkDrawingArea *area, cairo_t *cr, gint width,
 			      gint height, gpointer data)
 {
+	/* The skin scale applied here is the rectangle half of the
+	 * playlist double-scaling; playlist_list_set_font()'s
+	 * percent = scale * PLAYLIST_SCALE is the font half. Both are
+	 * pinned, measured against the reference, by
+	 * tests/test-playlist-font-scale.c and the golden baselines. */
 	widget_surface_paint(cr, playlistwin_bg, cfg.doublesize + 1);
 }
 
@@ -101,115 +120,14 @@ enum
 	PLAYLISTWIN_SORT_SEL_RANDOMIZE,
 };
 
-GtkItemFactoryEntry playlistwin_sort_menu_entries[] =
-{
-	{N_("/Sort List"), NULL, NULL, 0, "<Branch>"},
-	{N_("/Sort List/By Title"), NULL, playlistwin_sort_menu_callback,
-					PLAYLISTWIN_SORT_BYTITLE, "<Item>"},
-	{N_("/Sort List/By Filename"), NULL, playlistwin_sort_menu_callback,
-	 PLAYLISTWIN_SORT_BYFILENAME, "<Item>"},
-	{N_("/Sort List/By Path + Filename"), NULL, playlistwin_sort_menu_callback,
-					PLAYLISTWIN_SORT_BYPATH, "<Item>"},
-	{N_("/Sort List/By Date"), NULL, playlistwin_sort_menu_callback,
-					PLAYLISTWIN_SORT_BYDATE, "<Item>"},
-	{N_("/Selection"), NULL, NULL, 0, "<Branch>"},
-	{N_("/Selection/Sort By Title"), NULL, playlistwin_sort_menu_callback,
-					PLAYLISTWIN_SORT_SEL_BYTITLE, "<Item>"},
-	{N_("/Selection/Sort By Filename"), NULL, playlistwin_sort_menu_callback,
-					PLAYLISTWIN_SORT_SEL_BYFILENAME, "<Item>"},
-	{N_("/Selection/Sort By Path + Filename"), NULL, playlistwin_sort_menu_callback,
-					PLAYLISTWIN_SORT_SEL_BYPATH, "<Item>"},
-	{N_("/Selection/Sort By Date"), NULL, playlistwin_sort_menu_callback,
-					PLAYLISTWIN_SORT_SEL_BYDATE, "<Item>"},
-	{N_("/Selection/Randomize"), NULL, playlistwin_sort_menu_callback,
-					PLAYLISTWIN_SORT_SEL_RANDOMIZE, "<Item>"},
-	{"/-", NULL, NULL, 0, "<Separator>"},
-	{N_("/Randomize List"), NULL, playlistwin_sort_menu_callback,
-					PLAYLISTWIN_SORT_RANDOMIZE, "<Item>"},
-	{N_("/Reverse List"), NULL, playlistwin_sort_menu_callback,
-					PLAYLISTWIN_SORT_REVERSE, "<Item>"},
-};
-
-#undef playlistwin_sort_menu_callback
-
-static const int playlistwin_sort_menu_entries_num =
-	sizeof(playlistwin_sort_menu_entries) /
-	sizeof(playlistwin_sort_menu_entries[0]);
-
 enum {
 	PLAYLISTWIN_SAVE_EXTENSION = 0, PLAYLISTWIN_SAVE_M3U, PLAYLISTWIN_SAVE_PLS
 };
-
-#define playlistwin_save_type_cb ((GtkItemFactoryCallback) playlistwin_save_type_cb)
-static GtkItemFactoryEntry playlistwin_playlist_filetypes[] = {
-	{N_("/By extension"), NULL, playlistwin_save_type_cb, PLAYLISTWIN_SAVE_EXTENSION, NULL},
-	{"/-", NULL, NULL, 0, "<Separator>"},
-	{"/m3u", NULL, playlistwin_save_type_cb, PLAYLISTWIN_SAVE_M3U, NULL},
-	{"/pls", NULL, playlistwin_save_type_cb, PLAYLISTWIN_SAVE_PLS, NULL},
-};
-
-#undef playlistwin_save_type_cb
-
-static const int playlistwin_playlist_filetypes_num =
-	sizeof(playlistwin_playlist_filetypes) /
-	sizeof(playlistwin_playlist_filetypes[0]);
 
 enum
 {
 	PLAYLISTWIN_REMOVE_DEAD_FILES, PLAYLISTWIN_PHYSICALLY_DELETE
 };
-
-#define playlistwin_sub_menu_callback ((GtkItemFactoryCallback) playlistwin_sub_menu_callback)
-GtkItemFactoryEntry playlistwin_sub_menu_entries[] =
-{
-	{N_("/Remove Dead Files"), NULL, playlistwin_sub_menu_callback, PLAYLISTWIN_REMOVE_DEAD_FILES, "<Item>"},
-	{N_("/Physically Delete Files"), NULL, playlistwin_sub_menu_callback, PLAYLISTWIN_PHYSICALLY_DELETE, "<Item>"},
-};
-
-#undef playlistwin_sub_menu_callback
-
-static const int playlistwin_sub_menu_entries_num =
-	sizeof(playlistwin_sub_menu_entries) /
-	sizeof(playlistwin_sub_menu_entries[0]);
-
-#define playlistwin_popup_menu_callback ((GtkItemFactoryCallback) playlistwin_popup_menu_callback)
-GtkItemFactoryEntry playlistwin_popup_menu_entries[] =
-{
-	{N_("/View File Info"), "<control>3", playlistwin_popup_menu_callback, MISC_FILEINFO, "<Item>"},
-	{N_("/Queue - Unqueue"), "Q", playlistwin_popup_menu_callback, MISC_QUEUE, "<Item>"},
-	{N_("/Queue manager"), "<alt>Q", playlistwin_popup_menu_callback, MISC_QUEUE_MANAGER, "<Item>"},
-	{N_("/-"), NULL, NULL, 0, "<Separator>"},
-	{N_("/Add"), NULL, NULL, 0, "<Branch>"},
-	{N_("/Add/File"), NULL, playlistwin_popup_menu_callback, ADD_FILE, "<Item>"},
-	{N_("/Add/Directory"), NULL, playlistwin_popup_menu_callback, ADD_DIR, "<Item>"},
-	{N_("/Add/Url"), NULL, playlistwin_popup_menu_callback, ADD_URL, "<Item>"},
-
-	{N_("/Remove"), NULL, NULL, 0, "<Branch>"},
-	{N_("/Remove/Selected"), NULL, playlistwin_popup_menu_callback, SUB_SELECTED, "<Item>"},
-	{N_("/Remove/Crop"), NULL, playlistwin_popup_menu_callback, SUB_CROP, "<Item>"},
-	{N_("/Remove/All"), NULL, playlistwin_popup_menu_callback, SUB_ALL, "<Item>"},
-	{N_("/Remove/Misc"), NULL, NULL, 0, "<Item>"},
-
-	{N_("/Selection"), NULL, NULL, 0, "<Branch>"},
-	{N_("/Selection/Select All"), NULL, playlistwin_popup_menu_callback, SEL_ALL, "<Item>"},
-	{N_("/Selection/Select None"), NULL, playlistwin_popup_menu_callback, SEL_ZERO, "<Item>"},
-	{N_("/Selection/Invert Selection"), NULL, playlistwin_popup_menu_callback, SEL_INV, "<Item>"},
-	{N_("/Selection/-"), NULL, NULL, 0, "<Separator>"},
-	{N_("/Selection/Read Extended Info"), NULL, playlistwin_popup_menu_callback, SEL_LOOKUP, "<Item>"},
-
-	{N_("/Sort"), NULL, NULL, 0, "<Item>"},
-
-	{N_("/Playlist"), NULL, NULL, 0, "<Branch>"},
-	{N_("/Playlist/Load List"), NULL, playlistwin_popup_menu_callback, PLIST_LOAD, "<Item>"},
-	{N_("/Playlist/Save List"), NULL, playlistwin_popup_menu_callback, PLIST_SAVE, "<Item>"},
-	{N_("/Playlist/New List"), NULL, playlistwin_popup_menu_callback, PLIST_NEW, "<Item>"},
-};
-
-#undef playlistwin_popup_menu_callback
-
-static const int playlistwin_popup_menu_entries_num =
-	sizeof(playlistwin_popup_menu_entries) /
-	sizeof(playlistwin_popup_menu_entries[0]);
 
 static void playlistwin_update_info(void)
 {
@@ -346,24 +264,13 @@ void playlistwin_update_list(void)
 
 static void playlistwin_create_mask(void)
 {
-	GdkBitmap *tmp;
-	GdkGC *gc;
-	GdkColor pattern;
-
-	if (cfg.show_wm_decorations)
-		return;
-
-	tmp = playlistwin_mask;
-	playlistwin_mask = gdk_pixmap_new(playlistwin->window, PLAYLIST_WIDTH, PLAYLIST_HEIGHT, 1);
-	gc = gdk_gc_new(playlistwin_mask);
-	pattern.pixel = 1;
-	gdk_gc_set_foreground(gc, &pattern);
-	gdk_draw_rectangle(playlistwin_mask, gc, TRUE, 0, 0, PLAYLIST_WIDTH, PLAYLIST_HEIGHT);
-	gdk_gc_destroy(gc);
-	gtk_widget_shape_combine_mask(playlistwin, playlistwin_mask, 0, 0);
-
-	if (tmp)
-		gdk_bitmap_unref(tmp);
+	/* The GTK2 shape mask was a full-window 1-bit rectangle - the
+	 * default X shape, i.e. a no-op whenever the window had not been
+	 * shaped smaller - applied with gtk_widget_shape_combine_mask(),
+	 * which GTK4 removed. GTK4 windows are never shaped, so the
+	 * default is exactly what the mask produced. Applying real shapes
+	 * (96c's handoff: the A1 rasters in skin.c) is xmms-gtk4-gh9;
+	 * this is where playlistwin's would go. */
 }
 
 void playlistwin_set_shade_menu_cb(gboolean shaded)
@@ -408,6 +315,10 @@ static void playlistwin_shade_toggle(void)
 
 static void playlistwin_set_shade(gboolean shaded)
 {
+	/* TODO(xmms-gtk4-nt4): syncs the check item in mainwin's Options
+	 * menu. The mainwin menus are still GtkItemFactory (main.h's
+	 * type); this becomes an action activation when nt4 converts
+	 * them. */
 	GtkWidget *widget;
 	widget = gtk_item_factory_get_widget(mainwin_options_menu,
 					    "/Playlist WindowShade Mode");
@@ -416,8 +327,16 @@ static void playlistwin_set_shade(gboolean shaded)
 
 void playlistwin_raise(void)
 {
-	if (cfg.playlist_visible)
-		gdk_window_raise(playlistwin->window);
+	GdkSurface *surface;
+
+	if (!cfg.playlist_visible)
+		return;
+	/* gdk_window_raise() is gone; XRaiseWindow stacks without the
+	 * focus change gtk_window_present() makes. */
+	surface = gtk_native_get_surface(GTK_NATIVE(playlistwin));
+	if (surface)
+		XRaiseWindow(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()),
+			     GDK_SURFACE_XID(surface));
 }
 
 static void playlistwin_release(GtkWidget * widget, WidgetEvent * event, gpointer callback_data)
@@ -605,18 +524,13 @@ static void playlistwin_motion(GtkWidget * widget, WidgetEvent * event, gpointer
 	{
 		playlistwin_resize(event->x + playlistwin_resize_x,
 				   event->y + playlistwin_resize_y);
-		gdk_window_set_hints(playlistwin->window, 0, 0,
-				     PLAYLIST_WIDTH, PLAYLIST_HEIGHT,
-				     PLAYLIST_WIDTH, PLAYLIST_HEIGHT,
-				     GDK_HINT_MIN_SIZE | GDK_HINT_MAX_SIZE);
-		gdk_window_resize(playlistwin->window,
-				  PLAYLIST_WIDTH, PLAYLIST_HEIGHT);
-		gtk_widget_set_usize(playlistwin,
-				     PLAYLIST_WIDTH, PLAYLIST_HEIGHT);
-		/* playlistwin_resize() applied the shape mask before this
-		 * resize; re-apply mask and back pixmap afterwards so
-		 * XWayland compositors do not keep clipping to the
-		 * pre-resize shape region. */
+		/* GTK2's gdk_window_set_hints(MIN|MAX) pinned the size
+		 * against the WM during the drag; the window is
+		 * undecorated on this path, and gtk_window_set_default_size
+		 * both applies the size here and keeps GTK's idea of it
+		 * current (verified: it resizes a mapped window). */
+		gtk_window_set_default_size(GTK_WINDOW(playlistwin),
+					    PLAYLIST_WIDTH, PLAYLIST_HEIGHT);
 		playlistwin_create_mask();
 		playlistwin_queue_redraw();
 		draw_playlist_window(TRUE);
@@ -637,44 +551,62 @@ static void playlistwin_motion(GtkWidget * widget, WidgetEvent * event, gpointer
 	 * position. */
 }
 
+/* gtk_widget_destroyed() is gone; GtkWidget::destroy survives, so this
+ * is its body: clear a static widget pointer when the widget dies. */
+static void playlistwin_widget_destroyed(GtkWidget *widget, gpointer data)
+{
+	*(GtkWidget **) data = NULL;
+}
+
 static void playlistwin_show_filebrowser(void)
 {
 	static GtkWidget *filebrowser;
 	if (filebrowser != NULL)
 		return;
 
+	/* TODO(xmms-gtk4-s9m): util_create_filebrowser() is still the
+	 * GTK2 file browser (util.c, s9m's dialog work). */
 	filebrowser = util_create_filebrowser(FALSE);
-	gtk_signal_connect(GTK_OBJECT(filebrowser), "destroy",
-			   GTK_SIGNAL_FUNC(gtk_widget_destroyed), &filebrowser);
+	g_signal_connect(filebrowser, "destroy",
+			 G_CALLBACK(playlistwin_widget_destroyed), &filebrowser);
 }
 
 
 
 static void playlistwin_url_ok_clicked(GtkWidget * w, GtkWidget * entry)
 {
-	char *text, *temp;
+	const char *text;
+	char *temp, *stripped;
 
-	text = gtk_entry_get_text(GTK_ENTRY(entry));
+	/* gtk_editable_get_text() returns the editable's own (const)
+	 * buffer; strip a copy, as the GTK2 in-place g_strstrip() did. */
+	text = gtk_editable_get_text(GTK_EDITABLE(entry));
 	if (text && *text)
 	{
-		g_strstrip(text);
-		if(strstr(text, ":/") == NULL && text[0] != '/')
-			temp = g_strconcat("http://", text, NULL);
+		stripped = g_strdup(text);
+		g_strstrip(stripped);
+		if(strstr(stripped, ":/") == NULL && stripped[0] != '/')
+			temp = g_strconcat("http://", stripped, NULL);
 		else
-			temp = g_strdup(text);
+			temp = g_strdup(stripped);
 		playlist_add_url_string(temp);
 		g_free(temp);
+		g_free(stripped);
 	}
-	gtk_widget_destroy(playlistwin_url_window);
+	gtk_window_destroy(GTK_WINDOW(playlistwin_url_window));
 }
 
 void playlistwin_show_add_url_window(void)
 {
 	if(!playlistwin_url_window)
 	{
+		/* TODO(xmms-gtk4-s9m): the add-URL dialog itself and its
+		 * GtkSignalFunc callback slot are util.c/s9m's port. */
 		playlistwin_url_window = util_create_add_url_window(_("Enter URL to add:"), GTK_SIGNAL_FUNC(playlistwin_url_ok_clicked), NULL);
 		gtk_window_set_transient_for(GTK_WINDOW(playlistwin_url_window), GTK_WINDOW(playlistwin));
-		gtk_signal_connect(GTK_OBJECT(playlistwin_url_window), "destroy", GTK_SIGNAL_FUNC(gtk_widget_destroyed), &playlistwin_url_window);
+		g_signal_connect(playlistwin_url_window, "destroy",
+				 G_CALLBACK(playlistwin_widget_destroyed),
+				 &playlistwin_url_window);
 		gtk_widget_show(playlistwin_url_window);
 	}
 
@@ -696,11 +628,15 @@ static void playlistwin_show_dirbrowser(void)
 
 	dir_browser = xmms_create_dir_browser(_("Select directory to add:"),
 					      cfg.filesel_path,
+					      /* TODO(xmms-gtk4-59s):
+					       * GTK_SELECTION_EXTENDED is
+					       * the libxmms dirbrowser's
+					       * selection mode, ported
+					       * with it. */
 					      GTK_SELECTION_EXTENDED,
 					      playlistwin_add_dir_handler);
-	gtk_signal_connect(GTK_OBJECT(dir_browser),
-			   "destroy", GTK_SIGNAL_FUNC(gtk_widget_destroyed),
-			   &dir_browser);
+	g_signal_connect(dir_browser, "destroy",
+			 G_CALLBACK(playlistwin_widget_destroyed), &dir_browser);
 	gtk_window_set_transient_for(GTK_WINDOW(dir_browser),
 				     GTK_WINDOW(playlistwin));
 	gtk_widget_show(dir_browser);
@@ -722,97 +658,102 @@ static void playlistwin_fileinfo(void)
 		playlist_fileinfo_current();
 }
 
+/* gtk_widget_set_sensitive() on a menu item becomes
+ * g_simple_action_set_enabled() on the item's action. */
+static void playlistwin_menu_set_sensitive(const gchar *name,
+					   gboolean sensitive)
+{
+	GAction *action;
+
+	action = g_action_map_lookup_action(G_ACTION_MAP(playlistwin_menu_actions),
+					    name);
+	if (action)
+		g_simple_action_set_enabled(G_SIMPLE_ACTION(action), sensitive);
+}
+
 static void playlistwin_set_sensitive_popupmenu(void)
 {
-	GtkWidget *w;
 	gboolean set;
 
 	set = playlist_get_num_selected() > 0;
 
-	w = gtk_item_factory_get_widget(playlistwin_popup_menu,
-					"/Remove/Selected");
-	gtk_widget_set_sensitive(w, set);
-
-	w = gtk_item_factory_get_widget(playlistwin_popup_menu,
-					"/Selection/Read Extended Info");
-	gtk_widget_set_sensitive(w, set);
-
-	w = gtk_item_factory_get_widget(playlistwin_sub_menu,
-					"/Physically Delete Files");
-	gtk_widget_set_sensitive(w, set);
+	playlistwin_menu_set_sensitive("remove-selected", set);
+	playlistwin_menu_set_sensitive("read-extended-info", set);
+	playlistwin_menu_set_sensitive("physically-delete", set);
 }
 
 static void playlistwin_set_sensitive_sortmenu(void)
 {
-	GtkWidget *w;
 	gboolean set;
 
 	set = playlist_get_num_selected() > 1;
 
-	w = gtk_item_factory_get_widget(playlistwin_sort_menu,
-					"/Selection/Sort By Title");
-	gtk_widget_set_sensitive(w, set);
-	w = gtk_item_factory_get_widget(playlistwin_sort_menu,
-					"/Selection/Sort By Filename");
-	gtk_widget_set_sensitive(w, set);
-	w = gtk_item_factory_get_widget(playlistwin_sort_menu,
-					"/Selection/Sort By Path + Filename");
-	gtk_widget_set_sensitive(w, set);
-	w = gtk_item_factory_get_widget(playlistwin_sort_menu,
-					"/Selection/Sort By Date");
-	gtk_widget_set_sensitive(w, set);
-	w = gtk_item_factory_get_widget(playlistwin_sort_menu,
-					"/Selection/Randomize");
-	gtk_widget_set_sensitive(w, set);
+	playlistwin_menu_set_sensitive("sort-sel-by-title", set);
+	playlistwin_menu_set_sensitive("sort-sel-by-filename", set);
+	playlistwin_menu_set_sensitive("sort-sel-by-path", set);
+	playlistwin_menu_set_sensitive("sort-sel-by-date", set);
+	playlistwin_menu_set_sensitive("sort-sel-randomize", set);
+}
+
+static void playlistwin_dialog_response_destroy(GtkDialog *dialog,
+						gint response,
+						gpointer data)
+{
+	gtk_window_destroy(GTK_WINDOW(dialog));
 }
 
 static void playlistwin_save_playlist_error(char* path, GtkWidget *filesel)
 {
-	GtkWidget *dialog, *label, *bbox, *close;
+	GtkWidget *dialog, *label, *ok;
 	char *text;
-
-	dialog = gtk_dialog_new();
-	gtk_window_set_title(GTK_WINDOW(dialog), _("Unable to write playlist!"));
-	gtk_window_set_transient_for(GTK_WINDOW(dialog), GTK_WINDOW(filesel));
 
 	text = g_strdup_printf(_("Error writing playlist \"%s\": %s"),
 			       path, strerror(errno));
+	dialog = gtk_dialog_new_with_buttons(_("Unable to write playlist!"),
+					     GTK_WINDOW(filesel), 0,
+					     _("OK"), GTK_RESPONSE_OK, NULL);
 	label = gtk_label_new(text);
 	g_free(text);
-	gtk_misc_set_padding(GTK_MISC(label), 10, 10);
-	gtk_box_pack_start(GTK_BOX(GTK_DIALOG(dialog)->vbox), label, TRUE, TRUE, 0);
+	gtk_widget_set_margin_start(label, 10);
+	gtk_widget_set_margin_end(label, 10);
+	gtk_widget_set_margin_top(label, 10);
+	gtk_widget_set_margin_bottom(label, 10);
+	gtk_box_append(GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(dialog))),
+		       label);
 
-	bbox = gtk_hbutton_box_new();
-	gtk_button_box_set_layout(GTK_BUTTON_BOX(bbox), GTK_BUTTONBOX_SPREAD);
-	gtk_button_box_set_spacing(GTK_BUTTON_BOX(bbox), 5);
-	gtk_box_pack_start(GTK_BOX(GTK_DIALOG(dialog)->action_area), bbox, FALSE, FALSE, 0);
+	ok = gtk_dialog_get_widget_for_response(GTK_DIALOG(dialog),
+						GTK_RESPONSE_OK);
+	gtk_window_set_default_widget(GTK_WINDOW(dialog), ok);
+	g_signal_connect(dialog, "response",
+			 G_CALLBACK(playlistwin_dialog_response_destroy), NULL);
 
-	close = gtk_button_new_with_label(_("OK"));
-	gtk_signal_connect_object(GTK_OBJECT(close), "clicked",
-				  GTK_SIGNAL_FUNC(gtk_widget_destroy),
-				  GTK_OBJECT(dialog));
-	GTK_WIDGET_SET_FLAGS(close, GTK_CAN_DEFAULT);
-	gtk_box_pack_start(GTK_BOX(bbox), close, FALSE, FALSE, 0);
-	gtk_widget_grab_default(close);
-
-	gtk_widget_show_all(dialog);
+	gtk_widget_show(dialog);
 }
 
-static void playlistwin_check_overwrite_cb(GtkButton *w, gpointer user_data)
+static void playlistwin_check_overwrite_response(GtkDialog *dialog,
+						 gint response,
+						 gpointer user_data)
 {
-	struct overwrite_data *odata = user_data;
-	if (!playlist_save(odata->filename, odata->pls))
-		playlistwin_save_playlist_error(odata->filename, odata->fsel);
-	else
+	struct overwrite_data *data = user_data;
+
+	if (response == GTK_RESPONSE_OK)
 	{
-		gtk_widget_hide(odata->fsel);
-		g_free(user_data);
+		if (!playlist_save(data->filename, data->pls))
+			playlistwin_save_playlist_error(data->filename,
+							data->fsel);
+		else
+			gtk_widget_hide(data->fsel);
 	}
+	/* GTK2 freed data on save and cancel and leaked it on a failed
+	 * save; freeing here on every path is the same code without the
+	 * leak. */
+	g_free(data);
+	gtk_window_destroy(GTK_WINDOW(dialog));
 }
 
 static void playlistwin_check_overwrite(GtkWidget *filesel, char *filename, int pls)
 {
-	GtkWidget *dialog, *label, *bbox, *overwrite, *cancel;
+	GtkWidget *dialog, *label, *overwrite;
 	char *text;
 	struct overwrite_data *data;
 
@@ -821,42 +762,30 @@ static void playlistwin_check_overwrite(GtkWidget *filesel, char *filename, int 
 	data->pls = pls;
 	data->fsel = filesel;
 
-	dialog = gtk_dialog_new();
-	gtk_window_set_title(GTK_WINDOW(dialog), _("File exists!"));
-	gtk_window_set_transient_for(GTK_WINDOW(dialog), GTK_WINDOW(filesel));
+	dialog = gtk_dialog_new_with_buttons(_("File exists!"),
+					     GTK_WINDOW(filesel), 0,
+					     _("Overwrite"), GTK_RESPONSE_OK,
+					     _("Cancel"), GTK_RESPONSE_CANCEL,
+					     NULL);
 
 	text = g_strdup_printf(_("%s already exists."), filename);
 	label = gtk_label_new(text);
-	gtk_misc_set_padding(GTK_MISC(label), 10, 10);
 	g_free(text);
-	gtk_box_pack_start(GTK_BOX(GTK_DIALOG(dialog)->vbox), label, TRUE, TRUE, 0);
+	gtk_widget_set_margin_start(label, 10);
+	gtk_widget_set_margin_end(label, 10);
+	gtk_widget_set_margin_top(label, 10);
+	gtk_widget_set_margin_bottom(label, 10);
+	gtk_box_append(GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(dialog))),
+		       label);
 
-	bbox = gtk_hbutton_box_new();
-	gtk_button_box_set_layout(GTK_BUTTON_BOX(bbox), GTK_BUTTONBOX_SPREAD);
-	gtk_button_box_set_spacing(GTK_BUTTON_BOX(bbox), 5);
-	gtk_box_pack_start(GTK_BOX(GTK_DIALOG(dialog)->action_area), bbox, FALSE, FALSE, 0);
+	overwrite = gtk_dialog_get_widget_for_response(GTK_DIALOG(dialog),
+						       GTK_RESPONSE_OK);
+	gtk_window_set_default_widget(GTK_WINDOW(dialog), overwrite);
+	g_signal_connect(dialog, "response",
+			 G_CALLBACK(playlistwin_check_overwrite_response),
+			 data);
 
-	overwrite = gtk_button_new_with_label(_("Overwrite"));
-	gtk_signal_connect(GTK_OBJECT(overwrite), "clicked",
-			   GTK_SIGNAL_FUNC(playlistwin_check_overwrite_cb),
-			   data);
-	gtk_signal_connect_object(GTK_OBJECT(overwrite), "clicked",
-				  GTK_SIGNAL_FUNC(gtk_widget_destroy),
-				  GTK_OBJECT(dialog));
-	GTK_WIDGET_SET_FLAGS(overwrite, GTK_CAN_DEFAULT);
-	gtk_box_pack_start(GTK_BOX(bbox), overwrite, FALSE, FALSE, 0);
-	cancel = gtk_button_new_with_label(_("Cancel"));
-	gtk_signal_connect_object(GTK_OBJECT(cancel), "clicked",
-				  GTK_SIGNAL_FUNC(g_free),
-				  (GtkObject*) data);
-	gtk_signal_connect_object(GTK_OBJECT(cancel), "clicked",
-				  GTK_SIGNAL_FUNC(gtk_widget_destroy),
-				  GTK_OBJECT(dialog));
-	GTK_WIDGET_SET_FLAGS(cancel, GTK_CAN_DEFAULT);
-	gtk_box_pack_start(GTK_BOX(bbox), cancel, FALSE, FALSE, 0);
-	gtk_widget_grab_default(overwrite);
-
-	gtk_widget_show_all(dialog);
+	gtk_widget_show(dialog);
 }
 
 static void playlistwin_save_filesel_ok(GtkWidget * w, GtkFileSelection * filesel)
@@ -952,15 +881,17 @@ static void playlistwin_load_filesel_ok(GtkWidget * w, GtkWidget * filesel)
 
 static void playlistwin_show_sub_misc_menu(void)
 {
-	int x, y;
-	GtkWidget *widget;
+	WidgetEvent event;
 
-	widget = gtk_item_factory_get_widget(playlistwin_sub_menu,
-					     "/Physically Delete Files");
-	gtk_widget_set_sensitive(widget, playlist_get_num_selected() > 0);
-	gdk_window_get_pointer(NULL, &x, &y, NULL);
-	util_item_factory_popup(GTK_ITEM_FACTORY(playlistwin_sub_menu),
-				x, y, 1, GDK_CURRENT_TIME);
+	playlistwin_menu_set_sensitive("physically-delete",
+				       playlist_get_num_selected() > 0);
+	/* gdk_window_get_pointer(NULL, ...) is gone: ask GDK where the
+	 * pointer is now (the drag-menu popup owns it at this moment). */
+	memset(&event, 0, sizeof(event));
+	widget_event_update_pointer(playlistwin, &event);
+	playlistwin_popup_pos = 0;
+	playlistwin_pop_menu(&playlistwin_sub_popover, playlistwin_sub_menu,
+			     event.x_root, event.y_root);
 }
 
 static void playlistwin_show_load_filesel(void)
@@ -1090,12 +1021,18 @@ static void playlistwin_popup_handler(int item)
 
 		/* Misc button */
 		case MISC_SORT: {
-			int x, y;
-			GtkItemFactory *f;
+			WidgetEvent event;
+
 			playlistwin_set_sensitive_sortmenu();
-			gdk_window_get_pointer(NULL, &x, &y, NULL);
-			f = GTK_ITEM_FACTORY(playlistwin_sort_menu);
-			util_item_factory_popup(f, x, y, 1, GDK_CURRENT_TIME);
+			/* gdk_window_get_pointer(NULL, ...) is gone:
+			 * ask GDK where the pointer is now (the
+			 * drag-menu popup owns it at this moment). */
+			memset(&event, 0, sizeof(event));
+			widget_event_update_pointer(playlistwin, &event);
+			playlistwin_popup_pos = 0;
+			playlistwin_pop_menu(&playlistwin_sort_popover,
+					     playlistwin_sort_menu,
+					     event.x_root, event.y_root);
 			break;
 		}
 		case MISC_FILEINFO:
@@ -1270,11 +1207,12 @@ static void playlistwin_press(GtkWidget * widget, WidgetEvent * event, gpointer 
 		}
 		else if (event->button == 3)
 		{
-			int mx, my;
-			GdkModifierType modmask;
-
-			gdk_window_get_pointer(NULL, &mx, &my, &modmask);
-			util_item_factory_popup(mainwin_vis_menu, mx, my, 3, event->time);
+			/* TODO(xmms-gtk4-nt4): pops mainwin's vis menu;
+			 * GtkItemFactory popup goes with nt4's mainwin
+			 * menu conversion. The event already carries the
+			 * root coordinates GTK2 queried the pointer for. */
+			util_item_factory_popup(mainwin_vis_menu, event->x_root,
+						event->y_root, 3, event->time);
 		}
 	}
 	else if (event->button == 1 && event->n_press == 1 &&
@@ -1288,7 +1226,7 @@ static void playlistwin_press(GtkWidget * widget, WidgetEvent * event, gpointer 
 		}
 		else
 		{
-			gdk_window_raise(playlistwin->window);
+			playlistwin_raise();
 			dock_move_press(dock_window_list, playlistwin,
 					event, FALSE);
 		}
@@ -1306,6 +1244,10 @@ static void playlistwin_press(GtkWidget * widget, WidgetEvent * event, gpointer 
 			/*
 			 * Pop up the main menu a few pixels down to avoid
 			 * anything to be selected initially.
+			 *
+			 * TODO(xmms-gtk4-nt4): pops mainwin's general
+			 * menu; GtkItemFactory popup goes with nt4's
+			 * mainwin menu conversion.
 			 */
 			util_item_factory_popup(mainwin_general_menu,
 						event->x_root, event->y_root + 2,
@@ -1313,28 +1255,24 @@ static void playlistwin_press(GtkWidget * widget, WidgetEvent * event, gpointer 
 		else
 		{
 			int pos, sensitive;
-			GtkWidget *w;
+
 			pos = playlist_list_get_playlist_position(playlistwin_list,
 								  event->x, event->y);
 			if (pos != -1)
 				pos++;
 			sensitive = pos != -1;
-			w = gtk_item_factory_get_widget(playlistwin_popup_menu,
-							"/View File Info");
-			gtk_widget_set_sensitive(w, sensitive);
 
-			w = gtk_item_factory_get_widget(playlistwin_popup_menu,
-							"/Queue - Unqueue");
-			gtk_widget_set_sensitive(w, sensitive);
+			playlistwin_menu_set_sensitive("view-file-info",
+						       sensitive);
+			playlistwin_menu_set_sensitive("queue", sensitive);
 
 			playlistwin_set_sensitive_sortmenu();
 			playlistwin_set_sensitive_popupmenu();
 
-			util_item_factory_popup_with_data(playlistwin_popup_menu,
-							  GINT_TO_POINTER(pos),
-							  NULL, event->x_root,
-							  event->y_root + 5,
-							  3, event->time);
+			playlistwin_popup_pos = pos;
+			playlistwin_pop_menu(&playlistwin_popup_popover,
+					     playlistwin_popup_menu,
+					     event->x_root, event->y_root + 5);
 		}
 	}
 	else if (event->button == 4) /* Scrollwheel up */
@@ -1453,7 +1391,8 @@ void playlistwin_set_scale(gint extra_scale)
 	playlist_list_set_font(cfg.playlist_font, cfg.playlist_font_scale);
 	playlistwin_set_hints();
 	dock_resize(dock_window_list, playlistwin, PLAYLIST_WIDTH, PLAYLIST_HEIGHT);
-	gtk_widget_set_usize(playlistwin, PLAYLIST_WIDTH, PLAYLIST_HEIGHT);
+	gtk_window_set_default_size(GTK_WINDOW(playlistwin),
+				    PLAYLIST_WIDTH, PLAYLIST_HEIGHT);
 	playlistwin_create_mask();
 	playlistwin_queue_redraw();
 	draw_playlist_window(TRUE);
@@ -1487,35 +1426,25 @@ static int playlistwin_delete(GtkWidget * w, gpointer data)
 
 static void playlistwin_set_hints(void)
 {
-	GdkGeometry geometry;
-	GdkWindowHints mask;
 	gint scale = cfg.doublesize + 1;
+	gint min_height;
 
 	if (!cfg.show_wm_decorations && !hint_move_resize_available())
 		return;
 
-	geometry.min_width = 275 * scale;
-	geometry.base_width = 275 * scale;
-	geometry.width_inc = 25 * scale;
-	geometry.height_inc = 29 * scale;
-	geometry.max_width = (1 << 16) - 1;
-	geometry.max_height = (1 << 16) - 1;
-	mask = GDK_HINT_MIN_SIZE | GDK_HINT_RESIZE_INC |
-		GDK_HINT_MAX_SIZE | GDK_HINT_BASE_SIZE;
-	if (cfg.playlist_shaded)
-	{
-		geometry.min_height = 14 * scale;
-		geometry.max_height = 14 * scale;
-		geometry.base_height = 14 * scale;
-	}
-	else
-	{
-		geometry.min_height = 116 * scale;
-		geometry.base_height = 116 * scale;
-	}
-
-	gtk_window_set_geometry_hints(GTK_WINDOW(playlistwin),
-				      playlistwin, &geometry, mask);
+	/* GTK4 removed gtk_window_set_geometry_hints() (GdkGeometry,
+	 * GDK_HINT_*). The minimum size survives as the widget size
+	 * request, which GTK4 turns into the WM's minimum-size hint.
+	 * Base size, the 25x29 resize increments and the unbounded
+	 * maximum have no GTK4 equivalent - and none are needed to keep
+	 * the size lattice: playlistwin_resize() snaps every configure
+	 * to the 25x29 grid itself, so only the WM's interactive
+	 * feedback loses the stepping. Restoring that would need
+	 * XSetWMNormalHints behind GTK4's back, which GTK4 overwrites on
+	 * the next size change; that is xmms-gtk4-gh9's X11 layer if
+	 * the smoke test asks for it. */
+	min_height = cfg.playlist_shaded ? 14 * scale : 116 * scale;
+	gtk_widget_set_size_request(playlistwin, 275 * scale, min_height);
 }
 
 static void playlistwin_physically_delete_cb(GtkWidget *widget, gpointer data)
@@ -1559,9 +1488,24 @@ static void playlistwin_physically_delete_cb(GtkWidget *widget, gpointer data)
 	}
 }
 
+static void playlistwin_physically_delete_response(GtkDialog *dialog,
+						   gint response,
+						   gpointer data)
+{
+	if (response == GTK_RESPONSE_OK)
+		playlistwin_physically_delete_cb(NULL, data);
+	else
+	{
+		/* GTK2 leaked the list on cancel; free it here. */
+		g_list_foreach(data, (GFunc) g_free, NULL);
+		g_list_free(data);
+	}
+	gtk_window_destroy(GTK_WINDOW(dialog));
+}
+
 static void playlistwin_physically_delete(void)
 {
-	GtkWidget *dialog, *vbox, *label, *bbox, *ok, *cancel;
+	GtkWidget *dialog, *label;
 	GList *node, *selected_list = NULL;
 	char *text;
 	int length;
@@ -1584,13 +1528,11 @@ static void playlistwin_physically_delete(void)
 	if (!selected_list)
 		return;
 
-	dialog = gtk_dialog_new();
-	gtk_window_set_title(GTK_WINDOW(dialog), _("XMMS: Delete files?"));
-	gtk_window_set_modal(GTK_WINDOW(dialog), TRUE);
-
-	vbox = gtk_vbox_new(FALSE, 0);
-	gtk_container_set_border_width(GTK_CONTAINER(vbox), 15);
-	gtk_box_pack_start(GTK_BOX(GTK_DIALOG(dialog)->vbox), vbox, TRUE, TRUE, 0);
+	dialog = gtk_dialog_new_with_buttons(_("XMMS: Delete files?"), NULL,
+					     GTK_DIALOG_MODAL,
+					     _("OK"), GTK_RESPONSE_OK,
+					     _("Cancel"), GTK_RESPONSE_CANCEL,
+					     NULL);
 
 	length = g_list_length(selected_list);
 	if (length > 1)
@@ -1600,25 +1542,22 @@ static void playlistwin_physically_delete(void)
 
 	label = gtk_label_new(text);
 	g_free(text);
-	gtk_box_pack_start(GTK_BOX(vbox), label, TRUE, TRUE, 0);
+	gtk_widget_set_margin_start(label, 15);
+	gtk_widget_set_margin_end(label, 15);
+	gtk_widget_set_margin_top(label, 15);
+	gtk_widget_set_margin_bottom(label, 15);
+	gtk_box_append(GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(dialog))),
+		       label);
 
-	bbox = gtk_hbutton_box_new();
-	gtk_button_box_set_layout(GTK_BUTTON_BOX(bbox), GTK_BUTTONBOX_SPREAD);
-	gtk_button_box_set_spacing(GTK_BUTTON_BOX(bbox), 5);
-	gtk_box_pack_start(GTK_BOX(GTK_DIALOG(dialog)->action_area), bbox, FALSE, FALSE, 0);
+	gtk_window_set_default_widget(GTK_WINDOW(dialog),
+				      gtk_dialog_get_widget_for_response(
+					      GTK_DIALOG(dialog),
+					      GTK_RESPONSE_OK));
+	g_signal_connect(dialog, "response",
+			 G_CALLBACK(playlistwin_physically_delete_response),
+			 selected_list);
 
-	ok = gtk_button_new_with_label(_("OK"));
-	cancel = gtk_button_new_with_label(_("Cancel"));
-	gtk_signal_connect(GTK_OBJECT(ok), "clicked", GTK_SIGNAL_FUNC(playlistwin_physically_delete_cb), selected_list);
-	gtk_signal_connect_object(GTK_OBJECT(ok), "clicked", GTK_SIGNAL_FUNC(gtk_widget_destroy), GTK_OBJECT(dialog));
-	gtk_signal_connect_object(GTK_OBJECT(cancel), "clicked", GTK_SIGNAL_FUNC(gtk_widget_destroy), GTK_OBJECT(dialog));
-	gtk_box_pack_start(GTK_BOX(bbox), ok, FALSE, FALSE, 0);
-	GTK_WIDGET_SET_FLAGS(ok, GTK_CAN_DEFAULT);
-	gtk_box_pack_start(GTK_BOX(bbox), cancel, FALSE, FALSE, 0);
-	GTK_WIDGET_SET_FLAGS(cancel, GTK_CAN_DEFAULT);
-	gtk_widget_grab_default(ok);
-
-	gtk_widget_show_all(dialog);
+	gtk_widget_show(dialog);
 }
 
 static void playlistwin_keypress_up_down_handler(PlayList_List *pl, gboolean up, guint state)
@@ -1747,8 +1686,41 @@ static gboolean playlistwin_keypress(GtkWidget * w, WidgetEvent * event, gpointe
 			refresh=FALSE;
 			break;
 		default:
-			/* TODO give a non-null quark? */
-			if (!gtk_accel_group_activate(playlistwin_accel, 0, G_OBJECT(playlistwin), event->keyval, event->state))
+			/* The three right-click menu accelerators that
+			 * GTK2 fired through this window's accel group
+			 * (Q, <control>3, <alt>Q - see the old entry
+			 * table). GTK4 has no accel groups on plain
+			 * windows; match them here. pos 0 reproduces the
+			 * NULL popup data the accelerator activation
+			 * passed. */
+			if (keyval == GDK_KEY_3 &&
+			    (event->state & GDK_CONTROL_MASK) &&
+			    !(event->state & GDK_ALT_MASK))
+			{
+				playlistwin_popup_pos = 0;
+				playlistwin_popup_menu_callback(NULL,
+								MISC_FILEINFO,
+								NULL);
+			}
+			else if (keyval == GDK_KEY_Q &&
+				 (event->state & GDK_ALT_MASK) &&
+				 !(event->state & GDK_CONTROL_MASK))
+			{
+				playlistwin_popup_pos = 0;
+				playlistwin_popup_menu_callback(NULL,
+								MISC_QUEUE_MANAGER,
+								NULL);
+			}
+			else if (keyval == GDK_KEY_Q &&
+				 !(event->state & (GDK_CONTROL_MASK |
+						   GDK_ALT_MASK)))
+			{
+				playlistwin_popup_pos = 0;
+				playlistwin_popup_menu_callback(NULL,
+								MISC_QUEUE,
+								NULL);
+			}
+			else
 				mainwin_keypress(mainwin, event, NULL);
 			refresh = FALSE;
 			break;
@@ -2088,25 +2060,51 @@ static void playlistwin_paste_ready(GObject * source, GAsyncResult * res,
 
 static void playlistwin_create_gtk(void)
 {
-	playlistwin = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+	GdkSurface *surface;
+
+	playlistwin = gtk_window_new();
 	dock_add_window(dock_window_list, playlistwin);
-	gtk_widget_set_app_paintable(playlistwin, TRUE);
-	if (cfg.show_wm_decorations)
-		gtk_window_set_policy(GTK_WINDOW(playlistwin), TRUE, TRUE, FALSE);
-	else
-		gtk_window_set_policy(GTK_WINDOW(playlistwin), FALSE, FALSE, TRUE);
+	/* gtk_window_set_policy(resizable, allow_shrink, allow_grow):
+	 * GTK2 honoured only the resizable flag; the undecorated window
+	 * is not user-resizable (our own drag resizes it), the decorated
+	 * one is. gtk_widget_set_app_paintable() is gone: the drawing
+	 * area below paints its content. */
+	gtk_window_set_resizable(GTK_WINDOW(playlistwin),
+				 cfg.show_wm_decorations);
+	if (!cfg.show_wm_decorations)
+		gtk_window_set_decorated(GTK_WINDOW(playlistwin), FALSE);
 	gtk_window_set_title(GTK_WINDOW(playlistwin), _("XMMS Playlist"));
-	gtk_window_set_wmclass(GTK_WINDOW(playlistwin), "XMMS_Playlist", "xmms");
 	gtk_window_set_transient_for(GTK_WINDOW(playlistwin), GTK_WINDOW(mainwin));
 	if (cfg.playlist_x != -1 && cfg.save_window_position)
 		dock_set_uposition(playlistwin, cfg.playlist_x, cfg.playlist_y);
-	gtk_widget_set_usize(playlistwin, PLAYLIST_WIDTH, PLAYLIST_HEIGHT);
+	gtk_window_set_default_size(GTK_WINDOW(playlistwin),
+				    PLAYLIST_WIDTH, PLAYLIST_HEIGHT);
 	/* GTK4 has no event masks: controllers receive their events
 	 * regardless, so gtk_widget_set_events() is gone. */
 	gtk_widget_realize(playlistwin);
+	/* gtk_window_set_wmclass() is gone in GTK4; set WM_CLASS
+	 * directly (XSetWMProperties), the same direct-Xlib route util.c
+	 * takes for window moves. */
+	surface = gtk_native_get_surface(GTK_NATIVE(playlistwin));
+	if (surface)
+	{
+		XClassHint *class_hint = XAllocClassHint();
+
+		class_hint->res_name = "XMMS_Playlist";
+		class_hint->res_class = "xmms";
+		XSetWMProperties(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()),
+				 GDK_SURFACE_XID(surface), NULL, NULL, NULL, 0,
+				 NULL, NULL, class_hint);
+		XFree(class_hint);
+	}
 	hint_set_skip_winlist(playlistwin);
 	playlistwin_set_hints();
 	util_set_cursor(playlistwin);
+
+	/* The menu actions live on the window so the popovers below (and
+	 * their submenus) resolve "pl.*" through the widget hierarchy. */
+	gtk_widget_insert_action_group(playlistwin, "pl",
+				       G_ACTION_GROUP(playlistwin_menu_actions));
 
 	/* The GTK2 event signals are replaced by the WidgetEvent adapters
 	 * (widget.c), attached to the window in bubble phase so events
@@ -2123,9 +2121,6 @@ static void playlistwin_create_gtk(void)
 	widget_connect_key(playlistwin, playlistwin_keypress, NULL);
 	xmms_drop_dest_set(playlistwin, G_CALLBACK(playlistwin_drop));
 
-	if (!cfg.show_wm_decorations)
-		gdk_window_set_decorations(playlistwin->window, 0);
-
 	/* The playlist renders through one GtkDrawingArea: widgets compose
 	 * into playlistwin_bg at 1x and this scales it to the skin scale
 	 * on paint. It replaces set_back_pixmap(). */
@@ -2137,54 +2132,251 @@ static void playlistwin_create_gtk(void)
 	playlistwin_create_mask();
 }
 
+/* --- GTK4 menu machinery -------------------------------------------
+ * One GSimpleAction per item, all in the "pl" group inserted on the
+ * window; the models below are static for the window's lifetime. */
+
+static void playlistwin_sort_action(GSimpleAction * action,
+				    GVariant * parameter, gpointer data)
+{
+	playlistwin_sort_menu_callback(NULL, GPOINTER_TO_INT(data), NULL);
+}
+
+static void playlistwin_sub_action(GSimpleAction * action,
+				   GVariant * parameter, gpointer data)
+{
+	playlistwin_sub_menu_callback(NULL, GPOINTER_TO_INT(data), NULL);
+}
+
+static void playlistwin_save_action(GSimpleAction * action,
+				    GVariant * parameter, gpointer data)
+{
+	playlistwin_save_type_cb(NULL, GPOINTER_TO_INT(data), NULL);
+}
+
+static void playlistwin_popup_action(GSimpleAction * action,
+				     GVariant * parameter, gpointer data)
+{
+	playlistwin_popup_menu_callback(NULL, GPOINTER_TO_INT(data), NULL);
+}
+
+static void playlistwin_add_action(const gchar * name, gint value,
+				   GCallback activate)
+{
+	GSimpleAction *action = g_simple_action_new(name, NULL);
+
+	g_signal_connect(action, "activate", activate, GINT_TO_POINTER(value));
+	g_action_map_add_action(G_ACTION_MAP(playlistwin_menu_actions),
+				G_ACTION(action));
+	g_object_unref(action);
+}
+
+/* Sections are how GtkPopoverMenu draws separators (unlabeled section
+ * after items = separator line), so each group of items around an old
+ * "<Separator>" entry becomes its own section. */
+static void playlistwin_build_menus(void)
+{
+	GMenu *menu, *section, *branch;
+
+	playlistwin_menu_actions = g_simple_action_group_new();
+
+	/* Sort menu: Sort List, Selection, separator, Randomize, Reverse */
+	menu = g_menu_new();
+	branch = g_menu_new();
+	g_menu_append(branch, _("By Title"), "pl.sort-by-title");
+	g_menu_append(branch, _("By Filename"), "pl.sort-by-filename");
+	g_menu_append(branch, _("By Path + Filename"), "pl.sort-by-path");
+	g_menu_append(branch, _("By Date"), "pl.sort-by-date");
+	g_menu_append_submenu(menu, _("Sort List"), G_MENU_MODEL(branch));
+
+	branch = g_menu_new();
+	g_menu_append(branch, _("Sort By Title"), "pl.sort-sel-by-title");
+	g_menu_append(branch, _("Sort By Filename"), "pl.sort-sel-by-filename");
+	g_menu_append(branch, _("Sort By Path + Filename"), "pl.sort-sel-by-path");
+	g_menu_append(branch, _("Sort By Date"), "pl.sort-sel-by-date");
+	g_menu_append(branch, _("Randomize"), "pl.sort-sel-randomize");
+	g_menu_append_submenu(menu, _("Selection"), G_MENU_MODEL(branch));
+
+	branch = g_menu_new();
+	g_menu_append(branch, _("Randomize List"), "pl.sort-randomize");
+	g_menu_append(branch, _("Reverse List"), "pl.sort-reverse");
+	g_menu_append_section(menu, NULL, G_MENU_MODEL(branch));
+	playlistwin_sort_menu = menu;
+
+	playlistwin_add_action("sort-by-title", PLAYLISTWIN_SORT_BYTITLE,
+			       (GCallback) playlistwin_sort_action);
+	playlistwin_add_action("sort-by-filename", PLAYLISTWIN_SORT_BYFILENAME,
+			       (GCallback) playlistwin_sort_action);
+	playlistwin_add_action("sort-by-path", PLAYLISTWIN_SORT_BYPATH,
+			       (GCallback) playlistwin_sort_action);
+	playlistwin_add_action("sort-by-date", PLAYLISTWIN_SORT_BYDATE,
+			       (GCallback) playlistwin_sort_action);
+	playlistwin_add_action("sort-sel-by-title",
+			       PLAYLISTWIN_SORT_SEL_BYTITLE,
+			       (GCallback) playlistwin_sort_action);
+	playlistwin_add_action("sort-sel-by-filename",
+			       PLAYLISTWIN_SORT_SEL_BYFILENAME,
+			       (GCallback) playlistwin_sort_action);
+	playlistwin_add_action("sort-sel-by-path", PLAYLISTWIN_SORT_SEL_BYPATH,
+			       (GCallback) playlistwin_sort_action);
+	playlistwin_add_action("sort-sel-by-date",
+			       PLAYLISTWIN_SORT_SEL_BYDATE,
+			       (GCallback) playlistwin_sort_action);
+	playlistwin_add_action("sort-sel-randomize",
+			       PLAYLISTWIN_SORT_SEL_RANDOMIZE,
+			       (GCallback) playlistwin_sort_action);
+	playlistwin_add_action("sort-randomize", PLAYLISTWIN_SORT_RANDOMIZE,
+			       (GCallback) playlistwin_sort_action);
+	playlistwin_add_action("sort-reverse", PLAYLISTWIN_SORT_REVERSE,
+			       (GCallback) playlistwin_sort_action);
+
+	/* Remove > Misc submenu */
+	menu = g_menu_new();
+	g_menu_append(menu, _("Remove Dead Files"), "pl.remove-dead-files");
+	g_menu_append(menu, _("Physically Delete Files"),
+		      "pl.physically-delete");
+	playlistwin_sub_menu = menu;
+	playlistwin_add_action("remove-dead-files",
+			       PLAYLISTWIN_REMOVE_DEAD_FILES,
+			       (GCallback) playlistwin_sub_action);
+	playlistwin_add_action("physically-delete",
+			       PLAYLISTWIN_PHYSICALLY_DELETE,
+			       (GCallback) playlistwin_sub_action);
+
+	/* Right-click menu: info/queue items, separator, Add, Remove,
+	 * Selection, Sort (the sort model), Playlist */
+	menu = g_menu_new();
+	g_menu_append(menu, _("View File Info"), "pl.view-file-info");
+	g_menu_append(menu, _("Queue - Unqueue"), "pl.queue");
+	g_menu_append(menu, _("Queue manager"), "pl.queue-manager");
+
+	section = g_menu_new();
+
+	branch = g_menu_new();
+	g_menu_append(branch, _("File"), "pl.add-file");
+	g_menu_append(branch, _("Directory"), "pl.add-directory");
+	g_menu_append(branch, _("Url"), "pl.add-url");
+	g_menu_append_submenu(section, _("Add"), G_MENU_MODEL(branch));
+
+	branch = g_menu_new();
+	g_menu_append(branch, _("Selected"), "pl.remove-selected");
+	g_menu_append(branch, _("Crop"), "pl.remove-crop");
+	g_menu_append(branch, _("All"), "pl.remove-all");
+	g_menu_append_submenu(branch, _("Misc"),
+			      G_MENU_MODEL(playlistwin_sub_menu));
+	g_menu_append_submenu(section, _("Remove"), G_MENU_MODEL(branch));
+
+	branch = g_menu_new();
+	g_menu_append(branch, _("Select All"), "pl.select-all");
+	g_menu_append(branch, _("Select None"), "pl.select-none");
+	g_menu_append(branch, _("Invert Selection"), "pl.invert-selection");
+	{
+		GMenu *tail = g_menu_new();
+
+		g_menu_append(tail, _("Read Extended Info"),
+			      "pl.read-extended-info");
+		g_menu_append_section(branch, NULL, G_MENU_MODEL(tail));
+	}
+	g_menu_append_submenu(section, _("Selection"), G_MENU_MODEL(branch));
+
+	g_menu_append_submenu(section, _("Sort"),
+			      G_MENU_MODEL(playlistwin_sort_menu));
+
+	branch = g_menu_new();
+	g_menu_append(branch, _("Load List"), "pl.plist-load");
+	g_menu_append(branch, _("Save List"), "pl.plist-save");
+	g_menu_append(branch, _("New List"), "pl.plist-new");
+	g_menu_append_submenu(section, _("Playlist"), G_MENU_MODEL(branch));
+
+	g_menu_append_section(menu, NULL, G_MENU_MODEL(section));
+	playlistwin_popup_menu = menu;
+
+	playlistwin_add_action("view-file-info", MISC_FILEINFO,
+			       (GCallback) playlistwin_popup_action);
+	playlistwin_add_action("queue", MISC_QUEUE,
+			       (GCallback) playlistwin_popup_action);
+	playlistwin_add_action("queue-manager", MISC_QUEUE_MANAGER,
+			       (GCallback) playlistwin_popup_action);
+	playlistwin_add_action("add-file", ADD_FILE,
+			       (GCallback) playlistwin_popup_action);
+	playlistwin_add_action("add-directory", ADD_DIR,
+			       (GCallback) playlistwin_popup_action);
+	playlistwin_add_action("add-url", ADD_URL,
+			       (GCallback) playlistwin_popup_action);
+	playlistwin_add_action("remove-selected", SUB_SELECTED,
+			       (GCallback) playlistwin_popup_action);
+	playlistwin_add_action("remove-crop", SUB_CROP,
+			       (GCallback) playlistwin_popup_action);
+	playlistwin_add_action("remove-all", SUB_ALL,
+			       (GCallback) playlistwin_popup_action);
+	playlistwin_add_action("select-all", SEL_ALL,
+			       (GCallback) playlistwin_popup_action);
+	playlistwin_add_action("select-none", SEL_ZERO,
+			       (GCallback) playlistwin_popup_action);
+	playlistwin_add_action("invert-selection", SEL_INV,
+			       (GCallback) playlistwin_popup_action);
+	playlistwin_add_action("read-extended-info", SEL_LOOKUP,
+			       (GCallback) playlistwin_popup_action);
+	playlistwin_add_action("plist-load", PLIST_LOAD,
+			       (GCallback) playlistwin_popup_action);
+	playlistwin_add_action("plist-save", PLIST_SAVE,
+			       (GCallback) playlistwin_popup_action);
+	playlistwin_add_action("plist-new", PLIST_NEW,
+			       (GCallback) playlistwin_popup_action);
+
+	/* Save-dialog file type menu (GtkOptionMenu's model; the dialog
+	 * itself is TODO(xmms-gtk4-s9m)) */
+	menu = g_menu_new();
+	section = g_menu_new();
+	g_menu_append(section, _("By extension"), "pl.save-by-extension");
+	g_menu_append_section(menu, NULL, G_MENU_MODEL(section));
+	section = g_menu_new();
+	g_menu_append(section, "m3u", "pl.save-m3u");
+	g_menu_append(section, "pls", "pl.save-pls");
+	g_menu_append_section(menu, NULL, G_MENU_MODEL(section));
+	playlistwin_save_menu = menu;
+	playlistwin_add_action("save-by-extension",
+			       PLAYLISTWIN_SAVE_EXTENSION,
+			       (GCallback) playlistwin_save_action);
+	playlistwin_add_action("save-m3u", PLAYLISTWIN_SAVE_M3U,
+			       (GCallback) playlistwin_save_action);
+	playlistwin_add_action("save-pls", PLAYLISTWIN_SAVE_PLS,
+			       (GCallback) playlistwin_save_action);
+}
+
+/* Pop (or re-pop) one of the window's menus as a GtkPopoverMenu
+ * anchored on a one-pixel rect at the pointer. GTK4 has no absolute
+ * menu positioning, so the menu lands adjacent to the pointer rather
+ * than with its top-left exactly on it; the popover is created once per
+ * menu and reused (its lifetime is the drawing area's - recreate clears
+ * the statics). */
+static void playlistwin_pop_menu(GtkWidget ** slot, GMenu * model,
+				 gint x_root, gint y_root)
+{
+	GdkRectangle rect;
+	gint wx, wy;
+
+	if (!*slot)
+	{
+		*slot = gtk_popover_menu_new_from_model(G_MENU_MODEL(model));
+		gtk_widget_set_parent(GTK_WIDGET(*slot), playlistwin_area);
+		gtk_popover_set_has_arrow(GTK_POPOVER(*slot), FALSE);
+	}
+	widget_surface_root_origin(playlistwin_area, &wx, &wy);
+	rect.x = x_root - wx;
+	rect.y = y_root - wy;
+	rect.width = 1;
+	rect.height = 1;
+	gtk_popover_set_pointing_to(GTK_POPOVER(*slot), &rect);
+	gtk_popover_popup(GTK_POPOVER(*slot));
+}
+
 void playlistwin_create(void)
 {
-	GtkWidget *item, *menu;
-
-	playlistwin_accel = gtk_accel_group_new();
-
-	playlistwin_sort_menu = gtk_item_factory_new(GTK_TYPE_MENU, "<Main>",
-						     playlistwin_accel);
-	gtk_item_factory_set_translate_func(playlistwin_sort_menu,
-					    util_menu_translate, NULL, NULL);
-	gtk_item_factory_create_items(GTK_ITEM_FACTORY(playlistwin_sort_menu),
-				      playlistwin_sort_menu_entries_num,
-				      playlistwin_sort_menu_entries, NULL);
-	playlistwin_sub_menu = gtk_item_factory_new(GTK_TYPE_MENU, "<Main>",
-						    playlistwin_accel);
-	gtk_item_factory_set_translate_func(playlistwin_sub_menu,
-					    util_menu_translate, NULL, NULL);
-	gtk_item_factory_create_items(GTK_ITEM_FACTORY(playlistwin_sub_menu),
-				      playlistwin_sub_menu_entries_num,
-				      playlistwin_sub_menu_entries, NULL);
+	playlistwin_build_menus();
 	playlistwin_bg = cairo_image_surface_create(CAIRO_FORMAT_ARGB32,
 						   cfg.playlist_width,
 						   cfg.playlist_height);
-
-	playlistwin_popup_menu =
-		gtk_item_factory_new(GTK_TYPE_MENU, "<Main>", playlistwin_accel);
-	gtk_item_factory_set_translate_func(playlistwin_popup_menu,
-					    util_menu_translate, NULL, NULL);
-	gtk_item_factory_create_items(GTK_ITEM_FACTORY(playlistwin_popup_menu),
-				      playlistwin_popup_menu_entries_num,
-				      playlistwin_popup_menu_entries, NULL);
-
-	item = gtk_item_factory_get_widget(playlistwin_popup_menu, "/Sort");
-	menu = gtk_item_factory_get_widget(playlistwin_sort_menu, "");
-	gtk_menu_item_set_submenu(GTK_MENU_ITEM(item), menu);
-
-	item = gtk_item_factory_get_widget(playlistwin_popup_menu,
-					   "/Remove/Misc");
-	menu = gtk_item_factory_get_widget(playlistwin_sub_menu, "");
-	gtk_menu_item_set_submenu(GTK_MENU_ITEM(item), menu);
-
-	playlistwin_save_menu =
-		gtk_item_factory_new(GTK_TYPE_MENU, "<Save>", NULL);
-	gtk_item_factory_set_translate_func(playlistwin_save_menu,
-					    util_menu_translate, NULL, NULL);
-	gtk_item_factory_create_items(GTK_ITEM_FACTORY(playlistwin_save_menu),
-				      playlistwin_playlist_filetypes_num,
-				      playlistwin_playlist_filetypes, NULL);
 
 	playlistwin_create_gtk();
 	playlistwin_create_widgets();
@@ -2195,13 +2387,22 @@ void playlistwin_create(void)
 void playlistwin_recreate(void)
 {
 	dock_window_list = g_list_remove(dock_window_list, playlistwin);
-	gtk_widget_destroy(playlistwin);
+	/* The popovers are children of the old drawing area and die with
+	 * it; create_gtk() clears the statics below. */
+	playlistwin_sort_popover = NULL;
+	playlistwin_sub_popover = NULL;
+	playlistwin_popup_popover = NULL;
+	gtk_window_destroy(GTK_WINDOW(playlistwin));
 	playlistwin_create_gtk();
 }
 
 
 void playlistwin_show(gboolean show)
 {
+	/* TODO(xmms-gtk4-nt4): toggles the check item in mainwin's
+	 * General menu. The mainwin menus are still GtkItemFactory
+	 * (main.h's type); this becomes an action activation when nt4
+	 * converts them. */
 	GtkWidget *widget;
 	widget = gtk_item_factory_get_widget(mainwin_general_menu,
 					     "/Playlist Editor");
@@ -2216,7 +2417,8 @@ void playlistwin_real_show(void)
 	gtk_widget_show(playlistwin);
 	if (pposition_broken && cfg.playlist_x != -1 && cfg.save_window_position)
 		dock_set_uposition(playlistwin, cfg.playlist_x, cfg.playlist_y);
-	gtk_widget_set_usize(playlistwin, PLAYLIST_WIDTH, PLAYLIST_HEIGHT);
+	gtk_window_set_default_size(GTK_WINDOW(playlistwin),
+				    PLAYLIST_WIDTH, PLAYLIST_HEIGHT);
 	draw_playlist_window(TRUE);
 	tbutton_set_toggled(mainwin_pl, TRUE);
 	cfg.playlist_visible = TRUE;
@@ -2236,7 +2438,11 @@ void playlistwin_real_hide(void)
 
 static void playlistwin_popup_menu_callback(gpointer cb_data, guint action, GtkWidget * w)
 {
-	int pos = GPOINTER_TO_INT(gtk_item_factory_popup_data_from_widget(w));
+	/* GTK2 read the row under the cursor from the popup's item data
+	 * (gtk_item_factory_popup_data_from_widget); the right-click
+	 * handler stores it here before popping, and 0 means the
+	 * accelerator path. */
+	int pos = playlistwin_popup_pos;
 	switch (action)
 	{
 		case MISC_FILEINFO:

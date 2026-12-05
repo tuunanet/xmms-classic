@@ -13,12 +13,13 @@ LDLIBS += $(shell pkg-config --libs gtk4)
 
 .PHONY: check clean test-c-lint test-intl-generated-sources test-package-recipes test-plugin-linkage test-release-tools
 
-check: test-xentry test-filebrowser test-font-load test-equalizer-presets test-bitmap-font test-popup-position test-keyboard-shortcuts test-pluginenum test-outputplugin test-output-pacing test-alsa-pcm-state test-alsa-volume test-mpg123-file-duration test-mpg123-fileinfo test-mpg123-stream-position test-hidpi-scale test-hidpi-startup test-dock-resnap test-playlist-wheel test-app-icon test-golden-parity test-charset-repair test-text-filter test-c-lint test-intl-generated-sources test-package-recipes test-plugin-linkage test-release-tools
+check: test-xentry test-filebrowser test-font-load test-equalizer-presets test-bitmap-font test-playlist-font-scale test-popup-position test-keyboard-shortcuts test-pluginenum test-outputplugin test-output-pacing test-alsa-pcm-state test-alsa-volume test-mpg123-file-duration test-mpg123-fileinfo test-mpg123-stream-position test-hidpi-scale test-hidpi-startup test-dock-resnap test-playlist-wheel test-app-icon test-golden-parity test-charset-repair test-text-filter test-c-lint test-intl-generated-sources test-package-recipes test-plugin-linkage test-release-tools
 	./test-xentry
 	./test-filebrowser
 	./test-font-load
 	./test-equalizer-presets
 	./test-bitmap-font
+	./test-playlist-font-scale
 	./test-popup-position
 	./test-keyboard-shortcuts
 	./test-pluginenum
@@ -62,6 +63,15 @@ test-equalizer-presets: $(srcdir)/test-equalizer-presets.c $(top_srcdir)/xmms/eq
 
 test-bitmap-font: $(srcdir)/test-bitmap-font.c $(top_srcdir)/xmms/bitmapfont.c $(top_srcdir)/xmms/bitmapfont.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-bitmap-font.c $(top_srcdir)/xmms/bitmapfont.c $(LDLIBS) -lz -lm -lX11
+
+# Pins the playlist_list.c:553 scale ladder (xmms-gtk4-trq). Blocked on
+# the same shared headers as test-font-load until xmms-gtk4-nt4/s9m
+# land: util.h's GtkItemFactory/GtkSignalFunc/GtkFileSelection and
+# main.h's GtkItemFactory, plus util.c's own dialog code.
+test-playlist-font-scale: override CFLAGS += -ffunction-sections -fdata-sections
+test-playlist-font-scale: LDFLAGS += -Wl,--gc-sections
+test-playlist-font-scale: $(srcdir)/test-playlist-font-scale.c $(top_srcdir)/xmms/playlist_list.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/bitmapfont.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-playlist-font-scale.c $(top_srcdir)/xmms/playlist_list.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/bitmapfont.c $(LDLIBS) -lz -lm -lX11
 
 test-hidpi-scale: override CFLAGS += -ffunction-sections -fdata-sections
 test-hidpi-scale: LDFLAGS += -Wl,--gc-sections
@@ -167,4 +177,4 @@ test-release-tools:
 	$(srcdir)/test-release-tools.sh $(top_srcdir)
 
 clean:
-	rm -rf test-xentry test-filebrowser test-font-load test-equalizer-presets test-bitmap-font test-popup-position test-keyboard-shortcuts test-pluginenum test-outputplugin test-output-pacing test-alsa-pcm-state test-alsa-volume test-mpg123-file-duration test-mpg123-fileinfo test-mpg123-stream-position test-hidpi-scale test-hidpi-startup test-dock-resnap test-playlist-wheel test-app-icon test-golden-parity test-charset-repair test-text-filter test-plugins test-outputplugin-plugins
+	rm -rf test-xentry test-filebrowser test-font-load test-equalizer-presets test-bitmap-font test-playlist-font-scale test-popup-position test-keyboard-shortcuts test-pluginenum test-outputplugin test-output-pacing test-alsa-pcm-state test-alsa-volume test-mpg123-file-duration test-mpg123-fileinfo test-mpg123-stream-position test-hidpi-scale test-hidpi-startup test-dock-resnap test-playlist-wheel test-app-icon test-golden-parity test-charset-repair test-text-filter test-plugins test-outputplugin-plugins
