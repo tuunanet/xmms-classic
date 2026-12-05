@@ -1459,11 +1459,13 @@ static gboolean playlistwin_configure(GtkWidget * window, WidgetEvent *event, gp
 		widget_surface_root_origin(window, &cfg.playlist_x,
 					   &cfg.playlist_y);
 	else
-		/* TODO(xmms-gtk4-gh9): gdk_window_get_deskrelative_origin
-		 * has no GTK4 equivalent; it needs the X11 workarea. */
-		gdk_window_get_deskrelative_origin(window->window,
-						   &cfg.playlist_x,
-						   &cfg.playlist_y);
+		/* gdk_window_get_deskrelative_origin() is gone: it
+		 * subtracted the screen viewport offset, which is zero on
+		 * a viewport-less desktop, so the root origin is what it
+		 * returned there - the same call the decorated branch
+		 * makes. */
+		widget_surface_root_origin(window, &cfg.playlist_x,
+					   &cfg.playlist_y);
 
 	return FALSE;
 }
@@ -1508,7 +1510,8 @@ void playlistwin_set_scale(gint extra_scale)
 	draw_playlist_window(TRUE);
 }
 
-static int playlistwin_client_event(GtkWidget *w, WidgetEvent *event, gpointer data)
+/* Not static: main.c's ClientMessage poll dispatches to it (the other * two handlers were exported the same way by xmms-gtk4-9hg). */
+gint playlistwin_client_event(GtkWidget *w, WidgetEvent *event, gpointer data)
 {
 	/* X11 Atom, not GdkAtom: GTK4 removed GdkAtom. Delivery of the
 	 * ClientMessage itself is xmms-gtk4-gh9's X11 plumbing. */

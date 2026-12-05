@@ -75,7 +75,7 @@ invalidPrintfArgType_sint:xmms/bmp.c:267 # legacy warning
 invalidPointerCast:xmms/controlsocket.c:728 # legacy portability
 memleak:xmms/dock.c:552 # legacy error
 negativeIndex:xmms/eq_slider.c:87 # legacy warning
-resourceLeak:xmms/equalizer.c:1481 # legacy error
+resourceLeak:xmms/equalizer.c:1488 # legacy error
 signConversion:xmms/fft.c:196 # legacy warning
 signConversion:xmms/fft.c:197 # legacy warning
 invalidPrintfArgType_sint:xmms/fft.c:201 # legacy warning
@@ -85,8 +85,8 @@ readdirCalled:xmms/playlist.c:444 # legacy portability (Cppcheck 2.13)
 readdirCalled:xmms/pluginenum.c:402 # legacy portability (Cppcheck 2.13)
 readdirCalled:xmms/pluginenum.c:424 # legacy portability (Cppcheck 2.13)
 invalidPrintfArgType_uint:xmms/prefswin.c:1535 # legacy warning
-memleak:xmms/skin.c:709 # legacy error
-memleak:xmms/skin.c:711 # legacy error
+memleak:xmms/skin.c:721 # legacy error
+memleak:xmms/skin.c:723 # legacy error
 readdirCalled:xmms/skinwin.c:160 # legacy portability (Cppcheck 2.13)
 invalidScanfArgType_int:xmms/urldecode.c:46 # legacy warning
 readdirCalled:xmms/util.c:52 # legacy portability (Cppcheck 2.13)

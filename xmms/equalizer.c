@@ -209,11 +209,16 @@ void equalizerwin_set_shape_mask(void)
 	if (cfg.show_wm_decorations)
 		return;
 
-	/* TODO(xmms-gtk4-gh9): GTK4 has no output shaping at all, so the
-	 * gtk_widget_shape_combine_mask() call that applied
-	 * skin_get_mask(SKIN_MASK_EQ, ...) has no GTK4 equivalent yet. The
-	 * mask is still rasterized in skin.c; applying it is X11 work and
-	 * belongs to gh9 (see the handoff in xmms-gtk4-96c). */
+	/* The A1 raster skin.c keeps for the equalizer (region.txt,
+	 * "Equalizer"/"EqualizerWS" at the current scale and shade) is the
+	 * window's region. gtk_widget_shape_combine_mask() applied it
+	 * through XShape under GTK2; GTK4 has no shape API, so
+	 * dock_apply_shape_mask() puts the same region on the X window -
+	 * the decision the handoff in xmms-gtk4-96c left to this ticket. */
+	dock_apply_shape_mask(equalizerwin,
+			      skin_get_mask(SKIN_MASK_EQ,
+					    EQUALIZER_SCALE + 1,
+					    cfg.equalizer_shaded));
 }
 
 void equalizerwin_set_scale(gint extra_scale)
@@ -705,10 +710,12 @@ static gboolean equalizerwin_configure(GtkWidget * window, WidgetEvent *event, g
 		widget_surface_root_origin(window, &cfg.equalizer_x,
 					   &cfg.equalizer_y);
 	else
-		/* TODO(xmms-gtk4-gh9): gdk_window_get_deskrelative_origin
-		 * (the X11 workarea offset) has no GTK4 equivalent. The root
-		 * origin is what it returned on a viewport-less desktop, so
-		 * the undecorated window still records its real position. */
+		/* gdk_window_get_deskrelative_origin() is gone (the X11
+		 * workarea offset it subtracted is zero on a viewport-less
+		 * desktop, which is every desktop since Xinerama), so the
+		 * root origin - what it returned there - is what the
+		 * undecorated window records, same as the decorated
+		 * branch. */
 		widget_surface_root_origin(window, &cfg.equalizer_x,
 					   &cfg.equalizer_y);
 	return FALSE;
