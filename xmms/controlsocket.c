@@ -41,12 +41,24 @@ typedef struct
 	ClientPktHeader hdr;
 	gpointer data;
 	gint fd;
+	/* TRUE when the command still has to run on the main thread and
+	 * only check_ctrlsocket() may write the ack. */
+	gboolean deferred_ack;
 }
 PacketNode;
 
 static GList *packet_list;
 static pthread_mutex_t packet_list_mutex = PTHREAD_MUTEX_INITIALIZER, start_mutex = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t start_cond = PTHREAD_COND_INITIALIZER;
+/* Signalled when check_ctrlsocket() has drained a deferred command. */
+static pthread_cond_t packet_drained_cond = PTHREAD_COND_INITIALIZER;
+/* TRUE from the first check_ctrlsocket() call on. main() runs
+ * handle_cmd_line_options() - which talks to this very socket and blocks
+ * waiting for its answers - before it registers idle_func, so until that
+ * first call there is no main thread to drain anything and the socket
+ * thread has to run deferred commands itself. Guarded by
+ * packet_list_mutex. */
+static gboolean main_thread_dispatching = FALSE;
 
 gboolean setup_ctrlsocket(void)
 {
@@ -118,15 +130,54 @@ void cleanup_ctrlsocket(void)
 {
 	if (ctrl_fd)
 	{
+		GList *node, *next;
+
 		pthread_mutex_lock(&start_mutex);
 		going = FALSE;
 		pthread_cond_signal(&start_cond);
 		pthread_mutex_unlock(&start_mutex);
+
+		/* Nothing queued from here on is going to run. Release a
+		 * socket thread blocked on a deferred ack by closing its
+		 * client's socket - that client sees EOF instead of
+		 * hanging - and let the thread free its own node. */
+		pthread_mutex_lock(&packet_list_mutex);
+		for (node = packet_list; node; node = next)
+		{
+			PacketNode *pkt = node->data;
+
+			next = g_list_next(node);
+			if (pkt->deferred_ack)
+			{
+				close(pkt->fd);
+				packet_list = g_list_remove_link(packet_list, node);
+				g_list_free_1(node);
+			}
+		}
+		pthread_cond_broadcast(&packet_drained_cond);
+		pthread_mutex_unlock(&packet_list_mutex);
+
 		pthread_join(ctrlsocket_thread, NULL);
 		close(ctrl_fd);
 		unlink(socket_name);
 		g_free(socket_name);
 		ctrl_fd = 0;
+
+		/* Whatever is left was queued for check_ctrlsocket(), which
+		 * will not run again. */
+		pthread_mutex_lock(&packet_list_mutex);
+		for (node = packet_list; node; node = next)
+		{
+			PacketNode *pkt = node->data;
+
+			next = g_list_next(node);
+			if (pkt->data)
+				g_free(pkt->data);
+			g_free(pkt);
+		}
+		g_list_free(packet_list);
+		packet_list = NULL;
+		pthread_mutex_unlock(&packet_list_mutex);
 	}
 }
 
@@ -212,6 +263,68 @@ static int read_all(int fd, void *buf, size_t count)
 		buf = (char *)buf + r;
 	} while (left > 0 && r > 0);
 	return count - left;
+}
+
+/*
+ * The five commands that mutate the playlist and then redraw a widget.
+ * They used to run on this file's socket thread - CMD_PLAYLIST_DELETE and
+ * CMD_PLAYLIST_CLEAR inside the GDK lock, the other three not even that -
+ * which GTK4 cannot express any more: there is no lock to take, and only
+ * the main thread may touch a widget. So they are queued for
+ * check_ctrlsocket(), which runs on the same idle as the rest of the UI,
+ * and the ack is written there, after the command has run: a client still
+ * sees "done" when the ack arrives, and the bytes on the wire are the
+ * empty ServerPktHeader they always were.
+ */
+static void run_deferred_command(PacketNode * pkt)
+{
+	gpointer data = pkt->data;
+	gint len;
+
+	switch (pkt->hdr.command)
+	{
+		case CMD_PLAYLIST_ADD:
+			if (data)
+			{
+				guint32 *dataptr = data;
+
+				while ((len = *dataptr) > 0)
+				{
+					gchar *filename;
+
+					dataptr++;
+					filename = g_malloc0(len);
+					memcpy(filename, dataptr, len);
+					playlist_add_url_string(filename);
+					g_free(filename);
+					dataptr += (len + 3) / 4;
+				}
+			}
+			break;
+		case CMD_PLAYLIST_ADD_URL_STRING:
+			playlist_add_url_string(data);
+			break;
+		case CMD_PLAYLIST_INS_URL_STRING:
+			if (data)
+			{
+				int pos = *(int *) data;
+				char *ptr = data;
+
+				ptr += sizeof(int);
+				playlist_ins_url_string(ptr, pos);
+			}
+			break;
+		case CMD_PLAYLIST_DELETE:
+			playlist_delete_index(*((guint32 *) data));
+			break;
+		case CMD_PLAYLIST_CLEAR:
+			playlist_clear();
+			mainwin_clear_song_info();
+			mainwin_set_info_text();
+			break;
+		default:
+			break;
+	}
 }
 
 void *ctrlsocket_func(void *arg)
@@ -360,50 +473,47 @@ void *ctrlsocket_func(void *arg)
 				ctrl_ack_packet(pkt);
 				break;
 			case CMD_PLAYLIST_ADD:
-				if (pkt->data)
-				{
-					guint32* dataptr = pkt->data;
-					while ((len = *dataptr) > 0)
-					{
-						gchar *filename;
-						
-						dataptr++;
-						filename = g_malloc0(len);
-						memcpy(filename, dataptr, len);
-						playlist_add_url_string(filename);
-						g_free(filename);
-						dataptr += (len + 3) / 4;
-					}
-				}
-				ctrl_ack_packet(pkt);
-				break;
 			case CMD_PLAYLIST_ADD_URL_STRING:
-				playlist_add_url_string(pkt->data);
-				ctrl_ack_packet(pkt);
-				break;
 			case CMD_PLAYLIST_INS_URL_STRING:
-				if (pkt->data)
-				{
-					int pos = *(int*) pkt->data;
-					char *ptr = pkt->data;
-					ptr += sizeof(int);
-					playlist_ins_url_string(ptr, pos);
-				}
-				ctrl_ack_packet(pkt);
-				break;
 			case CMD_PLAYLIST_DELETE:
-				GDK_THREADS_ENTER();
-				playlist_delete_index(*((guint32 *)pkt->data));
-				GDK_THREADS_LEAVE();
-				ctrl_ack_packet(pkt);
-				break;
 			case CMD_PLAYLIST_CLEAR:
-				GDK_THREADS_ENTER();
-				playlist_clear();
-				mainwin_clear_song_info();
-				mainwin_set_info_text();
-				GDK_THREADS_LEAVE();
-				ctrl_ack_packet(pkt);
+				/* Hand off to the main thread; see
+				 * run_deferred_command(). */
+				pthread_mutex_lock(&packet_list_mutex);
+				if (!going)
+				{
+					/* Shutdown beat us to it: nothing will
+					 * ever run this, so answer the client
+					 * instead of leaving it hanging. */
+					ctrl_ack_packet(pkt);
+					pthread_mutex_unlock(&packet_list_mutex);
+					break;
+				}
+				pkt->deferred_ack = TRUE;
+				packet_list = g_list_append(packet_list, pkt);
+				if (!main_thread_dispatching)
+				{
+					/* Nothing would drain this: run it here,
+					 * which is what this thread did before. The
+					 * main thread is not dispatching yet, so
+					 * there is nothing to race with. */
+					packet_list = g_list_remove(packet_list,
+								 pkt);
+					run_deferred_command(pkt);
+					ctrl_ack_packet(pkt);
+					pthread_mutex_unlock(&packet_list_mutex);
+					break;
+				}
+				/* The main loop owns it now. Wait so the ack still
+				 * means the command has run; check_ctrlsocket()
+				 * leaves this node to us, so pkt stays valid. */
+				while (g_list_find(packet_list, pkt))
+					pthread_cond_wait(&packet_drained_cond,
+							  &packet_list_mutex);
+				pthread_mutex_unlock(&packet_list_mutex);
+				if (pkt->data)
+					g_free(pkt->data);
+				g_free(pkt);
 				break;
 			case CMD_IS_MAIN_WIN:
 				ctrl_write_gboolean(pkt->fd, cfg.player_visible);
@@ -481,6 +591,9 @@ void check_ctrlsocket(void)
 	gfloat *fval, f;
 
 	pthread_mutex_lock(&packet_list_mutex);
+	/* From here on the socket thread waits for us instead of running
+	 * deferred commands itself. */
+	main_thread_dispatching = TRUE;
 	for (pkt_list = packet_list; pkt_list; pkt_list = next)
 	{
 		pkt = pkt_list->data;
@@ -508,6 +621,13 @@ void check_ctrlsocket(void)
 					input_pause();
 				else
 					playlist_play();
+				break;
+			case CMD_PLAYLIST_ADD:
+			case CMD_PLAYLIST_ADD_URL_STRING:
+			case CMD_PLAYLIST_INS_URL_STRING:
+			case CMD_PLAYLIST_DELETE:
+			case CMD_PLAYLIST_CLEAR:
+				run_deferred_command(pkt);
 				break;
 			case CMD_SET_PLAYLIST_POS:
 				num = *((guint32 *) data);
@@ -560,13 +680,27 @@ void check_ctrlsocket(void)
 				playlist_next();
 				break;
 			case CMD_TOGGLE_REPEAT:
-				mainwin_repeat_pushed(!cfg.repeat);
-				tbutton_set_toggled(mainwin_repeat, GTK_CHECK_MENU_ITEM(gtk_item_factory_get_widget(mainwin_options_menu, "/Repeat"))->active);
+			{
+				/* The GTK2 code read the check item's ->active
+				 * back after pushing it. GTK4 has no GtkItemFactory
+				 * widget to read (xmms-gtk4-nt4 owns the menus),
+				 * but the state it echoed is exactly the value
+				 * mainwin_repeat_pushed() was asked to set, so the
+				 * button still lands where it did before. */
+				gboolean toggled = !cfg.repeat;
+
+				mainwin_repeat_pushed(toggled);
+				tbutton_set_toggled(mainwin_repeat, toggled);
 				break;
+			}
 			case CMD_TOGGLE_SHUFFLE:
-				mainwin_shuffle_pushed(!cfg.shuffle);
-				tbutton_set_toggled(mainwin_shuffle, GTK_CHECK_MENU_ITEM(gtk_item_factory_get_widget(mainwin_options_menu, "/Shuffle"))->active);
+			{
+				gboolean toggled = !cfg.shuffle;
+
+				mainwin_shuffle_pushed(toggled);
+				tbutton_set_toggled(mainwin_shuffle, toggled);
 				break;
+			}
 			case CMD_TOGGLE_ADVANCE:
 				mainwin_advance_pushed(!cfg.no_playlist_advance);
 				/* there is no real button, so no need to call tbutton_set_toggled() */
@@ -626,9 +760,21 @@ void check_ctrlsocket(void)
 		next = g_list_next(pkt_list);
 		packet_list = g_list_remove_link(packet_list, pkt_list);
 		g_list_free_1(pkt_list);
-		if (pkt->data)
-			g_free(pkt->data);
-		g_free(pkt);
+		if (pkt->deferred_ack)
+		{
+			/* The node is out of the list, so the socket thread
+			 * blocked on it is released. It owns the node: ack
+			 * here, free there. */
+			ctrl_write_packet(pkt->fd, NULL, 0);
+			close(pkt->fd);
+		}
+		else
+		{
+			if (pkt->data)
+				g_free(pkt->data);
+			g_free(pkt);
+		}
 	}
+	pthread_cond_broadcast(&packet_drained_cond);
 	pthread_mutex_unlock(&packet_list_mutex);
 }

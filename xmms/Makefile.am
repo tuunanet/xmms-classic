@@ -56,7 +56,7 @@ plugin.h \
 xmms.h \
 getopt.c getopt1.c getopt.h \
 urldecode.c urldecode.h \
-dnd.h \
+dnd.c dnd.h \
 mkdtemp.c
 
 EXTRA_DIST= app-icon.png xmms_logo.xpm xmms_icon_32.xpm \

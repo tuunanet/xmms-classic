@@ -58,6 +58,7 @@ am_xmms_OBJECTS = bmp.$(OBJEXT) skin.$(OBJEXT) util.$(OBJEXT) \
 	fullscreen.$(OBJEXT) pluginenum.$(OBJEXT) outputplugin.$(OBJEXT) \
 	playlist.$(OBJEXT) \
 	controlsocket.$(OBJEXT) dock.$(OBJEXT) widget.$(OBJEXT) \
+	dnd.$(OBJEXT) \
 	sbutton.$(OBJEXT) pbutton.$(OBJEXT) tbutton.$(OBJEXT) \
 	textbox.$(OBJEXT) menurow.$(OBJEXT) hslider.$(OBJEXT) \
 	monostereo.$(OBJEXT) vis.$(OBJEXT) svis.$(OBJEXT) \
@@ -358,7 +359,7 @@ plugin.h \
 xmms.h \
 getopt.c getopt1.c getopt.h \
 urldecode.c urldecode.h \
-dnd.h \
+dnd.c dnd.h \
 mkdtemp.c
 
 EXTRA_DIST = app-icon.png xmms_logo.xpm xmms_icon_32.xpm \
@@ -457,6 +458,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/bmp.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/controlsocket.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/dock.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/dnd.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/effect.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/eq_graph.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/eq_slider.Po@am__quote@

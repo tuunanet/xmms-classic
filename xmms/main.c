@@ -117,13 +117,6 @@ enum
 
 void read_volume(gint when);
 
-const GtkTargetEntry _xmms_drop_types[] =
-{
-	{"text/plain",			0,	XMMS_DROP_PLAINTEXT},
-	{"text/uri-list",		0,	XMMS_DROP_URLENCODED},
-	{"STRING",			0,	XMMS_DROP_STRING}
-};
-
 void mainwin_options_menu_callback(gpointer cb_data, guint action, GtkWidget * w);
 /* GtkItemFactory stores callbacks as void (*)(void). */
 #define mainwin_options_menu_callback ((GtkItemFactoryCallback) mainwin_options_menu_callback)
@@ -2695,21 +2688,24 @@ gint mainwin_client_event(GtkWidget *w,WidgetEvent *event, gpointer data)
 	return FALSE;
 }
 
-static void mainwin_drag_data_received(GtkWidget * widget,
-				       GdkDragContext * context,
-				       gint x,
-				       gint y,
-				       GtkSelectionData * selection_data,
-				       guint info,
-				       guint time,
-				       gpointer user_data)
+/* Dropping on the player replaces the playlist and starts playing, which
+ * is what the old "drag-data-received" handler did with
+ * selection_data->data. The payload arrives as a GValue; xmms_drop_text()
+ * turns it back into the newline-separated URL list that
+ * playlist_ins_url_string() already understands. */
+static gboolean mainwin_drop(GtkDropTarget * target, const GValue * value,
+			     gdouble x, gdouble y, gpointer user_data)
 {
-	if (selection_data->data)
-	{
-		playlist_clear();
-		playlist_add_url_string((gchar *) selection_data->data);
-		playlist_play();
-	}
+	gchar *text = xmms_drop_text(value);
+
+	if (!text)
+		return FALSE;
+
+	playlist_clear();
+	playlist_add_url_string(text);
+	playlist_play();
+	g_free(text);
+	return TRUE;
 }
 
 void mainwin_add_dir_handler(gchar * dir)
@@ -3782,9 +3778,7 @@ static void mainwin_create_gtk(void)
 	widget_connect_key(mainwin, mainwin_keypress, NULL);
 	widget_connect_focus(mainwin, mainwin_focus_in, mainwin_focus_out, NULL);
 	widget_connect_configure(mainwin_area, mainwin_configure, NULL);
-	xmms_drag_dest_set(mainwin);
-	gtk_signal_connect(GTK_OBJECT(mainwin), "drag-data-received",
-			   GTK_SIGNAL_FUNC(mainwin_drag_data_received), NULL);
+	xmms_drop_dest_set(mainwin, G_CALLBACK(mainwin_drop));
 
 	gdk_window_set_group(mainwin->window, mainwin->window);
 	mainwin_queue_redraw();
