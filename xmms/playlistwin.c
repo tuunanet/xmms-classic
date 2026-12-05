@@ -627,12 +627,7 @@ static void playlistwin_show_dirbrowser(void)
 
 	dir_browser = xmms_create_dir_browser(_("Select directory to add:"),
 					      cfg.filesel_path,
-					      /* TODO(xmms-gtk4-59s):
-					       * GTK_SELECTION_EXTENDED is
-					       * the libxmms dirbrowser's
-					       * selection mode, ported
-					       * with it. */
-					      GTK_SELECTION_EXTENDED,
+					      GTK_SELECTION_MULTIPLE,
 					      playlistwin_add_dir_handler);
 	g_signal_connect(dir_browser, "destroy",
 			 G_CALLBACK(playlistwin_widget_destroyed), &dir_browser);

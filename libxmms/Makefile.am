@@ -18,5 +18,5 @@ xentry.c xentry.h \
 xconvert.c xconvert.h \
 charset.c charset.h
 
-xmmsinclude_HEADERS = configfile.h xmmsctrl.h dirbrowser.h util.h formatter.h titlestring.h
+xmmsinclude_HEADERS = configfile.h xmmsctrl.h dirbrowser.h util.h formatter.h titlestring.h xentry.h
 
