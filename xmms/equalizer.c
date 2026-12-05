@@ -30,6 +30,14 @@ static GtkWidget *equalizerwin_delete_window = NULL;
 static GtkWidget *equalizerwin_delete_auto_window = NULL;
 static GtkWidget *equalizerwin_configure_window = NULL;
 
+/* One GtkFileDialog at a time, mirroring the static GtkFileSelection
+ * pointers the old code kept inside the menu callback. */
+static GtkFileDialog *equalizerwin_load_filesel = NULL;
+static GtkFileDialog *equalizerwin_load_winamp_filesel = NULL;
+static GtkFileDialog *equalizerwin_import_winamp_filesel = NULL;
+static GtkFileDialog *equalizerwin_save_filesel = NULL;
+static GtkFileDialog *equalizerwin_save_winamp_filesel = NULL;
+
 static GtkWidget *eqconfwin_options_eqdf_entry, *eqconfwin_options_eqef_entry;
 
 /* The equalizer's 1x composition surface and the GtkDrawingArea that
@@ -40,8 +48,6 @@ static GtkWidget *equalizerwin_area = NULL;
 
 GList *equalizerwin_wlist = NULL;
 
-static GtkAccelGroup *equalizerwin_accel;
-
 static TButton *equalizerwin_on, *equalizerwin_auto;
 extern TButton *mainwin_eq;
 static PButton *equalizerwin_presets, *equalizerwin_shade;
@@ -50,7 +56,14 @@ static EqGraph *equalizerwin_graph;
 static EqSlider *equalizerwin_preamp, *equalizerwin_bands[10];
 static HSlider *equalizerwin_volume, *equalizerwin_balance;
 
-static GtkItemFactory *equalizerwin_presets_menu;
+/* The Presets button's menu. GTK2 built it with GtkItemFactory and popped it
+ * up through util_item_factory_popup(); GTK4 removed both, so the model, the
+ * single action behind every entry and the popover that shows it live here.
+ * Dispatch still runs through equalizerwin_presets_menu_cb() below, which
+ * keeps the action enum it has always had. */
+static GMenu *equalizerwin_presets_menu = NULL;
+static GSimpleActionGroup *equalizerwin_presets_actions = NULL;
+static GtkWidget *equalizerwin_presets_popover = NULL;
 
 gboolean equalizerwin_focus = FALSE;
 
@@ -64,8 +77,6 @@ EqualizerPreset;
 static GList *equalizer_presets = NULL, *equalizer_auto_presets = NULL;
 
 void equalizerwin_presets_menu_cb(gpointer cb_data, guint action, GtkWidget * w);
-/* GtkItemFactory stores callbacks as void (*)(void). */
-#define equalizerwin_presets_menu_cb ((GtkItemFactoryCallback) equalizerwin_presets_menu_cb)
 GtkWidget * equalizerwin_create_conf_window(void);
 
 enum
@@ -80,44 +91,129 @@ enum
 	EQUALIZER_PRESETS_DELETE_AUTOPRESET, EQUALIZER_PRESETS_CONFIGURE
 };
 
-GtkItemFactoryEntry equalizerwin_presets_menu_entries[] =
+/* One action ("eq.activate") carries the enum above as its int32 target, so
+ * every menu item maps onto the same switch the ItemFactory entries used. */
+static void equalizerwin_presets_menu_append(GMenu * menu, const gchar * label,
+					     gint action)
 {
-	{N_("/Load"), NULL, NULL, 0, "<Branch>"},
-	{N_("/Load/Preset"), NULL, equalizerwin_presets_menu_cb, EQUALIZER_PRESETS_LOAD_PRESET, "<Item>"},
-	{N_("/Load/Auto-load preset"), NULL, equalizerwin_presets_menu_cb, EQUALIZER_PRESETS_LOAD_AUTOPRESET, "<Item>"},
-	{N_("/Load/Default"), NULL, equalizerwin_presets_menu_cb, EQUALIZER_PRESETS_LOAD_DEFAULT, "<Item>"},
-	{N_("/Load/-"), NULL, NULL, 0, "<Separator>"},
-	{N_("/Load/Zero"), NULL, equalizerwin_presets_menu_cb, EQUALIZER_PRESETS_LOAD_ZERO, "<Item>"},
-	{N_("/Load/-"), NULL, NULL, 0, "<Separator>"},
-	{N_("/Load/From file"), NULL, equalizerwin_presets_menu_cb, EQUALIZER_PRESETS_LOAD_FROM_FILE, "<Item>"},
-	{N_("/Load/From WinAMP EQF file"), NULL, equalizerwin_presets_menu_cb, EQUALIZER_PRESETS_LOAD_FROM_WINAMPFILE, "<Item>"},
-	{N_("/Import"), NULL, NULL, 0, "<Branch>"},
-	{N_("/Import/WinAMP Presets"), NULL, equalizerwin_presets_menu_cb, EQUALIZER_PRESETS_IMPORT_WINAMPFILE, "<Item>"},
-	{N_("/Save"), NULL, NULL, 0, "<Branch>"},
-	{N_("/Save/Preset"), NULL, equalizerwin_presets_menu_cb, EQUALIZER_PRESETS_SAVE_PRESET, "<Item>"},
-	{N_("/Save/Auto-load preset"), NULL, equalizerwin_presets_menu_cb, EQUALIZER_PRESETS_SAVE_AUTOPRESET, "<Item>"},
-	{N_("/Save/Default"), NULL, equalizerwin_presets_menu_cb, EQUALIZER_PRESETS_SAVE_DEFAULT, "<Item>"},
-	{N_("/Save/-"), NULL, NULL, 0, "<Separator>"},
-	{N_("/Save/To file"), NULL, equalizerwin_presets_menu_cb, EQUALIZER_PRESETS_SAVE_TO_FILE, "<Item>"},
-	{N_("/Save/To WinAMP EQF file"), NULL, equalizerwin_presets_menu_cb, EQUALIZER_PRESETS_SAVE_TO_WINAMPFILE, "<Item>"},
-	{N_("/Delete"), NULL, NULL, 0, "<Branch>"},
-	{N_("/Delete/Preset"), NULL, equalizerwin_presets_menu_cb, EQUALIZER_PRESETS_DELETE_PRESET, "<Item>"},
-	{N_("/Delete/Auto-load preset"), NULL, equalizerwin_presets_menu_cb, EQUALIZER_PRESETS_DELETE_AUTOPRESET, "<Item>"},
-	{N_("/Configure Equalizer"), NULL, equalizerwin_presets_menu_cb, EQUALIZER_PRESETS_CONFIGURE, "<Item>"},
-};
+	GMenuItem *item;
 
-#undef equalizerwin_presets_menu_cb
+	item = g_menu_item_new(label, NULL);
+	g_menu_item_set_action_and_target(item, "eq.activate", "i", action);
+	g_menu_append_item(menu, item);
+	g_object_unref(item);
+}
 
-static gint equalizerwin_presets_menu_entries_num =
-	sizeof(equalizerwin_presets_menu_entries) /
-	sizeof(equalizerwin_presets_menu_entries[0]);
+/* An unlabeled section renders as a separator, which is how the ItemFactory
+ * table got its <Separator> rows inside the Load and Save branches. */
+static void equalizerwin_presets_menu_append_section(GMenu * parent, GMenu * section)
+{
+	g_menu_append_section(parent, NULL, G_MENU_MODEL(section));
+	g_object_unref(section);
+}
+
+/* GMenu takes its own reference on everything appended to it, so each
+ * branch is unreferenced once it is full. */
+static void equalizerwin_create_presets_menu(void)
+{
+	GMenu *branch, *section;
+
+	equalizerwin_presets_menu = g_menu_new();
+
+	branch = g_menu_new();
+	g_menu_append_submenu(equalizerwin_presets_menu, _("Load"),
+			      G_MENU_MODEL(branch));
+	section = g_menu_new();
+	equalizerwin_presets_menu_append(section, _("Preset"), EQUALIZER_PRESETS_LOAD_PRESET);
+	equalizerwin_presets_menu_append(section, _("Auto-load preset"), EQUALIZER_PRESETS_LOAD_AUTOPRESET);
+	equalizerwin_presets_menu_append(section, _("Default"), EQUALIZER_PRESETS_LOAD_DEFAULT);
+	equalizerwin_presets_menu_append_section(branch, section);
+	section = g_menu_new();
+	equalizerwin_presets_menu_append(section, _("Zero"), EQUALIZER_PRESETS_LOAD_ZERO);
+	equalizerwin_presets_menu_append_section(branch, section);
+	section = g_menu_new();
+	equalizerwin_presets_menu_append(section, _("From file"), EQUALIZER_PRESETS_LOAD_FROM_FILE);
+	equalizerwin_presets_menu_append(section, _("From WinAMP EQF file"), EQUALIZER_PRESETS_LOAD_FROM_WINAMPFILE);
+	equalizerwin_presets_menu_append_section(branch, section);
+	g_object_unref(branch);
+
+	branch = g_menu_new();
+	g_menu_append_submenu(equalizerwin_presets_menu, _("Import"),
+			      G_MENU_MODEL(branch));
+	equalizerwin_presets_menu_append(branch, _("WinAMP Presets"), EQUALIZER_PRESETS_IMPORT_WINAMPFILE);
+	g_object_unref(branch);
+
+	branch = g_menu_new();
+	g_menu_append_submenu(equalizerwin_presets_menu, _("Save"),
+			      G_MENU_MODEL(branch));
+	section = g_menu_new();
+	equalizerwin_presets_menu_append(section, _("Preset"), EQUALIZER_PRESETS_SAVE_PRESET);
+	equalizerwin_presets_menu_append(section, _("Auto-load preset"), EQUALIZER_PRESETS_SAVE_AUTOPRESET);
+	equalizerwin_presets_menu_append(section, _("Default"), EQUALIZER_PRESETS_SAVE_DEFAULT);
+	equalizerwin_presets_menu_append_section(branch, section);
+	section = g_menu_new();
+	equalizerwin_presets_menu_append(section, _("To file"), EQUALIZER_PRESETS_SAVE_TO_FILE);
+	equalizerwin_presets_menu_append(section, _("To WinAMP EQF file"), EQUALIZER_PRESETS_SAVE_TO_WINAMPFILE);
+	equalizerwin_presets_menu_append_section(branch, section);
+	g_object_unref(branch);
+
+	branch = g_menu_new();
+	g_menu_append_submenu(equalizerwin_presets_menu, _("Delete"),
+			      G_MENU_MODEL(branch));
+	equalizerwin_presets_menu_append(branch, _("Preset"), EQUALIZER_PRESETS_DELETE_PRESET);
+	equalizerwin_presets_menu_append(branch, _("Auto-load preset"), EQUALIZER_PRESETS_DELETE_AUTOPRESET);
+	g_object_unref(branch);
+
+	equalizerwin_presets_menu_append(equalizerwin_presets_menu,
+					 _("Configure Equalizer"),
+					 EQUALIZER_PRESETS_CONFIGURE);
+}
+
+static void equalizerwin_presets_action(GSimpleAction * action, GVariant * parameter,
+					gpointer data)
+{
+	equalizerwin_presets_menu_cb(NULL, (guint) g_variant_get_int32(parameter),
+				     NULL);
+}
+
+/* Model, action group and popover. Called from equalizerwin_create_gtk(),
+ * which runs again from equalizerwin_recreate(): the model and the action
+ * group are singletons, the popover is a child of the drawing area and is
+ * rebuilt with it. */
+static void equalizerwin_create_presets_popup(void)
+{
+	static const GActionEntry entries[] =
+	{
+		{ "activate", equalizerwin_presets_action, "i", NULL, NULL }
+	};
+
+	if (!equalizerwin_presets_menu)
+		equalizerwin_create_presets_menu();
+	if (!equalizerwin_presets_actions)
+	{
+		equalizerwin_presets_actions = g_simple_action_group_new();
+		g_action_map_add_action_entries(G_ACTION_MAP(equalizerwin_presets_actions),
+						  entries, 1, NULL);
+	}
+	gtk_widget_insert_action_group(equalizerwin_area, "eq",
+				       G_ACTION_GROUP(equalizerwin_presets_actions));
+
+	equalizerwin_presets_popover =
+		gtk_popover_menu_new_from_model(G_MENU_MODEL(equalizerwin_presets_menu));
+	gtk_widget_set_parent(equalizerwin_presets_popover, equalizerwin_area);
+	gtk_popover_set_has_arrow(GTK_POPOVER(equalizerwin_presets_popover), FALSE);
+}
 
 void equalizerwin_set_shape_mask(void)
 {
 	if (cfg.show_wm_decorations)
 		return;
 
-	gtk_widget_shape_combine_mask(equalizerwin, skin_get_mask(SKIN_MASK_EQ, EQUALIZER_SCALE + 1, cfg.equalizer_shaded), 0, 0);
+	/* TODO(xmms-gtk4-gh9): GTK4 has no output shaping at all, so the
+	 * gtk_widget_shape_combine_mask() call that applied
+	 * skin_get_mask(SKIN_MASK_EQ, ...) has no GTK4 equivalent yet. The
+	 * mask is still rasterized in skin.c; applying it is X11 work and
+	 * belongs to gh9 (see the handoff in xmms-gtk4-96c). */
 }
 
 void equalizerwin_set_scale(gint extra_scale)
@@ -177,16 +273,23 @@ void equalizerwin_shade_toggle(void)
 
 void equalizerwin_set_shade(gboolean shaded)
 {
-	GtkWidget *widget;
-        widget = gtk_item_factory_get_widget(mainwin_options_menu,
-					     "/Equalizer WindowShade Mode");
-	gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(widget), shaded);
+	/* GTK2 routed this through the main window's Options menu check item,
+	 * whose callback read the item back and called
+	 * equalizerwin_set_shade_menu_cb(). GTK4 has no GtkItemFactory, so the
+	 * shade work runs directly here. */
+	equalizerwin_set_shade_menu_cb(shaded);
+	/* TODO(xmms-gtk4-nt4): sync the main menu's "Equalizer WindowShade
+	 * Mode" state once the menu has an action API to sync with. */
 }
 
 void equalizerwin_raise(void)
 {
 	if (cfg.equalizer_visible)
-		gdk_window_raise(equalizerwin->window);
+		/* GTK4 removed gdk_window_raise(): gtk_window_present() is
+		 * the only way to stack a window, and it also focuses it -
+		 * harmless here, because equalizerwin_raise() only runs on a
+		 * button press on this window, which focuses it anyway. */
+		gtk_window_present(GTK_WINDOW(equalizerwin));
 }
 
 void equalizerwin_eq_changed(void)
@@ -208,11 +311,31 @@ void equalizerwin_on_pushed(gboolean toggled)
 
 void equalizerwin_presets_pushed(void)
 {
-	GdkModifierType modmask;
-	gint x, y;
+	WidgetEvent event = { 0};
+	gint x_root = 0, y_root = 0, origin_x = 0, origin_y = 0;
+	GdkRectangle pointing;
 
-	gdk_window_get_pointer(NULL, &x, &y, &modmask);
-	util_item_factory_popup(equalizerwin_presets_menu, x, y, 1, GDK_CURRENT_TIME);
+	/* gdk_window_get_pointer(NULL, ...) returned root coordinates;
+	 * widget_event_update_pointer() is the GTK4 way to ask where the
+	 * pointer is right now (see xmms-gtk4-9hg). */
+	widget_event_update_pointer(equalizerwin, &event);
+	x_root = (gint) event.x_root;
+	y_root = (gint) event.y_root;
+
+	if (!equalizerwin_presets_popover)
+		return;
+
+	/* The popover is a child of the drawing area, so it is pointed at
+	 * the pointer in drawing-area coordinates; GTK4 has no menu popup
+	 * at arbitrary root coordinates. */
+	widget_surface_root_origin(equalizerwin, &origin_x, &origin_y);
+	pointing.x = x_root - origin_x;
+	pointing.y = y_root - origin_y;
+	pointing.width = 1;
+	pointing.height = 1;
+	gtk_popover_set_pointing_to(GTK_POPOVER(equalizerwin_presets_popover),
+				    &pointing);
+	gtk_popover_popup(GTK_POPOVER(equalizerwin_presets_popover));
 }
 
 void equalizerwin_auto_pushed(gboolean toggled)
@@ -557,13 +680,12 @@ gboolean equalizerwin_keypress(GtkWidget * w, WidgetEvent * event, gpointer data
 			EQ_SLIDER_DOWN(equalizerwin_bands[9]);
 			break;
 		default:
-			if (!gtk_accel_group_activate(equalizerwin_accel,
-						      /* TODO give a non-null quark? */
-						      0,
-						      G_OBJECT(equalizerwin),
-						      event->keyval,
-						      event->state))
-				mainwin_keypress(mainwin, event, NULL);
+			/* The old gtk_accel_group_activate() fell through to
+			 * mainwin_keypress() in practice: the equalizer's
+			 * accel group only ever carried the presets menu's
+			 * accelerators, and the ItemFactory entries had none.
+			 * GTK4 has no accel groups at all. */
+			mainwin_keypress(mainwin, event, NULL);
 			break;
 	}
 
@@ -583,10 +705,11 @@ static gboolean equalizerwin_configure(GtkWidget * window, WidgetEvent *event, g
 					   &cfg.equalizer_y);
 	else
 		/* TODO(xmms-gtk4-gh9): gdk_window_get_deskrelative_origin
-		 * has no GTK4 equivalent; it needs the X11 workarea. */
-		gdk_window_get_deskrelative_origin(window->window,
-						   &cfg.equalizer_x,
-						   &cfg.equalizer_y);
+		 * (the X11 workarea offset) has no GTK4 equivalent. The root
+		 * origin is what it returned on a viewport-less desktop, so
+		 * the undecorated window still records its real position. */
+		widget_surface_root_origin(window, &cfg.equalizer_x,
+					   &cfg.equalizer_y);
 	return FALSE;
 }
 
@@ -635,7 +758,7 @@ int equalizerwin_delete(GtkWidget * w, gpointer data)
 	return TRUE;
 }
 
-static GList *equalizerwin_read_presets(gchar * fname)
+static GList *equalizerwin_read_presets(const gchar * fname)
 {
 	gchar *filename, *name;
 	ConfigFile *cfgfile;
@@ -791,16 +914,24 @@ static void equalizerwin_create_widgets(void)
 
 static void equalizerwin_create_gtk(void)
 {
-	equalizerwin = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+	/* The popover below is a child of the old window's drawing area and
+	 * dies with it. */
+	equalizerwin_presets_popover = NULL;
+
+	equalizerwin = gtk_window_new();
 	dock_add_window(dock_window_list, equalizerwin);
-	gtk_widget_set_app_paintable(equalizerwin, TRUE);
-	gtk_window_set_policy(GTK_WINDOW(equalizerwin), FALSE, FALSE, TRUE);
+	/* gtk_window_set_policy(FALSE, FALSE, TRUE): no shrinking, no
+	 * growing, user-set position. GTK4 has gtk_window_set_resizable()
+	 * for the first two; window placement is dock.c's (xmms-gtk4-gh9). */
+	gtk_window_set_resizable(GTK_WINDOW(equalizerwin), FALSE);
 	gtk_window_set_title(GTK_WINDOW(equalizerwin), _("XMMS Equalizer"));
-	gtk_window_set_wmclass(GTK_WINDOW(equalizerwin), "XMMS_Equalizer", "xmms");
+	/* gtk_window_set_wmclass() is gone: GTK4 derives WM_CLASS from the
+	 * program name, and setting it is X11 work (xmms-gtk4-gh9). */
 	gtk_window_set_transient_for(GTK_WINDOW(equalizerwin), GTK_WINDOW(mainwin));
 	if (cfg.equalizer_x != -1 && cfg.save_window_position)
 		dock_set_uposition(equalizerwin, cfg.equalizer_x, cfg.equalizer_y);
-	gtk_widget_set_usize(equalizerwin, EQUALIZER_WIDTH, EQUALIZER_HEIGHT);
+	gtk_window_set_default_size(GTK_WINDOW(equalizerwin), EQUALIZER_WIDTH,
+				    EQUALIZER_HEIGHT);
 
 	/* GTK4 has no event masks: controllers receive their events
 	 * regardless, so gtk_widget_set_events() is gone. */
@@ -808,9 +939,11 @@ static void equalizerwin_create_gtk(void)
 	hint_set_skip_winlist(equalizerwin);
 	util_set_cursor(equalizerwin);
 	if (!cfg.show_wm_decorations)
-		gdk_window_set_decorations(equalizerwin->window, 0);
-
-	gtk_window_add_accel_group(GTK_WINDOW(equalizerwin), equalizerwin_accel);
+		/* gtk_widget_set_app_paintable() and the raw
+		 * gdk_window_set_decorations(..., 0) both collapse into the
+		 * one GTK4 call: a window is always app-paintable, and
+		 * gtk_window_set_decorated(FALSE) clears the same hints. */
+		gtk_window_set_decorated(GTK_WINDOW(equalizerwin), FALSE);
 
 	/* The equalizer renders through one GtkDrawingArea: widgets compose
 	 * into equalizerwin_bg at 1x and this scales it to the skin scale
@@ -820,6 +953,10 @@ static void equalizerwin_create_gtk(void)
 				       equalizerwin_paint, NULL, NULL);
 	gtk_window_set_child(GTK_WINDOW(equalizerwin), equalizerwin_area);
 	equalizerwin_queue_redraw();
+
+	/* The Presets button's menu: model, action group and the popover
+	 * that shows it (see the top of this file). */
+	equalizerwin_create_presets_popup();
 
 	/* The GTK2 event signals are replaced by the WidgetEvent adapters
 	 * (widget.c), attached to the window in bubble phase so events
@@ -837,13 +974,6 @@ static void equalizerwin_create_gtk(void)
 
 void equalizerwin_create(void)
 {
-	equalizerwin_accel = gtk_accel_group_new();
-	equalizerwin_presets_menu = gtk_item_factory_new(GTK_TYPE_MENU,
-							 "<Main>",
-							 equalizerwin_accel);
-	gtk_item_factory_set_translate_func(equalizerwin_presets_menu,
-					    util_menu_translate, NULL, NULL);
-	gtk_item_factory_create_items(equalizerwin_presets_menu, equalizerwin_presets_menu_entries_num, equalizerwin_presets_menu_entries, NULL);
 	equalizer_presets = equalizerwin_read_presets("eq.preset");
 	equalizer_auto_presets = equalizerwin_read_presets("eq.auto_preset");
 
@@ -855,7 +985,7 @@ void equalizerwin_create(void)
 void equalizerwin_recreate(void)
 {
 	dock_window_list = g_list_remove(dock_window_list, equalizerwin);
-	gtk_widget_destroy(equalizerwin);
+	gtk_window_destroy(GTK_WINDOW(equalizerwin));
 	equalizerwin_create_gtk();
 
 	equalizerwin_set_shape_mask();
@@ -863,22 +993,31 @@ void equalizerwin_recreate(void)
 
 void equalizerwin_show(gboolean show)
 {
-	gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(gtk_item_factory_get_widget(mainwin_general_menu, "/Graphical EQ")), show);
+	/* GTK2 toggled the main window's "Graphical EQ" check item and let
+	 * its callback call equalizerwin_real_show()/real_hide(). GTK4 has no
+	 * GtkItemFactory, so the show/hide runs directly here. */
+	if (show)
+		equalizerwin_real_show();
+	else
+		equalizerwin_real_hide();
+	/* TODO(xmms-gtk4-nt4): sync the main menu's "Graphical EQ" state
+	 * once the menu has an action API to sync with. */
 }
 
 void equalizerwin_real_show(void)
 {
 	/*
-	 * This function should only be called from the
-	 * main menu signal handler
+	 * Called from the main menu handler and from
+	 * equalizerwin_show().
 	 */
 	if (!pposition_broken && cfg.equalizer_x != -1 &&
 	    cfg.save_window_position && cfg.show_wm_decorations)
 		dock_set_uposition(equalizerwin, cfg.equalizer_x, cfg.equalizer_y);
-	gtk_widget_show(equalizerwin);
+	gtk_widget_set_visible(equalizerwin, TRUE);
 	if (pposition_broken && cfg.equalizer_x != -1 && cfg.save_window_position)
 		dock_set_uposition(equalizerwin, cfg.equalizer_x, cfg.equalizer_y);
-	gtk_widget_set_usize(equalizerwin, EQUALIZER_WIDTH, EQUALIZER_HEIGHT);
+	gtk_window_set_default_size(GTK_WINDOW(equalizerwin), EQUALIZER_WIDTH,
+				    EQUALIZER_HEIGHT);
 	draw_equalizer_window(TRUE);
 	cfg.equalizer_visible = TRUE;
 	tbutton_set_toggled(mainwin_eq, TRUE);
@@ -890,15 +1029,15 @@ void equalizerwin_real_show(void)
 void equalizerwin_real_hide(void)
 {
 	/*
-	 * This function should only be called from the
-	 * main menu signal handler
+	 * Called from the main menu handler and from
+	 * equalizerwin_show().
 	 */
-	gtk_widget_hide(equalizerwin);
+	gtk_widget_set_visible(equalizerwin, FALSE);
 	cfg.equalizer_visible = FALSE;
 	tbutton_set_toggled(mainwin_eq, FALSE);
 }
 
-static EqualizerPreset *equalizerwin_find_preset(GList * list, gchar * name)
+static EqualizerPreset *equalizerwin_find_preset(GList * list, const gchar * name)
 {
 	GList *node = list;
 	EqualizerPreset *preset;
@@ -913,7 +1052,7 @@ static EqualizerPreset *equalizerwin_find_preset(GList * list, gchar * name)
 	return NULL;
 }
 
-static void equalizerwin_write_preset_file(GList * list, gchar * fname)
+static void equalizerwin_write_preset_file(GList * list, const gchar * fname)
 {
 	gchar *filename, *tmp;
 	gint i, p;
@@ -945,7 +1084,7 @@ static void equalizerwin_write_preset_file(GList * list, gchar * fname)
 	g_free(filename);
 }
 
-static gboolean equalizerwin_load_preset(GList * list, gchar * name)
+static gboolean equalizerwin_load_preset(GList * list, const gchar * name)
 {
 	EqualizerPreset *preset;
 	gint i;
@@ -961,7 +1100,7 @@ static gboolean equalizerwin_load_preset(GList * list, gchar * name)
 	return FALSE;
 }
 
-static GList *equalizerwin_save_preset(GList * list, gchar * name, gchar * fname)
+static GList *equalizerwin_save_preset(GList * list, const gchar * name, const gchar * fname)
 {
 	gint i;
 	EqualizerPreset *preset;
@@ -982,7 +1121,7 @@ static GList *equalizerwin_save_preset(GList * list, gchar * name, gchar * fname
 	return list;
 }
 
-static GList *equalizerwin_delete_preset(GList * list, gchar * name, gchar * fname)
+static GList *equalizerwin_delete_preset(GList * list, const gchar * name, const gchar * fname)
 {
 	EqualizerPreset *preset;
 	GList *node;
@@ -1070,195 +1209,298 @@ static void equalizerwin_read_xmms_preset(ConfigFile *cfgfile)
 	equalizerwin_eq_changed();
 }
 
-static void equalizerwin_save_ok(GtkWidget * widget, gpointer data)
-{
-	gchar *text;
+/* --- preset list dialogs ------------------------------------------------
+ *
+ * GtkCList becomes a GtkListBox. The rows carry the preset names, the sort
+ * runs on a copy of the names (GtkCList sorted its display copy too and
+ * never the model, so the preset file keeps the order it was written in),
+ * and the double click GtkCList reported through select_row with
+ * event->n_press == 2 arrives as GtkListBox's "row-activated".
+ */
 
-	text = gtk_entry_get_text(GTK_ENTRY(equalizerwin_save_entry));
-	if (strlen(text) != 0)
-		equalizer_presets = equalizerwin_save_preset(equalizer_presets, text, "eq.preset");
-	gtk_widget_destroy(equalizerwin_save_window);
+static void equalizerwin_clear_widget_ptr(GtkWidget * widget, gpointer data)
+{
+	/* Replaces gtk_widget_destroyed(), which GTK4 dropped: the static
+	 * window pointers are cleared here instead. */
+	*(GtkWidget **) data = NULL;
 }
 
-static void equalizerwin_save_select(GtkCList * clist, gint row, gint column, WidgetEvent * event, gpointer data)
+static gint equalizerwin_name_compare(gconstpointer a, gconstpointer b)
 {
-	gchar *text;
+	return strcasecmp((const gchar *) a, (const gchar *) b);
+}
 
-	gtk_clist_get_text(clist, row, 0, &text);
+static const gchar *equalizerwin_list_row_name(GtkListBoxRow * row)
+{
+	GtkWidget *child;
 
-	gtk_entry_set_text(GTK_ENTRY(equalizerwin_save_entry), text);
-	if (event && event->n_press == 2)
-		equalizerwin_save_ok(NULL, NULL);
+	if (!row)
+		return NULL;
+	child = gtk_list_box_row_get_child(row);
+	if (!child || !GTK_IS_LABEL(child))
+		return NULL;
+	return gtk_label_get_text(GTK_LABEL(child));
+}
 
+/* (Re)fills listbox with the preset names, sorted like the GtkCList was. */
+static void equalizerwin_list_fill(GtkListBox * listbox, GList * preset_list)
+{
+	GList *names = NULL, *node;
+
+	for (node = preset_list; node; node = g_list_next(node))
+		names = g_list_prepend(names,
+				       ((EqualizerPreset *) node->data)->name);
+	names = g_list_sort(names, equalizerwin_name_compare);
+
+	for (node = names; node; node = g_list_next(node))
+	{
+		GtkWidget *row, *label;
+
+		label = gtk_label_new(node->data);
+		gtk_label_set_xalign(GTK_LABEL(label), 0.0);
+		row = gtk_list_box_row_new();
+		gtk_list_box_row_set_child(GTK_LIST_BOX_ROW(row), label);
+		gtk_list_box_append(listbox, row);
+	}
+	g_list_free(names);
+}
+
+static void equalizerwin_save_ok(GtkWidget * widget, gpointer data)
+{
+	const gchar *text;
+
+	text = gtk_editable_get_text(GTK_EDITABLE(equalizerwin_save_entry));
+	if (strlen(text) != 0)
+		equalizer_presets = equalizerwin_save_preset(equalizer_presets, text, "eq.preset");
+	gtk_window_destroy(GTK_WINDOW(equalizerwin_save_window));
+}
+
+static void equalizerwin_save_select(GtkListBox * listbox, gpointer data)
+{
+	const gchar *text;
+
+	text = equalizerwin_list_row_name(gtk_list_box_get_selected_row(listbox));
+	if (text)
+		gtk_editable_set_text(GTK_EDITABLE(equalizerwin_save_entry), text);
+}
+
+static void equalizerwin_save_activate(GtkListBox * listbox, GtkListBoxRow * row, gpointer data)
+{
+	equalizerwin_save_ok(NULL, NULL);
 }
 
 static void equalizerwin_load_ok(GtkWidget * widget, gpointer data)
 {
-	gchar *text;
-	GtkCList *clist = GTK_CLIST(data);
+	GtkListBox *listbox = data ? GTK_LIST_BOX(data) : NULL;
+	const gchar *text;
 
-	if (clist && clist->selection)
-	{
-		gtk_clist_get_text(clist, GPOINTER_TO_INT(clist->selection->data), 0, &text);
+	text = equalizerwin_list_row_name(listbox ?
+					  gtk_list_box_get_selected_row(listbox) : NULL);
+	if (text)
 		equalizerwin_load_preset(equalizer_presets, text);
-	}
-	gtk_widget_destroy(equalizerwin_load_window);
+	gtk_window_destroy(GTK_WINDOW(equalizerwin_load_window));
 }
 
-static void equalizerwin_load_select(GtkCList * widget, gint row, gint column, WidgetEvent * event, gpointer data)
+static void equalizerwin_load_select(GtkListBox * listbox, GtkListBoxRow * row, gpointer data)
 {
-	if (event && event->n_press == 2)
-		equalizerwin_load_ok(NULL, widget);
+	equalizerwin_load_ok(GTK_WIDGET(listbox), listbox);
 }
 
 static void equalizerwin_delete_delete(GtkWidget * widget, gpointer data)
 {
-	gchar *text;
-	GList *list, *next;
-	GtkCList *clist = GTK_CLIST(data);
+	GtkListBox *listbox = GTK_LIST_BOX(data);
+	GList *rows, *node;
 
-	g_return_if_fail(clist != NULL);
+	g_return_if_fail(listbox != NULL);
 
-	list = clist->selection;
-	gtk_clist_freeze(clist);
-	while (list)
+	/* The names are collected before anything is removed, so the model
+	 * and the rows never have to agree on indexes while rows disappear. */
+	rows = gtk_list_box_get_selected_rows(listbox);
+	for (node = rows; node; node = g_list_next(node))
 	{
-		next = g_list_next(list);
-		gtk_clist_get_text(clist, GPOINTER_TO_INT(list->data), 0, &text);
-		equalizer_presets = equalizerwin_delete_preset(equalizer_presets,
-							       text, "eq.preset");
-		gtk_clist_remove(clist, GPOINTER_TO_INT(list->data));
-		list = next;
+		const gchar *name = equalizerwin_list_row_name(node->data);
+
+		if (name)
+			equalizer_presets = equalizerwin_delete_preset(equalizer_presets,
+								       name,
+								       "eq.preset");
 	}
-	gtk_clist_thaw(clist);
+	g_list_free(rows);
+
+	/* gtk_list_box_remove_all() is GTK4.12; the row-at-index loop does
+	 * the same thing with the 4.0 API. */
+	for (;;)
+	{
+		GtkListBoxRow *row = gtk_list_box_get_row_at_index(listbox, 0);
+
+		if (!row)
+			break;
+		gtk_list_box_remove(listbox, GTK_WIDGET(row));
+	}
+	equalizerwin_list_fill(listbox, equalizer_presets);
 }
 
 static void equalizerwin_save_auto_ok(GtkWidget * widget, gpointer data)
 {
-	gchar *text;
+	const gchar *text;
 
-	text = gtk_entry_get_text(GTK_ENTRY(equalizerwin_save_auto_entry));
+	text = gtk_editable_get_text(GTK_EDITABLE(equalizerwin_save_auto_entry));
 	if (strlen(text) != 0)
 		equalizer_auto_presets = equalizerwin_save_preset(equalizer_auto_presets, text, "eq.auto_preset");
-	gtk_widget_destroy(equalizerwin_save_auto_window);
+	gtk_window_destroy(GTK_WINDOW(equalizerwin_save_auto_window));
 }
 
-static void equalizerwin_save_auto_select(GtkCList * clist, gint row, gint column, WidgetEvent * event, gpointer data)
+static void equalizerwin_save_auto_select(GtkListBox * listbox, gpointer data)
 {
-	gchar *text;
+	const gchar *text;
 
-	gtk_clist_get_text(clist, row, 0, &text);
+	text = equalizerwin_list_row_name(gtk_list_box_get_selected_row(listbox));
+	if (text)
+		gtk_editable_set_text(GTK_EDITABLE(equalizerwin_save_auto_entry), text);
+}
 
-	gtk_entry_set_text(GTK_ENTRY(equalizerwin_save_auto_entry), text);
-	if (event && event->n_press == 2)
-		equalizerwin_save_auto_ok(NULL, NULL);
-
+static void equalizerwin_save_auto_activate(GtkListBox * listbox, GtkListBoxRow * row, gpointer data)
+{
+	equalizerwin_save_auto_ok(NULL, NULL);
 }
 
 static void equalizerwin_load_auto_ok(GtkWidget * widget, gpointer data)
 {
-	gchar *text;
-	GtkCList *clist = GTK_CLIST(data);
+	GtkListBox *listbox = data ? GTK_LIST_BOX(data) : NULL;
+	const gchar *text;
 
-	if (clist && clist->selection)
-	{
-		gtk_clist_get_text(clist, GPOINTER_TO_INT(clist->selection->data), 0, &text);
+	text = equalizerwin_list_row_name(listbox ?
+					  gtk_list_box_get_selected_row(listbox) : NULL);
+	if (text)
 		equalizerwin_load_preset(equalizer_auto_presets, text);
-	}
-	gtk_widget_destroy(equalizerwin_load_auto_window);
+	gtk_window_destroy(GTK_WINDOW(equalizerwin_load_auto_window));
 }
 
-static void equalizerwin_load_auto_select(GtkWidget * widget, gint row, gint column, WidgetEvent * event, gpointer data)
+static void equalizerwin_load_auto_select(GtkListBox * listbox, GtkListBoxRow * row, gpointer data)
 {
-	if (event && event->n_press == 2)
-		equalizerwin_load_auto_ok(NULL, widget);
+	equalizerwin_load_auto_ok(GTK_WIDGET(listbox), listbox);
 }
 
 static void equalizerwin_delete_auto_delete(GtkWidget * widget, gpointer data)
 {
-	gchar *text;
-	GList *list, *next;
-	GtkCList *clist = GTK_CLIST(data);
+	GtkListBox *listbox = GTK_LIST_BOX(data);
+	GList *rows, *node;
 
-	g_return_if_fail(clist != NULL);
+	g_return_if_fail(listbox != NULL);
 
-	list = clist->selection;
-	gtk_clist_freeze(clist);
-	while (list)
+	rows = gtk_list_box_get_selected_rows(listbox);
+	for (node = rows; node; node = g_list_next(node))
 	{
-		next = g_list_next(list);
-		gtk_clist_get_text(clist, GPOINTER_TO_INT(list->data), 0, &text);
-		equalizer_auto_presets = equalizerwin_delete_preset(equalizer_auto_presets, text, "eq.auto_preset");
-		gtk_clist_remove(clist, GPOINTER_TO_INT(list->data));
-		list = next;
+		const gchar *name = equalizerwin_list_row_name(node->data);
+
+		if (name)
+			equalizer_auto_presets = equalizerwin_delete_preset(equalizer_auto_presets,
+									    name,
+									    "eq.auto_preset");
 	}
-	gtk_clist_thaw(clist);
+	g_list_free(rows);
+
+	for (;;)
+	{
+		GtkListBoxRow *row = gtk_list_box_get_row_at_index(listbox, 0);
+
+		if (!row)
+			break;
+		gtk_list_box_remove(listbox, GTK_WIDGET(row));
+	}
+	equalizerwin_list_fill(listbox, equalizer_auto_presets);
 }
 
-static void equalizerwin_load_filesel_ok(GtkWidget * w, GtkFileSelection * filesel)
+/* --- file dialogs ------------------------------------------------------
+ *
+ * GTK2's GtkFileSelection handed a path to an "ok" callback and
+ * util_filebrowser_is_dir() rejected directories. GTK4's GtkFileDialog is
+ * asynchronous: every dialog gets a completion callback, and the static
+ * "one dialog at a time" pointer is cleared there - what
+ * gtk_widget_destroyed() did through the "destroy" signal.
+ */
+
+static gchar *equalizerwin_file_path(GFile * file)
+{
+	gchar *path;
+
+	if (!file)
+		return NULL;
+	path = g_file_get_path(file);
+	g_object_unref(file);
+	if (path && g_file_test(path, G_FILE_TEST_IS_DIR))
+	{
+		/* util_filebrowser_is_dir() rejected directories.
+		 * GtkFileDialog navigates into them instead of returning
+		 * them, so this only catches a typed-in path. */
+		g_free(path);
+		return NULL;
+	}
+	return path;
+}
+
+static void equalizerwin_load_filesel_response(GObject * source, GAsyncResult * result, gpointer data)
 {
 	gchar *filename;
 	ConfigFile *cfgfile;
 
-	if (util_filebrowser_is_dir(filesel))
-		return;
-
-	filename = gtk_file_selection_get_filename(filesel);
-
-	if ((cfgfile = xmms_cfg_open_file(filename)) != NULL)
+	filename = equalizerwin_file_path(gtk_file_dialog_open_finish(GTK_FILE_DIALOG(source), result, NULL));
+	equalizerwin_load_filesel = NULL;
+	if (filename)
 	{
-		equalizerwin_read_xmms_preset(cfgfile);
-	        xmms_cfg_free(cfgfile);
+		if ((cfgfile = xmms_cfg_open_file(filename)) != NULL)
+		{
+			equalizerwin_read_xmms_preset(cfgfile);
+			xmms_cfg_free(cfgfile);
+		}
+		g_free(filename);
 	}
-	gtk_widget_destroy(GTK_WIDGET(filesel));
+	g_object_unref(source);
 }
 
-static void equalizerwin_import_winamp_filesel_ok(GtkWidget * w, GtkFileSelection * filesel)
+static void equalizerwin_import_winamp_filesel_response(GObject * source, GAsyncResult * result, gpointer data)
 {
 	gchar *filename;
 	FILE *file;
 
-	if (util_filebrowser_is_dir(filesel))
-		return;
-
-	filename = gtk_file_selection_get_filename(filesel);
-
-	if ((file = fopen(filename, "rb")) != NULL)
+	filename = equalizerwin_file_path(gtk_file_dialog_open_finish(GTK_FILE_DIALOG(source), result, NULL));
+	equalizerwin_import_winamp_filesel = NULL;
+	if (filename)
 	{
-		equalizer_presets = g_list_concat(equalizer_presets,
-				    equalizerwin_import_winamp_eqf(file));
-		equalizerwin_write_preset_file(equalizer_presets, "eq.preset");
+		if ((file = fopen(filename, "rb")) != NULL)
+		{
+			equalizer_presets = g_list_concat(equalizer_presets,
+					    equalizerwin_import_winamp_eqf(file));
+			equalizerwin_write_preset_file(equalizer_presets, "eq.preset");
+		}
+		g_free(filename);
 	}
-
-	gtk_widget_destroy(GTK_WIDGET(filesel));
+	g_object_unref(source);
 }
 
-static void equalizerwin_load_winamp_filesel_ok(GtkWidget * w, GtkFileSelection * filesel)
+static void equalizerwin_load_winamp_filesel_response(GObject * source, GAsyncResult * result, gpointer data)
 {
 	gchar *filename;
 	FILE *file;
 
-	if (util_filebrowser_is_dir(filesel))
-		return;
-
-	filename = gtk_file_selection_get_filename(filesel);
-
-	if ((file = fopen(filename, "rb")) != NULL)
-		equalizerwin_read_winamp_eqf(file);
-
-	gtk_widget_destroy(GTK_WIDGET(filesel));
+	filename = equalizerwin_file_path(gtk_file_dialog_open_finish(GTK_FILE_DIALOG(source), result, NULL));
+	equalizerwin_load_winamp_filesel = NULL;
+	if (filename)
+	{
+		if ((file = fopen(filename, "rb")) != NULL)
+			equalizerwin_read_winamp_eqf(file);
+		g_free(filename);
+	}
+	g_object_unref(source);
 }
 
-static void equalizerwin_save_filesel_ok(GtkWidget * w, GtkFileSelection * filesel)
+/* The body of the old equalizerwin_save_filesel_ok(): the current slider
+ * positions as an xmms preset file. Split out so the format is reachable
+ * without a file chooser (tests/test-equalizer-presets.c). */
+static void equalizerwin_write_xmms_preset(gchar * filename)
 {
-	gchar *filename;
 	ConfigFile *cfgfile;
 	gint i;
-
-	if (util_filebrowser_is_dir(filesel))
-		return;
-
-	filename = gtk_file_selection_get_filename(filesel);
 
 	cfgfile = xmms_cfg_new();
 	xmms_cfg_write_float(cfgfile, "Equalizer preset", "Preamp", eqslider_get_position(equalizerwin_preamp));
@@ -1271,20 +1513,29 @@ static void equalizerwin_save_filesel_ok(GtkWidget * w, GtkFileSelection * files
 	}
 	xmms_cfg_write_file(cfgfile, filename);
 	xmms_cfg_free(cfgfile);
-	gtk_widget_destroy(GTK_WIDGET(filesel));
 }
 
-static void equalizerwin_save_winamp_filesel_ok(GtkWidget * w, GtkFileSelection * filesel)
+static void equalizerwin_save_filesel_response(GObject * source, GAsyncResult * result, gpointer data)
 {
-	gchar *filename, name[257];
+	gchar *filename;
+
+	filename = equalizerwin_file_path(gtk_file_dialog_save_finish(GTK_FILE_DIALOG(source), result, NULL));
+	equalizerwin_save_filesel = NULL;
+	if (filename)
+	{
+		equalizerwin_write_xmms_preset(filename);
+		g_free(filename);
+	}
+	g_object_unref(source);
+}
+
+/* Same split for the Winamp EQF writer. */
+static void equalizerwin_write_winamp_eqf(const gchar * filename)
+{
+	gchar name[257];
 	FILE *file;
 	gint i;
 	guchar bands[11];
-
-	if (util_filebrowser_is_dir(filesel))
-		return;
-
-	filename = gtk_file_selection_get_filename(filesel);
 
 	if ((file = fopen(filename, "wb")) != NULL)
 	{
@@ -1298,16 +1549,20 @@ static void equalizerwin_save_winamp_filesel_ok(GtkWidget * w, GtkFileSelection 
 		fwrite(bands, 1, 11, file);
 		fclose(file);
 	}
-
-	gtk_widget_destroy(GTK_WIDGET(filesel));
 }
 
-static gint equalizerwin_list_sort_func(GtkCList * clist, gconstpointer ptr1, gconstpointer ptr2)
+static void equalizerwin_save_winamp_filesel_response(GObject * source, GAsyncResult * result, gpointer data)
 {
-	GtkCListRow *row1 = (GtkCListRow *) ptr1;
-	GtkCListRow *row2 = (GtkCListRow *) ptr2;
+	gchar *filename;
 
-	return strcasecmp(GTK_CELL_TEXT(row1->cell[clist->sort_column])->text, GTK_CELL_TEXT(row2->cell[clist->sort_column])->text);
+	filename = equalizerwin_file_path(gtk_file_dialog_save_finish(GTK_FILE_DIALOG(source), result, NULL));
+	equalizerwin_save_winamp_filesel = NULL;
+	if (filename)
+	{
+		equalizerwin_write_winamp_eqf(filename);
+		g_free(filename);
+	}
+	g_object_unref(source);
 }
 
 static GtkWidget *equalizerwin_create_list_window(GList * preset_list,
@@ -1317,88 +1572,75 @@ static GtkWidget *equalizerwin_create_list_window(GList * preset_list,
 						  GtkWidget ** entry,
 						  gchar * btn1_caption,
 						  gchar * btn2_caption,
-						  GtkSignalFunc btn1_func,
-						  GtkSignalFunc select_row_func)
+						  GCallback btn1_func,
+						  GCallback select_func,
+						  GCallback activate_func)
 {
-	GtkWidget *vbox, *scrolled_window, *bbox, *btn1, *btn2, *clist;
-	char *preset_text[1];
-	GList *node;
+	GtkWidget *vbox, *scrolled_window, *bbox, *btn1, *btn2, *listbox, *header;
 
-	*window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-	gtk_signal_connect(GTK_OBJECT(*window), "destroy",
-			   GTK_SIGNAL_FUNC(gtk_widget_destroyed), window);
+	*window = gtk_window_new();
+	g_signal_connect(*window, "destroy",
+			 G_CALLBACK(equalizerwin_clear_widget_ptr), window);
 	gtk_window_set_transient_for(GTK_WINDOW(*window), GTK_WINDOW(equalizerwin));
-	gtk_window_set_position(GTK_WINDOW(*window), GTK_WIN_POS_MOUSE);
+	/* GTK_WIN_POS_MOUSE has no GTK4 equivalent: GTK4 removed window
+	 * positioning, so the window manager places this dialog. */
 	gtk_window_set_title(GTK_WINDOW(*window), title);
+	gtk_window_set_default_size(GTK_WINDOW(*window), 350, 300);
 
-	gtk_widget_set_usize(*window, 350, 300);
-	gtk_container_set_border_width(GTK_CONTAINER(*window), 10);
+	vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+	gtk_widget_set_margin_start(vbox, 10);
+	gtk_widget_set_margin_end(vbox, 10);
+	gtk_widget_set_margin_top(vbox, 10);
+	gtk_widget_set_margin_bottom(vbox, 10);
+	gtk_window_set_child(GTK_WINDOW(*window), vbox);
 
-	vbox = gtk_vbox_new(FALSE, 10);
-	gtk_container_add(GTK_CONTAINER(*window), vbox);
+	/* GtkCList's "Presets" column title becomes a plain header label;
+	 * the list itself sorts the same way below. */
+	header = gtk_label_new(_("Presets"));
+	gtk_widget_set_halign(header, GTK_ALIGN_START);
+	gtk_box_append(GTK_BOX(vbox), header);
 
-	scrolled_window = gtk_scrolled_window_new(NULL, NULL);
+	scrolled_window = gtk_scrolled_window_new();
 	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scrolled_window),
 				       GTK_POLICY_AUTOMATIC, GTK_POLICY_ALWAYS);
+	gtk_box_append(GTK_BOX(vbox), scrolled_window);
+	gtk_widget_set_vexpand(scrolled_window, TRUE);
 
-	preset_text[0] = _("Presets");
-	clist = gtk_clist_new_with_titles(1, preset_text);
-	if (select_row_func)
-		gtk_signal_connect(GTK_OBJECT(clist), "select_row",
-				   GTK_SIGNAL_FUNC(select_row_func), NULL);
-	gtk_clist_column_titles_passive(GTK_CLIST(clist));
-	gtk_clist_set_selection_mode(GTK_CLIST(clist), sel_mode);
-
-	node = preset_list;
-	while (node)
-	{
-		gtk_clist_append(GTK_CLIST(clist),
-				 &((EqualizerPreset *) node->data)->name);
-		node = node->next;
-	}
-	gtk_clist_set_compare_func(GTK_CLIST(clist), equalizerwin_list_sort_func);
-	gtk_clist_sort(GTK_CLIST(clist));
-
-	gtk_container_add(GTK_CONTAINER(scrolled_window), clist);
-	gtk_widget_show(clist);
-	gtk_widget_show(scrolled_window);
-
-	gtk_box_pack_start(GTK_BOX(vbox), scrolled_window, TRUE, TRUE, 0);
+	listbox = gtk_list_box_new();
+	gtk_list_box_set_selection_mode(GTK_LIST_BOX(listbox), sel_mode);
+	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scrolled_window),
+				      listbox);
+	equalizerwin_list_fill(GTK_LIST_BOX(listbox), preset_list);
+	if (select_func)
+		g_signal_connect(listbox, "selection-changed", select_func, NULL);
+	if (activate_func)
+		g_signal_connect(listbox, "row-activated", activate_func, listbox);
 
 	if (entry)
 	{
 		*entry = gtk_entry_new();
-		gtk_signal_connect(GTK_OBJECT(*entry), "activate",
-				   GTK_SIGNAL_FUNC(btn1_func), NULL);
-		gtk_box_pack_start(GTK_BOX(vbox), *entry, FALSE, FALSE, 0);
-		gtk_widget_show(*entry);
+		g_signal_connect(*entry, "activate", btn1_func, NULL);
+		gtk_box_append(GTK_BOX(vbox), *entry);
 	}
 
-	bbox = gtk_hbutton_box_new();
-	gtk_button_box_set_layout(GTK_BUTTON_BOX(bbox), GTK_BUTTONBOX_END);
-	gtk_button_box_set_spacing(GTK_BUTTON_BOX(bbox), 5);
+	bbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+	gtk_box_set_homogeneous(GTK_BOX(bbox), TRUE);
+	gtk_widget_set_halign(bbox, GTK_ALIGN_END);
+	gtk_box_append(GTK_BOX(vbox), bbox);
 
 	btn1 = gtk_button_new_with_label(btn1_caption);
-	gtk_signal_connect(GTK_OBJECT(btn1), "clicked",
-			   GTK_SIGNAL_FUNC(btn1_func), clist);
-	GTK_WIDGET_SET_FLAGS(btn1, GTK_CAN_DEFAULT);
-	gtk_box_pack_start(GTK_BOX(bbox), btn1, TRUE, TRUE, 0);
-	gtk_widget_show(btn1);
+	g_signal_connect(btn1, "clicked", btn1_func, listbox);
+	gtk_box_append(GTK_BOX(bbox), btn1);
 
 	btn2 = gtk_button_new_with_label(btn2_caption);
-	gtk_signal_connect_object(GTK_OBJECT(btn2), "clicked",
-				  GTK_SIGNAL_FUNC(gtk_widget_destroy),
-				  GTK_OBJECT(*window));
-	GTK_WIDGET_SET_FLAGS(btn2, GTK_CAN_DEFAULT);
-	gtk_box_pack_start(GTK_BOX(bbox), btn2, TRUE, TRUE, 0);
-	gtk_widget_show(btn2);
+	g_signal_connect_swapped(btn2, "clicked",
+				 G_CALLBACK(gtk_window_destroy), *window);
+	gtk_box_append(GTK_BOX(bbox), btn2);
 
-	gtk_box_pack_start(GTK_BOX(vbox), bbox, FALSE, FALSE, 0);
-	gtk_widget_show(bbox);
-
-	gtk_widget_grab_default(btn1);
-	gtk_widget_show(vbox);
-	gtk_widget_show(*window);
+	/* GTK2 flagged both buttons GTK_CAN_DEFAULT and grabbed btn1;
+	 * GTK4 has a single default widget per window. */
+	gtk_window_set_default_widget(GTK_WINDOW(*window), btn1);
+	gtk_window_present(GTK_WINDOW(*window));
 	return *window;
 }
 
@@ -1408,15 +1650,15 @@ void equalizerwin_presets_menu_cb(gpointer cb_data, guint action, GtkWidget * w)
 	{
 		case EQUALIZER_PRESETS_LOAD_PRESET:
 			if (!equalizerwin_load_window)
-				equalizerwin_create_list_window(equalizer_presets, _("Load preset"), &equalizerwin_load_window, GTK_SELECTION_SINGLE, NULL, _("OK"), _("Cancel"), GTK_SIGNAL_FUNC(equalizerwin_load_ok), GTK_SIGNAL_FUNC(equalizerwin_load_select));
+				equalizerwin_create_list_window(equalizer_presets, _("Load preset"), &equalizerwin_load_window, GTK_SELECTION_SINGLE, NULL, _("OK"), _("Cancel"), G_CALLBACK(equalizerwin_load_ok), NULL, G_CALLBACK(equalizerwin_load_select));
 			else
-				gdk_window_raise(equalizerwin_load_window->window);
+				gtk_window_present(GTK_WINDOW(equalizerwin_load_window));
 			break;
 		case EQUALIZER_PRESETS_LOAD_AUTOPRESET:
 			if (!equalizerwin_load_auto_window)
-				equalizerwin_create_list_window(equalizer_auto_presets, _("Load auto-preset"), &equalizerwin_load_auto_window, GTK_SELECTION_SINGLE, NULL, _("OK"), _("Cancel"), GTK_SIGNAL_FUNC(equalizerwin_load_auto_ok), GTK_SIGNAL_FUNC(equalizerwin_load_auto_select));
+				equalizerwin_create_list_window(equalizer_auto_presets, _("Load auto-preset"), &equalizerwin_load_auto_window, GTK_SELECTION_SINGLE, NULL, _("OK"), _("Cancel"), G_CALLBACK(equalizerwin_load_auto_ok), NULL, G_CALLBACK(equalizerwin_load_auto_select));
 			else
-				gdk_window_raise(equalizerwin_load_auto_window->window);
+				gtk_window_present(GTK_WINDOW(equalizerwin_load_auto_window));
 			break;
 		case EQUALIZER_PRESETS_LOAD_DEFAULT:
 			equalizerwin_load_preset(equalizer_presets, "Default");
@@ -1432,67 +1674,56 @@ void equalizerwin_presets_menu_cb(gpointer cb_data, guint action, GtkWidget * w)
 			break;
 		}
 		case EQUALIZER_PRESETS_LOAD_FROM_FILE:
-		{
-			static GtkWidget *load_filesel;
-			if (load_filesel != NULL)
+			if (equalizerwin_load_filesel)
 				break;
-
-			load_filesel = gtk_file_selection_new(_("Load equalizer preset"));
-			gtk_signal_connect(GTK_OBJECT(GTK_FILE_SELECTION(load_filesel)->ok_button), "clicked", GTK_SIGNAL_FUNC(equalizerwin_load_filesel_ok), load_filesel);
-			gtk_signal_connect_object(GTK_OBJECT(GTK_FILE_SELECTION(load_filesel)->cancel_button), "clicked", GTK_SIGNAL_FUNC(gtk_widget_destroy), GTK_OBJECT(load_filesel));
-			gtk_signal_connect(GTK_OBJECT(load_filesel), "destroy", GTK_SIGNAL_FUNC(gtk_widget_destroyed), &load_filesel);
-			gtk_widget_show(load_filesel);
-
+			equalizerwin_load_filesel = gtk_file_dialog_new();
+			gtk_file_dialog_set_title(equalizerwin_load_filesel,
+						  _("Load equalizer preset"));
+			gtk_file_dialog_open(equalizerwin_load_filesel,
+					     GTK_WINDOW(equalizerwin), NULL,
+					     equalizerwin_load_filesel_response,
+					     NULL);
 			break;
-		}
 		case EQUALIZER_PRESETS_LOAD_FROM_WINAMPFILE:
-		{
-			static GtkWidget *load_winamp_filesel;
-
-			if (load_winamp_filesel != NULL)
+			if (equalizerwin_load_winamp_filesel)
 				break;
-
-			load_winamp_filesel = gtk_file_selection_new(_("Load equalizer preset"));
-			gtk_signal_connect(GTK_OBJECT(GTK_FILE_SELECTION(load_winamp_filesel)->ok_button), "clicked", GTK_SIGNAL_FUNC(equalizerwin_load_winamp_filesel_ok), load_winamp_filesel);
-			gtk_signal_connect_object(GTK_OBJECT(GTK_FILE_SELECTION(load_winamp_filesel)->cancel_button), "clicked", GTK_SIGNAL_FUNC(gtk_widget_destroy), GTK_OBJECT(load_winamp_filesel));
-			gtk_signal_connect(GTK_OBJECT(load_winamp_filesel), "destroy", GTK_SIGNAL_FUNC(gtk_widget_destroyed), &load_winamp_filesel);
-			gtk_widget_show(load_winamp_filesel);
-
+			equalizerwin_load_winamp_filesel = gtk_file_dialog_new();
+			gtk_file_dialog_set_title(equalizerwin_load_winamp_filesel,
+						  _("Load equalizer preset"));
+			gtk_file_dialog_open(equalizerwin_load_winamp_filesel,
+					     GTK_WINDOW(equalizerwin), NULL,
+					     equalizerwin_load_winamp_filesel_response,
+					     NULL);
 			break;
-		}
 		case EQUALIZER_PRESETS_IMPORT_WINAMPFILE:
-		{
-			static GtkWidget *import_winamp_filesel;
-
-			if (import_winamp_filesel != NULL)
+			if (equalizerwin_import_winamp_filesel)
 				break;
-
-			import_winamp_filesel = gtk_file_selection_new(_("Import equalizer presets"));
-			gtk_signal_connect(GTK_OBJECT(GTK_FILE_SELECTION(import_winamp_filesel)->ok_button), "clicked", GTK_SIGNAL_FUNC(equalizerwin_import_winamp_filesel_ok), import_winamp_filesel);
-			gtk_signal_connect_object(GTK_OBJECT(GTK_FILE_SELECTION(import_winamp_filesel)->cancel_button), "clicked", GTK_SIGNAL_FUNC(gtk_widget_destroy), GTK_OBJECT(import_winamp_filesel));
-			gtk_signal_connect(GTK_OBJECT(import_winamp_filesel), "destroy", GTK_SIGNAL_FUNC(gtk_widget_destroyed), &import_winamp_filesel);
-			gtk_widget_show(import_winamp_filesel);
-
+			equalizerwin_import_winamp_filesel = gtk_file_dialog_new();
+			gtk_file_dialog_set_title(equalizerwin_import_winamp_filesel,
+						  _("Import equalizer presets"));
+			gtk_file_dialog_open(equalizerwin_import_winamp_filesel,
+					     GTK_WINDOW(equalizerwin), NULL,
+					     equalizerwin_import_winamp_filesel_response,
+					     NULL);
 			break;
-		}
 
 		case EQUALIZER_PRESETS_SAVE_PRESET:
 			if (!equalizerwin_save_window)
-				equalizerwin_create_list_window(equalizer_presets, _("Save preset"), &equalizerwin_save_window, GTK_SELECTION_SINGLE, &equalizerwin_save_entry, _("OK"), _("Cancel"), GTK_SIGNAL_FUNC(equalizerwin_save_ok), GTK_SIGNAL_FUNC(equalizerwin_save_select));
+				equalizerwin_create_list_window(equalizer_presets, _("Save preset"), &equalizerwin_save_window, GTK_SELECTION_SINGLE, &equalizerwin_save_entry, _("OK"), _("Cancel"), G_CALLBACK(equalizerwin_save_ok), G_CALLBACK(equalizerwin_save_select), G_CALLBACK(equalizerwin_save_activate));
 			else
-				gdk_window_raise(equalizerwin_save_window->window);
+				gtk_window_present(GTK_WINDOW(equalizerwin_save_window));
 			break;
 		case EQUALIZER_PRESETS_SAVE_AUTOPRESET:
 		{
 			gchar *name;
 
 			if (!equalizerwin_save_auto_window)
-				equalizerwin_create_list_window(equalizer_auto_presets, _("Save auto-preset"), &equalizerwin_save_auto_window, GTK_SELECTION_SINGLE, &equalizerwin_save_auto_entry, _("OK"), _("Cancel"), GTK_SIGNAL_FUNC(equalizerwin_save_auto_ok), GTK_SIGNAL_FUNC(equalizerwin_save_auto_select));
+				equalizerwin_create_list_window(equalizer_auto_presets, _("Save auto-preset"), &equalizerwin_save_auto_window, GTK_SELECTION_SINGLE, &equalizerwin_save_auto_entry, _("OK"), _("Cancel"), G_CALLBACK(equalizerwin_save_auto_ok), G_CALLBACK(equalizerwin_save_auto_select), G_CALLBACK(equalizerwin_save_auto_activate));
 			else
-				gdk_window_raise(equalizerwin_save_auto_window->window);
+				gtk_window_present(GTK_WINDOW(equalizerwin_save_auto_window));
 			if ((name = playlist_get_filename(get_playlist_position())) != NULL)
 			{
-				gtk_entry_set_text(GTK_ENTRY(equalizerwin_save_auto_entry), g_basename(name));
+				gtk_editable_set_text(GTK_EDITABLE(equalizerwin_save_auto_entry), g_basename(name));
 				g_free(name);
 			}
 			break;
@@ -1502,57 +1733,60 @@ void equalizerwin_presets_menu_cb(gpointer cb_data, guint action, GtkWidget * w)
 			break;
 		case EQUALIZER_PRESETS_SAVE_TO_FILE:
 		{
-			static GtkWidget *equalizerwin_save_filesel;
+			GtkFileDialog *dialog;
 			gchar *songname;
 
-			if (equalizerwin_save_filesel != NULL)
+			if (equalizerwin_save_filesel)
 				break;
 
-			equalizerwin_save_filesel = gtk_file_selection_new(_("Save equalizer preset"));
+			dialog = gtk_file_dialog_new();
+			equalizerwin_save_filesel = dialog;
+			gtk_file_dialog_set_title(dialog, _("Save equalizer preset"));
 
 			if ((songname = playlist_get_filename(get_playlist_position())) != NULL)
 			{
 				gchar *eqname = g_strdup_printf("%s.%s", songname, cfg.eqpreset_extension);
+				GFile *initial;
+
 				g_free(songname);
-				gtk_file_selection_set_filename(GTK_FILE_SELECTION(equalizerwin_save_filesel), eqname);
+				initial = g_file_new_for_path(eqname);
+				gtk_file_dialog_set_initial_file(dialog, initial);
+				g_object_unref(initial);
 				g_free(eqname);
 			}
 
-			gtk_signal_connect(GTK_OBJECT(GTK_FILE_SELECTION(equalizerwin_save_filesel)->ok_button), "clicked", GTK_SIGNAL_FUNC(equalizerwin_save_filesel_ok), equalizerwin_save_filesel);
-			gtk_signal_connect_object(GTK_OBJECT(GTK_FILE_SELECTION(equalizerwin_save_filesel)->cancel_button), "clicked", GTK_SIGNAL_FUNC(gtk_widget_destroy), GTK_OBJECT(equalizerwin_save_filesel));
-			gtk_signal_connect(GTK_OBJECT(equalizerwin_save_filesel), "destroy", GTK_SIGNAL_FUNC(gtk_widget_destroyed), &equalizerwin_save_filesel);
-			gtk_widget_show(equalizerwin_save_filesel);
-
+			gtk_file_dialog_save(dialog, GTK_WINDOW(equalizerwin),
+					    NULL, equalizerwin_save_filesel_response,
+					    NULL);
 			break;
 		}
-		case EQUALIZER_PRESETS_SAVE_TO_WINAMPFILE: {
-			static GtkWidget *save_winamp_filesel;
-
-			if (save_winamp_filesel != NULL)
+		case EQUALIZER_PRESETS_SAVE_TO_WINAMPFILE:
+			if (equalizerwin_save_winamp_filesel)
 				break;
-
-			save_winamp_filesel = gtk_file_selection_new(_("Save equalizer preset"));
-			gtk_signal_connect(GTK_OBJECT(GTK_FILE_SELECTION(save_winamp_filesel)->ok_button), "clicked", GTK_SIGNAL_FUNC(equalizerwin_save_winamp_filesel_ok), save_winamp_filesel);
-			gtk_signal_connect_object(GTK_OBJECT(GTK_FILE_SELECTION(save_winamp_filesel)->cancel_button), "clicked", GTK_SIGNAL_FUNC(gtk_widget_destroy), GTK_OBJECT(save_winamp_filesel));
-			gtk_signal_connect(GTK_OBJECT(save_winamp_filesel), "destroy", GTK_SIGNAL_FUNC(gtk_widget_destroyed), &save_winamp_filesel);
-			gtk_widget_show(save_winamp_filesel);
-
+			equalizerwin_save_winamp_filesel = gtk_file_dialog_new();
+			gtk_file_dialog_set_title(equalizerwin_save_winamp_filesel,
+						  _("Save equalizer preset"));
+			gtk_file_dialog_save(equalizerwin_save_winamp_filesel,
+					     GTK_WINDOW(equalizerwin), NULL,
+					     equalizerwin_save_winamp_filesel_response,
+					     NULL);
 			break;
-		}
 		case EQUALIZER_PRESETS_DELETE_PRESET:
 			if (!equalizerwin_delete_window)
-				equalizerwin_create_list_window(equalizer_presets, _("Delete preset"), &equalizerwin_delete_window, GTK_SELECTION_EXTENDED, NULL, _("Delete"), _("Close"), GTK_SIGNAL_FUNC(equalizerwin_delete_delete), NULL);
+				equalizerwin_create_list_window(equalizer_presets, _("Delete preset"), &equalizerwin_delete_window, GTK_SELECTION_MULTIPLE, NULL, _("Delete"), _("Close"), G_CALLBACK(equalizerwin_delete_delete), NULL, NULL);
 			break;
 		case EQUALIZER_PRESETS_DELETE_AUTOPRESET:
 			if (!equalizerwin_delete_auto_window)
-				equalizerwin_create_list_window(equalizer_auto_presets, _("Delete auto-preset"), &equalizerwin_delete_auto_window, GTK_SELECTION_EXTENDED, NULL, _("Delete"), _("Close"), GTK_SIGNAL_FUNC(equalizerwin_delete_auto_delete), NULL);
+				equalizerwin_create_list_window(equalizer_auto_presets, _("Delete auto-preset"), &equalizerwin_delete_auto_window, GTK_SELECTION_MULTIPLE, NULL, _("Delete"), _("Close"), G_CALLBACK(equalizerwin_delete_auto_delete), NULL, NULL);
 			break;
 	        case EQUALIZER_PRESETS_CONFIGURE:
 			if (!equalizerwin_configure_window)
 			{
 				equalizerwin_configure_window =
 					equalizerwin_create_conf_window();
-				gtk_signal_connect(GTK_OBJECT(equalizerwin_configure_window), "destroy", GTK_SIGNAL_FUNC(gtk_widget_destroyed), &equalizerwin_configure_window);
+				g_signal_connect(equalizerwin_configure_window, "destroy",
+						 G_CALLBACK(equalizerwin_clear_widget_ptr),
+						 &equalizerwin_configure_window);
 			}
 
 			break;
@@ -1635,8 +1869,11 @@ static void equalizerwin_conf_apply_changes(void)
 	g_free(cfg.eqpreset_default_file);
 	g_free(cfg.eqpreset_extension);
 
-	cfg.eqpreset_default_file = gtk_editable_get_chars(GTK_EDITABLE(eqconfwin_options_eqdf_entry), 0, -1);
-	cfg.eqpreset_extension = gtk_editable_get_chars(GTK_EDITABLE(eqconfwin_options_eqef_entry), 0, -1);
+	/* gtk_editable_get_chars() returned a fresh string; GTK4's
+	 * gtk_editable_get_text() returns the entry's own buffer, so the
+	 * string handed to cfg is copied here. */
+	cfg.eqpreset_default_file = g_strdup(gtk_editable_get_text(GTK_EDITABLE(eqconfwin_options_eqdf_entry)));
+	cfg.eqpreset_extension = g_strdup(gtk_editable_get_text(GTK_EDITABLE(eqconfwin_options_eqef_entry)));
 
 	g_strstrip(cfg.eqpreset_default_file);
 	start = cfg.eqpreset_default_file;
@@ -1657,7 +1894,7 @@ static void equalizerwin_conf_apply_changes(void)
 static void equalizerwin_conf_ok_cb(GtkWidget * w, gpointer data)
 {
 	equalizerwin_conf_apply_changes();
-	gtk_widget_destroy(equalizerwin_configure_window);
+	gtk_window_destroy(GTK_WINDOW(equalizerwin_configure_window));
 }
 
 static void equalizerwin_conf_apply_cb(GtkWidget * w, gpointer data)
@@ -1673,46 +1910,61 @@ GtkWidget * equalizerwin_create_conf_window(void)
 	GtkWidget *options_eqdf;
 	GtkWidget *options_eqe;
 	GtkWidget *options_frame, *options_vbox;
-	GtkWidget *options_table;
+	GtkWidget *options_grid;
 	GtkWidget *vbox, *hbox, *instructions;
 	GtkWidget *ok, *cancel, *apply;
 
-	window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+	window = gtk_window_new();
 	gtk_window_set_title(GTK_WINDOW(window), _("Configure Equalizer"));
-	gtk_window_set_policy(GTK_WINDOW(window), FALSE, FALSE, FALSE);
+	/* gtk_window_set_policy(FALSE, FALSE, FALSE): not resizable. */
+	gtk_window_set_resizable(GTK_WINDOW(window), FALSE);
 	gtk_window_set_transient_for(GTK_WINDOW(window), GTK_WINDOW(mainwin));
-	gtk_container_border_width(GTK_CONTAINER(window), 10);
 
-	vbox = gtk_vbox_new(FALSE, 10);
-	gtk_container_add(GTK_CONTAINER(window), vbox);
+	/* gtk_container_border_width() has no GTK4 equivalent: the margins
+	 * live on the child instead. */
+	vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+	gtk_widget_set_margin_start(vbox, 10);
+	gtk_widget_set_margin_end(vbox, 10);
+	gtk_widget_set_margin_top(vbox, 10);
+	gtk_widget_set_margin_bottom(vbox, 10);
+	gtk_window_set_child(GTK_WINDOW(window), vbox);
 	notebook = gtk_notebook_new();
-	gtk_box_pack_start(GTK_BOX(vbox), notebook, TRUE, TRUE, 0);
+	gtk_box_append(GTK_BOX(vbox), notebook);
+	gtk_widget_set_hexpand(notebook, TRUE);
+	gtk_widget_set_vexpand(notebook, TRUE);
 
-	options_vbox = gtk_vbox_new(FALSE, 10);
-	gtk_container_border_width(GTK_CONTAINER(options_vbox), 5);
+	options_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+	gtk_widget_set_margin_start(options_vbox, 5);
+	gtk_widget_set_margin_end(options_vbox, 5);
+	gtk_widget_set_margin_top(options_vbox, 5);
+	gtk_widget_set_margin_bottom(options_vbox, 5);
 	options_frame = gtk_frame_new(_("Options"));
-	gtk_box_pack_start(GTK_BOX(options_vbox), options_frame, FALSE, FALSE, 0);
-	gtk_container_border_width(GTK_CONTAINER(options_frame), 0);
-	options_table = gtk_table_new(1, 2, FALSE);
-	gtk_table_set_col_spacings(GTK_TABLE(options_table), 10);
-	gtk_container_add(GTK_CONTAINER(options_frame), options_table);
-	gtk_container_border_width(GTK_CONTAINER(options_table), 5);
+	gtk_box_append(GTK_BOX(options_vbox), options_frame);
+	options_grid = gtk_grid_new();
+	gtk_grid_set_column_spacing(GTK_GRID(options_grid), 10);
+	gtk_widget_set_margin_start(options_grid, 5);
+	gtk_widget_set_margin_end(options_grid, 5);
+	gtk_widget_set_margin_top(options_grid, 5);
+	gtk_widget_set_margin_bottom(options_grid, 5);
+	gtk_frame_set_child(GTK_FRAME(options_frame), options_grid);
 
-	options_eqdf_box = gtk_hbox_new(FALSE, 5);
+	options_eqdf_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 	options_eqdf = gtk_label_new(_("Directory preset file:"));
-	gtk_box_pack_start(GTK_BOX(options_eqdf_box), options_eqdf, FALSE, FALSE, 0);
-	eqconfwin_options_eqdf_entry = gtk_entry_new_with_max_length(40);
-	gtk_widget_set_usize(eqconfwin_options_eqdf_entry, 115, -1);
-	gtk_box_pack_start(GTK_BOX(options_eqdf_box), eqconfwin_options_eqdf_entry, FALSE, FALSE, 0);
-	gtk_table_attach_defaults(GTK_TABLE(options_table), options_eqdf_box, 0, 1, 0, 1);
+	gtk_box_append(GTK_BOX(options_eqdf_box), options_eqdf);
+	eqconfwin_options_eqdf_entry = gtk_entry_new();
+	gtk_entry_set_max_length(GTK_ENTRY(eqconfwin_options_eqdf_entry), 40);
+	gtk_widget_set_size_request(eqconfwin_options_eqdf_entry, 115, -1);
+	gtk_box_append(GTK_BOX(options_eqdf_box), eqconfwin_options_eqdf_entry);
+	gtk_grid_attach(GTK_GRID(options_grid), options_eqdf_box, 0, 0, 1, 1);
 
-	options_eqe_box = gtk_hbox_new(FALSE, 5);
+	options_eqe_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 	options_eqe = gtk_label_new(_("File preset extension:"));
-	gtk_box_pack_start(GTK_BOX(options_eqe_box), options_eqe, FALSE, FALSE, 0);
-	eqconfwin_options_eqef_entry = gtk_entry_new_with_max_length(20);
-	gtk_widget_set_usize(eqconfwin_options_eqef_entry, 55, -1);
-	gtk_box_pack_start(GTK_BOX(options_eqe_box), eqconfwin_options_eqef_entry, FALSE, FALSE, 0);
-	gtk_table_attach_defaults(GTK_TABLE(options_table), options_eqe_box, 1, 2, 0, 1);
+	gtk_box_append(GTK_BOX(options_eqe_box), options_eqe);
+	eqconfwin_options_eqef_entry = gtk_entry_new();
+	gtk_entry_set_max_length(GTK_ENTRY(eqconfwin_options_eqef_entry), 20);
+	gtk_widget_set_size_request(eqconfwin_options_eqef_entry, 55, -1);
+	gtk_box_append(GTK_BOX(options_eqe_box), eqconfwin_options_eqef_entry);
+	gtk_grid_attach(GTK_GRID(options_grid), options_eqe_box, 1, 0, 1, 1);
 	instructions =
 		gtk_label_new(_("If \"Auto\" is enabled on the equalizer, xmms "
 				"will try to load equalizer presets like this:\n"
@@ -1724,7 +1976,9 @@ GtkWidget * equalizerwin_create_conf_window(void)
 				"\"auto-load\" feature\n"
 				"4: Finally, try to load the \"default\" preset"));
 	gtk_label_set_justify(GTK_LABEL(instructions), GTK_JUSTIFY_LEFT);
-	gtk_box_pack_start_defaults(GTK_BOX(options_vbox), instructions);
+	gtk_box_append(GTK_BOX(options_vbox), instructions);
+	gtk_widget_set_hexpand(instructions, TRUE);
+	gtk_widget_set_vexpand(instructions, TRUE);
 
 	gtk_notebook_append_page(GTK_NOTEBOOK(notebook), options_vbox, gtk_label_new(_("Options")));
 
@@ -1732,32 +1986,31 @@ GtkWidget * equalizerwin_create_conf_window(void)
          * OK, Cancel & Apply
          */
 
-	hbox = gtk_hbutton_box_new();
-	gtk_button_box_set_layout(GTK_BUTTON_BOX(hbox), GTK_BUTTONBOX_END);
-	gtk_button_box_set_spacing(GTK_BUTTON_BOX(hbox), 5);
+	/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END becomes a homogeneous
+	 * box aligned to the end of the window. */
+	hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+	gtk_box_set_homogeneous(GTK_BOX(hbox), TRUE);
+	gtk_widget_set_halign(hbox, GTK_ALIGN_END);
 
-	gtk_box_pack_start(GTK_BOX(vbox), hbox, FALSE, FALSE, 0);
+	gtk_box_append(GTK_BOX(vbox), hbox);
 
 	ok = gtk_button_new_with_label(_("OK"));
-	gtk_signal_connect(GTK_OBJECT(ok), "clicked", GTK_SIGNAL_FUNC(equalizerwin_conf_ok_cb), NULL);
-	GTK_WIDGET_SET_FLAGS(ok, GTK_CAN_DEFAULT);
-	gtk_box_pack_start(GTK_BOX(hbox), ok, TRUE, TRUE, 0);
+	g_signal_connect(ok, "clicked", G_CALLBACK(equalizerwin_conf_ok_cb), NULL);
+	gtk_box_append(GTK_BOX(hbox), ok);
 	cancel = gtk_button_new_with_label(_("Cancel"));
-	gtk_signal_connect_object(GTK_OBJECT(cancel), "clicked",
-				  GTK_SIGNAL_FUNC(gtk_widget_destroy),
-				  GTK_OBJECT(window));
-	GTK_WIDGET_SET_FLAGS(cancel, GTK_CAN_DEFAULT);
-	gtk_box_pack_start(GTK_BOX(hbox), cancel, TRUE, TRUE, 0);
+	g_signal_connect_swapped(cancel, "clicked",
+				 G_CALLBACK(gtk_window_destroy), window);
+	gtk_box_append(GTK_BOX(hbox), cancel);
 	apply = gtk_button_new_with_label(_("Apply"));
-	gtk_signal_connect(GTK_OBJECT(apply), "clicked", GTK_SIGNAL_FUNC(equalizerwin_conf_apply_cb), NULL);
-	GTK_WIDGET_SET_FLAGS(apply, GTK_CAN_DEFAULT);
-	gtk_box_pack_start(GTK_BOX(hbox), apply, TRUE, TRUE, 0);
+	g_signal_connect(apply, "clicked", G_CALLBACK(equalizerwin_conf_apply_cb), NULL);
+	gtk_box_append(GTK_BOX(hbox), apply);
 
-	gtk_entry_set_text(GTK_ENTRY(eqconfwin_options_eqdf_entry), cfg.eqpreset_default_file);
-	gtk_entry_set_text(GTK_ENTRY(eqconfwin_options_eqef_entry), cfg.eqpreset_extension);
+	gtk_editable_set_text(GTK_EDITABLE(eqconfwin_options_eqdf_entry), cfg.eqpreset_default_file);
+	gtk_editable_set_text(GTK_EDITABLE(eqconfwin_options_eqef_entry), cfg.eqpreset_extension);
 
-	gtk_widget_show_all(window);
-	gtk_widget_grab_default(ok);
+	/* gtk_widget_show_all() + gtk_widget_grab_default(ok). */
+	gtk_window_set_default_widget(GTK_WINDOW(window), ok);
+	gtk_window_present(GTK_WINDOW(window));
 
 	return window;
 }
