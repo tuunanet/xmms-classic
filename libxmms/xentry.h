@@ -28,9 +28,7 @@
 #define XMMS_ENTRY_H
 
 
-#include <gdk/gdk.h>
-#include <gtk/gtkentry.h>
-#include <gtk/gtkeditable.h>
+#include <gtk/gtk.h>
 
 
 #ifdef __cplusplus
@@ -43,10 +41,10 @@ typedef void (*XmmsGtkTextFunction) (GtkEditable *editable, guint32 time_);
 
 
 #define XMMS_TYPE_ENTRY            (xmms_entry_get_type())
-#define XMMS_ENTRY(obj)            (GTK_CHECK_CAST((obj), XMMS_TYPE_ENTRY, XmmsEntry))
-#define XMMS_ENTRY_CLASS(klass)    (GTK_CHECK_CLASS_CAST((klass), XMMS_TYPE_ENTRY, XmmsEntryClass))
-#define XMMS_IS_ENTRY(obj)         (GTK_CHECK_TYPE((obj), XMMS_TYPE_ENTRY))
-#define XMMS_IS_ENTRY_CLASS(klass) (GTK_CHECK_CLASS_TYPE((klass), XMMS_TYPE_ENTRY))
+#define XMMS_ENTRY(obj)            (G_TYPE_CHECK_INSTANCE_CAST((obj), XMMS_TYPE_ENTRY, XmmsEntry))
+#define XMMS_ENTRY_CLASS(klass)    (G_TYPE_CHECK_CLASS_CAST((klass), XMMS_TYPE_ENTRY, XmmsEntryClass))
+#define XMMS_IS_ENTRY(obj)         (G_TYPE_CHECK_INSTANCE_TYPE((obj), XMMS_TYPE_ENTRY))
+#define XMMS_IS_ENTRY_CLASS(klass) (G_TYPE_CHECK_CLASS_TYPE((klass), XMMS_TYPE_ENTRY))
 
 
 typedef struct _XmmsEntry       XmmsEntry;
@@ -62,7 +60,7 @@ struct _XmmsEntryClass
 	GtkEntryClass parent_class;
 };
 
-GtkType xmms_entry_get_type(void);
+GType xmms_entry_get_type(void);
 GtkWidget* xmms_entry_new(void);
 gint xmms_entry_word_position(const gchar *text, gint position, gboolean forward);
 

@@ -295,7 +295,7 @@ static struct tagdescr {
 
 GtkWidget* xmms_titlestring_descriptions(char* tags, int columns)
 {
-	GtkWidget *table, *label;
+	GtkWidget *grid, *label;
 	char tagstr[5];
 	int num, r, c, i;
 
@@ -303,9 +303,9 @@ GtkWidget* xmms_titlestring_descriptions(char* tags, int columns)
 	num = strlen(tags);
 	g_return_val_if_fail(columns <= num, NULL);
 
-	table = gtk_table_new((num + columns - 1) / columns, columns * 2, FALSE);
-	gtk_table_set_row_spacings(GTK_TABLE(table), 2);
-	gtk_table_set_col_spacings(GTK_TABLE(table), 5);
+	grid = gtk_grid_new();
+	gtk_grid_set_row_spacing(GTK_GRID(grid), 2);
+	gtk_grid_set_column_spacing(GTK_GRID(grid), 5);
 
 	for (c = 0; c < columns; c++)
 	{
@@ -313,10 +313,8 @@ GtkWidget* xmms_titlestring_descriptions(char* tags, int columns)
 		{
 			sprintf(tagstr, "%%%c:", *tags);
 			label = gtk_label_new(tagstr);
-			gtk_misc_set_alignment(GTK_MISC(label), 0.0, 0.5);
-			gtk_table_attach(GTK_TABLE(table), label, 2 * c, 2 * c + 1, r, r + 1,
-					 GTK_FILL, GTK_FILL, 0, 0);
-			gtk_widget_show(label);
+			gtk_label_set_xalign(GTK_LABEL(label), 0.0);
+			gtk_grid_attach(GTK_GRID(grid), label, 2 * c, r, 1, 1);
 
 			for (i = 0; i <= sizeof(descriptions) / sizeof(struct tagdescr); i++)
 			{
@@ -325,10 +323,9 @@ GtkWidget* xmms_titlestring_descriptions(char* tags, int columns)
 				else if (*tags == descriptions[i].tag)
 				{
 					label = gtk_label_new(gettext(descriptions[i].description));
-					gtk_misc_set_alignment(GTK_MISC(label), 0.0, 0.5);
-					gtk_table_attach(GTK_TABLE(table), label, 2 * c + 1, 2 * c + 2, r, r + 1,
-							 GTK_EXPAND | GTK_FILL,  GTK_EXPAND | GTK_FILL, 0 ,0);
-					gtk_widget_show(label);
+					gtk_label_set_xalign(GTK_LABEL(label), 0.0);
+					gtk_widget_set_hexpand(label, TRUE);
+					gtk_grid_attach(GTK_GRID(grid), label, 2 * c + 1, r, 1, 1);
 					break;
 				}
 			}
@@ -336,6 +333,6 @@ GtkWidget* xmms_titlestring_descriptions(char* tags, int columns)
 		}
 	}
 
-	return table;
+	return grid;
 }
 

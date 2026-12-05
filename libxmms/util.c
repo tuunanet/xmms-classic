@@ -34,39 +34,40 @@
 #endif
 
 
-GtkWidget *xmms_show_message(gchar * title, gchar * text, gchar * button_text, gboolean modal, GtkSignalFunc button_action, gpointer action_data)
+static void xmms_show_message_response(GtkDialog *dialog, gint response_id, gpointer data)
 {
-	GtkWidget *dialog, *vbox, *label, *bbox, *button;
+	gtk_window_destroy(GTK_WINDOW(dialog));
+}
+
+GtkWidget *xmms_show_message(gchar * title, gchar * text, gchar * button_text, gboolean modal, GCallback button_action, gpointer action_data)
+{
+	GtkWidget *dialog, *box, *label, *button;
 
 	dialog = gtk_dialog_new();
 	gtk_window_set_title(GTK_WINDOW(dialog), title);
 	gtk_window_set_modal(GTK_WINDOW(dialog), modal);
 
-	vbox = gtk_vbox_new(FALSE, 0);
-	gtk_container_set_border_width(GTK_CONTAINER(vbox), 15);
-	gtk_box_pack_start(GTK_BOX(GTK_DIALOG(dialog)->vbox), vbox, TRUE, TRUE, 0);
+	box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+	gtk_widget_set_margin_start(box, 15);
+	gtk_widget_set_margin_end(box, 15);
+	gtk_widget_set_margin_top(box, 15);
+	gtk_widget_set_margin_bottom(box, 15);
+	gtk_box_append(GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(dialog))),
+		       box);
 
 	label = gtk_label_new(text);
-	gtk_box_pack_start(GTK_BOX(vbox), label, TRUE, TRUE, 0);
-	gtk_widget_show(label);
-	gtk_widget_show(vbox);
+	gtk_box_append(GTK_BOX(box), label);
 
-	bbox = gtk_hbutton_box_new();
-	gtk_button_box_set_layout(GTK_BUTTON_BOX(bbox), GTK_BUTTONBOX_SPREAD);
-	gtk_button_box_set_spacing(GTK_BUTTON_BOX(bbox), 5);
-	gtk_box_pack_start(GTK_BOX(GTK_DIALOG(dialog)->action_area), bbox, FALSE, FALSE, 0);
-
-	button = gtk_button_new_with_label(button_text);
+	button = gtk_dialog_add_button(GTK_DIALOG(dialog), button_text,
+				       GTK_RESPONSE_OK);
 	if (button_action)
-		gtk_signal_connect(GTK_OBJECT(button), "clicked", button_action, action_data);
-	gtk_signal_connect_object(GTK_OBJECT(button), "clicked", GTK_SIGNAL_FUNC(gtk_widget_destroy), GTK_OBJECT(dialog));
-	gtk_box_pack_start(GTK_BOX(bbox), button, FALSE, FALSE, 0);
-	GTK_WIDGET_SET_FLAGS(button, GTK_CAN_DEFAULT);
-	gtk_widget_grab_default(button);
-	gtk_widget_show(button);
+		g_signal_connect(button, "clicked", button_action, action_data);
+	g_signal_connect(dialog, "response",
+			 G_CALLBACK(xmms_show_message_response), NULL);
 
-	gtk_widget_show(bbox);
-	gtk_widget_show(dialog);
+	gtk_window_set_default_widget(GTK_WINDOW(dialog), button);
+
+	gtk_window_present(GTK_WINDOW(dialog));
 
 	return dialog;
 }

@@ -60,7 +60,7 @@ sprintfOverlappingData:Output/sun/configure.c:512 # legacy error
 uninitvar:Output/sun/mixer.c:51 # legacy error
 ctunullpointer:libxmms/charset.c:118 # legacy error
 nullPointer:libxmms/charset.c:118 # legacy warning
-readdirCalled:libxmms/dirbrowser.c:132 # legacy portability (Cppcheck 2.13)
+readdirCalled:libxmms/dirbrowser.c:204 # legacy portability (Cppcheck 2.13)
 memleak:libxmms/dirbrowser.c:188 # legacy error
 readdirCalled:libxmms/dirbrowser.c:208 # legacy portability (Cppcheck 2.13)
 memleak:libxmms/dirbrowser.c:404 # legacy error
