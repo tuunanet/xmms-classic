@@ -211,7 +211,7 @@ void playlist_list_motion_cb(GtkWidget * widget, WidgetEvent * event, gpointer d
 			if (!pl->pl_auto_drag_up)
 			{
 				pl->pl_auto_drag_up = TRUE;
-				pl->pl_auto_drag_up_tag = gtk_timeout_add(100, playlist_list_auto_drag_up_func, pl);
+				pl->pl_auto_drag_up_tag = g_timeout_add(100, playlist_list_auto_drag_up_func, pl);
 			}
 		}
 		else if (pl->pl_auto_drag_up)
@@ -223,7 +223,7 @@ void playlist_list_motion_cb(GtkWidget * widget, WidgetEvent * event, gpointer d
 			if (!pl->pl_auto_drag_down)
 			{
 				pl->pl_auto_drag_down = TRUE;
-				pl->pl_auto_drag_down_tag = gtk_timeout_add(100, playlist_list_auto_drag_down_func, pl);
+				pl->pl_auto_drag_down_tag = g_timeout_add(100, playlist_list_auto_drag_down_func, pl);
 			}
 		}
 		else if (pl->pl_auto_drag_down)
@@ -369,9 +369,8 @@ void playlist_list_draw_string_utf8(cairo_t *cr, PlayList_List *pl,
  * Row rendering goes through the in-process bitmap font (ADR-0002):
  * text blits via bitmap_font_draw*, the background and selection
  * rectangles are plain cairo fills on the window's 1x surface, and
- * the colours come from get_skin_color()'s GdkRGBA. What is left in
- * this file for xmms-gtk4-trq is window plumbing (the auto-drag
- * gtk_timeout_add timers), not drawing.
+ * the colours come from get_skin_color()'s GdkRGBA. The auto-drag
+ * timers are GLib g_timeout_add sources (xmms-gtk4-trq).
  */
 void playlist_list_draw(Widget * w)
 {
@@ -559,4 +558,11 @@ void playlist_list_set_font(char *font, gint scale)
 		f = util_font_load(scaled ? scaled : font);
 	playlist_list_font = f;
 	g_free(scaled);
+}
+
+/* The font driving row layout, NULL before the first set. Exposed so
+ * tests/test-playlist-font-scale.c can pin the scale ladder. */
+BitmapFont *playlist_list_get_font(void)
+{
+	return playlist_list_font;
 }
