@@ -36,6 +36,9 @@ static GtkWidget *playlistwin_url_window = NULL;
 static GSimpleActionGroup *playlistwin_menu_actions;
 static GMenu *playlistwin_sort_menu, *playlistwin_sub_menu;
 static GMenu *playlistwin_popup_menu, *playlistwin_save_menu;
+/* One asynchronous GtkFileDialog at a time, mirroring the static
+ * GtkFileSelection pointers the port replaced. */
+static GtkFileDialog *playlistwin_save_filesel, *playlistwin_load_filesel;
 static GtkWidget *playlistwin_sort_popover, *playlistwin_sub_popover;
 static GtkWidget *playlistwin_popup_popover;
 /* Row under the right-click, as gtk_item_factory_popup_data_from_widget()
@@ -562,8 +565,8 @@ static void playlistwin_show_filebrowser(void)
 	if (filebrowser != NULL)
 		return;
 
-	/* TODO(xmms-gtk4-s9m): util_create_filebrowser() is still the
-	 * GTK2 file browser (util.c, s9m's dialog work). */
+	/* util_create_filebrowser() is the GTK4 browser window (util.c,
+	 * xmms-gtk4-s9m); it presents itself. */
 	filebrowser = util_create_filebrowser(FALSE);
 	g_signal_connect(filebrowser, "destroy",
 			 G_CALLBACK(playlistwin_widget_destroyed), &filebrowser);
@@ -598,14 +601,12 @@ void playlistwin_show_add_url_window(void)
 {
 	if(!playlistwin_url_window)
 	{
-		/* TODO(xmms-gtk4-s9m): the add-URL dialog itself and its
-		 * GtkSignalFunc callback slot are util.c/s9m's port. */
-		playlistwin_url_window = util_create_add_url_window(_("Enter URL to add:"), GTK_SIGNAL_FUNC(playlistwin_url_ok_clicked), NULL);
+		playlistwin_url_window = util_create_add_url_window(_("Enter URL to add:"), playlistwin_url_ok_clicked, NULL);
 		gtk_window_set_transient_for(GTK_WINDOW(playlistwin_url_window), GTK_WINDOW(playlistwin));
 		g_signal_connect(playlistwin_url_window, "destroy",
 				 G_CALLBACK(playlistwin_widget_destroyed),
 				 &playlistwin_url_window);
-		gtk_widget_show(playlistwin_url_window);
+		gtk_window_present(GTK_WINDOW(playlistwin_url_window));
 	}
 
 }
@@ -739,12 +740,15 @@ static void playlistwin_check_overwrite_response(GtkDialog *dialog,
 		if (!playlist_save(data->filename, data->pls))
 			playlistwin_save_playlist_error(data->filename,
 							data->fsel);
-		else
-			gtk_widget_hide(data->fsel);
+		/* The GtkFileDialog has already closed by the time the
+		 * save runs, so there is nothing to hide on success. */
 	}
 	/* GTK2 freed data on save and cancel and leaked it on a failed
 	 * save; freeing here on every path is the same code without the
-	 * leak. */
+	 * leak. The filename is ours too: GTK2 borrowed it from the
+	 * GtkFileSelection that outlived the dialog, while
+	 * g_file_get_path() hands out a fresh string. */
+	g_free(data->filename);
 	g_free(data);
 	gtk_window_destroy(GTK_WINDOW(dialog));
 }
@@ -786,17 +790,48 @@ static void playlistwin_check_overwrite(GtkWidget *filesel, char *filename, int 
 	gtk_widget_show(dialog);
 }
 
-static void playlistwin_save_filesel_ok(GtkWidget * w, GtkFileSelection * filesel)
+/* Folder to start a playlist file dialog in: playlist_path is usually
+ * a directory with a trailing slash (the save/load flows store the
+ * directory), but older configs carry the playlist file itself. */
+static GFile *playlistwin_path_folder(const gchar * path)
 {
-	char *filename, *slash;
+	gchar *trimmed;
+	GFile *folder;
+	gsize len;
+
+	if (!path || !*path)
+		return NULL;
+	trimmed = g_strdup(path);
+	len = strlen(trimmed);
+	while (len > 1 && trimmed[len - 1] == '/')
+		trimmed[--len] = '\0';
+	if (!g_file_test(trimmed, G_FILE_TEST_IS_DIR))
+	{
+		gchar *dir = g_path_get_dirname(trimmed);
+
+		g_free(trimmed);
+		trimmed = dir;
+	}
+	folder = g_file_new_for_path(trimmed);
+	g_free(trimmed);
+	return folder;
+}
+
+/* The body of the old playlistwin_save_filesel_ok(), with the path
+ * handed over by GtkFileDialog's save callback. Takes ownership of
+ * filename: the overwrite dialog keeps it until the user answers. */
+static void playlistwin_save_to(char *filename)
+{
+	char *slash;
 	struct stat statd;
 	int len;
 	gboolean pls = FALSE;
 
-	if (util_filebrowser_is_dir(filesel))
+	if (util_filebrowser_is_dir(filename))
+	{
+		g_free(filename);
 		return;
-
-	filename = gtk_file_selection_get_filename(filesel);
+	}
 
 	if ((slash = strrchr(filename, '/')) != NULL)
 		len = slash - filename + 1;
@@ -827,9 +862,10 @@ static void playlistwin_save_filesel_ok(GtkWidget * w, GtkFileSelection * filese
 			w = xmms_show_message(_("Unable to save playlist"), m,
 					      _("OK"), TRUE, NULL, NULL);
 			gtk_window_set_transient_for(GTK_WINDOW(w),
-						     GTK_WINDOW(filesel));
+						     GTK_WINDOW(playlistwin));
 
 			g_free(m);
+			g_free(filename);
 			return;
 		}
 	}
@@ -840,41 +876,69 @@ static void playlistwin_save_filesel_ok(GtkWidget * w, GtkFileSelection * filese
 	cfg.playlist_path = g_strndup(filename, len);
 
 	if (stat(filename, &statd) == 0)
-		playlistwin_check_overwrite(GTK_WIDGET(filesel), filename, pls);
-	else
 	{
-		if (!playlist_save(filename, pls))
-			playlistwin_save_playlist_error(filename, GTK_WIDGET(filesel));
-		else
-			gtk_widget_hide(GTK_WIDGET(filesel));
+		/* The overwrite dialog keeps filename until the user
+		 * answers (its response handler frees it). */
+		playlistwin_check_overwrite(playlistwin, filename, pls);
+		return;
 	}
+	if (!playlist_save(filename, pls))
+		playlistwin_save_playlist_error(filename, playlistwin);
+	g_free(filename);
 }
 
-static void playlistwin_load_filesel_ok(GtkWidget * w, GtkWidget * filesel)
+static void playlistwin_save_filesel_response(GObject * source,
+					      GAsyncResult * result,
+					      gpointer data)
 {
+	GtkFileDialog *dialog = GTK_FILE_DIALOG(source);
+	GFile *file;
+	char *filename;
+
+	file = gtk_file_dialog_save_finish(dialog, result, NULL);
+	playlistwin_save_filesel = NULL;
+	if (file)
+	{
+		filename = g_file_get_path(file);
+		g_object_unref(file);
+		if (filename)
+			playlistwin_save_to(filename);
+	}
+	g_object_unref(dialog);
+}
+
+static void playlistwin_load_filesel_response(GObject * source,
+					      GAsyncResult * result,
+					      gpointer data)
+{
+	GtkFileDialog *dialog = GTK_FILE_DIALOG(source);
+	GFile *file;
 	char *filename, *text, *tmp;
 
-	if (util_filebrowser_is_dir(GTK_FILE_SELECTION(filesel)))
-		return;
-
-	filename = g_strdup(gtk_file_selection_get_filename(GTK_FILE_SELECTION(filesel)));
-	text = g_strdup(filename);
-
-	if ((tmp = strrchr(text, '/')) != NULL)
-		*(tmp + 1) = '\0';
-	g_free(cfg.playlist_path);
-	cfg.playlist_path = g_strdup(text);
-	g_free(text);
-
-	if (filename && *filename)
+	file = gtk_file_dialog_open_finish(dialog, result, NULL);
+	playlistwin_load_filesel = NULL;
+	if (file)
 	{
-		playlist_clear();
-		mainwin_clear_song_info();
-		mainwin_set_info_text();
+		filename = g_file_get_path(file);
+		g_object_unref(file);
+		if (filename)
+		{
+			text = g_strdup(filename);
+			if ((tmp = strrchr(text, '/')) != NULL)
+				*(tmp + 1) = '\0';
+			g_free(cfg.playlist_path);
+			cfg.playlist_path = g_strdup(text);
+			g_free(text);
 
-		playlist_load(filename);
+			playlist_clear();
+			mainwin_clear_song_info();
+			mainwin_set_info_text();
+
+			playlist_load(filename);
+			g_free(filename);
+		}
 	}
-	gtk_widget_destroy(GTK_WIDGET(filesel));
+	g_object_unref(dialog);
 }
 
 static void playlistwin_show_sub_misc_menu(void)
@@ -894,80 +958,135 @@ static void playlistwin_show_sub_misc_menu(void)
 
 static void playlistwin_show_load_filesel(void)
 {
-	static GtkWidget *load_filesel;
-	GtkObject *object;
+	GtkFileDialog *dialog;
 
-	if (load_filesel != NULL)
+	if (playlistwin_load_filesel)
 		return;
-	load_filesel = gtk_file_selection_new(_("Load playlist"));
-
+	dialog = gtk_file_dialog_new();
+	playlistwin_load_filesel = dialog;
+	gtk_file_dialog_set_title(dialog, _("Load playlist"));
 	if (cfg.playlist_path)
-		gtk_file_selection_set_filename(GTK_FILE_SELECTION(load_filesel),
-						cfg.playlist_path);
-	object = GTK_OBJECT(GTK_FILE_SELECTION(load_filesel)->ok_button);
-	gtk_signal_connect(object, "clicked",
-			   GTK_SIGNAL_FUNC(playlistwin_load_filesel_ok),
-			   load_filesel);
-	object = GTK_OBJECT(GTK_FILE_SELECTION(load_filesel)->cancel_button);
-	gtk_signal_connect_object(object, "clicked",
-				  GTK_SIGNAL_FUNC(gtk_widget_destroy),
-				  GTK_OBJECT(load_filesel));
-	gtk_signal_connect(GTK_OBJECT(load_filesel), "destroy",
-			   GTK_SIGNAL_FUNC(gtk_widget_destroyed), &load_filesel);
-	gtk_widget_show(load_filesel);
+	{
+		GFile *folder = playlistwin_path_folder(cfg.playlist_path);
+
+		if (folder)
+		{
+			gtk_file_dialog_set_initial_folder(dialog, folder);
+			g_object_unref(folder);
+		}
+	}
+	gtk_file_dialog_open(dialog, GTK_WINDOW(playlistwin), NULL,
+			     playlistwin_load_filesel_response, NULL);
+}
+
+static void playlistwin_save_type_selected(GtkDropDown * dropdown,
+					   GParamSpec * pspec, gpointer data)
+{
+	guint selected = gtk_drop_down_get_selected(dropdown);
+
+	if (selected != GTK_INVALID_LIST_POSITION)
+		playlistwin_save_type = selected;
+}
+
+/* Save flow, two steps: GTK2 parked a GtkOptionMenu in the file
+ * dialog's "Save options" frame, but GTK4's GtkFileDialog chrome
+ * cannot be extended, so the type chooser is a small dialog of its
+ * own. It reads trq's playlistwin_save_menu model for its rows, and
+ * "Save..." opens the GtkFileDialog. */
+static void playlistwin_save_options_response(GtkDialog * dialog,
+					      gint response, gpointer data)
+{
+	if (response == GTK_RESPONSE_OK && !playlistwin_save_filesel)
+	{
+		GtkFileDialog *filesel;
+
+		filesel = gtk_file_dialog_new();
+		playlistwin_save_filesel = filesel;
+		gtk_file_dialog_set_title(filesel, _("Save playlist"));
+		if (cfg.playlist_path)
+		{
+			GFile *folder = playlistwin_path_folder(cfg.playlist_path);
+
+			if (folder)
+			{
+				gtk_file_dialog_set_initial_folder(filesel,
+								   folder);
+				g_object_unref(folder);
+			}
+		}
+		gtk_file_dialog_save(filesel, GTK_WINDOW(playlistwin), NULL,
+				     playlistwin_save_filesel_response, NULL);
+	}
+	gtk_window_destroy(GTK_WINDOW(dialog));
 }
 
 static void playlistwin_show_save_filesel(void)
 {
-	static GtkWidget *filesel;
-	GtkWidget *frame, *hbox, *label, *menu, *om;
-	GtkObject *object;
+	GtkWidget *dialog, *box, *label, *dropdown;
+	GtkStringList *types;
+	guint i, n, items;
 
-	if (filesel != NULL)
-	{
-		if (!GTK_WIDGET_VISIBLE(filesel))
-		{
-			if (cfg.playlist_path)
-				gtk_file_selection_set_filename(
-					GTK_FILE_SELECTION(filesel),
-					cfg.playlist_path);
-			gtk_widget_show(filesel);
-		}
-		return;
-	}
-
-	filesel = gtk_file_selection_new(_("Save playlist"));
-	if (cfg.playlist_path)
-		gtk_file_selection_set_filename(GTK_FILE_SELECTION(filesel),
-						cfg.playlist_path);
-	object = GTK_OBJECT(GTK_FILE_SELECTION(filesel)->ok_button);
-	gtk_signal_connect(object, "clicked",
-			   GTK_SIGNAL_FUNC(playlistwin_save_filesel_ok),
-			   filesel);
-	object = GTK_OBJECT(GTK_FILE_SELECTION(filesel)->cancel_button);
-	gtk_signal_connect_object(object, "clicked",
-				  GTK_SIGNAL_FUNC(gtk_widget_hide),
-				  GTK_OBJECT(filesel));
-	gtk_signal_connect(GTK_OBJECT(filesel), "destroy",
-			   GTK_SIGNAL_FUNC(gtk_widget_destroyed), &filesel);
 	/*
 	 * I18N: "Save options" here is "options for saving, not "save
 	 * the options"
 	 */
-	frame = gtk_frame_new(_("Save options"));
-	hbox = gtk_hbox_new(FALSE, 5);
-	gtk_container_set_border_width(GTK_CONTAINER(hbox), 5);
-	gtk_container_add(GTK_CONTAINER(frame), hbox);
-	label = gtk_label_new(_("Determine file type:"));
-	gtk_box_pack_start(GTK_BOX(hbox), label, FALSE, FALSE, 0);
-	om = gtk_option_menu_new();
-	gtk_box_pack_start(GTK_BOX(hbox), om, TRUE, TRUE, 0);
-	menu = gtk_item_factory_get_widget(playlistwin_save_menu, "<Save>");
-	gtk_option_menu_set_menu(GTK_OPTION_MENU(om), menu);
-	gtk_box_pack_start(GTK_BOX(GTK_FILE_SELECTION(filesel)->action_area),
-			   frame, TRUE, TRUE, 0);
+	dialog = gtk_dialog_new_with_buttons(_("Save options"),
+					     GTK_WINDOW(playlistwin),
+					     GTK_DIALOG_MODAL |
+					     GTK_DIALOG_DESTROY_WITH_PARENT,
+					     _("_Cancel"), GTK_RESPONSE_CANCEL,
+					     _("_Save..."), GTK_RESPONSE_OK,
+					     NULL);
 
-	gtk_widget_show_all(filesel);
+	/* Flatten playlistwin_save_menu's two sections - "By extension"
+	 * then m3u/pls - into the dropdown's rows; the indexes line up
+	 * with the PLAYLISTWIN_SAVE_* enum. */
+	types = gtk_string_list_new(NULL);
+	n = g_menu_model_get_n_items(G_MENU_MODEL(playlistwin_save_menu));
+	for (i = 0; i < n; i++)
+	{
+		GMenuModel *section;
+		guint j;
+
+		section = g_menu_model_get_item_link(G_MENU_MODEL(playlistwin_save_menu),
+						     i, G_MENU_LINK_SECTION);
+		if (!section)
+			continue;
+		items = g_menu_model_get_n_items(section);
+		for (j = 0; j < items; j++)
+		{
+			const gchar *item_label = NULL;
+
+			if (g_menu_model_get_item_attribute(section, j,
+							    G_MENU_ATTRIBUTE_LABEL,
+							    "s", &item_label))
+				gtk_string_list_append(types, item_label);
+		}
+		g_object_unref(section);
+	}
+	dropdown = gtk_drop_down_new(G_LIST_MODEL(types), NULL);
+	items = g_list_model_get_n_items(G_LIST_MODEL(types));
+	g_object_unref(types);
+	if (playlistwin_save_type < items)
+		gtk_drop_down_set_selected(GTK_DROP_DOWN(dropdown),
+					   playlistwin_save_type);
+	g_signal_connect(dropdown, "notify::selected",
+			 G_CALLBACK(playlistwin_save_type_selected), NULL);
+
+	box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+	gtk_widget_set_margin_start(box, 10);
+	gtk_widget_set_margin_end(box, 10);
+	gtk_widget_set_margin_top(box, 10);
+	gtk_widget_set_margin_bottom(box, 10);
+	label = gtk_label_new(_("Determine file type:"));
+	gtk_box_append(GTK_BOX(box), label);
+	gtk_box_append(GTK_BOX(box), dropdown);
+	gtk_box_append(GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(dialog))),
+		       box);
+
+	g_signal_connect(dialog, "response",
+			 G_CALLBACK(playlistwin_save_options_response), NULL);
+	gtk_window_present(GTK_WINDOW(dialog));
 }
 
 static void playlistwin_save_type_cb(gpointer cb_data, guint action, GtkWidget * w)
@@ -2315,8 +2434,8 @@ static void playlistwin_build_menus(void)
 	playlistwin_add_action("plist-new", PLIST_NEW,
 			       (GCallback) playlistwin_popup_action);
 
-	/* Save-dialog file type menu (GtkOptionMenu's model; the dialog
-	 * itself is TODO(xmms-gtk4-s9m)) */
+	/* Save-dialog file type menu: the model the save dialog's
+	 * GtkDropDown reads its rows from (s9m). */
 	menu = g_menu_new();
 	section = g_menu_new();
 	g_menu_append(section, _("By extension"), "pl.save-by-extension");

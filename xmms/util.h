@@ -112,9 +112,12 @@ void glist_moveup(GList * list);
 void util_move_popup_window(GtkWidget *window, gint x, gint y);
 void util_menu_popup(GMenu * menu, guint x_root, guint y_root);
 void util_menu_set_action_group(const gchar * prefix, GActionGroup * group);
-GtkWidget *util_create_add_url_window(gchar *caption, GtkSignalFunc ok_func, GtkSignalFunc enqueue_func);
+/* The add-URL dialog's ok/enqueue slots: called with the button and
+ * the URL entry, which is what the GTK2 GtkSignalFunc slots received. */
+typedef void (*UtilUrlEntryFunc) (GtkWidget * button, GtkWidget * entry);
+GtkWidget *util_create_add_url_window(const gchar * caption, UtilUrlEntryFunc ok_func, UtilUrlEntryFunc enqueue_func);
 GtkWidget *util_create_filebrowser(gboolean clear_pl_on_ok);
-gboolean util_filebrowser_is_dir(GtkFileSelection * filesel);
+gboolean util_filebrowser_is_dir(const gchar * path);
 BitmapFont *util_font_load(gchar *name);
 BitmapFont *util_font_try_load(const gchar *name);
 const gchar *util_font_resolve_default(const gchar *name);
