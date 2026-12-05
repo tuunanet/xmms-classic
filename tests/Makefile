@@ -54,8 +54,8 @@ test-filebrowser: $(srcdir)/test-filebrowser.c $(top_srcdir)/xmms/util.c $(top_s
 
 test-font-load: override CFLAGS += -ffunction-sections -fdata-sections
 test-font-load: LDFLAGS += -Wl,--gc-sections
-test-font-load: $(srcdir)/test-font-load.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/util.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-font-load.c $(top_srcdir)/xmms/util.c $(LDLIBS) -lX11
+test-font-load: $(srcdir)/test-font-load.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/util.h $(top_srcdir)/xmms/bitmapfont.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-font-load.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/bitmapfont.c $(LDLIBS) -lX11 -lz -lm
 
 test-equalizer-presets: override CFLAGS += -ffunction-sections -fdata-sections
 test-equalizer-presets: LDFLAGS += -Wl,--gc-sections
@@ -66,9 +66,10 @@ test-bitmap-font: $(srcdir)/test-bitmap-font.c $(top_srcdir)/xmms/bitmapfont.c $
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-bitmap-font.c $(top_srcdir)/xmms/bitmapfont.c $(LDLIBS) -lz -lm -lX11
 
 # Pins the playlist_list.c:553 scale ladder (xmms-gtk4-trq). Blocked on
-# the same shared headers as test-font-load until xmms-gtk4-nt4/s9m
-# land: util.h's GtkItemFactory/GtkSignalFunc/GtkFileSelection and
-# main.h's GtkItemFactory, plus util.c's own dialog code.
+# the same shared headers as test-font-load until xmms-gtk4-nt4
+# lands: util.h's GtkItemFactory prototypes and main.h's GtkItemFactory.
+# util.h's GtkSignalFunc/GtkFileSelection and util.c's dialog code went
+# away with xmms-gtk4-s9m.
 test-playlist-font-scale: override CFLAGS += -ffunction-sections -fdata-sections
 test-playlist-font-scale: LDFLAGS += -Wl,--gc-sections
 test-playlist-font-scale: $(srcdir)/test-playlist-font-scale.c $(top_srcdir)/xmms/playlist_list.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/bitmapfont.c

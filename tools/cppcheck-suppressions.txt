@@ -66,9 +66,9 @@ readdirCalled:libxmms/dirbrowser.c:208 # legacy portability (Cppcheck 2.13)
 memleak:libxmms/dirbrowser.c:404 # legacy error
 invalidFunctionArg:libxmms/xmmsctrl.c:305 # legacy warning
 invalidPointerCast:libxmms/xmmsctrl.c:854 # legacy portability
-assertWithSideEffect:tests/test-filebrowser.c:73 # legacy warning
-assertWithSideEffect:tests/test-filebrowser.c:113 # legacy warning
-assertWithSideEffect:tests/test-filebrowser.c:114 # legacy warning
+assertWithSideEffect:tests/test-filebrowser.c:127 # legacy warning
+assertWithSideEffect:tests/test-filebrowser.c:174 # legacy warning
+assertWithSideEffect:tests/test-filebrowser.c:175 # legacy warning
 invalidPrintfArgType_sint:xmms/bmp.c:203 # legacy warning
 invalidPrintfArgType_sint:xmms/bmp.c:258 # legacy warning
 invalidPrintfArgType_sint:xmms/bmp.c:267 # legacy warning
@@ -84,10 +84,10 @@ invalidPrintfArgType_sint:xmms/fft.c:246 # legacy warning
 readdirCalled:xmms/playlist.c:444 # legacy portability (Cppcheck 2.13)
 readdirCalled:xmms/pluginenum.c:402 # legacy portability (Cppcheck 2.13)
 readdirCalled:xmms/pluginenum.c:424 # legacy portability (Cppcheck 2.13)
-invalidPrintfArgType_uint:xmms/prefswin.c:1426 # legacy warning
+invalidPrintfArgType_uint:xmms/prefswin.c:1535 # legacy warning
 memleak:xmms/skin.c:709 # legacy error
 memleak:xmms/skin.c:711 # legacy error
-readdirCalled:xmms/skinwin.c:139 # legacy portability (Cppcheck 2.13)
+readdirCalled:xmms/skinwin.c:160 # legacy portability (Cppcheck 2.13)
 invalidScanfArgType_int:xmms/urldecode.c:46 # legacy warning
 readdirCalled:xmms/util.c:52 # legacy portability (Cppcheck 2.13)
 readdirCalled:xmms/util.c:89 # legacy portability (Cppcheck 2.13)
