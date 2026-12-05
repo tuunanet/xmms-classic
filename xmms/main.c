@@ -3525,13 +3525,10 @@ void mainwin_show_add_url_window(void)
 	if (mainwin_url_window)
 		return;
 
-	/* TODO(xmms-gtk4-s9m): the add-URL dialog and its callback slot
-	 * are util.c/s9m's port; GTK_SIGNAL_FUNC stays with the
-	 * GtkSignalFunc parameter it is passed to. */
 	mainwin_url_window =
 		util_create_add_url_window(_("Enter location to play:"),
-					   GTK_SIGNAL_FUNC(mainwin_url_ok_clicked),
-					   GTK_SIGNAL_FUNC(mainwin_url_enqueue_clicked));
+					   mainwin_url_ok_clicked,
+					   mainwin_url_enqueue_clicked);
 	gtk_window_set_transient_for(GTK_WINDOW(mainwin_url_window),
 				     GTK_WINDOW(mainwin));
 	g_signal_connect(mainwin_url_window, "destroy",
