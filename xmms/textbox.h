@@ -20,6 +20,8 @@
 #ifndef TEXTBOX_H
 #define	TEXTBOX_H
 
+#include "bitmapfont.h"
+
 #define	TEXTBOX_SCROLL_TIMEOUT	200
 #define TEXTBOX_SCROLL_SMOOTH_TIMEOUT 30
 
@@ -36,7 +38,7 @@ typedef struct
 	gint tb_nominal_y, tb_nominal_height;
 	int tb_skin_id;
 	SkinIndex tb_skin_index;
-	GdkFont *tb_font;
+	BitmapFont *tb_font;
 }
 TextBox;
 

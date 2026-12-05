@@ -416,60 +416,97 @@ void prefswin_apply_cb(GtkWidget * w, gpointer data)
 	prefswin_apply_changes();
 }
 
-void prefswin_font_browse_ok(GtkWidget * w, gpointer data)
+/*
+ * D8: GtkFontSelectionDialog is gone in GTK4, and ADR-0002 limits
+ * playlist/mainwin fonts to bitmap faces the in-process loader can
+ * blit, so Browse opens a modal list of exactly those XLFDs instead
+ * of a scalable-font picker.
+ */
+static void prefswin_font_list_response(GtkDialog *dialog, gint response,
+					gpointer data)
 {
-	GtkFontSelectionDialog *fontsel = GTK_FONT_SELECTION_DIALOG(data);
-	gchar *fontname;
+	GtkEntry *entry = data;
 
-	fontname = gtk_font_selection_dialog_get_font_name(fontsel);
-	
-	if (fontname)
-		gtk_entry_set_text(GTK_ENTRY(prefswin_options_font_entry), fontname);
+	if (response == GTK_RESPONSE_OK)
+	{
+		GtkListBox *list;
+		GtkListBoxRow *row;
 
-	gtk_widget_destroy(GTK_WIDGET(fontsel));
+		list = g_object_get_data(G_OBJECT(dialog), "bitmap-font-list");
+		row = gtk_list_box_get_selected_row(list);
+		if (row)
+		{
+			GtkLabel *label = GTK_LABEL(
+				gtk_list_box_row_get_child(row));
+
+			gtk_editable_set_text(GTK_EDITABLE(entry),
+					      gtk_label_get_text(label));
+		}
+	}
+	gtk_window_destroy(GTK_WINDOW(dialog));
+}
+
+static void prefswin_font_browse_dialog(const gchar *title, GtkEntry *entry)
+{
+	GtkWidget *dialog, *scroller, *list;
+	GList *fonts, *l;
+	gint index = 0;
+	gint current_row = -1;
+
+	dialog = gtk_dialog_new_with_buttons(title, NULL,
+					     GTK_DIALOG_MODAL |
+					     GTK_DIALOG_DESTROY_WITH_PARENT,
+					     _("_Cancel"), GTK_RESPONSE_CANCEL,
+					     _("_OK"), GTK_RESPONSE_OK,
+					     NULL);
+	list = gtk_list_box_new();
+	gtk_list_box_set_selection_mode(GTK_LIST_BOX(list),
+					GTK_SELECTION_SINGLE);
+	fonts = bitmap_font_list();
+	for (l = fonts; l; l = l->next)
+	{
+		GtkWidget *row = gtk_label_new((gchar *) l->data);
+
+		gtk_label_set_xalign(GTK_LABEL(row), 0.0);
+		gtk_list_box_append(GTK_LIST_BOX(list), row);
+		if (g_ascii_strcasecmp((gchar *) l->data,
+				       gtk_editable_get_text(GTK_EDITABLE(entry))) == 0)
+			current_row = index;
+		index++;
+	}
+	g_list_free_full(fonts, g_free);
+	if (current_row >= 0)
+		gtk_list_box_select_row(GTK_LIST_BOX(list),
+					gtk_list_box_get_row_at_index(
+						GTK_LIST_BOX(list),
+						current_row));
+
+	scroller = gtk_scrolled_window_new();
+	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroller), list);
+	gtk_widget_set_size_request(scroller, 420, 300);
+	gtk_box_append(GTK_BOX(gtk_dialog_get_content_area(
+				GTK_DIALOG(dialog))), scroller);
+
+	g_object_set_data(G_OBJECT(dialog), "bitmap-font-list", list);
+	g_signal_connect(dialog, "response",
+			 G_CALLBACK(prefswin_font_list_response), entry);
+	gtk_widget_show(dialog);
 }
 
 void prefswin_font_browse_cb(GtkWidget * w, gpointer data)
 {
-	static GtkWidget *fontsel;
-
-	if (fontsel != NULL)
-		return;
-
-	fontsel = gtk_font_selection_dialog_new(_("Select playlist font:"));
-	gtk_font_selection_dialog_set_font_name(GTK_FONT_SELECTION_DIALOG(fontsel), gtk_entry_get_text(GTK_ENTRY(prefswin_options_font_entry)));
-	gtk_signal_connect(GTK_OBJECT(GTK_FONT_SELECTION_DIALOG(fontsel)->ok_button), "clicked", GTK_SIGNAL_FUNC(prefswin_font_browse_ok), fontsel);
-	gtk_signal_connect_object(GTK_OBJECT(GTK_FONT_SELECTION_DIALOG(fontsel)->cancel_button), "clicked", GTK_SIGNAL_FUNC(gtk_widget_destroy), GTK_OBJECT(fontsel));
-	gtk_signal_connect(GTK_OBJECT(fontsel), "destroy", GTK_SIGNAL_FUNC(gtk_widget_destroyed), &fontsel);
-	gtk_widget_show(fontsel);
-}
-
-void prefswin_mainwin_font_browse_ok(GtkWidget * w, gpointer data)
-{
-	GtkFontSelectionDialog *fontsel = GTK_FONT_SELECTION_DIALOG(data);
-	gchar *fontname;
-
-	fontname = gtk_font_selection_dialog_get_font_name(fontsel);
-
-	if (fontname)
-		gtk_entry_set_text(GTK_ENTRY(prefswin_mainwin_font_entry), fontname);
-
-	gtk_widget_destroy(GTK_WIDGET(fontsel));
+	(void) w;
+	(void) data;
+	prefswin_font_browse_dialog(_("Select playlist font:"),
+				    GTK_ENTRY(prefswin_options_font_entry));
 }
 
 void prefswin_mainwin_font_browse_cb(GtkWidget * w, gpointer data)
 {
-	static GtkWidget *fontsel;
-
-	if (!fontsel)
-	{
-		fontsel = gtk_font_selection_dialog_new(_("Select main window font:"));
-		gtk_font_selection_dialog_set_font_name(GTK_FONT_SELECTION_DIALOG(fontsel), gtk_entry_get_text(GTK_ENTRY(prefswin_mainwin_font_entry)));
-		gtk_signal_connect(GTK_OBJECT(GTK_FONT_SELECTION_DIALOG(fontsel)->ok_button), "clicked", GTK_SIGNAL_FUNC(prefswin_mainwin_font_browse_ok), fontsel);
-		gtk_signal_connect_object(GTK_OBJECT(GTK_FONT_SELECTION_DIALOG(fontsel)->cancel_button), "clicked", GTK_SIGNAL_FUNC(gtk_widget_destroy), GTK_OBJECT(fontsel));
-		gtk_signal_connect(GTK_OBJECT(fontsel), "destroy", GTK_SIGNAL_FUNC(gtk_widget_destroyed), &fontsel);
-		gtk_widget_show(fontsel);
-	}
+	(void) w;
+	(void) data;
+	prefswin_font_browse_dialog(_("Select main window font:"),
+				    GTK_ENTRY(prefswin_mainwin_font_entry));
 }
 
 void prefswin_gplugins_use_cb(GtkToggleButton * w, gpointer data)

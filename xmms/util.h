@@ -21,6 +21,7 @@
 #define UTIL_H
 
 #include "i18n.h"
+#include "bitmapfont.h"
 
 #define XMMS_LEGACY_PLAYLIST_FONT "-adobe-helvetica-bold-r-*-*-10-*"
 #define XMMS_LEGACY_MAINWIN_FONT "-adobe-helvetica-medium-r-*-*-8-*"
@@ -114,8 +115,8 @@ void util_item_factory_popup_with_data(GtkItemFactory * ifactory, gpointer data,
 GtkWidget *util_create_add_url_window(gchar *caption, GtkSignalFunc ok_func, GtkSignalFunc enqueue_func);
 GtkWidget *util_create_filebrowser(gboolean clear_pl_on_ok);
 gboolean util_filebrowser_is_dir(GtkFileSelection * filesel);
-GdkFont *util_font_load(gchar *name);
-GdkFont *util_font_try_load(const gchar *name);
+BitmapFont *util_font_load(gchar *name);
+BitmapFont *util_font_try_load(const gchar *name);
 const gchar *util_font_resolve_default(const gchar *name);
 const gchar *util_font_snap_default(const gchar *canonical, gint scale_percent);
 gchar *util_font_scale_name(const gchar *name, gint scale);

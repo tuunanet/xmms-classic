@@ -8,16 +8,16 @@ Config cfg;
 
 static void assert_default_loads_byte_compatible(const gchar *name)
 {
-	GdkFont *font;
+	BitmapFont *font;
 
 	cfg.use_fontsets = FALSE;
 	font = util_font_load((gchar *) name);
 	g_assert_nonnull(font);
-	g_assert_cmpint(gdk_text_width(font, "ABC", 3), ==,
-	                gdk_char_width(font, 'A') +
-	                gdk_char_width(font, 'B') +
-	                gdk_char_width(font, 'C'));
-	gdk_font_unref(font);
+	g_assert_cmpint(bitmap_font_text_width(font, "ABC"), ==,
+	                bitmap_font_char_width(font, 'A') +
+	                bitmap_font_char_width(font, 'B') +
+	                bitmap_font_char_width(font, 'C'));
+	bitmap_font_free(font);
 }
 
 static void test_legacy_playlist_default(void)
@@ -69,7 +69,7 @@ static void test_interim_classic_default(void)
 
 static void test_interim_semicondensed_playlist_migrates(void)
 {
-	GdkFont *font, *current;
+	BitmapFont *font, *current;
 
 	/* The previous default (13px bold semicondensed) resolves to the
 	 * current native 6x12 default through the migration list. */
@@ -78,51 +78,51 @@ static void test_interim_semicondensed_playlist_migrates(void)
 	current = util_font_load((gchar *) XMMS_DEFAULT_PLAYLIST_FONT);
 	g_assert_nonnull(font);
 	g_assert_nonnull(current);
-	g_assert_cmpint(font->ascent, ==, current->ascent);
-	g_assert_cmpint(font->descent, ==, current->descent);
-	g_assert_cmpint(gdk_text_width(font, "XMMS GTK2", 9), ==,
-	                gdk_text_width(current, "XMMS GTK2", 9));
-	gdk_font_unref(current);
-	gdk_font_unref(font);
+	g_assert_cmpint(bitmap_font_ascent(font), ==, bitmap_font_ascent(current));
+	g_assert_cmpint(bitmap_font_descent(font), ==, bitmap_font_descent(current));
+	g_assert_cmpint(bitmap_font_text_width(font, "XMMS GTK2"), ==,
+	                bitmap_font_text_width(current, "XMMS GTK2"));
+	bitmap_font_free(current);
+	bitmap_font_free(font);
 }
 
 static void assert_default_matches_classic_fixed(const gchar *name)
 {
-	GdkFont *font, *classic;
+	BitmapFont *font, *classic;
 
 	cfg.use_fontsets = FALSE;
 	font = util_font_load((gchar *) name);
-	classic = gdk_font_load("fixed");
+	classic = bitmap_font_load("fixed");
 	g_assert_nonnull(font);
 	g_assert_nonnull(classic);
-	g_assert_cmpint(font->ascent, ==, classic->ascent);
-	g_assert_cmpint(font->descent, ==, classic->descent);
-	g_assert_cmpint(gdk_text_width(font, "XMMS GTK2", 9), ==,
-	                gdk_text_width(classic, "XMMS GTK2", 9));
-	gdk_font_unref(classic);
-	gdk_font_unref(font);
+	g_assert_cmpint(bitmap_font_ascent(font), ==, bitmap_font_ascent(classic));
+	g_assert_cmpint(bitmap_font_descent(font), ==, bitmap_font_descent(classic));
+	g_assert_cmpint(bitmap_font_text_width(font, "XMMS GTK2"), ==,
+	                bitmap_font_text_width(classic, "XMMS GTK2"));
+	bitmap_font_free(classic);
+	bitmap_font_free(font);
 }
 
 static void test_preferred_playlist_default(void)
 {
-	GdkFont *font, *classic;
+	BitmapFont *font, *classic;
 
 	g_assert_nonnull(strstr(XMMS_DEFAULT_PLAYLIST_FONT, "-medium-"));
 	g_assert_nonnull(strstr(XMMS_DEFAULT_PLAYLIST_FONT, "-semicondensed-"));
 	cfg.use_fontsets = FALSE;
 	font = util_font_load((gchar *) XMMS_DEFAULT_PLAYLIST_FONT);
-	classic = gdk_font_load("fixed");
+	classic = bitmap_font_load("fixed");
 	g_assert_nonnull(font);
 	g_assert_nonnull(classic);
 	/* The default is a 6px-cell bitmap font at most as tall as the
 	 * classic fixed font. Exact metrics depend on the installed
 	 * bitmap set (xfonts-base), so assert relatively: the pattern
 	 * must not resolve to anything taller than the classic font. */
-	g_assert_cmpint(gdk_text_width(font, "XMMS GTK2", 9), ==, 54);
-	g_assert_cmpint(font->ascent + font->descent, <=,
-	                classic->ascent + classic->descent);
-	gdk_font_unref(classic);
-	gdk_font_unref(font);
+	g_assert_cmpint(bitmap_font_text_width(font, "XMMS GTK2"), ==, 54);
+	g_assert_cmpint(bitmap_font_ascent(font) + bitmap_font_descent(font), <=,
+	                bitmap_font_ascent(classic) + bitmap_font_descent(classic));
+	bitmap_font_free(classic);
+	bitmap_font_free(font);
 }
 
 static void test_preferred_main_window_default(void)
@@ -133,7 +133,7 @@ static void test_preferred_main_window_default(void)
 
 static void test_default_playlist_font_is_unicode_fontset(void)
 {
-	GdkFont *font, *latin1;
+	BitmapFont *font, *latin1;
 
 	/* Unicode-first: an ISO10646-1 entry (X server built-in) plus the
 	 * Latin-1 twin that keeps the old default's ASCII metrics. */
@@ -145,26 +145,26 @@ static void test_default_playlist_font_is_unicode_fontset(void)
 	latin1 = util_font_load((gchar *) XMMS_INTERIM_LATIN1_PLAYLIST_FONT);
 	g_assert_nonnull(font);
 	g_assert_nonnull(latin1);
-	g_assert_cmpint(font->ascent, ==, latin1->ascent);
-	g_assert_cmpint(font->descent, ==, latin1->descent);
-	g_assert_cmpint(gdk_text_width(font, "XMMS GTK2", 9), ==, 54);
-	gdk_font_unref(latin1);
-	gdk_font_unref(font);
+	g_assert_cmpint(bitmap_font_ascent(font), ==, bitmap_font_ascent(latin1));
+	g_assert_cmpint(bitmap_font_descent(font), ==, bitmap_font_descent(latin1));
+	g_assert_cmpint(bitmap_font_text_width(font, "XMMS GTK2"), ==, 54);
+	bitmap_font_free(latin1);
+	bitmap_font_free(font);
 
 	cfg.use_fontsets = TRUE;
 	font = util_font_load((gchar *) XMMS_DEFAULT_PLAYLIST_FONT);
 	g_assert_nonnull(font);
 	/* A stream title carrying U+2019 must hit a real glyph, not a
 	 * substitution: the wide-char width is nonzero. */
-	g_assert_cmpint(gdk_text_width_wc(font, (GdkWChar *) L"\u2019", 1),
+	g_assert_cmpint(bitmap_font_char_width(font, 0x2019),
 	                >, 0);
-	gdk_font_unref(font);
+	bitmap_font_free(font);
 	cfg.use_fontsets = FALSE;
 }
 
 static void test_default_mainwin_font_is_unicode_fontset(void)
 {
-	GdkFont *font, *latin1;
+	BitmapFont *font, *latin1;
 
 	g_assert_nonnull(strstr(XMMS_DEFAULT_MAINWIN_FONT, "-iso10646-1"));
 	g_assert_nonnull(strchr(XMMS_DEFAULT_MAINWIN_FONT, ','));
@@ -174,15 +174,15 @@ static void test_default_mainwin_font_is_unicode_fontset(void)
 	latin1 = util_font_load((gchar *) XMMS_INTERIM_LATIN1_MAINWIN_FONT);
 	g_assert_nonnull(font);
 	g_assert_nonnull(latin1);
-	g_assert_cmpint(font->ascent, ==, latin1->ascent);
-	g_assert_cmpint(font->descent, ==, latin1->descent);
-	gdk_font_unref(latin1);
-	gdk_font_unref(font);
+	g_assert_cmpint(bitmap_font_ascent(font), ==, bitmap_font_ascent(latin1));
+	g_assert_cmpint(bitmap_font_descent(font), ==, bitmap_font_descent(latin1));
+	bitmap_font_free(latin1);
+	bitmap_font_free(font);
 }
 
 static void test_latin1_playlist_default_migrates(void)
 {
-	GdkFont *font, *current;
+	BitmapFont *font, *current;
 
 	/* The previous Latin-1 default resolves to the Unicode fontset
 	 * default through the migration list, so existing configs land
@@ -192,17 +192,17 @@ static void test_latin1_playlist_default_migrates(void)
 	current = util_font_load((gchar *) XMMS_DEFAULT_PLAYLIST_FONT);
 	g_assert_nonnull(font);
 	g_assert_nonnull(current);
-	g_assert_cmpint(font->ascent, ==, current->ascent);
-	g_assert_cmpint(font->descent, ==, current->descent);
-	g_assert_cmpint(gdk_text_width(font, "XMMS GTK2", 9), ==,
-	                gdk_text_width(current, "XMMS GTK2", 9));
-	gdk_font_unref(current);
-	gdk_font_unref(font);
+	g_assert_cmpint(bitmap_font_ascent(font), ==, bitmap_font_ascent(current));
+	g_assert_cmpint(bitmap_font_descent(font), ==, bitmap_font_descent(current));
+	g_assert_cmpint(bitmap_font_text_width(font, "XMMS GTK2"), ==,
+	                bitmap_font_text_width(current, "XMMS GTK2"));
+	bitmap_font_free(current);
+	bitmap_font_free(font);
 }
 
 static void test_hidpi_snap_playlist_font(void)
 {
-	GdkFont *font;
+	BitmapFont *font;
 
 	/* The snap keys on a resolved default and a 2x+ skin scale:
 	 * bitmap XLFDs cannot upscale, so the naive 200% rewrite has no
@@ -219,9 +219,9 @@ static void test_hidpi_snap_playlist_font(void)
 	cfg.use_fontsets = FALSE;
 	font = util_font_load((gchar *) XMMS_HIDPI_PLAYLIST_FONT);
 	g_assert_nonnull(font);
-	g_assert_cmpint(font->ascent + font->descent, ==, 20);
-	g_assert_cmpint(gdk_text_width(font, "XMMS GTK2", 9), ==, 90);
-	gdk_font_unref(font);
+	g_assert_cmpint(bitmap_font_ascent(font) + bitmap_font_descent(font), ==, 20);
+	g_assert_cmpint(bitmap_font_text_width(font, "XMMS GTK2"), ==, 90);
+	bitmap_font_free(font);
 }
 
 static void test_scale_default_playlist_font(void)
@@ -305,7 +305,7 @@ static void test_scale_is_clamped(void)
 
 static void test_scaled_playlist_font_loads_smaller(void)
 {
-	GdkFont *unscaled, *scaled;
+	BitmapFont *unscaled, *scaled;
 	gchar *name;
 
 	cfg.use_fontsets = FALSE;
@@ -316,15 +316,14 @@ static void test_scaled_playlist_font_loads_smaller(void)
 	scaled = util_font_load(name);
 	g_free(name);
 	g_assert_nonnull(scaled);
-	g_assert_cmpint(scaled->ascent + scaled->descent, <,
-	                unscaled->ascent + unscaled->descent);
-	gdk_font_unref(scaled);
-	gdk_font_unref(unscaled);
+	g_assert_cmpint(bitmap_font_ascent(scaled) + bitmap_font_descent(scaled), <,
+	                bitmap_font_ascent(unscaled) + bitmap_font_descent(unscaled));
+	bitmap_font_free(scaled);
+	bitmap_font_free(unscaled);
 }
 
 int main(int argc, char **argv)
 {
-	gtk_init(&argc, &argv);
 	g_test_init(&argc, &argv, NULL);
 	g_log_set_always_fatal(G_LOG_LEVEL_ERROR | G_LOG_LEVEL_CRITICAL |
 	                       G_LOG_LEVEL_WARNING);

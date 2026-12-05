@@ -19,12 +19,14 @@
  */
 #include "xmms.h"
 
-#ifdef HAVE_WCHAR_H
-#include <wchar.h>
-#endif
 #include <X11/Xatom.h>
 
-static GdkFont *playlist_list_font = NULL;
+static BitmapFont *playlist_list_font = NULL;
+
+static void playlist_list_set_color(cairo_t *cr, const GdkRGBA *c)
+{
+	cairo_set_source_rgba(cr, c->red, c->green, c->blue, c->alpha);
+}
 
 static int playlist_list_auto_drag_down_func(gpointer data)
 {
@@ -253,116 +255,23 @@ void playlist_list_button_release_cb(GtkWidget * widget, WidgetEvent * event, gp
 	pl->pl_auto_drag_up = FALSE;
 }
 
-#ifdef HAVE_WCHAR_H
-
-static GdkWChar * find_in_wstr(GdkWChar *haystack, char * needle)
+/*
+ * Row text through the in-process bitmap font (ADR-0002). Both
+ * ellipsis loops keep the reference algorithms verbatim - the byte
+ * path trims from the end, the codepoint path rewrites the tail to
+ * "..." while shrinking - because playlist rows must stay
+ * byte-identical to the reference at every width.
+ *
+ * The byte path draws with XDrawString semantics: every byte is
+ * U+00xx against the primary font. The codepoint path (use_fontsets)
+ * draws UTF-8 with fontset fallback. The ASCII underscore / "%20"
+ * substitution runs on the byte string first; an ASCII needle can
+ * never appear inside a UTF-8 continuation byte, so this is safe for
+ * both paths.
+ */
+static void playlist_list_substitute(gchar *text)
 {
-	/* This will only work if needle is 7bit ASCII characters only */
-	GdkWChar *tmp = haystack;
-	int i = 0;
-
-	if (haystack == NULL)
-		return NULL;
-
-	if (needle == NULL || *needle == '\0')
-		return haystack;
-
-	for (; *tmp != L'\0'; tmp++)
-	{
-		if (*tmp == needle[i])
-		{
-			if (needle[i + 1] == '\0')
-				return (tmp - i);
-			i++;
-		}
-		else if (i > 0)
-		{
-			tmp -= i;
-			i = 0;
-		}
-	}
-	return NULL;
-}
-
-
-void playlist_list_draw_string_wc(PlayList_List *pl, GdkFont *font, gint line, gint width, gchar *text)
-{
-	GdkWChar *wtext;
-	int len, newlen;
-	/*
-	 * Convert the string to a wide character string to avoid
-	 * destroying multibyte strings, when converting underscores,
-	 * "%20" etc.
-	 */
-	/*
-	 * Allocate some extra space, we might extend it by one
-	 * character below
-	 */
-	wtext = g_malloc((strlen(text) + 3) * sizeof(GdkWChar));
-	len = gdk_mbstowcs(wtext, text, strlen(text) + 1);
-	if (len == -1)
-	{
-		/* Conversion failed */
-		for (len = 0; text[len] != '\0'; len++)
-			wtext[len] = text[len];
-	}
-	wtext[len] = L'\0';
-	if (cfg.convert_underscore)
-	{
-		int i;
-		for (i = 0; i < len; i++)
-			if (wtext[i] == L'_')
-				wtext[i] = L' ';
-	}
-
-	if (cfg.convert_twenty && len > 2)
-	{
-		GdkWChar *wtmp;
-		while ((wtmp = find_in_wstr(wtext, "%20")) != NULL)
-		{
-			GdkWChar *wtmp2 = wtmp + 3;
-			*(wtmp++) = L' ';
-			while (*wtmp2)
-				*(wtmp++) = *(wtmp2++);
-			*wtmp = L'\0';
-			len -= 2;
-		}
-	}
-		
-	newlen = len + 2;
-
-	while (gdk_text_width_wc(font, wtext, len) > width && len > 4)
-	{
-		/*
-		 * First check if the string gets short enough by
-		 * extending it with one character and then convert
-		 * three characters to dots.  If it's still too long,
-		 * remove charaters, one by one.
-		 */
-		len = newlen--;
-		wtext[len - 3] = L'.';
-		wtext[len - 2] = L'.';
-		wtext[len - 1] = L'.';
-		wtext[len] = L'\0';
-	}
-	
-	gdk_draw_text_wc(pl->pl_widget.parent, font, pl->pl_widget.gc,
-			 pl->pl_widget.x,
-			 pl->pl_widget.y + line * pl->pl_fheight + font->ascent,
-			 wtext, len);
-	g_free(wtext);
-}
-
-#else /* !HAVE_WCHAR_H */
-
-#define playlist_list_draw_string_wc playlist_list_draw_string
-
-#endif /* HAVE_WCHAR_H */
-
-void playlist_list_draw_string(PlayList_List *pl, GdkFont *font, gint line, gint width, gchar *text)
-{
-	int len;
-	char *tmp;
+	gchar *tmp;
 
 	if (cfg.convert_underscore)
 		while ((tmp = strchr(text, '_')) != NULL)
@@ -370,14 +279,25 @@ void playlist_list_draw_string(PlayList_List *pl, GdkFont *font, gint line, gint
 	if (cfg.convert_twenty)
 		while ((tmp = strstr(text, "%20")) != NULL)
 		{
-			char *tmp2 = tmp + 3;
+			gchar *src = tmp + 3;
+
 			*(tmp++) = ' ';
-			while (*tmp2)
-				*(tmp++) = *(tmp2++);
+			while (*src)
+				*(tmp++) = *(src++);
 			*tmp = '\0';
 		}
+}
+
+void playlist_list_draw_string(cairo_t *cr, PlayList_List *pl,
+			       BitmapFont *font, gint line, gint width,
+			       gchar *text, const GdkRGBA *color)
+{
+	int len;
+
+	playlist_list_substitute(text);
 	len = strlen(text);
-	while (gdk_text_width(font, text, len) > width && len > 4)
+	while (bitmap_font_text_width_bytes(font, text, len) > width &&
+	       len > 4)
 	{
 		len--;
 		text[len - 3] = '.';
@@ -385,48 +305,103 @@ void playlist_list_draw_string(PlayList_List *pl, GdkFont *font, gint line, gint
 		text[len - 1] = '.';
 		text[len] = '\0';
 	}
-	
-	gdk_draw_text(pl->pl_widget.parent, font, pl->pl_widget.gc, pl->pl_widget.x, pl->pl_widget.y + line * pl->pl_fheight + font->ascent, text, len);
+	bitmap_font_draw_bytes(cr, font, pl->pl_widget.x,
+			       pl->pl_widget.y + line * pl->pl_fheight +
+			       bitmap_font_ascent(font),
+			       text, len, color);
 }
 
-/* TODO(xmms-gtk4-nki + xmms-gtk4-trq): row rendering is the one place
- * the playlist does not go through skin_draw_pixmap(). It still draws
- * with an X core GdkFont (gdk_draw_text/gdk_draw_text_wc/gdk_text_width)
- * through the GdkGC Widget no longer carries, and get_skin_color() now
- * returns GdkRGBA. Per ADR-0002 and trq's ticket this whole function is
- * rewritten against the in-process bitmap-font module; the background and
- * selection rectangles here are the parts that become plain cairo fills. */
+void playlist_list_draw_string_utf8(cairo_t *cr, PlayList_List *pl,
+				    BitmapFont *font, gint line, gint width,
+				    gchar *text, const GdkRGBA *color)
+{
+	GArray *cps;
+	gunichar *ucs;
+	glong n, i, len, newlen;
+	gchar *draw;
+
+	playlist_list_substitute(text);
+	ucs = g_utf8_to_ucs4(text, -1, NULL, NULL, NULL);
+	n = 0;
+	if (ucs)
+	{
+		while (ucs[n] != 0)
+			n++;
+	}
+	/* +3 headroom: the first ellipsis pass grows the string by two */
+	cps = g_array_sized_new(FALSE, FALSE, sizeof(gunichar), n + 3);
+	for (i = 0; i < n; i++)
+		g_array_append_val(cps, ucs[i]);
+	g_array_set_size(cps, n + 3);
+	g_free(ucs);
+	len = n;
+	newlen = len + 2;
+
+	while (len > 4)
+	{
+		gint w = 0;
+
+		for (i = 0; i < len; i++)
+			w += bitmap_font_char_width(font,
+						    g_array_index(cps,
+								  gunichar,
+								  i));
+		if (w <= width)
+			break;
+		len = newlen--;
+		g_array_index(cps, gunichar, len - 3) = '.';
+		g_array_index(cps, gunichar, len - 2) = '.';
+		g_array_index(cps, gunichar, len - 1) = '.';
+		if ((gint) cps->len > len)
+			g_array_index(cps, gunichar, len) = 0;
+	}
+	draw = g_ucs4_to_utf8((const gunichar *) cps->data, len, NULL, NULL,
+			      NULL);
+	bitmap_font_draw(cr, font, pl->pl_widget.x,
+			 pl->pl_widget.y + line * pl->pl_fheight +
+			 bitmap_font_ascent(font),
+			 draw, color);
+	g_free(draw);
+	g_array_free(cps, TRUE);
+}
+
+/*
+ * Row rendering goes through the in-process bitmap font (ADR-0002):
+ * text blits via bitmap_font_draw*, the background and selection
+ * rectangles are plain cairo fills on the window's 1x surface, and
+ * the colours come from get_skin_color()'s GdkRGBA. What is left in
+ * this file for xmms-gtk4-trq is window plumbing (the auto-drag
+ * gtk_timeout_add timers), not drawing.
+ */
 void playlist_list_draw(Widget * w)
 {
 	PlayList_List *pl = (PlayList_List *) w;
 	GList *list;
-	GdkGC *gc;
-	GdkPixmap *obj;
+	cairo_t *cr;
 	int width, height;
 	char *text, *title;
 	int i, tw, max_first;
 
-	gc = pl->pl_widget.gc;
 	width = pl->pl_widget.width;
 	height = pl->pl_widget.height;
 
-	obj = pl->pl_widget.parent;
-
-	gdk_gc_set_foreground(gc, get_skin_color(SKIN_PLEDIT_NORMALBG));
-	gdk_draw_rectangle(obj, gc, TRUE, pl->pl_widget.x, pl->pl_widget.y,
-			   width, height);
+	cr = cairo_create(pl->pl_widget.parent);
+	playlist_list_set_color(cr, get_skin_color(SKIN_PLEDIT_NORMALBG));
+	cairo_rectangle(cr, pl->pl_widget.x, pl->pl_widget.y, width, height);
+	cairo_fill(cr);
 
 	if (playlist_list_font == NULL)
 	{
 		g_log(NULL, G_LOG_LEVEL_CRITICAL,
 		      "Couldn't open playlist font");
+		cairo_destroy(cr);
 		return;
 	}
-	
 
 	PL_LOCK();
 	list = get_playlist();
-	pl->pl_fheight = playlist_list_font->ascent + playlist_list_font->descent + 1;
+	pl->pl_fheight = bitmap_font_ascent(playlist_list_font) +
+			  bitmap_font_descent(playlist_list_font) + 1;
 	pl->pl_num_visible = height / pl->pl_fheight;
 
 	max_first = g_list_length(list) - pl->pl_num_visible;
@@ -445,20 +420,24 @@ void playlist_list_draw(Widget * w)
 	{
 		char qstr[20] = "", length[40] = "";
 		int pos;
-		
+		const GdkRGBA *color;
+
 		PlaylistEntry *entry = (PlaylistEntry *) list->data;
 		if (entry->selected)
 		{
-			gdk_gc_set_foreground(gc, get_skin_color(SKIN_PLEDIT_SELECTEDBG));
-			gdk_draw_rectangle(obj, gc, TRUE, pl->pl_widget.x,
-					   pl->pl_widget.y +
-					   ((i - pl->pl_first) * pl->pl_fheight),
-					   width, pl->pl_fheight);
+			playlist_list_set_color(cr,
+						get_skin_color(SKIN_PLEDIT_SELECTEDBG));
+			cairo_rectangle(cr, pl->pl_widget.x,
+					pl->pl_widget.y +
+					((i - pl->pl_first) * pl->pl_fheight),
+					width, pl->pl_fheight);
+			cairo_fill(cr);
 		}
 		if (i == __get_playlist_position())
-			gdk_gc_set_foreground(gc, get_skin_color(SKIN_PLEDIT_CURRENT));
+			color = get_skin_color(SKIN_PLEDIT_CURRENT);
 		else
-			gdk_gc_set_foreground(gc, get_skin_color(SKIN_PLEDIT_NORMAL));
+			color = get_skin_color(SKIN_PLEDIT_NORMAL);
+		playlist_list_set_color(cr, color);
 
 		if (entry->title)
 			title = entry->title;
@@ -466,7 +445,7 @@ void playlist_list_draw(Widget * w)
 			title = g_basename(entry->filename);
 
 		pos = playlist_get_queue_position(entry);
-		
+
 		if (pos != -1)
 			sprintf(qstr, "|%d|%s", pos + 1,
 				entry->length != -1 ? " " : "");
@@ -482,15 +461,18 @@ void playlist_list_draw(Widget * w)
 
 			sprintf(tail, "%s%s", qstr, length);
 			x = pl->pl_widget.x + width -
-				gdk_text_width(playlist_list_font,
-					       tail, strlen(tail)) - 2;
+				bitmap_font_text_width_bytes(playlist_list_font,
+							     tail,
+							     strlen(tail)) - 2;
 			y = pl->pl_widget.y +
 				(i - pl->pl_first) * pl->pl_fheight +
-				playlist_list_font->ascent;
-			gdk_draw_text(obj, playlist_list_font, gc, x, y,
-				      tail, strlen(tail));
-			tw = width - gdk_text_width(playlist_list_font,
-						    tail, strlen(tail)) - 5;
+				bitmap_font_ascent(playlist_list_font);
+			bitmap_font_draw_bytes(cr, playlist_list_font, x, y,
+					       tail, strlen(tail), color);
+			tw = width -
+				bitmap_font_text_width_bytes(playlist_list_font,
+							     tail,
+							     strlen(tail)) - 5;
 		}
 		else
 			tw = width;
@@ -509,14 +491,18 @@ void playlist_list_draw(Widget * w)
 		}
 
 		if (cfg.use_fontsets)
-			playlist_list_draw_string_wc(pl, playlist_list_font,
-						     i - pl->pl_first, tw, text);
+			playlist_list_draw_string_utf8(cr, pl,
+						       playlist_list_font,
+						       i - pl->pl_first, tw,
+						       text, color);
 		else
-			playlist_list_draw_string(pl, playlist_list_font,
-						  i - pl->pl_first, tw, text);
+			playlist_list_draw_string(cr, pl, playlist_list_font,
+						  i - pl->pl_first, tw, text,
+						  color);
 		g_free(text);
 	}
 	PL_UNLOCK();
+	cairo_destroy(cr);
 }
 
 PlayList_List *create_playlist_list(GList ** wlist, cairo_surface_t * parent, gint x, gint y, gint w, gint h)
@@ -545,10 +531,10 @@ void playlist_list_set_font(char *font, gint scale)
 {
 	gint percent;
 	gchar *scaled;
-	GdkFont *f;
+	BitmapFont *f;
 
 	if (playlist_list_font)
-		gdk_font_unref(playlist_list_font);
+		bitmap_font_free(playlist_list_font);
 
 	/* The list follows the player's skin scale, so the text scales
 	 * with it too; playlist_font_scale is a percentage on top
