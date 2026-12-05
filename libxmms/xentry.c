@@ -32,14 +32,16 @@
 
 #include <ctype.h>
 #include <string.h>
-#include <gdk/gdkkeysyms.h>
-#include <gdk/gdki18n.h>
-#include <gtk/gtkmain.h>
+#include <gtk/gtk.h>
 #include "xentry.h"
 
-static gint gtk_entry_key_press           (GtkWidget *widget,
-					   GdkEventKey *event);
+static gboolean gtk_entry_key_press       (GtkEventControllerKey *controller,
+					   guint keyval,
+					   guint keycode,
+					   GdkModifierType state,
+					   gpointer data);
 static void gtk_entry_move_cursor         (GtkEditable *editable, int x);
+static void xmms_entry_copy_clipboard     (GtkEditable *editable, guint32 time_);
 
 static void gtk_move_forward_character    (GtkEntry *entry);
 static void gtk_move_backward_character   (GtkEntry *entry);
@@ -52,7 +54,7 @@ static void gtk_move_end_of_line          (GtkEntry *entry);
 static const XmmsGtkTextFunction control_keys[26] = {
 	(XmmsGtkTextFunction)gtk_move_beginning_of_line,    /* a */
 	(XmmsGtkTextFunction)gtk_move_backward_character,   /* b */
-	(XmmsGtkTextFunction)gtk_editable_copy_clipboard,   /* c */
+	(XmmsGtkTextFunction)xmms_entry_copy_clipboard,     /* c */
 	NULL,                                           /* d */
 	(XmmsGtkTextFunction)gtk_move_end_of_line,          /* e */
 	(XmmsGtkTextFunction)gtk_move_forward_character,    /* f */
@@ -68,55 +70,66 @@ static const XmmsGtkTextFunction alt_keys[26] = {
 };
 
 
-static void xmms_entry_class_init(GtkEntryClass *class)
-{
-	GtkWidgetClass *widget_class = (GtkWidgetClass*) class;
+G_DEFINE_TYPE(XmmsEntry, xmms_entry, GTK_TYPE_ENTRY)
 
-	widget_class->key_press_event = gtk_entry_key_press;
+static void xmms_entry_class_init(XmmsEntryClass *class)
+{
 }
 
-GtkType xmms_entry_get_type(void)
+static void xmms_entry_init(XmmsEntry *self)
 {
-	static GtkType entry_type = 0;
+	GtkEventController *controller;
 
-	if (!entry_type)
-	{
-		static const GtkTypeInfo entry_info = {
-			"XmmsEntry",
-			sizeof (XmmsEntry),
-			sizeof (XmmsEntryClass),
-			(GtkClassInitFunc) xmms_entry_class_init,
-			NULL,
-			/* reserved_1 */ NULL,
-			/* reserved_2 */ NULL,
-			(GtkClassInitFunc) NULL,
-		};
-
-		entry_type = gtk_type_unique(GTK_TYPE_ENTRY, &entry_info);
-	}
-
-	return entry_type;
+	/* The key handler runs in the capture phase so that it sees the
+	 * key before the entry's own handling: when the entry is not
+	 * editable, GTK4's default handlers do nothing and the returned
+	 * TRUE keeps the key from reaching anything else either. */
+	controller = gtk_event_controller_key_new();
+	gtk_event_controller_set_propagation_phase(controller,
+						   GTK_PHASE_CAPTURE);
+	g_signal_connect(controller, "key-pressed",
+			 G_CALLBACK(gtk_entry_key_press), self);
+	gtk_widget_add_controller(GTK_WIDGET(self), controller);
 }
 
 GtkWidget* xmms_entry_new(void)
 {
-	return GTK_WIDGET(gtk_type_new(XMMS_TYPE_ENTRY));
+	return (GtkWidget *) g_object_new(XMMS_TYPE_ENTRY, NULL);
 }
 
-static int gtk_entry_key_press(GtkWidget *widget, GdkEventKey *event)
+/* GTK4 dropped gtk_editable_copy_clipboard(); copy the selection to the
+ * display clipboard by hand.  Only reached for non-editable entries
+ * (the editable case is handed back to GTK above). */
+static void xmms_entry_copy_clipboard(GtkEditable *editable, guint32 time_)
 {
+	gint sel_start_pos, sel_end_pos;
+	gchar *text;
+
+	if (!gtk_editable_get_selection_bounds(editable, &sel_start_pos,
+					       &sel_end_pos) ||
+	    sel_start_pos == sel_end_pos)
+		return;
+
+	text = gtk_editable_get_chars(editable, sel_start_pos, sel_end_pos);
+	gdk_clipboard_set_text(gdk_display_get_clipboard(
+				       gtk_widget_get_display(GTK_WIDGET(editable))),
+			       text);
+	g_free(text);
+}
+
+static gboolean gtk_entry_key_press(GtkEventControllerKey *controller, guint keyval, guint keycode, GdkModifierType state, gpointer data)
+{
+	GtkWidget *widget = GTK_WIDGET(data);
 	GtkEntry *entry;
 	GtkEditable *editable;
 
-	int return_val;
-	guint initial_pos, sel_start_pos, sel_end_pos;
-	gboolean has_selection;
+	gboolean return_val;
+	gint initial_pos, sel_start_pos, sel_end_pos;
 	int extend_selection;
 	gboolean extend_start = FALSE;
 
 	g_return_val_if_fail(widget != NULL, FALSE);
 	g_return_val_if_fail(XMMS_IS_ENTRY(widget), FALSE);
-	g_return_val_if_fail(event != NULL, FALSE);
 
 	entry = GTK_ENTRY(widget);
 	editable = GTK_EDITABLE(widget);
@@ -124,14 +137,15 @@ static int gtk_entry_key_press(GtkWidget *widget, GdkEventKey *event)
 
 	if (gtk_editable_get_editable(editable))
 		/* Let the regular entry handler do it */
-		return FALSE;
+		return GDK_EVENT_PROPAGATE;
 
 	initial_pos = gtk_editable_get_position(editable);
 
-	extend_selection = event->state & GDK_SHIFT_MASK;
+	extend_selection = state & GDK_SHIFT_MASK;
 
-	has_selection = gtk_editable_get_selection_bounds(editable, &sel_start_pos, &sel_end_pos);
-	/* TODO what to do when there is no selection? */
+	/* Fills sel_start_pos/sel_end_pos; like the GTK2 code, the result
+	 * itself is not otherwise used. */
+	gtk_editable_get_selection_bounds(editable, &sel_start_pos, &sel_end_pos);
 
 	if (extend_selection)
 	{
@@ -144,22 +158,22 @@ static int gtk_entry_key_press(GtkWidget *widget, GdkEventKey *event)
 		extend_start = (initial_pos == sel_start_pos);
 	}
 
-	switch (event->keyval)
+	switch (keyval)
 	{
-		case GDK_Insert:
+		case GDK_KEY_Insert:
 			return_val = TRUE;
-			if (event->state & GDK_CONTROL_MASK)
-				gtk_editable_copy_clipboard(editable);
+			if (state & GDK_CONTROL_MASK)
+				xmms_entry_copy_clipboard(editable, 0);
 			break;
-		case GDK_Home:
+		case GDK_KEY_Home:
 			return_val = TRUE;
 			gtk_move_beginning_of_line(entry);
 			break;
-		case GDK_End:
+		case GDK_KEY_End:
 			return_val = TRUE;
 			gtk_move_end_of_line(entry);
 			break;
-		case GDK_Left:
+		case GDK_KEY_Left:
 			return_val = TRUE;
 			if (!extend_selection && sel_start_pos != sel_end_pos)
 			{
@@ -172,7 +186,7 @@ static int gtk_entry_key_press(GtkWidget *widget, GdkEventKey *event)
 			else
 				gtk_move_backward_character(entry);
 			break;
-		case GDK_Right:
+		case GDK_KEY_Right:
 			return_val = TRUE;
 			if (!extend_selection && sel_start_pos != sel_end_pos)
 			{
@@ -185,14 +199,14 @@ static int gtk_entry_key_press(GtkWidget *widget, GdkEventKey *event)
 			else
 				gtk_move_forward_character(entry);
 			break;
-		case GDK_Return:
+		case GDK_KEY_Return:
 			return_val = TRUE;
 			gtk_widget_activate(widget);
 			break;
 		default:
-			if ((event->keyval >= 0x20) && (event->keyval <= 0xFF))
+			if ((keyval >= 0x20) && (keyval <= 0xFF))
 			{
-				int key = event->keyval;
+				int key = keyval;
 
 				if (key >= 'A' && key <= 'Z')
 					key -= 'A' - 'a';
@@ -202,22 +216,22 @@ static int gtk_entry_key_press(GtkWidget *widget, GdkEventKey *event)
 				else
 					break;
 
-				if (event->state & GDK_CONTROL_MASK)
+				if (state & GDK_CONTROL_MASK)
 				{
 					if (control_keys[key])
 					{
 						(*control_keys[key])(editable,
-								     event->time);
+								     0);
 						return_val = TRUE;
 					}
 					break;
 				}
-				else if (event->state & GDK_MOD1_MASK)
+				else if (state & GDK_ALT_MASK)
 				{
 					if (alt_keys[key])
 					{
 						(*alt_keys[key])(editable,
-								 event->time);
+								 0);
 						return_val = TRUE;
 					}
 					break;
@@ -251,7 +265,7 @@ static int gtk_entry_key_press(GtkWidget *widget, GdkEventKey *event)
 		gtk_editable_select_region(editable, sel_start_pos, sel_end_pos);
 	}
 
-	return return_val;
+	return return_val ? GDK_EVENT_STOP : GDK_EVENT_PROPAGATE;
 }
 
 static void gtk_entry_move_cursor (GtkEditable *editable, int x)
@@ -314,7 +328,7 @@ static void gtk_move_forward_word (GtkEntry *entry)
 	}
 
 	gtk_editable_set_position(editable,
-				  xmms_entry_word_position(gtk_entry_get_text(entry),
+				  xmms_entry_word_position(gtk_editable_get_text(editable),
 							   gtk_editable_get_position(editable), TRUE));
 }
 
@@ -330,7 +344,7 @@ static void gtk_move_backward_word(GtkEntry *entry)
 	}
 
 	gtk_editable_set_position(editable,
-				  xmms_entry_word_position(gtk_entry_get_text(entry),
+				  xmms_entry_word_position(gtk_editable_get_text(editable),
 							   gtk_editable_get_position(editable), FALSE));
 }
 
@@ -343,4 +357,3 @@ static void gtk_move_end_of_line (GtkEntry *entry)
 {
 	gtk_editable_set_position(GTK_EDITABLE(entry), -1);
 }
-

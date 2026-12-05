@@ -109,297 +109,561 @@ static char *ofolder[] =
 	"                ",
 	"                "};
 
-#define NODE_SPACING 4
+/* Folder icons, converted from the XPM data above on first use. */
+static GdkTexture *folder_texture = NULL, *ofolder_texture = NULL;
 
-static GdkPixmap *folder_pixmap = NULL, *ofolder_pixmap;
-static GdkBitmap *folder_mask, *ofolder_mask;
+/*
+ * One directory in the browser.  The GtkCTree kept this data as row
+ * user data; under GTK4 it is a plain GObject so it can be the item of
+ * a GtkTreeListModel.
+ */
+typedef struct _DirNode DirNode;
+typedef struct _DirNodeClass DirNodeClass;
 
-struct dirnode
+struct _DirNode
 {
-	unsigned int scanned : 1;
+	GObject parent_instance;
+
+	char *name;
 	char *path;
 };
 
-static gboolean check_for_subdir(char *path)
+struct _DirNodeClass
 {
+	GObjectClass parent_class;
+};
+
+#define DIR_TYPE_NODE (dir_node_get_type())
+
+G_DEFINE_TYPE(DirNode, dir_node, G_TYPE_OBJECT)
+
+static void
+dir_node_finalize(GObject *object)
+{
+	DirNode *node = (DirNode *) object;
+
+	g_free(node->name);
+	g_free(node->path);
+
+	G_OBJECT_CLASS(dir_node_parent_class)->finalize(object);
+}
+
+static void
+dir_node_class_init(DirNodeClass *klass)
+{
+	GObjectClass *object_class = G_OBJECT_CLASS(klass);
+
+	object_class->finalize = dir_node_finalize;
+}
+
+static void
+dir_node_init(DirNode *node)
+{
+	node->name = NULL;
+	node->path = NULL;
+}
+
+static DirNode *
+dir_node_new(const char *name, const char *path)
+{
+	DirNode *node = g_object_new(DIR_TYPE_NODE, NULL);
+
+	node->name = g_strdup(name);
+	node->path = g_strdup(path);
+
+	return node;
+}
+
+static gint
+dir_node_compare(gconstpointer a, gconstpointer b)
+{
+	/* Same order gtk_ctree_sort_node() produced after each scan. */
+	return strcmp(((const DirNode *) a)->name, ((const DirNode *) b)->name);
+}
+
+/*
+ * GtkTreeListModelCreateModelFunc: scan a directory when its row first
+ * needs to know whether it can be expanded.  Returns NULL for a leaf
+ * (no subdirectories), which is what GtkCTree's is_leaf flag meant.
+ */
+static GListModel *
+dir_node_create_children(gpointer item, gpointer data)
+{
+	DirNode *parent = item;
+	GListStore *store;
+	GList *children = NULL, *l;
 	DIR *dir;
 	struct dirent *dirent;
-	struct stat statbuf;
-	char *npath;
 
-	if ((dir = opendir(path)) != NULL)
+	(void) data;
+
+	dir = opendir(parent->path);
+	if (!dir)
+		return NULL;
+
+	while ((dirent = readdir(dir)) != NULL)
 	{
-		while ((dirent = readdir(dir)) != NULL)
+		struct stat statbuf;
+		char *full_path, *child_path;
+		DirNode *child;
+
+		/* Don't show hidden dirs, nor . and .. */
+		if (dirent->d_name[0] == '.')
+			continue;
+
+		full_path = g_strconcat(parent->path, dirent->d_name, NULL);
+		if (stat(full_path, &statbuf) != -1 &&
+		    S_ISDIR(statbuf.st_mode))
 		{
-			if (dirent->d_name[0] == '.')
-				continue;
-
-			npath = g_strconcat(path, dirent->d_name, NULL);
-			if (stat(npath, &statbuf) != -1 &&
-			    S_ISDIR(statbuf.st_mode))
-			{
-				g_free(npath);
-				closedir(dir);
-				return TRUE;
-			}
-			g_free(npath);
+			child_path = g_strconcat(full_path, "/", NULL);
+			child = dir_node_new(dirent->d_name, child_path);
+			g_free(child_path);
+			children = g_list_prepend(children, child);
 		}
-		closedir(dir);
+		g_free(full_path);
 	}
-	return FALSE;
+	closedir(dir);
+
+	children = g_list_sort(children, dir_node_compare);
+
+	store = g_list_store_new(DIR_TYPE_NODE);
+	for (l = children; l; l = l->next)
+		g_list_store_append(store, l->data);
+	g_list_free_full(children, g_object_unref);
+
+	if (g_list_model_get_n_items(G_LIST_MODEL(store)) == 0)
+	{
+		g_object_unref(store);
+		return NULL;
+	}
+
+	return G_LIST_MODEL(store);
 }
 
-static void destroy_cb(gpointer data)
+static void
+dir_folder_icon(GtkImage *image, GtkTreeListRow *row)
 {
-	struct dirnode *node = data;
+	GdkTexture *texture;
 
-	g_free(node->path);
-	g_free(node);
+	texture = gtk_tree_list_row_get_expanded(row) ? ofolder_texture
+						      : folder_texture;
+	gtk_image_set_from_paintable(image, GDK_PAINTABLE(texture));
 }
 
-static void add_dir(GtkCTree *tree, GtkCTreeNode *pnode, char* parent, char *dir)
+static void
+dir_row_expanded_cb(GObject *object, GParamSpec *pspec, gpointer data)
 {
-	struct stat statbuf;
-	char *path;
+	(void) pspec;
 
-	/* Don't show hidden dirs, nor . and .. */
-	if (dir[0] == '.')
+	dir_folder_icon(GTK_IMAGE(data), GTK_TREE_LIST_ROW(object));
+}
+
+static void
+dir_factory_setup(GtkSignalListItemFactory *factory, GObject *object,
+		  gpointer data)
+{
+	GtkWidget *expander, *box, *image, *label;
+
+	(void) factory;
+	(void) data;
+
+	expander = gtk_tree_expander_new();
+	box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
+	image = gtk_image_new();
+	label = gtk_label_new(NULL);
+	gtk_label_set_xalign(GTK_LABEL(label), 0.0);
+	gtk_box_append(GTK_BOX(box), image);
+	gtk_box_append(GTK_BOX(box), label);
+	gtk_tree_expander_set_child(GTK_TREE_EXPANDER(expander), box);
+	gtk_list_item_set_child(GTK_LIST_ITEM(object), expander);
+}
+
+static void
+dir_factory_bind(GtkSignalListItemFactory *factory, GObject *object,
+		 gpointer data)
+{
+	GtkListItem *list_item = GTK_LIST_ITEM(object);
+	GtkTreeListRow *row;
+	GtkWidget *expander, *box, *image, *label;
+	DirNode *node;
+
+	(void) factory;
+	(void) data;
+
+	row = gtk_list_item_get_item(list_item);
+	if (!row)
 		return;
 
-	path = g_strconcat(parent, dir, NULL);
-	if (stat(path, &statbuf) != -1 && S_ISDIR(statbuf.st_mode))
-	{
-		gboolean has_subdir;
-		char *text = "";
-		GtkCTreeNode *node;
-		struct dirnode *dirnode = g_malloc0(sizeof (struct dirnode));
-		dirnode->path = g_strconcat(path, "/", NULL);
- 		has_subdir = check_for_subdir(dirnode->path);
-		node = gtk_ctree_insert_node(tree, pnode, NULL, &dir,
-					     NODE_SPACING, folder_pixmap,
-					     folder_mask, ofolder_pixmap,
-					     ofolder_mask, !has_subdir, FALSE);
-		gtk_ctree_node_set_row_data_full(tree, node, dirnode,
-						 destroy_cb);
-		if (has_subdir)
-			gtk_ctree_insert_node(tree, node, NULL, &text,
-					      NODE_SPACING, NULL, NULL,
-					      NULL, NULL, FALSE, FALSE);
-	}
-	g_free(path);
+	expander = gtk_list_item_get_child(list_item);
+	gtk_tree_expander_set_list_row(GTK_TREE_EXPANDER(expander), row);
+
+	box = gtk_tree_expander_get_child(GTK_TREE_EXPANDER(expander));
+	image = gtk_widget_get_first_child(box);
+	label = gtk_widget_get_next_sibling(image);
+
+	node = gtk_tree_list_row_get_item(row);
+	gtk_label_set_text(GTK_LABEL(label), node->name);
+	g_object_unref(node);
+
+	dir_folder_icon(GTK_IMAGE(image), row);
+	g_signal_connect(row, "notify::expanded",
+			 G_CALLBACK(dir_row_expanded_cb), image);
 }
 
-static void expand_cb(GtkWidget *widget, GtkCTreeNode *parent_node)
+static void
+dir_factory_unbind(GtkSignalListItemFactory *factory, GObject *object,
+		   gpointer data)
 {
-	struct dirent *dirent;
-	GtkCTree *tree = GTK_CTREE(widget);
-	struct dirnode *parent_dirnode;
+	GtkListItem *list_item = GTK_LIST_ITEM(object);
+	GtkTreeListRow *row;
+	GtkWidget *expander, *box, *image;
 
-	parent_dirnode = gtk_ctree_node_get_row_data(tree, parent_node);
-	if (!parent_dirnode->scanned)
+	(void) factory;
+	(void) data;
+
+	/* The item is still set while "unbind" runs. */
+	row = gtk_list_item_get_item(list_item);
+	if (!row)
+		return;
+
+	expander = gtk_list_item_get_child(list_item);
+	box = gtk_tree_expander_get_child(GTK_TREE_EXPANDER(expander));
+	image = gtk_widget_get_first_child(box);
+
+	g_signal_handlers_disconnect_by_func(row, dir_row_expanded_cb, image);
+}
+
+static GtkTreeListRow *
+dir_browser_find_child(GtkTreeListRow *row, const char *name)
+{
+	guint i;
+
+	for (i = 0; ; i++)
 	{
-		DIR *dir;
+		GtkTreeListRow *child;
+		DirNode *node;
+		gboolean match;
 
-		gtk_clist_freeze(GTK_CLIST(widget));
-		gtk_ctree_remove_node(tree,
-				      GTK_CTREE_ROW(parent_node)->children);
-		if ((dir = opendir(parent_dirnode->path)) != NULL)
+		child = gtk_tree_list_row_get_child_row(row, i);
+		if (!child)
+			break;
+
+		node = gtk_tree_list_row_get_item(child);
+		match = (g_strcmp0(node->name, name) == 0);
+		g_object_unref(node);
+
+		if (match)
+			return child;
+
+		g_object_unref(child);
+	}
+
+	return NULL;
+}
+
+/*
+ * Walk current_path from the root, expanding every intermediate node the
+ * way gtk_ctree_expand() did.  Returns the selected row (a reference),
+ * falling back to the root when the path does not fully resolve.
+ */
+static GtkTreeListRow *
+dir_browser_navigate(GtkTreeListModel *model, const char *path)
+{
+	GtkTreeListRow *root, *row, *child, *selected = NULL;
+	char **parts;
+	guint i;
+
+	root = gtk_tree_list_model_get_row(model, 0);
+	if (!root)
+		return NULL;
+
+	/* The root was expanded unconditionally at creation. */
+	gtk_tree_list_row_set_expanded(root, TRUE);
+
+	row = g_object_ref(root);
+
+	if (path && *path)
+	{
+		parts = g_strsplit(path, "/", 0);
+		for (i = 0; parts[i] != NULL; i++)
 		{
-			while ((dirent = readdir(dir)) != NULL)
+			if (parts[i][0] == '\0')
+				continue;
+
+			child = dir_browser_find_child(row, parts[i]);
+			if (!child)
+				break;
+
+			if (parts[i + 1] && gtk_tree_list_row_is_expandable(child))
 			{
-				add_dir(tree, parent_node,
-					parent_dirnode->path, dirent->d_name);
+				gtk_tree_list_row_set_expanded(child, TRUE);
+				g_object_unref(row);
+				row = child;
 			}
-			closedir(dir);
-			gtk_ctree_sort_node(tree, parent_node);
+			else
+			{
+				g_object_unref(row);
+				row = NULL;
+				selected = child;
+				break;
+			}
 		}
-		gtk_clist_thaw(GTK_CLIST(widget));
-		parent_dirnode->scanned = TRUE;
+		g_strfreev(parts);
 	}
-}
 
-static void select_row_cb(GtkWidget *widget, int row, int column, GdkEventButton *bevent, gpointer data)
-{
-	struct dirnode *dirnode;
-	GtkCTreeNode *node;
-	void (*handler) (char *);
-
-	if (bevent && bevent->type == GDK_2BUTTON_PRESS)
+	if (!selected)
 	{
-		node = gtk_ctree_node_nth(GTK_CTREE(widget), row);
-		dirnode = gtk_ctree_node_get_row_data(GTK_CTREE(widget), node);
-		handler = gtk_object_get_user_data(GTK_OBJECT(widget));
-		if (handler)
-			handler(dirnode->path);
+		/* Unresolved path: same fallback as the GtkCTree had. */
+		g_object_unref(row);
+		selected = root;
 	}
+
+	return selected;
 }
 
-static void show_cb(GtkWidget *widget, gpointer data)
+/*
+ * Resolve path without changing any expansion state; used when the
+ * window is re-shown to scroll back to the initially selected row.
+ */
+static GtkTreeListRow *
+dir_browser_lookup(GtkTreeListModel *model, const char *path)
 {
-	GtkCTree *tree = GTK_CTREE(data);
-	GtkCTreeNode *node = gtk_object_get_data(GTK_OBJECT(tree),
-						 "selected_node");
+	GtkTreeListRow *row, *child;
+	char **parts;
+	guint i;
 
-	if (node)
-		gtk_ctree_node_moveto(tree, node, -1, 0.6, 0);
-}
+	row = gtk_tree_list_model_get_row(model, 0);
+	if (!row || !path || !*path)
+		return row;
 
-static void ok_clicked(GtkWidget *widget, GtkWidget *tree)
-{
-	GtkCTreeNode *node;
-	struct dirnode *dirnode;
-	GList *list_node;
-	GtkWidget *window;
-	void (*handler) (char *);
-
-	window = gtk_object_get_user_data(GTK_OBJECT(widget));
-	gtk_widget_hide(window);
-	list_node = GTK_CLIST(tree)->selection;
-	while (list_node)
+	parts = g_strsplit(path, "/", 0);
+	for (i = 0; parts[i] != NULL; i++)
 	{
-		node = list_node->data;
-		dirnode = gtk_ctree_node_get_row_data(GTK_CTREE(tree), node);
-		handler = gtk_object_get_user_data(GTK_OBJECT(tree));
-		if (handler)
-			handler(dirnode->path);
-		list_node = g_list_next(list_node);
-	}
-	gtk_widget_destroy(window);
+		if (parts[i][0] == '\0')
+			continue;
 
+		child = dir_browser_find_child(row, parts[i]);
+		if (!child)
+			break;
+
+		g_object_unref(row);
+		row = child;
+	}
+	g_strfreev(parts);
+
+	return row;
+}
+
+static void
+dir_browser_activated(GtkColumnView *view, guint position, gpointer data)
+{
+	void (*handler) (char *) = data;
+	GtkTreeListRow *row;
+	DirNode *node;
+
+	if (!handler)
+		return;
+
+	row = g_list_model_get_item(
+		G_LIST_MODEL(gtk_column_view_get_model(view)), position);
+	if (!row)
+		return;
+
+	node = gtk_tree_list_row_get_item(row);
+	handler(node->path);
+	g_object_unref(node);
+	g_object_unref(row);
+}
+
+static void
+dir_browser_ok_clicked(GtkWidget *widget, gpointer data)
+{
+	GtkWidget *view = data;
+	GtkWidget *window = GTK_WIDGET(gtk_widget_get_root(view));
+	GtkSelectionModel *selection;
+	void (*handler) (char *);
+	GtkBitset *selected;
+	guint i, n;
+
+	selection = gtk_column_view_get_model(GTK_COLUMN_VIEW(view));
+	handler = g_object_get_data(G_OBJECT(view), "xmms-handler");
+
+	if (window)
+		gtk_widget_set_visible(window, FALSE);
+
+	selected = gtk_selection_model_get_selection(selection);
+	n = g_list_model_get_n_items(G_LIST_MODEL(selection));
+	for (i = 0; i < n; i++)
+	{
+		if (gtk_bitset_contains(selected, i))
+		{
+			GtkTreeListRow *row;
+			DirNode *node;
+
+			row = g_list_model_get_item(G_LIST_MODEL(selection), i);
+			if (!row)
+				continue;
+
+			node = gtk_tree_list_row_get_item(row);
+			if (handler)
+				handler(node->path);
+			g_object_unref(node);
+			g_object_unref(row);
+		}
+	}
+	gtk_bitset_unref(selected);
+
+	if (window)
+		gtk_window_destroy(GTK_WINDOW(window));
+}
+
+static void
+dir_browser_cancel_clicked(GtkWidget *widget, gpointer data)
+{
+	gtk_window_destroy(GTK_WINDOW(data));
+}
+
+static void
+dir_browser_map(GtkWidget *widget, gpointer data)
+{
+	GtkTreeListModel *model = data;
+	const char *path;
+	GtkTreeListRow *row;
+
+	path = g_object_get_data(G_OBJECT(widget), "xmms-selected-path");
+	if (!path)
+		return;
+
+	row = dir_browser_lookup(model, path);
+	if (row)
+	{
+		gtk_column_view_scroll_to(GTK_COLUMN_VIEW(widget),
+					  gtk_tree_list_row_get_position(row),
+					  NULL, GTK_LIST_SCROLL_FOCUS, NULL);
+		g_object_unref(row);
+	}
 }
 
 GtkWidget *xmms_create_dir_browser(char *title, char *current_path, GtkSelectionMode mode, void (*handler) (char *))
 {
-	GtkWidget *window, *scroll_win, *tree, *vbox, *bbox, *ok, *cancel, *sep;
-	char *root_text = "/", *text = "";
-	GtkCTreeNode *root_node, *node, *selected_node = NULL;
-	GtkCTree *ctree;
-	struct dirnode *dirnode;
+	GtkWidget *window, *vbox, *scrolled, *view, *sep, *bbox, *ok, *cancel;
+	GtkListItemFactory *factory;
+	GtkColumnViewColumn *column;
+	GtkSelectionModel *selection;
+	GtkTreeListModel *tree_model;
+	GListStore *root_store;
+	DirNode *root;
+	GtkTreeListRow *selected;
+	GdkPixbuf *pixbuf;
 
-	window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+	window = gtk_window_new();
 	gtk_window_set_default_size(GTK_WINDOW(window), 300, 400);
 	gtk_window_set_title(GTK_WINDOW(window), title);
-	gtk_container_border_width(GTK_CONTAINER(window), 10);
 
-	vbox = gtk_vbox_new(FALSE, 10);
-	gtk_container_add(GTK_CONTAINER(window), vbox);
+	vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+	gtk_widget_set_margin_start(vbox, 10);
+	gtk_widget_set_margin_end(vbox, 10);
+	gtk_widget_set_margin_top(vbox, 10);
+	gtk_widget_set_margin_bottom(vbox, 10);
+	gtk_window_set_child(GTK_WINDOW(window), vbox);
 
-	scroll_win = gtk_scrolled_window_new(NULL, NULL);
-	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll_win),
+	scrolled = gtk_scrolled_window_new();
+	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scrolled),
 				       GTK_POLICY_AUTOMATIC,
 				       GTK_POLICY_AUTOMATIC);
-	gtk_box_pack_start(GTK_BOX(vbox), scroll_win, TRUE, TRUE, 0);
-	gtk_widget_show(scroll_win);
+	gtk_box_append(GTK_BOX(vbox), scrolled);
+	gtk_widget_set_vexpand(scrolled, TRUE);
 
-	gtk_widget_realize(window);
-	if (!folder_pixmap)
+	if (!folder_texture)
 	{
-		folder_pixmap = gdk_pixmap_create_from_xpm_d(window->window,
-							     &folder_mask,
-							     NULL, folder);
-		ofolder_pixmap = gdk_pixmap_create_from_xpm_d(window->window,
-							      &ofolder_mask,
-							      NULL, ofolder);
+		pixbuf = gdk_pixbuf_new_from_xpm_data((const char **) folder);
+		folder_texture = gdk_texture_new_for_pixbuf(pixbuf);
+		g_object_unref(pixbuf);
+
+		pixbuf = gdk_pixbuf_new_from_xpm_data((const char **) ofolder);
+		ofolder_texture = gdk_texture_new_for_pixbuf(pixbuf);
+		g_object_unref(pixbuf);
 	}
 
-	tree = gtk_ctree_new(1, 0);
-	ctree = GTK_CTREE(tree);
-	gtk_clist_set_column_auto_resize(GTK_CLIST(tree), 0, TRUE);
-	gtk_clist_set_selection_mode(GTK_CLIST(tree), mode);
-	gtk_ctree_set_line_style(ctree, GTK_CTREE_LINES_DOTTED);
-	gtk_signal_connect(GTK_OBJECT(tree), "tree_expand",
-			   GTK_SIGNAL_FUNC(expand_cb), NULL);
-	gtk_signal_connect(GTK_OBJECT(tree), "select_row",
-			   GTK_SIGNAL_FUNC(select_row_cb), NULL);
-	gtk_signal_connect(GTK_OBJECT(window), "show",
-			   GTK_SIGNAL_FUNC(show_cb), tree);
-	gtk_container_add(GTK_CONTAINER(scroll_win), tree);
-	gtk_object_set_user_data(GTK_OBJECT(tree), handler);
+	root_store = g_list_store_new(DIR_TYPE_NODE);
+	root = dir_node_new("/", "/");
+	g_list_store_append(root_store, root);
+	g_object_unref(root);
 
-	root_node = gtk_ctree_insert_node(ctree, NULL, NULL,
-					  &root_text, NODE_SPACING,
-					  folder_pixmap, folder_mask,
-					  ofolder_pixmap, ofolder_mask,
-					  FALSE, FALSE);
-	dirnode = g_malloc0(sizeof (struct dirnode));
-	dirnode->path = g_strdup("/");
-	gtk_ctree_node_set_row_data_full(ctree, root_node,
-					 dirnode, destroy_cb);
-	node = gtk_ctree_insert_node(ctree, root_node, NULL,
-				     &text, 4, NULL, NULL, NULL,
-				     NULL, TRUE, TRUE);
-	gtk_ctree_expand(ctree, root_node);
-	gtk_widget_show(tree);
+	tree_model = gtk_tree_list_model_new(G_LIST_MODEL(root_store), FALSE,
+					     FALSE, dir_node_create_children,
+					     NULL, NULL);
 
-	sep = gtk_hseparator_new();
-	gtk_box_pack_start(GTK_BOX(vbox), sep, FALSE, FALSE, 0);
-	gtk_widget_show(sep);
+	switch (mode)
+	{
+		case GTK_SELECTION_MULTIPLE:
+			selection = GTK_SELECTION_MODEL(
+				gtk_multi_selection_new(G_LIST_MODEL(tree_model)));
+			break;
+		case GTK_SELECTION_NONE:
+			selection = GTK_SELECTION_MODEL(
+				gtk_no_selection_new(G_LIST_MODEL(tree_model)));
+			break;
+		default: /* GTK_SELECTION_SINGLE, GTK_SELECTION_BROWSE */
+			selection = GTK_SELECTION_MODEL(
+				gtk_single_selection_new(G_LIST_MODEL(tree_model)));
+			break;
+	}
 
-	bbox = gtk_hbutton_box_new();
-	gtk_button_box_set_layout(GTK_BUTTON_BOX(bbox), GTK_BUTTONBOX_END);
-	gtk_button_box_set_spacing(GTK_BUTTON_BOX(bbox), 5);
+	/* The selection model and the view consume the references to the
+	 * models above; gtk_column_view_get_model() hands them back. */
+	view = gtk_column_view_new(selection);
+
+	factory = gtk_signal_list_item_factory_new();
+	g_signal_connect(factory, "setup", G_CALLBACK(dir_factory_setup), NULL);
+	g_signal_connect(factory, "bind", G_CALLBACK(dir_factory_bind), NULL);
+	g_signal_connect(factory, "unbind", G_CALLBACK(dir_factory_unbind), NULL);
+
+	column = gtk_column_view_column_new(NULL, factory);
+	gtk_column_view_column_set_expand(column, TRUE);
+	gtk_column_view_append_column(GTK_COLUMN_VIEW(view), column);
+	g_object_unref(column);
+
+	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scrolled), view);
+
+	g_object_set_data(G_OBJECT(view), "xmms-handler", handler);
+	g_signal_connect(view, "activate", G_CALLBACK(dir_browser_activated),
+			 handler);
+	g_signal_connect(view, "map", G_CALLBACK(dir_browser_map), tree_model);
+
+	sep = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
+	gtk_box_append(GTK_BOX(vbox), sep);
+
+	bbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+	gtk_widget_set_halign(bbox, GTK_ALIGN_END);
 
 	ok = gtk_button_new_with_label(_("OK"));
-	gtk_object_set_user_data(GTK_OBJECT(ok), window);
-	GTK_WIDGET_SET_FLAGS(ok, GTK_CAN_DEFAULT);
-	gtk_window_set_default(GTK_WINDOW(window), ok);
-	gtk_box_pack_start(GTK_BOX(bbox), ok, TRUE, TRUE, 0);
-	gtk_signal_connect(GTK_OBJECT(ok), "clicked",
-			   GTK_SIGNAL_FUNC(ok_clicked), tree);
-	gtk_widget_show(ok);
+	gtk_box_append(GTK_BOX(bbox), ok);
+	g_signal_connect(ok, "clicked", G_CALLBACK(dir_browser_ok_clicked),
+			 view);
 
 	cancel = gtk_button_new_with_label(_("Cancel"));
-	GTK_WIDGET_SET_FLAGS(cancel, GTK_CAN_DEFAULT);
-	gtk_box_pack_start(GTK_BOX(bbox), cancel, TRUE, TRUE, 0);
-	gtk_signal_connect_object(GTK_OBJECT(cancel), "clicked",
-				  GTK_SIGNAL_FUNC(gtk_widget_destroy),
-				  GTK_OBJECT(window));
-	gtk_widget_show(cancel);
+	gtk_box_append(GTK_BOX(bbox), cancel);
+	g_signal_connect(cancel, "clicked",
+			 G_CALLBACK(dir_browser_cancel_clicked), window);
 
-	gtk_box_pack_start(GTK_BOX(vbox), bbox, FALSE, FALSE, 0);
-	gtk_widget_show(bbox);
-	gtk_widget_show(vbox);
+	gtk_box_append(GTK_BOX(vbox), bbox);
+	gtk_window_set_default_widget(GTK_WINDOW(window), ok);
 
-	if (current_path && *current_path)
+	selected = dir_browser_navigate(tree_model, current_path);
+	if (selected)
 	{
-		char **dir;
-		int i;
+		DirNode *node = gtk_tree_list_row_get_item(selected);
 
-		dir = g_strsplit(current_path, "/", 0);
-		node = root_node;
-		for (i = 0; dir[i] != NULL; i++)
-		{
-			if (dir[i][0] == '\0')
-				continue;
+		g_object_set_data_full(G_OBJECT(view), "xmms-selected-path",
+				       g_strdup(node->path), g_free);
+		gtk_selection_model_select_item(
+			gtk_column_view_get_model(GTK_COLUMN_VIEW(view)),
+			gtk_tree_list_row_get_position(selected), TRUE);
 
-			for (node = GTK_CTREE_ROW(node)->children; node != NULL;
-			     node = GTK_CTREE_ROW(node)->sibling)
-			{
-				char *tmp;
-				if (gtk_ctree_node_get_pixtext(ctree, node, 0,
-							       &tmp, NULL,
-							       NULL, NULL))
-					if (!strcmp(dir[i], tmp))
-						break;
-			}
-			if (!node)
-				break;
-			if (!GTK_CTREE_ROW(node)->is_leaf && dir[i + 1])
-				gtk_ctree_expand(ctree, node);
-			else
-			{
-				selected_node = node;
-				break;
-			}
-		}
-		g_strfreev(dir);
+		g_object_unref(node);
+		g_object_unref(selected);
 	}
-
-	if (!selected_node)
-		selected_node = root_node;
-
-	gtk_ctree_select(ctree, selected_node);
-	gtk_object_set_data(GTK_OBJECT(tree), "selected_node", selected_node);
 
 	return window;
 }
