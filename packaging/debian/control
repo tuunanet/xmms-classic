@@ -1,7 +1,7 @@
 Source: xmms
 Section: sound
 Priority: optional
-Maintainer: XMMS GTK2 contributors <47913151+tuunanet@users.noreply.github.com>
+Maintainer: XMMS GTK4 contributors <47913151+tuunanet@users.noreply.github.com>
 Build-Depends:
  cppcheck,
  debhelper-compat (= 13),
