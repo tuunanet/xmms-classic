@@ -69,14 +69,26 @@ static const gint skin_default_viscolor[24][3] =
 	{200, 200, 200}
 };
 
-/* Applying the masks to the toplevels is X11-integration work: GTK4 has no
- * output shaping at all, so gtk_widget_shape_combine_mask() has no
- * replacement and xmms-gtk4-gh9 decides what takes its place (input region
- * versus compositing a transparent background). The masks themselves are
- * still rasterized and kept in Skin so that decision has the region data
- * to work from. */
+/* Re-applies the rasters to the toplevels after a skin load - the hook
+ * the GTK2 version of this function was. dock_apply_shape_mask() puts
+ * the region on the X window, which is what
+ * gtk_widget_shape_combine_mask() did through XShape; a window that does
+ * not exist yet (the init-time call) is skipped and the shape lands from
+ * mainwin_set_shape_mask()/equalizerwin_set_shape_mask() when the window
+ * shows (xmms-gtk4-gh9). */
 static void setup_skin_masks(void)
 {
+	if (cfg.show_wm_decorations)
+		return;
+	if (cfg.player_visible)
+		dock_apply_shape_mask(mainwin,
+				      skin_get_mask(SKIN_MASK_MAIN,
+						    cfg.doublesize + 1,
+						    cfg.player_shaded));
+	dock_apply_shape_mask(equalizerwin,
+			      skin_get_mask(SKIN_MASK_EQ,
+					    EQUALIZER_SCALE + 1,
+					    cfg.equalizer_shaded));
 }
 
 static cairo_surface_t *create_default_mask(gint w, gint h)

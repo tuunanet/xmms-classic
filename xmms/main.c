@@ -23,6 +23,7 @@
 #include <gdk/gdk.h>
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
+#include <X11/extensions/shape.h>
 #include <getopt.h>
 #include <signal.h>
 #include <ctype.h>
@@ -1358,14 +1359,18 @@ static void mainwin_raise_widget(GtkWidget * widget)
 
 void mainwin_set_shape_mask(void)
 {
-	/* TODO(xmms-gtk4-gh9): GTK4 has no output shaping and
-	 * gtk_widget_shape_combine_mask() is gone; the A1 raster from
-	 * skin_get_mask() is applied with XShape when the X11 layer
-	 * lands (96c's handoff). Until then the window is never
-	 * shaped, which is the default X shape anyway - the same
-	 * decision trq took for playlistwin_create_mask(). */
+	/* The A1 raster from skin_get_mask() is the window's region;
+	 * gtk_widget_shape_combine_mask() applied it through XShape under
+	 * GTK2, and GTK4 has no shape API at all, so dock_apply_shape_mask()
+	 * puts the same region on the X window. Until the skin is loaded
+	 * (or the window has no surface) the region stays the default X
+	 * shape, which is what the window had before this landed. */
 	if (!cfg.player_visible || cfg.show_wm_decorations)
 		return;
+	dock_apply_shape_mask(mainwin,
+			      skin_get_mask(SKIN_MASK_MAIN,
+					    cfg.doublesize + 1,
+					    cfg.player_shaded));
 }
 
 
@@ -3369,10 +3374,13 @@ static gboolean mainwin_configure(GtkWidget * window, WidgetEvent *event, gpoint
 		widget_surface_root_origin(window, &cfg.player_x,
 					   &cfg.player_y);
 	else
-		/* TODO(xmms-gtk4-gh9): gdk_window_get_deskrelative_origin
-		 * has no GTK4 equivalent; it needs the X11 workarea. */
-		gdk_window_get_deskrelative_origin(window->window,
-						   &cfg.player_x, &cfg.player_y);
+		/* gdk_window_get_deskrelative_origin() is gone: it
+		 * subtracted the screen viewport offset, which is zero on
+		 * a viewport-less desktop, so the root origin is what it
+		 * returned there - the same call the decorated branch
+		 * makes. */
+		widget_surface_root_origin(window, &cfg.player_x,
+					   &cfg.player_y);
 	return FALSE;
 }
 
@@ -3432,6 +3440,71 @@ gint mainwin_client_event(GtkWidget *w,WidgetEvent *event, gpointer data)
 
 	}
 	return FALSE;
+}
+
+/* --- ClientMessage delivery (xmms-gtk4-gh9) --------------------------
+ * GTK2 delivered _GTK_READ_RCFILES through GdkWindow's client-event
+ * signal, fed by a per-window X filter; GTK4 deleted both and never
+ * sends the message itself. The replacement is GdkX11Display::xevent,
+ * the signal GDK emits for every X event while it dispatches it - the
+ * same point in the pipeline where the GTK2 filter ran, so the message
+ * is taken before GDK's translators drop what they do not know. An fd
+ * scan of the connection cannot do that: gdk_check_xpending() drains the
+ * socket in prepare(), ahead of any fd source's poll, and the message
+ * would be gone before the source ever woke (verified: an fd source at
+ * G_PRIORITY_HIGH never fires for it). */
+
+/* Exported from their files but declared nowhere: the handlers were left
+ * signature-ready and unwired by xmms-gtk4-9hg, and
+ * playlistwin_client_event was static until this dispatch needed it. */
+extern gint playlistwin_client_event(GtkWidget *w, WidgetEvent *event, gpointer data);
+extern gint equalizerwin_client_event(GtkWidget *w, WidgetEvent *event, gpointer data);
+
+static gboolean mainwin_xevent(GdkDisplay *display, gpointer xevent_data, gpointer data)
+{
+	XEvent *xevent = xevent_data;
+	static Atom atom_rcfiles = None;
+	WidgetEvent event;
+
+	if (xevent->type != ClientMessage)
+		return FALSE;
+
+	if (!atom_rcfiles)
+		atom_rcfiles = XInternAtom(GDK_DISPLAY_XDISPLAY(display),
+					   "_GTK_READ_RCFILES", FALSE);
+	if (xevent->xclient.message_type != atom_rcfiles)
+		return FALSE;
+
+	memset(&event, 0, sizeof(event));
+	event.type = WIDGET_EVENT_CLIENT;
+	event.message_type = xevent->xclient.message_type;
+
+	/* The handlers re-intern their own atom and redraw every window;
+	 * a window that does not exist yet is skipped, which is what the
+	 * GTK2 per-window filters did by not being attached yet. */
+	if (mainwin)
+		mainwin_client_event(mainwin, &event, NULL);
+	if (playlistwin)
+		playlistwin_client_event(playlistwin, &event, NULL);
+	if (equalizerwin)
+		equalizerwin_client_event(equalizerwin, &event, NULL);
+
+	/* FALSE keeps GDK's own handling running, which is what the
+	 * GTK2 filter's GDK_FILTER_CONTINUE meant. */
+	return FALSE;
+}
+
+/* Installed once from mainwin_create_gtk(); mainwin_recreate() runs that
+ * again and must not connect the signal twice. */
+void mainwin_client_message_init(void)
+{
+	static gboolean installed = FALSE;
+	GdkDisplay *display = gdk_display_get_default();
+
+	if (installed || !display || !GDK_IS_X11_DISPLAY(display))
+		return;
+	installed = TRUE;
+	g_signal_connect(display, "xevent", G_CALLBACK(mainwin_xevent), NULL);
 }
 
 /* Dropping on the player replaces the playlist and starts playing, which
@@ -4364,24 +4437,201 @@ static GList *mainwin_icon_pixbufs (void)
 	return pixbufs;
 }
 
+/* Scales one colour channel into a TrueColor visual's mask layout. */
+static unsigned long mainwin_visual_channel(unsigned char value, unsigned long mask)
+{
+	unsigned long remaining = mask;
+	int bits = 0, shift = 0;
+
+	if (!mask)
+		return 0;
+	while (!(remaining & 1))
+	{
+		remaining >>= 1;
+		shift++;
+	}
+	while (remaining & 1)
+	{
+		remaining >>= 1;
+		bits++;
+	}
+	return ((unsigned long) value * ((1UL << bits) - 1) / 255) << shift;
+}
+
+/* _NET_WM_ICON: one CARDINAL32 block per size - width, height, then
+ * width*height pixels in 0xAARRGGBB order (EWMH). This is what
+ * gdk_window_set_icon_list() wrote; GTK4 has no icon-list API. */
+static void mainwin_set_net_wm_icon(Display *dpy, Window xwin)
+{
+	GList *node;
+	GArray *data = g_array_new(FALSE, FALSE, sizeof(glong));
+
+	for (node = mainwin_icon_pixbufs(); node; node = node->next)
+	{
+		GdkPixbuf *pixbuf = node->data;
+		gint width = gdk_pixbuf_get_width(pixbuf);
+		gint height = gdk_pixbuf_get_height(pixbuf);
+		gint n_channels = gdk_pixbuf_get_n_channels(pixbuf);
+		gboolean has_alpha = gdk_pixbuf_get_has_alpha(pixbuf);
+		gint rowstride = gdk_pixbuf_get_rowstride(pixbuf);
+		const guchar *pixels = gdk_pixbuf_get_pixels(pixbuf);
+		glong w = width, h = height;
+		gint x, y;
+
+		g_array_append_val(data, w);
+		g_array_append_val(data, h);
+		for (y = 0; y < height; y++)
+		{
+			const guchar *row = pixels + y * rowstride;
+
+			for (x = 0; x < width; x++)
+			{
+				const guchar *p = row + x * n_channels;
+				glong argb = has_alpha ? p[3] : 0xff;
+
+				argb = (argb << 24) | ((glong) p[0] << 16) |
+					((glong) p[1] << 8) | p[2];
+				g_array_append_val(data, argb);
+			}
+		}
+	}
+
+	XChangeProperty(dpy, xwin, XInternAtom(dpy, "_NET_WM_ICON", FALSE),
+			XA_CARDINAL, 32, PropModeReplace,
+			(unsigned char *) data->data, data->len);
+	g_array_free(data, TRUE);
+}
+
+/* The legacy icon path: KWM_WIN_ICON (icon + mask drawable pair, the
+ * property this function used to write by hand) and the WM_HINTS icon
+ * pixmap/mask pair gdk_window_set_icon() set. The mini icon's XPM has no
+ * "None" colour, so its mask is solid; a transparent pixel would clear
+ * the bit, which is what GDK2's mask did with "None". */
+static void mainwin_set_legacy_icons(Display *dpy, Window xwin)
+{
+	static Pixmap icon_pixmap = None;
+	static Pixmap mask_pixmap = None;
+	GdkPixbuf *mini;
+	Window root = DefaultRootWindow(dpy);
+	int screen = DefaultScreen(dpy);
+	XImage *image;
+	XWMHints *wm_hints;
+	GC gc;
+	gulong property[2];
+	Atom atom;
+	gint width, height, n_channels, rowstride, x, y;
+	gboolean has_alpha;
+	const guchar *pixels;
+
+	mini = gdk_pixbuf_new_from_xpm_data((const char **) xmms_mini_xpm);
+	if (!mini)
+		return;
+	width = gdk_pixbuf_get_width(mini);
+	height = gdk_pixbuf_get_height(mini);
+	n_channels = gdk_pixbuf_get_n_channels(mini);
+	rowstride = gdk_pixbuf_get_rowstride(mini);
+	has_alpha = gdk_pixbuf_get_has_alpha(mini);
+	pixels = gdk_pixbuf_get_pixels(mini);
+
+	if (icon_pixmap == None)
+	{
+		image = XCreateImage(dpy, DefaultVisual(dpy, screen),
+				      DefaultDepth(dpy, screen), ZPixmap, 0,
+				      NULL, width, height, 32, 0);
+		if (image)
+		{
+			image->data = g_malloc0(image->bytes_per_line * height);
+			for (y = 0; y < height; y++)
+			{
+				const guchar *row = pixels + y * rowstride;
+
+				for (x = 0; x < width; x++)
+				{
+					const guchar *p = row + x * n_channels;
+
+					XPutPixel(image, x, y,
+						  mainwin_visual_channel(p[0], DefaultVisual(dpy, screen)->red_mask) |
+						  mainwin_visual_channel(p[1], DefaultVisual(dpy, screen)->green_mask) |
+						  mainwin_visual_channel(p[2], DefaultVisual(dpy, screen)->blue_mask));
+				}
+			}
+			icon_pixmap = XCreatePixmap(dpy, root, width, height,
+						    DefaultDepth(dpy, screen));
+			gc = XCreateGC(dpy, icon_pixmap, 0, NULL);
+			XPutImage(dpy, icon_pixmap, gc, image, 0, 0, 0, 0,
+				  width, height);
+			XFreeGC(dpy, gc);
+			XDestroyImage(image);
+		}
+
+		/* Depth-1 mask, X11 bitmap order: first pixel of a byte is
+		 * the most significant bit. */
+		{
+			gint row_bytes = (width + 7) / 8;
+			gchar *bits = g_malloc0(row_bytes * height);
+
+			for (y = 0; y < height; y++)
+			{
+				const guchar *row = pixels + y * rowstride;
+
+				for (x = 0; x < width; x++)
+				{
+					const guchar *p = row + x * n_channels;
+					gboolean opaque = !has_alpha || p[3];
+
+					if (opaque)
+						bits[y * row_bytes + (x >> 3)] |= 0x80 >> (x & 7);
+				}
+			}
+			mask_pixmap = XCreateBitmapFromData(dpy, root, bits,
+							    width, height);
+			g_free(bits);
+		}
+	}
+	g_object_unref(mini);
+
+	if (icon_pixmap == None || mask_pixmap == None)
+		return;
+
+	atom = XInternAtom(dpy, "KWM_WIN_ICON", FALSE);
+	property[0] = icon_pixmap;
+	property[1] = mask_pixmap;
+	XChangeProperty(dpy, xwin, atom, atom, 32, PropModeReplace,
+			(unsigned char *) property, 2);
+
+	wm_hints = XGetWMHints(dpy, xwin);
+	if (!wm_hints)
+		wm_hints = XAllocWMHints();
+	if (wm_hints)
+	{
+		wm_hints->flags |= IconPixmapHint | IconMaskHint;
+		wm_hints->icon_pixmap = icon_pixmap;
+		wm_hints->icon_mask = mask_pixmap;
+		XSetWMHints(dpy, xwin, wm_hints);
+		XFree(wm_hints);
+	}
+}
+
 static void mainwin_set_icon (GtkWidget *win)
 {
-	static GdkPixmap *icon;
-	static GdkBitmap *mask;
-	GdkAtom icon_atom;
-	glong data[2];
+	/* The window icon used to be four GTK2 calls: a GdkPixmap+mask
+	 * from xmms_mini_xpm written as KWM_WIN_ICON, gdk_window_set_icon()
+	 * (the WM_HINTS icon), gdk_window_set_icon_list() (_NET_WM_ICON)
+	 * and gdk_window_set_icon_name(). GTK4 kept only the name, so the
+	 * rest is X property work on the native surface. */
+	GdkSurface *surface;
+	Display *dpy;
+	Window xwin;
 
-	if (!icon)
-		icon = gdk_pixmap_create_from_xpm_d (win->window, &mask, &win->style->bg[GTK_STATE_NORMAL], xmms_mini_xpm);
-	data[0] = GDK_WINDOW_XWINDOW(icon);
-	data[1] = GDK_WINDOW_XWINDOW(mask);
+	surface = gtk_native_get_surface(GTK_NATIVE(win));
+	if (!surface || !GDK_IS_X11_SURFACE(surface))
+		return;
+	dpy = GDK_DISPLAY_XDISPLAY(gdk_surface_get_display(surface));
+	xwin = GDK_SURFACE_XID(surface);
 
-	icon_atom = gdk_atom_intern ("KWM_WIN_ICON", FALSE);
-	gdk_property_change (win->window, icon_atom, icon_atom, 32,
-			     GDK_PROP_MODE_REPLACE, (guchar *)data, 2);
-	gdk_window_set_icon(win->window, NULL, icon, mask);
-	gdk_window_set_icon_list(win->window, mainwin_icon_pixbufs ());
-	gdk_window_set_icon_name(win->window, PACKAGE);
+	mainwin_set_net_wm_icon(dpy, xwin);
+	mainwin_set_legacy_icons(dpy, xwin);
+	gtk_window_set_icon_name(GTK_WINDOW(win), PACKAGE);
 }
 
 static void mainwin_create_widgets(void)
@@ -4524,8 +4774,10 @@ static void mainwin_create_gtk(void)
 	 * old signals did. The configure adapter hangs on the drawing
 	 * area, because GTK4 has no configure-event and the size now
 	 * comes from GtkDrawingArea::resize. There is no client-event
-	 * signal under GTK4: GTK4 never sends _GTK_READ_RCFILES, and
-	 * ClientMessage delivery belongs to xmms-gtk4-gh9. */
+	 * signal under GTK4: GTK4 never sends _GTK_READ_RCFILES itself,
+	 * and delivery of the message is wired here by
+	 * mainwin_client_message_init() (xmms-gtk4-gh9's Xlib scan of
+	 * the connection). */
 	widget_connect_click(mainwin, mainwin_press, mainwin_release, NULL);
 	widget_connect_motion(mainwin, mainwin_motion, NULL);
 	widget_connect_scroll(mainwin, mainwin_scroll_event, NULL);
@@ -4533,6 +4785,7 @@ static void mainwin_create_gtk(void)
 	widget_connect_focus(mainwin, mainwin_focus_in, mainwin_focus_out, NULL);
 	widget_connect_configure(mainwin_area, mainwin_configure, NULL);
 	xmms_drop_dest_set(mainwin, G_CALLBACK(mainwin_drop));
+	mainwin_client_message_init();
 
 	/* gdk_window_set_group() made the player the leader of its own
 	 * window group; GTK4 manages window groups internally and has
@@ -5121,57 +5374,77 @@ void segfault_handler(int sig)
 	exit(1);
 }
 
-static gboolean pposition_destroy(gpointer data)
-{
-	gtk_widget_destroy(GTK_WIDGET(data));
-	return FALSE;
-}
-
-static gboolean pposition_configure(GtkWidget *w, WidgetEvent *event, gpointer data)
-{
-	gint x,y;
-	gdk_window_get_deskrelative_origin(w->window, &x, &y);
-	if(x != 0 || y != 0)
-		pposition_broken = TRUE;
-	g_idle_add(pposition_destroy, w);
-
-	return FALSE;
-}
-
-/* TODO(xmms-gtk4-gh9): the probe window below still speaks GDK2
- * (shape mask, GdkGC, configure-event); 96c's handoff gives
- * check_pposition() to the X11 ticket, which needs the shape to keep
- * the probe invisible and a StructureNotify hook to read the position,
- * since GTK4 has no configure-event. */
+/* The probe asks the WM where it puts a window: shaped to nothing so it
+ * never shows, requested at (0,0), then read back. GTK4 has no
+ * configure-event to hang the answer on, so check_pposition() watches
+ * the window's position on the X server instead - the same fact
+ * pposition_configure() read from the configure event. A WM that left
+ * the probe anywhere but (0,0) is what pposition_broken records. */
 void check_pposition(void)
 {
 	GtkWidget *window;
-	GdkBitmap *mask;
-	GdkGC *gc;
-	GdkColor pattern;
+	GdkSurface *surface;
+	GdkDisplay *display;
+	Display *dpy;
+	Window xwin, root, child;
+	XClassHint class_hint;
+	gint64 deadline;
+	int root_x, root_y;
 
-	window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-	gtk_window_set_wmclass(GTK_WINDOW(window), "XMMS_Player", "xmms");
-	gtk_signal_connect(GTK_OBJECT(window), "configure_event",
-			   GTK_SIGNAL_FUNC(pposition_configure), NULL);
-	gtk_widget_set_uposition(window, 0, 0);
+	window = gtk_window_new();
 	gtk_widget_realize(window);
 
-	gtk_widget_set_usize(window, 1, 1);
-	gdk_window_set_decorations(window->window, 0);
+	surface = gtk_native_get_surface(GTK_NATIVE(window));
+	if (!surface || !GDK_IS_X11_SURFACE(surface))
+	{
+		gtk_window_destroy(GTK_WINDOW(window));
+		return;
+	}
+	display = gdk_surface_get_display(surface);
+	dpy = GDK_DISPLAY_XDISPLAY(display);
+	xwin = GDK_SURFACE_XID(surface);
+	root = gdk_x11_display_get_xrootwindow(display);
 
-	mask = gdk_pixmap_new(window->window, 1, 1, 1);
-	gc = gdk_gc_new(mask);
-	pattern.pixel = 0;
-	gdk_gc_set_foreground(gc, &pattern);
-	gdk_draw_rectangle(mask, gc, TRUE, 0, 0, 1, 1);
-	gdk_gc_destroy(gc);
-	gtk_widget_shape_combine_mask(window, mask, 0, 0);
+	/* The request the WM has to honour: placed at (0,0), 1x1, without
+	 * decorations, under a WM_CLASS placement rules can match.
+	 * gtk_window_set_wmclass() is gone, so the class goes through
+	 * XSetClassHint. */
+	XMoveWindow(dpy, xwin, 0, 0);
+	gtk_window_set_default_size(GTK_WINDOW(window), 1, 1);
+	gtk_window_set_decorated(GTK_WINDOW(window), FALSE);
+	class_hint.res_name = "XMMS_Player";
+	class_hint.res_class = "xmms";
+	XSetClassHint(dpy, xwin, &class_hint);
+
+	/* An empty bounding shape keeps the probe invisible - the all-zero
+	 * 1-bit mask GDK2 shaped it with. */
+	XShapeCombineRectangles(dpy, xwin, ShapeBounding, 0, 0, NULL, 0,
+				ShapeSet, Unsorted);
 
 	gtk_widget_show(window);
 
-	while (g_main_iteration(FALSE))
-		;
+	/* Bounded settle loop: process the main context like the
+	 * g_main_iteration() spin this replaced, and watch the position
+	 * land. No WM (or one that honours (0,0)) means the probe never
+	 * moves and pposition_broken stays FALSE, which is what an
+	 * unhonoured configure failing to arrive did before. */
+	deadline = g_get_monotonic_time() + G_USEC_PER_SEC / 4;
+	while (g_get_monotonic_time() < deadline)
+	{
+		while (g_main_iteration(FALSE))
+			;
+
+		if (XTranslateCoordinates(dpy, xwin, root, 0, 0,
+					  &root_x, &root_y, &child) &&
+		    (root_x != 0 || root_y != 0))
+		{
+			pposition_broken = TRUE;
+			break;
+		}
+		g_usleep(1000);
+	}
+
+	gtk_window_destroy(GTK_WINDOW(window));
 }
 
 #if 0

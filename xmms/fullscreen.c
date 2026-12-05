@@ -17,7 +17,6 @@
  */
 #include <config.h>
 #include "xmms.h"
-#include "libxmms/util.h"
 #include <X11/Xatom.h>
 #include <X11/Xmd.h>
 
@@ -72,6 +71,58 @@ void xmms_fullscreen_modelist_free(GSList * modes)
 
 #include <X11/extensions/xf86vmode.h>
 #include <X11/extensions/xf86vmstr.h>
+/* Only the XF86VIDMODE branch sleeps: keeping libxmms/util.h here lets
+ * the stub build compile without it. */
+#include "libxmms/util.h"
+
+/* The GdkWindow calls these functions made were deleted with GDK2: the
+ * window's X id now comes from the native surface, and the grabs,
+ * unmaps, moves and override-redirect flips have no GTK4 equivalent, so
+ * they go straight to Xlib - the same translation dock.c and hints.c
+ * take. This branch is preprocessed out where XF86VIDMODE is absent
+ * (including this build machine), so it is ported but not compile-checked
+ * here. */
+static Display *fullscreen_display(void)
+{
+	return GDK_DISPLAY_XDISPLAY(gdk_display_get_default());
+}
+
+static Window fullscreen_xid(GtkWidget *win)
+{
+	GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(win));
+
+	if (!surface || !GDK_IS_X11_SURFACE(surface))
+		return None;
+	return GDK_SURFACE_XID(surface);
+}
+
+/* The X server's size and root position of the window. */
+static void fullscreen_geometry(GtkWidget *win, gint * x, gint * y,
+				gint * width, gint * height)
+{
+	Display *dpy = fullscreen_display();
+	Window xwin = fullscreen_xid(win);
+	Window child;
+	XWindowAttributes attrs;
+	int tx, ty;
+
+	*x = *y = 0;
+	if (xwin == None ||
+	    !XGetWindowAttributes(dpy, xwin, &attrs))
+	{
+		*width = *height = 0;
+		return;
+	}
+	*width = attrs.width;
+	*height = attrs.height;
+	if (XTranslateCoordinates(dpy, xwin,
+				  gdk_x11_display_get_xrootwindow(gdk_display_get_default()),
+				  0, 0, &tx, &ty, &child))
+	{
+		*x = tx;
+		*y = ty;
+	}
+}
 
 gboolean xmms_fullscreen_available(Display * dpy)
 {
@@ -166,7 +217,7 @@ static fullscreen_window_t *getwindow(GtkWidget * win)
 	windows[i]->oy = 0;
 	windows[i]->owidth = 0;
 	windows[i]->oheight = 0;
-	windows[i]->display = getdisplay(GDK_WINDOW_XDISPLAY(win->window));
+	windows[i]->display = getdisplay(fullscreen_display());
 	windows[i]->is_full = 0;
 	return windows[i];
 }
@@ -269,18 +320,31 @@ gboolean xmms_fullscreen_enter(GtkWidget * win, gint * w, gint * h)
 			*h = fwin->display->modes[close]->vdisplay;
 
 			/* Save the old position/size */
-			gdk_window_get_root_origin(fwin->window->window, &fwin->ox, &fwin->oy);
-			gdk_window_get_size(fwin->window->window, &fwin->owidth, &fwin->oheight);
+			fullscreen_geometry(fwin->window, &fwin->ox, &fwin->oy,
+					    &fwin->owidth, &fwin->oheight);
 
 			/* Move it. */
-			gdk_window_move_resize(fwin->window->window, 0, 0,
-					       fwin->display->modes[close]->hdisplay,
-					       fwin->display->modes[close]->vdisplay);
+			XMoveResizeWindow(fullscreen_display(),
+					  fullscreen_xid(fwin->window), 0, 0,
+					  fwin->display->modes[close]->hdisplay,
+					  fwin->display->modes[close]->vdisplay);
 
-			/* Tell the WM not to mess with this window (no more decor) */
-			gdk_window_hide(fwin->window->window);
-			gdk_window_set_override_redirect(fwin->window->window, TRUE);
-			gdk_window_show(fwin->window->window);
+			/* Tell the WM not to mess with this window (no more
+			 * decor). gdk_window_set_override_redirect() is
+			 * gone; X11 still has it, and the window is
+			 * unmapped across the flip, as it was under GDK2. */
+			XUnmapWindow(fullscreen_display(),
+				     fullscreen_xid(fwin->window));
+			{
+				XSetWindowAttributes attrs;
+
+				attrs.override_redirect = True;
+				XChangeWindowAttributes(fullscreen_display(),
+							fullscreen_xid(fwin->window),
+							CWOverrideRedirect, &attrs);
+			}
+			XMapWindow(fullscreen_display(),
+				   fullscreen_xid(fwin->window));
 
 			/*
 			 * XXX: HACK
@@ -289,27 +353,34 @@ gboolean xmms_fullscreen_enter(GtkWidget * win, gint * w, gint * h)
 			 * is done.  I don't know what at this time, only
 			 * that it's not XMMS, and that it's very very evil.
 			 */
-			gdk_flush();
+			XFlush(fullscreen_display());
 			xmms_usleep(50000);
 
 			/* Steal the keyboard/mouse */
 			/* XXX: FIXME, use timeouts.. */
 			for (t = 0; t < 10; t++)
 			{
-				dummy = gdk_pointer_grab(fwin->window->window,
-							 TRUE, 0,
-							 fwin->window->window,
-							 NULL,
-							 GDK_CURRENT_TIME);
+				dummy = XGrabPointer(fullscreen_display(),
+						     fullscreen_xid(fwin->window),
+						     True,
+						     ButtonPressMask |
+						     ButtonReleaseMask |
+						     PointerMotionMask,
+						     GrabModeAsync,
+						     GrabModeAsync,
+						     fullscreen_xid(fwin->window),
+						     None, CurrentTime);
 
 				if (dummy == GrabSuccess)
 					break;
 
-				gtk_main_iteration_do(FALSE);
+				g_main_iteration(FALSE);
 				xmms_usleep(10000);
 			}
-			gdk_keyboard_grab(fwin->window->window, TRUE,
-					  GDK_CURRENT_TIME);
+			XGrabKeyboard(fullscreen_display(),
+				      fullscreen_xid(fwin->window), True,
+				      GrabModeAsync, GrabModeAsync,
+				      CurrentTime);
 
 			/* Do the video mode switch.. */
 			XF86VidModeSwitchToMode(fwin->display->display,
@@ -342,17 +413,28 @@ void xmms_fullscreen_leave(GtkWidget * win)
 	if (fwin->is_full && fwin->display->is_full)
 	{
 		/* Release our grabs */
-		gdk_pointer_ungrab(GDK_CURRENT_TIME);
-		gdk_keyboard_ungrab(GDK_CURRENT_TIME);
+		XUngrabPointer(fullscreen_display(), CurrentTime);
+		XUngrabKeyboard(fullscreen_display(), CurrentTime);
 
 		/* Let the WM manage this window again */
-		gdk_window_hide(fwin->window->window);
-		gdk_window_set_override_redirect(fwin->window->window, FALSE);
-		gdk_window_show(fwin->window->window);
+		XUnmapWindow(fullscreen_display(),
+			     fullscreen_xid(fwin->window));
+		{
+			XSetWindowAttributes attrs;
+
+			attrs.override_redirect = False;
+			XChangeWindowAttributes(fullscreen_display(),
+						fullscreen_xid(fwin->window),
+						CWOverrideRedirect, &attrs);
+		}
+		XMapWindow(fullscreen_display(),
+			   fullscreen_xid(fwin->window));
 
 		/* Restore size/position */
-		gdk_window_move_resize(fwin->window->window, fwin->ox, fwin->oy,
-				       fwin->owidth, fwin->oheight);
+		XMoveResizeWindow(fullscreen_display(),
+				  fullscreen_xid(fwin->window),
+				  fwin->ox, fwin->oy,
+				  fwin->owidth, fwin->oheight);
 
 		XF86VidModeSwitchToMode(fwin->display->display,
 					DefaultScreen(fwin->display->display),
