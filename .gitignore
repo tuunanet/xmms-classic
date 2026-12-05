@@ -26,6 +26,7 @@
 # Compiler and libtool artifacts
 *.o
 *.lo
+*.loT
 *.la
 *.a
 *.so
