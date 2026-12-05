@@ -278,8 +278,9 @@ void equalizerwin_set_shade(gboolean shaded)
 	 * equalizerwin_set_shade_menu_cb(). GTK4 has no GtkItemFactory, so the
 	 * shade work runs directly here. */
 	equalizerwin_set_shade_menu_cb(shaded);
-	/* TODO(xmms-gtk4-nt4): sync the main menu's "Equalizer WindowShade
-	 * Mode" state once the menu has an action API to sync with. */
+	/* Keep mainwin's Options check item in step, which is what the
+	 * GtkCheckMenuItem used to do (xmms-gtk4-nt4). */
+	mainwin_menu_set_checked("opt-eq-shade", shaded);
 }
 
 void equalizerwin_raise(void)
@@ -517,7 +518,7 @@ void equalizerwin_press(GtkWidget * widget, WidgetEvent * event, gpointer callba
 		 * Pop up the main menu a few pixels down to avoid
 		 * anything to be selected initially.
 		 */
-		util_item_factory_popup(mainwin_general_menu, event->x_root, event->y_root + 2, 3, event->time);
+		util_menu_popup(mainwin_general_menu, event->x_root, event->y_root + 2);
 	}
 	else
 	{
@@ -1000,8 +1001,9 @@ void equalizerwin_show(gboolean show)
 		equalizerwin_real_show();
 	else
 		equalizerwin_real_hide();
-	/* TODO(xmms-gtk4-nt4): sync the main menu's "Graphical EQ" state
-	 * once the menu has an action API to sync with. */
+	/* Keep mainwin's General check item in step, which is what the
+	 * GtkCheckMenuItem used to do (xmms-gtk4-nt4). */
+	mainwin_menu_set_checked("gen-show-eq", show);
 }
 
 void equalizerwin_real_show(void)

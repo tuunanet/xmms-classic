@@ -47,8 +47,8 @@
 
 GtkWidget *mainwin, *mainwin_url_window = NULL, *mainwin_dir_browser = NULL;
 GtkWidget *mainwin_jtt = NULL, *mainwin_jtf = NULL, *mainwin_qm = NULL;
-GtkItemFactory *mainwin_options_menu, *mainwin_songname_menu, *mainwin_vis_menu;
-GtkItemFactory *mainwin_general_menu;
+GMenu *mainwin_options_menu, *mainwin_songname_menu, *mainwin_vis_menu;
+GMenu *mainwin_general_menu;
 /* The player's 1x composition surface and the GtkDrawingArea that paints
  * it at the skin scale. This replaces the GdkPixmap backing store, its
  * hand-scaled copy and gdk_window_set_back_pixmap(). */
@@ -61,8 +61,6 @@ static gint skin_scale_target = 2;
  * finalizes the first-run window layout once the startup scale is
  * known. */
 static gboolean xmms_first_run = FALSE;
-
-GtkAccelGroup *mainwin_accel;
 
 gboolean mainwin_focus = FALSE;
 gboolean setting_volume = FALSE;
@@ -103,7 +101,6 @@ static char **restart_argv;
 static int restart_argc;
 
 Vis *active_vis;
-static GdkBitmap *nullmask;
 static gint balance;
 gboolean pposition_broken = FALSE;
 static pthread_mutex_t title_mutex = PTHREAD_MUTEX_INITIALIZER;
@@ -118,8 +115,6 @@ enum
 void read_volume(gint when);
 
 void mainwin_options_menu_callback(gpointer cb_data, guint action, GtkWidget * w);
-/* GtkItemFactory stores callbacks as void (*)(void). */
-#define mainwin_options_menu_callback ((GtkItemFactoryCallback) mainwin_options_menu_callback)
 void mainwin_volume_motioncb(gint pos);
 static void set_timer_mode_menu_cb(TimerMode mode);
 static void mainwin_queue_manager_queue_refresh(GtkWidget * widget, gpointer userdata);
@@ -133,59 +128,14 @@ enum
 	MAINWIN_OPT_EQWS, MAINWIN_OPT_DOUBLESIZE, MAINWIN_OPT_EASY_MOVE
 };
 
-GtkItemFactoryEntry mainwin_options_menu_entries[] =
-{
-	{N_("/Preferences"), "<control>P", mainwin_options_menu_callback, MAINWIN_OPT_PREFS, "<Item>"},
-	{N_("/Skin Browser"), "<alt>S", mainwin_options_menu_callback, MAINWIN_OPT_SKIN, "<Item>"},
-	{N_("/Reload skin"), "F5", mainwin_options_menu_callback, MAINWIN_OPT_RELOADSKIN, "<Item>"},
-	{N_("/-"), NULL, NULL, 0, "<Separator>"},
-	{N_("/Repeat"), "R", mainwin_options_menu_callback, MAINWIN_OPT_REPEAT, "<ToggleItem>"},
-	{N_("/Shuffle"), "S", mainwin_options_menu_callback, MAINWIN_OPT_SHUFFLE, "<ToggleItem>"},
-	{N_("/No Playlist Advance"), "<control>N", mainwin_options_menu_callback, MAINWIN_OPT_NPA, "<ToggleItem>"},
-	{N_("/-"), NULL, NULL, 0, "<Separator>"},
-	{N_("/Time Elapsed"), "<control>E", mainwin_options_menu_callback, MAINWIN_OPT_TELAPSED, "<RadioItem>"},
-	{N_("/Time Remaining"), "<control>R", mainwin_options_menu_callback, MAINWIN_OPT_TREMAINING, "/Time Elapsed"},
-	{N_("/Time Display (MMM:SS)"), "<shift><control>L", mainwin_options_menu_callback, MAINWIN_OPT_TDISPLAY, "<ToggleItem>"},
-	{N_("/-"), NULL, NULL, 0, "<Separator>"},
-	{N_("/Always On Top"), "<control>A", mainwin_options_menu_callback, MAINWIN_OPT_ALWAYS, "<ToggleItem>"},
-	{N_("/Show on all desktops"), "<control>S", mainwin_options_menu_callback, MAINWIN_OPT_STICKY, "<ToggleItem>"},
-	{N_("/WindowShade Mode"), "<control>W", mainwin_options_menu_callback, MAINWIN_OPT_WS, "<ToggleItem>"},
-	{N_("/Playlist WindowShade Mode"), "<control><shift>W", mainwin_options_menu_callback, MAINWIN_OPT_PWS, "<ToggleItem>"},
-	{N_("/Equalizer WindowShade Mode"), "<control><alt>W", mainwin_options_menu_callback, MAINWIN_OPT_EQWS, "<ToggleItem>"},
-	{N_("/DoubleSize"), "<control>D", mainwin_options_menu_callback, MAINWIN_OPT_DOUBLESIZE, "<ToggleItem>"},
-	{N_("/Easy Move"), "<control>E", mainwin_options_menu_callback, MAINWIN_OPT_EASY_MOVE, "<ToggleItem>"},
-};
-
-#undef mainwin_options_menu_callback
-
-static gint mainwin_options_menu_entries_num =
-	sizeof(mainwin_options_menu_entries) /
-	sizeof(mainwin_options_menu_entries[0]);
-
 void mainwin_songname_menu_callback(gpointer cb_data, guint action, GtkWidget * w);
-#define mainwin_songname_menu_callback ((GtkItemFactoryCallback) mainwin_songname_menu_callback)
 
 enum
 {
 	MAINWIN_SONGNAME_FILEINFO, MAINWIN_SONGNAME_JTF, MAINWIN_SONGNAME_JTT, MAINWIN_SONGNAME_SCROLL
 };
 
-GtkItemFactoryEntry mainwin_songname_menu_entries[] =
-{
-	{N_("/File Info"), NULL, mainwin_songname_menu_callback, MAINWIN_SONGNAME_FILEINFO, "<Item>"},
-	{N_("/Jump To File"), "J", mainwin_songname_menu_callback, MAINWIN_SONGNAME_JTF, "<Item>"},
-	{N_("/Jump To Time"), "<control>J", mainwin_songname_menu_callback, MAINWIN_SONGNAME_JTT, "<Item>"},
-	{N_("/Autoscroll Song Name"), NULL, mainwin_songname_menu_callback, MAINWIN_SONGNAME_SCROLL, "<ToggleItem>"},
-};
-
-#undef mainwin_songname_menu_callback
-
-static gint mainwin_songname_menu_entries_num =
-	sizeof(mainwin_songname_menu_entries) /
-	sizeof(mainwin_songname_menu_entries[0]);
-
 void mainwin_vis_menu_callback(gpointer cb_data, guint action, GtkWidget * w);
-#define mainwin_vis_menu_callback ((GtkItemFactoryCallback) mainwin_vis_menu_callback)
 
 enum
 {
@@ -199,76 +149,6 @@ enum
 	MAINWIN_VIS_PFALLOFF_SLOWEST, MAINWIN_VIS_PFALLOFF_SLOW, MAINWIN_VIS_PFALLOFF_MEDIUM, MAINWIN_VIS_PFALLOFF_FAST, MAINWIN_VIS_PFALLOFF_FASTEST,
 	MAINWIN_VIS_PLUGINS
 };
-
-GtkItemFactoryEntry mainwin_vis_menu_entries[] =
-{
-	{N_("/Visualization Mode"), NULL, NULL, 0, "<Branch>"},
-	{N_("/Visualization Mode/Analyzer"), NULL, mainwin_vis_menu_callback, MAINWIN_VIS_ANALYZER, "<RadioItem>"},
-	{N_("/Visualization Mode/Scope"), NULL, mainwin_vis_menu_callback, MAINWIN_VIS_SCOPE, "/Visualization Mode/Analyzer"},
-	{N_("/Visualization Mode/Off"), NULL, mainwin_vis_menu_callback, MAINWIN_VIS_OFF, "/Visualization Mode/Analyzer"},
-	{N_("/Analyzer Mode"), NULL, NULL, 0, "<Branch>"},
-	{N_("/Analyzer Mode/Normal"), NULL, mainwin_vis_menu_callback, MAINWIN_VIS_ANALYZER_NORMAL, "<RadioItem>"},
-	{N_("/Analyzer Mode/Fire"), NULL, mainwin_vis_menu_callback, MAINWIN_VIS_ANALYZER_FIRE, "/Analyzer Mode/Normal"},
-	{N_("/Analyzer Mode/Vertical Lines"), NULL, mainwin_vis_menu_callback, MAINWIN_VIS_ANALYZER_VLINES, "/Analyzer Mode/Normal"},
-	{N_("/Analyzer Mode/-"), NULL, NULL, 0, "<Separator>"},
-	{N_("/Analyzer Mode/Lines"), NULL, mainwin_vis_menu_callback, MAINWIN_VIS_ANALYZER_LINES, "<RadioItem>"},
-	{N_("/Analyzer Mode/Bars"), NULL, mainwin_vis_menu_callback, MAINWIN_VIS_ANALYZER_BARS, "/Analyzer Mode/Lines"},
-	{N_("/Analyzer Mode/-"), NULL, NULL, 0, "<Separator>"},
-	{N_("/Analyzer Mode/Peaks"), NULL, mainwin_vis_menu_callback, MAINWIN_VIS_ANALYZER_PEAKS, "<ToggleItem>"},
-	{N_("/Scope Mode"), NULL, NULL, 0, "<Branch>"},
-	{N_("/Scope Mode/Dot Scope"), NULL, mainwin_vis_menu_callback, MAINWIN_VIS_SCOPE_DOT, "<RadioItem>"},
-	{N_("/Scope Mode/Line Scope"), NULL, mainwin_vis_menu_callback, MAINWIN_VIS_SCOPE_LINE, "/Scope Mode/Dot Scope"},
-	{N_("/Scope Mode/Solid Scope"), NULL, mainwin_vis_menu_callback, MAINWIN_VIS_SCOPE_SOLID, "/Scope Mode/Dot Scope"},
-	{N_("/WindowShade VU Mode"), NULL, NULL, 0, "<Branch>"},
-	{N_("/WindowShade VU Mode/Normal"), NULL, mainwin_vis_menu_callback, MAINWIN_VIS_VU_NORMAL, "<RadioItem>"},
-	{N_("/WindowShade VU Mode/Smooth"), NULL, mainwin_vis_menu_callback, MAINWIN_VIS_VU_SMOOTH, "/WindowShade VU Mode/Normal"},
-	{N_("/Refresh Rate"), NULL, NULL, 0, "<Branch>"},
-	{N_("/Refresh Rate/Full (~50 fps)"), NULL, mainwin_vis_menu_callback, MAINWIN_VIS_REFRESH_FULL, "<RadioItem>"},
-	{N_("/Refresh Rate/Half (~25 fps)"), NULL, mainwin_vis_menu_callback, MAINWIN_VIS_REFRESH_HALF, "/Refresh Rate/Full (~50 fps)"},
-	{N_("/Refresh Rate/Quarter (~13 fps)"), NULL, mainwin_vis_menu_callback, MAINWIN_VIS_REFRESH_QUARTER, "/Refresh Rate/Full (~50 fps)"},
-	{N_("/Refresh Rate/Eighth (~6 fps)"), NULL, mainwin_vis_menu_callback, MAINWIN_VIS_REFRESH_EIGHTH, "/Refresh Rate/Full (~50 fps)"},
-	{N_("/Analyzer Falloff"), NULL, NULL, 0, "<Branch>"},
-	{N_("/Analyzer Falloff/Slowest"), NULL, mainwin_vis_menu_callback, MAINWIN_VIS_AFALLOFF_SLOWEST, "<RadioItem>"},
-	{N_("/Analyzer Falloff/Slow"), NULL, mainwin_vis_menu_callback, MAINWIN_VIS_AFALLOFF_SLOW, "/Analyzer Falloff/Slowest"},
-	{N_("/Analyzer Falloff/Medium"), NULL, mainwin_vis_menu_callback, MAINWIN_VIS_AFALLOFF_MEDIUM, "/Analyzer Falloff/Slowest"},
-	{N_("/Analyzer Falloff/Fast"), NULL, mainwin_vis_menu_callback, MAINWIN_VIS_AFALLOFF_FAST, "/Analyzer Falloff/Slowest"},
-	{N_("/Analyzer Falloff/Fastest"), NULL, mainwin_vis_menu_callback, MAINWIN_VIS_AFALLOFF_FASTEST, "/Analyzer Falloff/Slowest"},
-	{N_("/Peaks Falloff"), NULL, NULL, 0, "<Branch>"},
-	{N_("/Peaks Falloff/Slowest"), NULL, mainwin_vis_menu_callback, MAINWIN_VIS_PFALLOFF_SLOWEST, "<RadioItem>"},
-	{N_("/Peaks Falloff/Slow"), NULL, mainwin_vis_menu_callback, MAINWIN_VIS_PFALLOFF_SLOW, "/Peaks Falloff/Slowest"},
-	{N_("/Peaks Falloff/Medium"), NULL, mainwin_vis_menu_callback, MAINWIN_VIS_PFALLOFF_MEDIUM, "/Peaks Falloff/Slowest"},
-	{N_("/Peaks Falloff/Fast"), NULL, mainwin_vis_menu_callback, MAINWIN_VIS_PFALLOFF_FAST, "/Peaks Falloff/Slowest"},
-	{N_("/Peaks Falloff/Fastest"), NULL, mainwin_vis_menu_callback, MAINWIN_VIS_PFALLOFF_FASTEST, "/Peaks Falloff/Slowest"},
-	{N_("/Visualization plugins"), "<control>V", mainwin_vis_menu_callback, MAINWIN_VIS_PLUGINS, "<Item>"}
-};
-
-#undef mainwin_vis_menu_callback
-
-static gint mainwin_vis_menu_entries_num =
-	sizeof(mainwin_vis_menu_entries) /
-	sizeof(mainwin_vis_menu_entries[0]);
-
-/*
- * If you change the menu above change these defines also
- */
-
-#define MAINWIN_VIS_MENU_VIS_MODE		1
-#define MAINWIN_VIS_MENU_NUM_VIS_MODE		3
-#define MAINWIN_VIS_MENU_ANALYZER_MODE		5
-#define MAINWIN_VIS_MENU_NUM_ANALYZER_MODE	3
-#define MAINWIN_VIS_MENU_ANALYZER_TYPE	    	9
-#define MAINWIN_VIS_MENU_NUM_ANALYZER_TYPE  	2
-#define MAINWIN_VIS_MENU_ANALYZER_PEAKS		12
-#define MAINWIN_VIS_MENU_SCOPE_MODE		14
-#define MAINWIN_VIS_MENU_NUM_SCOPE_MODE		3
-#define MAINWIN_VIS_MENU_WSHADEVU_MODE		18
-#define MAINWIN_VIS_MENU_NUM_WSHADEVU_MODE	2
-#define MAINWIN_VIS_MENU_REFRESH_RATE		21
-#define MAINWIN_VIS_MENU_NUM_REFRESH_RATE	4
-#define MAINWIN_VIS_MENU_AFALLOFF		26
-#define MAINWIN_VIS_MENU_NUM_AFALLOFF		5
-#define MAINWIN_VIS_MENU_PFALLOFF		32
-#define MAINWIN_VIS_MENU_NUM_PFALLOFF		5
 
 enum
 {
@@ -284,49 +164,700 @@ enum
 };
 
 void mainwin_general_menu_callback(gpointer cb_data, guint action, GtkWidget * w);
-#define mainwin_general_menu_callback ((GtkItemFactoryCallback) mainwin_general_menu_callback)
+/* --- GTK4 menu machinery (xmms-gtk4-nt4) ------------------------------
+ *
+ * GtkItemFactory and its entry tables are gone. Each menu is a GMenu
+ * model whose items are GSimpleActions in one group, "mw",
+ * util_menu_popup() installs on the window the menu is popped on, so
+ * the models resolve their action names through that window's widget
+ * hierarchy - the popover may sit on the playlist or the equalizer,
+ * not only on the player. Three shapes replace the three ItemFactory
+ * item types:
+ *
+ *   plain item   no state; activation dispatches the item's enum.
+ *   <ToggleItem> a stateful boolean action. GTK2's GtkCheckMenuItem had
+ *                already flipped ->active by the time its callback read
+ *                the item, so the handler flips the state first and
+ *                dispatches second.
+ *   <RadioItem>  one stateful int32 action per group, its state the
+ *                selected item's enum; every item of the group carries
+ *                its enum as the target, which is what makes
+ *                GtkPopoverMenu draw the radio dot (GtkActionHelper:
+ *                state plus target = radio, boolean state without
+ *                target = check).
+ *
+ * The four enums and the four mainwin_*_menu_callback() switches are
+ * unchanged; only how the state is read and written moved. */
 
-GtkItemFactoryEntry mainwin_general_menu_entries[] =
+enum
 {
-	{N_("/About XMMS"), NULL, mainwin_general_menu_callback, MAINWIN_GENERAL_ABOUT, "<Item>"},
-	{N_("/-"), NULL, NULL, 0, "<Separator>"},
-	{N_("/Play File"), "L", mainwin_general_menu_callback, MAINWIN_GENERAL_PLAYFILE, "<Item>"},
-	{N_("/Play Directory"), "<shift>L", mainwin_general_menu_callback, MAINWIN_GENERAL_PLAYDIRECTORY, "<Item>"},
-	{N_("/Play Location"), "<control>L", mainwin_general_menu_callback, MAINWIN_GENERAL_PLAYLOCATION, "<Item>"},
-	{N_("/View File Info"), "<control>3" , mainwin_general_menu_callback, MAINWIN_GENERAL_FILEINFO, "<Item>"},
-	{N_("/-"), NULL, NULL, 0, "<Separator>"},
-	{N_("/Main Window"), "<alt>W", mainwin_general_menu_callback, MAINWIN_GENERAL_SHOWMWIN, "<ToggleItem>"},
-	{N_("/Playlist Editor"), "<alt>E", mainwin_general_menu_callback, MAINWIN_GENERAL_SHOWPLWIN, "<ToggleItem>"},
-	{N_("/Graphical EQ"), "<alt>G", mainwin_general_menu_callback, MAINWIN_GENERAL_SHOWEQWIN, "<ToggleItem>"},
-	{N_("/-"), NULL, NULL, 0, "<Separator>"},
-	{N_("/Options"), NULL, NULL, 0, "<Item>"},
-	{N_("/Playback"), NULL, NULL, 0, "<Branch>"},
-	{N_("/Playback/Previous"), "Z", mainwin_general_menu_callback, MAINWIN_GENERAL_PREV, "<Item>"},
-	{N_("/Playback/Play"), "X", mainwin_general_menu_callback, MAINWIN_GENERAL_PLAY, "<Item>"},
-	{N_("/Playback/Pause"), "C", mainwin_general_menu_callback, MAINWIN_GENERAL_PAUSE, "<Item>"},
-	{N_("/Playback/Stop"), "V", mainwin_general_menu_callback, MAINWIN_GENERAL_STOP, "<Item>"},
-	{N_("/Playback/Next"), "B", mainwin_general_menu_callback, MAINWIN_GENERAL_NEXT, "<Item>"},
-	{N_("/Playback/-"), NULL, NULL, 0, "<Separator>"},
-/*      {N_("/Playback/Stop with Fadeout"),"<Shift>V",mainwin_general_menu_callback,MAINWIN_GENERAL_STOPFADE,"<Item>"}, */
-	{N_("/Playback/Back 5 Seconds"), NULL, mainwin_general_menu_callback, MAINWIN_GENERAL_BACK5SEC, "<Item>"},
-	{N_("/Playback/Fwd 5 Seconds"), NULL, mainwin_general_menu_callback, MAINWIN_GENERAL_FWD5SEC, "<Item>"},
-	{N_("/Playback/Start of List"), "<control>Z", mainwin_general_menu_callback, MAINWIN_GENERAL_START, "<Item>"},
-	{N_("/Playback/10 Tracks Back"), NULL, mainwin_general_menu_callback, MAINWIN_GENERAL_BACK10, "<Item>"},
-	{N_("/Playback/10 Tracks Fwd"), NULL, mainwin_general_menu_callback, MAINWIN_GENERAL_FWD10, "<Item>"},
-	{N_("/Playback/-"), NULL, NULL, 0, "<Separator>"},
-	{N_("/Playback/Jump to Time"), "<control>J", mainwin_general_menu_callback, MAINWIN_GENERAL_JTT, "<Item>"},
-	{N_("/Playback/Jump to File"), "J", mainwin_general_menu_callback, MAINWIN_GENERAL_JTF, "<Item>"},
-	{N_("/Playback/Clear Queue"), "<shift>Q", mainwin_general_menu_callback, MAINWIN_GENERAL_CQUEUE, "<Item>"},
-	{N_("/Visualization"), NULL, NULL, 0, "<Item>"},
-	{N_("/-"), NULL, NULL, 0, "<Separator>"},
-	{N_("/Exit"), "<control>Q", mainwin_general_menu_callback, MAINWIN_GENERAL_EXIT, "<Item>"}
+	MAINWIN_MENU_OPTIONS, MAINWIN_MENU_SONGNAME, MAINWIN_MENU_VIS,
+	MAINWIN_MENU_GENERAL
 };
 
-#undef mainwin_general_menu_callback
+/* Dispatch data of a plain or toggle item: (menu << 16) | item; the
+ * four enums all fit below 16 bits. */
+#define MAINWIN_MENU_ITEM(menu, item) \
+	GUINT_TO_POINTER((((guint) (menu)) << 16) | (guint) (item))
+#define MAINWIN_MENU_OF(data) ((guint) GPOINTER_TO_UINT(data) >> 16)
+#define MAINWIN_ITEM_OF(data) ((guint) GPOINTER_TO_UINT(data) & 0xffff)
+/* Menu items address their action with the group prefix; the state
+ * helpers below take the bare name, so callers read like the old menu
+ * paths did. */
+#define MW(name) "mw." #name
 
-static const int mainwin_general_menu_entries_num =
-	sizeof(mainwin_general_menu_entries) /
-	sizeof(mainwin_general_menu_entries[0]);
+static GSimpleActionGroup *mainwin_menu_actions = NULL;
+
+static void mainwin_menu_dispatch(guint menu, guint item)
+{
+	switch (menu)
+	{
+		case MAINWIN_MENU_OPTIONS:
+			mainwin_options_menu_callback(NULL, item, NULL);
+			break;
+		case MAINWIN_MENU_SONGNAME:
+			mainwin_songname_menu_callback(NULL, item, NULL);
+			break;
+		case MAINWIN_MENU_VIS:
+			mainwin_vis_menu_callback(NULL, item, NULL);
+			break;
+		case MAINWIN_MENU_GENERAL:
+			mainwin_general_menu_callback(NULL, item, NULL);
+			break;
+	}
+}
+
+static void mainwin_menu_plain_cb(GSimpleAction * action, GVariant * parameter,
+				  gpointer data)
+{
+	mainwin_menu_dispatch(MAINWIN_MENU_OF(data), MAINWIN_ITEM_OF(data));
+}
+
+static void mainwin_menu_toggle_cb(GSimpleAction * action, GVariant * parameter,
+				   gpointer data)
+{
+	GVariant *state;
+	gboolean on = TRUE;
+
+	state = g_action_get_state(G_ACTION(action));
+	if (state)
+	{
+		on = !g_variant_get_boolean(state);
+		g_variant_unref(state);
+	}
+	/* The old callback read the check item after GtkCheckMenuItem
+	 * had flipped it, so flip first and dispatch second. */
+	g_simple_action_set_state(action, g_variant_new_boolean(on));
+	mainwin_menu_dispatch(MAINWIN_MENU_OF(data), MAINWIN_ITEM_OF(data));
+}
+
+static void mainwin_menu_radio_cb(GSimpleAction * action, GVariant * parameter,
+				  gpointer data)
+{
+	if (!parameter)
+		return;
+	/* The parameter is the activated item's enum, which is also the
+	 * group's new state: the indicator and the callback read the
+	 * same value, as the check item did in GTK2. */
+	g_simple_action_set_state(action,
+				  g_variant_new_int32(g_variant_get_int32(parameter)));
+	mainwin_menu_dispatch(MAINWIN_MENU_OF(data),
+			      (guint) g_variant_get_int32(parameter));
+}
+
+static GAction *mainwin_menu_action(const gchar * name)
+{
+	gchar *full;
+	GAction *action;
+
+	if (!mainwin_menu_actions)
+		return NULL;
+	full = g_strconcat("mw.", name, NULL);
+	action = g_action_map_lookup_action(G_ACTION_MAP(mainwin_menu_actions),
+					    full);
+	g_free(full);
+	return action;
+}
+
+static gboolean mainwin_menu_get_checked(const gchar * name)
+{
+	GAction *action = mainwin_menu_action(name);
+	GVariant *state;
+	gboolean on = FALSE;
+
+	if (!action || !G_IS_SIMPLE_ACTION(action))
+		return FALSE;
+	state = g_action_get_state(action);
+	if (state && g_variant_is_of_type(state, G_VARIANT_TYPE_BOOLEAN))
+		on = g_variant_get_boolean(state);
+	g_clear_pointer(&state, g_variant_unref);
+	return on;
+}
+
+void mainwin_menu_set_checked(const gchar * name, gboolean checked)
+{
+	GAction *action = mainwin_menu_action(name);
+
+	/* g_simple_action_set_state() only stores the value: no
+	 * "activate", so no callback runs - the GTK2 code relied on the
+	 * same property of gtk_check_menu_item_set_active() when it
+	 * re-set an item its own callback had just handled. */
+	if (action && G_IS_SIMPLE_ACTION(action))
+		g_simple_action_set_state(G_SIMPLE_ACTION(action),
+					  g_variant_new_boolean(checked));
+}
+
+static void mainwin_menu_set_radio(const gchar * name, gint value)
+{
+	GAction *action = mainwin_menu_action(name);
+
+	if (action && G_IS_SIMPLE_ACTION(action))
+		g_simple_action_set_state(G_SIMPLE_ACTION(action),
+					  g_variant_new_int32(value));
+}
+
+static gint mainwin_menu_get_radio(const gchar * name)
+{
+	GAction *action = mainwin_menu_action(name);
+	GVariant *state;
+	gint value = -1;
+
+	if (!action || !G_IS_SIMPLE_ACTION(action))
+		return -1;
+	state = g_action_get_state(action);
+	if (state && g_variant_is_of_type(state, G_VARIANT_TYPE_INT32))
+		value = g_variant_get_int32(state);
+	g_clear_pointer(&state, g_variant_unref);
+	return value;
+}
+
+/* gtk_check_menu_item_set_active() ran the item's callback whenever the
+ * state really changed, and that is how every setter below reached its
+ * handler - including the CHECK_SET() rows that initialized the menus
+ * from the config at startup. mainwin_menu_set_checked() is silent
+ * (setting a state never activates), so these two dispatch on a change,
+ * which keeps the startup side effects and the double-click paths
+ * exactly where GTK2 left them. The starting states are the ones
+ * build_menus() creates, i.e. the old ItemFactory defaults: unchecked
+ * toggles and Time Elapsed. */
+static void mainwin_menu_sync(const gchar * name, guint menu, guint item,
+			      gboolean checked)
+{
+	gboolean was = mainwin_menu_get_checked(name);
+
+	mainwin_menu_set_checked(name, checked);
+	if (was != checked)
+		mainwin_menu_dispatch(menu, item);
+}
+
+static void mainwin_menu_sync_radio(const gchar * name, guint menu, gint value)
+{
+	gint was = mainwin_menu_get_radio(name);
+
+	mainwin_menu_set_radio(name, value);
+	if (was != value)
+		mainwin_menu_dispatch(menu, (guint) value);
+}
+
+/* gtk_widget_destroyed() is gone; GtkWidget::destroy survives, so this
+ * is its body: clear a static widget pointer when the widget dies. */
+static void mainwin_widget_destroyed(GtkWidget * widget, gpointer data)
+{
+	*(GtkWidget **) data = NULL;
+}
+
+/* target >= 0 marks a radio item: its enum is the action's target. */
+static void mainwin_menu_append(GMenu * menu, const gchar * label,
+				const gchar * action, gint target)
+{
+	GMenuItem *item = g_menu_item_new(label, action);
+
+	if (target >= 0)
+		g_menu_item_set_attribute_value(item, "target",
+						g_variant_new_int32(target));
+	g_menu_append_item(menu, item);
+	g_object_unref(item);
+}
+
+static void mainwin_menu_add(const gchar * name, guint menu, guint item,
+			     GCallback activate, const GVariantType * state_type,
+			     gint initial)
+{
+	GSimpleAction *action;
+
+	if (state_type)
+		action = g_simple_action_new_stateful(name, state_type,
+						      g_variant_new_int32(initial));
+	else
+		action = g_simple_action_new(name, NULL);
+	g_signal_connect(action, "activate", activate,
+			 MAINWIN_MENU_ITEM(menu, item));
+	g_action_map_add_action(G_ACTION_MAP(mainwin_menu_actions),
+				G_ACTION(action));
+	g_object_unref(action);
+}
+
+static void mainwin_menu_add_toggle(const gchar * name, guint menu, guint item)
+{
+	mainwin_menu_add(name, menu, item,
+			 G_CALLBACK(mainwin_menu_toggle_cb),
+			 G_VARIANT_TYPE_BOOLEAN, FALSE);
+}
+
+/* A radio group shares one action; MAINWIN_MENU_ITEM() carries the menu
+ * only, the item enum arrives with the activation's target. */
+static void mainwin_menu_add_radio(const gchar * name, guint menu, gint initial)
+{
+	mainwin_menu_add(name, menu, 0,
+			 G_CALLBACK(mainwin_menu_radio_cb),
+			 G_VARIANT_TYPE_INT32, initial);
+}
+
+static void mainwin_build_menus(void)
+{
+	GMenu *menu, *section, *branch;
+
+	mainwin_menu_actions = g_simple_action_group_new();
+
+	/* Options: prefs/skin/reload, playback toggles, the time
+	 * radios, the window toggles - separated as the entry table's
+	 * "<Separator>" rows were. */
+	menu = g_menu_new();
+	mainwin_menu_append(menu, _("Preferences"), MW(opt-prefs), -1);
+	mainwin_menu_append(menu, _("Skin Browser"), MW(opt-skin), -1);
+	mainwin_menu_append(menu, _("Reload skin"), MW(opt-reload-skin), -1);
+
+	section = g_menu_new();
+	mainwin_menu_append(section, _("Repeat"), MW(opt-repeat), -1);
+	mainwin_menu_append(section, _("Shuffle"), MW(opt-shuffle), -1);
+	mainwin_menu_append(section, _("No Playlist Advance"), MW(opt-npa), -1);
+	g_menu_append_section(menu, NULL, G_MENU_MODEL(section));
+
+	section = g_menu_new();
+	mainwin_menu_append(section, _("Time Elapsed"), MW(opt-timer),
+			    MAINWIN_OPT_TELAPSED);
+	mainwin_menu_append(section, _("Time Remaining"), MW(opt-timer),
+			    MAINWIN_OPT_TREMAINING);
+	mainwin_menu_append(section, _("Time Display (MMM:SS)"),
+			    MW(opt-timer-display), -1);
+	g_menu_append_section(menu, NULL, G_MENU_MODEL(section));
+
+	section = g_menu_new();
+	mainwin_menu_append(section, _("Always On Top"), MW(opt-always-on-top),
+			    -1);
+	mainwin_menu_append(section, _("Show on all desktops"), MW(opt-sticky),
+			    -1);
+	mainwin_menu_append(section, _("WindowShade Mode"), MW(opt-main-shade),
+			    -1);
+	mainwin_menu_append(section, _("Playlist WindowShade Mode"),
+			    MW(opt-playlist-shade), -1);
+	mainwin_menu_append(section, _("Equalizer WindowShade Mode"),
+			    MW(opt-eq-shade), -1);
+	mainwin_menu_append(section, _("DoubleSize"), MW(opt-double-size), -1);
+	mainwin_menu_append(section, _("Easy Move"), MW(opt-easy-move), -1);
+	g_menu_append_section(menu, NULL, G_MENU_MODEL(section));
+	mainwin_options_menu = menu;
+
+	mainwin_menu_add(MW(opt-prefs), MAINWIN_MENU_OPTIONS, MAINWIN_OPT_PREFS,
+			 G_CALLBACK(mainwin_menu_plain_cb), NULL, 0);
+	mainwin_menu_add(MW(opt-skin), MAINWIN_MENU_OPTIONS, MAINWIN_OPT_SKIN,
+			 G_CALLBACK(mainwin_menu_plain_cb), NULL, 0);
+	mainwin_menu_add(MW(opt-reload-skin), MAINWIN_MENU_OPTIONS,
+			 MAINWIN_OPT_RELOADSKIN,
+			 G_CALLBACK(mainwin_menu_plain_cb), NULL, 0);
+	mainwin_menu_add_toggle(MW(opt-repeat), MAINWIN_MENU_OPTIONS,
+				MAINWIN_OPT_REPEAT);
+	mainwin_menu_add_toggle(MW(opt-shuffle), MAINWIN_MENU_OPTIONS,
+				MAINWIN_OPT_SHUFFLE);
+	mainwin_menu_add_toggle(MW(opt-npa), MAINWIN_MENU_OPTIONS,
+				MAINWIN_OPT_NPA);
+	mainwin_menu_add_radio(MW(opt-timer), MAINWIN_MENU_OPTIONS,
+			       MAINWIN_OPT_TELAPSED);
+	mainwin_menu_add_toggle(MW(opt-timer-display), MAINWIN_MENU_OPTIONS,
+				MAINWIN_OPT_TDISPLAY);
+	mainwin_menu_add_toggle(MW(opt-always-on-top), MAINWIN_MENU_OPTIONS,
+				MAINWIN_OPT_ALWAYS);
+	mainwin_menu_add_toggle(MW(opt-sticky), MAINWIN_MENU_OPTIONS,
+				MAINWIN_OPT_STICKY);
+	mainwin_menu_add_toggle(MW(opt-main-shade), MAINWIN_MENU_OPTIONS,
+				MAINWIN_OPT_WS);
+	mainwin_menu_add_toggle(MW(opt-playlist-shade), MAINWIN_MENU_OPTIONS,
+				MAINWIN_OPT_PWS);
+	mainwin_menu_add_toggle(MW(opt-eq-shade), MAINWIN_MENU_OPTIONS,
+				MAINWIN_OPT_EQWS);
+	mainwin_menu_add_toggle(MW(opt-double-size), MAINWIN_MENU_OPTIONS,
+				MAINWIN_OPT_DOUBLESIZE);
+	mainwin_menu_add_toggle(MW(opt-easy-move), MAINWIN_MENU_OPTIONS,
+				MAINWIN_OPT_EASY_MOVE);
+
+	/* Song name (right-click on the title box) */
+	menu = g_menu_new();
+	mainwin_menu_append(menu, _("File Info"), MW(song-file-info), -1);
+	mainwin_menu_append(menu, _("Jump To File"), MW(song-jump-to-file), -1);
+	mainwin_menu_append(menu, _("Jump To Time"), MW(song-jump-to-time), -1);
+	mainwin_menu_append(menu, _("Autoscroll Song Name"),
+			    MW(song-autoscroll), -1);
+	mainwin_songname_menu = menu;
+
+	mainwin_menu_add(MW(song-file-info), MAINWIN_MENU_SONGNAME,
+			 MAINWIN_SONGNAME_FILEINFO,
+			 G_CALLBACK(mainwin_menu_plain_cb), NULL, 0);
+	mainwin_menu_add(MW(song-jump-to-file), MAINWIN_MENU_SONGNAME,
+			 MAINWIN_SONGNAME_JTF,
+			 G_CALLBACK(mainwin_menu_plain_cb), NULL, 0);
+	mainwin_menu_add(MW(song-jump-to-time), MAINWIN_MENU_SONGNAME,
+			 MAINWIN_SONGNAME_JTT,
+			 G_CALLBACK(mainwin_menu_plain_cb), NULL, 0);
+	mainwin_menu_add_toggle(MW(song-autoscroll), MAINWIN_MENU_SONGNAME,
+				MAINWIN_SONGNAME_SCROLL);
+
+	/* Visualization: every "<Branch>" becomes a labelled submenu,
+	 * every "<RadioItem>" group one stateful action. */
+	menu = g_menu_new();
+
+	branch = g_menu_new();
+	mainwin_menu_append(branch, _("Analyzer"), MW(vis-mode),
+			    MAINWIN_VIS_ANALYZER);
+	mainwin_menu_append(branch, _("Scope"), MW(vis-mode), MAINWIN_VIS_SCOPE);
+	mainwin_menu_append(branch, _("Off"), MW(vis-mode), MAINWIN_VIS_OFF);
+	g_menu_append_submenu(menu, _("Visualization Mode"),
+			      G_MENU_MODEL(branch));
+
+	branch = g_menu_new();
+	section = g_menu_new();
+	mainwin_menu_append(section, _("Normal"), MW(vis-analyzer-mode),
+			    MAINWIN_VIS_ANALYZER_NORMAL);
+	mainwin_menu_append(section, _("Fire"), MW(vis-analyzer-mode),
+			    MAINWIN_VIS_ANALYZER_FIRE);
+	mainwin_menu_append(section, _("Vertical Lines"), MW(vis-analyzer-mode),
+			    MAINWIN_VIS_ANALYZER_VLINES);
+	g_menu_append_section(branch, NULL, G_MENU_MODEL(section));
+	section = g_menu_new();
+	mainwin_menu_append(section, _("Lines"), MW(vis-analyzer-type),
+			    MAINWIN_VIS_ANALYZER_LINES);
+	mainwin_menu_append(section, _("Bars"), MW(vis-analyzer-type),
+			    MAINWIN_VIS_ANALYZER_BARS);
+	g_menu_append_section(branch, NULL, G_MENU_MODEL(section));
+	section = g_menu_new();
+	mainwin_menu_append(section, _("Peaks"), MW(vis-analyzer-peaks), -1);
+	g_menu_append_section(branch, NULL, G_MENU_MODEL(section));
+	g_menu_append_submenu(menu, _("Analyzer Mode"), G_MENU_MODEL(branch));
+
+	branch = g_menu_new();
+	mainwin_menu_append(branch, _("Dot Scope"), MW(vis-scope-mode),
+			    MAINWIN_VIS_SCOPE_DOT);
+	mainwin_menu_append(branch, _("Line Scope"), MW(vis-scope-mode),
+			    MAINWIN_VIS_SCOPE_LINE);
+	mainwin_menu_append(branch, _("Solid Scope"), MW(vis-scope-mode),
+			    MAINWIN_VIS_SCOPE_SOLID);
+	g_menu_append_submenu(menu, _("Scope Mode"), G_MENU_MODEL(branch));
+
+	branch = g_menu_new();
+	mainwin_menu_append(branch, _("Normal"), MW(vis-vu-mode),
+			    MAINWIN_VIS_VU_NORMAL);
+	mainwin_menu_append(branch, _("Smooth"), MW(vis-vu-mode),
+			    MAINWIN_VIS_VU_SMOOTH);
+	g_menu_append_submenu(menu, _("WindowShade VU Mode"),
+			      G_MENU_MODEL(branch));
+
+	branch = g_menu_new();
+	mainwin_menu_append(branch, _("Full (~50 fps)"), MW(vis-refresh),
+			    MAINWIN_VIS_REFRESH_FULL);
+	mainwin_menu_append(branch, _("Half (~25 fps)"), MW(vis-refresh),
+			    MAINWIN_VIS_REFRESH_HALF);
+	mainwin_menu_append(branch, _("Quarter (~13 fps)"), MW(vis-refresh),
+			    MAINWIN_VIS_REFRESH_QUARTER);
+	mainwin_menu_append(branch, _("Eighth (~6 fps)"), MW(vis-refresh),
+			    MAINWIN_VIS_REFRESH_EIGHTH);
+	g_menu_append_submenu(menu, _("Refresh Rate"), G_MENU_MODEL(branch));
+
+	branch = g_menu_new();
+	mainwin_menu_append(branch, _("Slowest"), MW(vis-afalloff),
+			    MAINWIN_VIS_AFALLOFF_SLOWEST);
+	mainwin_menu_append(branch, _("Slow"), MW(vis-afalloff),
+			    MAINWIN_VIS_AFALLOFF_SLOW);
+	mainwin_menu_append(branch, _("Medium"), MW(vis-afalloff),
+			    MAINWIN_VIS_AFALLOFF_MEDIUM);
+	mainwin_menu_append(branch, _("Fast"), MW(vis-afalloff),
+			    MAINWIN_VIS_AFALLOFF_FAST);
+	mainwin_menu_append(branch, _("Fastest"), MW(vis-afalloff),
+			    MAINWIN_VIS_AFALLOFF_FASTEST);
+	g_menu_append_submenu(menu, _("Analyzer Falloff"),
+			      G_MENU_MODEL(branch));
+
+	branch = g_menu_new();
+	mainwin_menu_append(branch, _("Slowest"), MW(vis-pfalloff),
+			    MAINWIN_VIS_PFALLOFF_SLOWEST);
+	mainwin_menu_append(branch, _("Slow"), MW(vis-pfalloff),
+			    MAINWIN_VIS_PFALLOFF_SLOW);
+	mainwin_menu_append(branch, _("Medium"), MW(vis-pfalloff),
+			    MAINWIN_VIS_PFALLOFF_MEDIUM);
+	mainwin_menu_append(branch, _("Fast"), MW(vis-pfalloff),
+			    MAINWIN_VIS_PFALLOFF_FAST);
+	mainwin_menu_append(branch, _("Fastest"), MW(vis-pfalloff),
+			    MAINWIN_VIS_PFALLOFF_FASTEST);
+	g_menu_append_submenu(menu, _("Peaks Falloff"), G_MENU_MODEL(branch));
+
+	mainwin_menu_append(menu, _("Visualization plugins"),
+			    MW(vis-plugins), -1);
+	mainwin_vis_menu = menu;
+
+	mainwin_menu_add_radio(MW(vis-mode), MAINWIN_MENU_VIS,
+			       MAINWIN_VIS_ANALYZER);
+	mainwin_menu_add_radio(MW(vis-analyzer-mode), MAINWIN_MENU_VIS,
+			       MAINWIN_VIS_ANALYZER_NORMAL);
+	mainwin_menu_add_radio(MW(vis-analyzer-type), MAINWIN_MENU_VIS,
+			       MAINWIN_VIS_ANALYZER_LINES);
+	mainwin_menu_add_toggle(MW(vis-analyzer-peaks), MAINWIN_MENU_VIS,
+				MAINWIN_VIS_ANALYZER_PEAKS);
+	mainwin_menu_add_radio(MW(vis-scope-mode), MAINWIN_MENU_VIS,
+			       MAINWIN_VIS_SCOPE_DOT);
+	mainwin_menu_add_radio(MW(vis-vu-mode), MAINWIN_MENU_VIS,
+			       MAINWIN_VIS_VU_NORMAL);
+	mainwin_menu_add_radio(MW(vis-refresh), MAINWIN_MENU_VIS,
+			       MAINWIN_VIS_REFRESH_FULL);
+	mainwin_menu_add_radio(MW(vis-afalloff), MAINWIN_MENU_VIS,
+			       MAINWIN_VIS_AFALLOFF_SLOWEST);
+	mainwin_menu_add_radio(MW(vis-pfalloff), MAINWIN_MENU_VIS,
+			       MAINWIN_VIS_PFALLOFF_SLOWEST);
+	mainwin_menu_add(MW(vis-plugins), MAINWIN_MENU_VIS,
+			 MAINWIN_VIS_PLUGINS,
+			 G_CALLBACK(mainwin_menu_plain_cb), NULL, 0);
+
+	/* General: the toplevel menu, with Options and Visualization
+	 * attached as the two "<Item>" entries whose submenu the old
+	 * code set after creation. */
+	menu = g_menu_new();
+	mainwin_menu_append(menu, _("About XMMS"), MW(gen-about), -1);
+
+	section = g_menu_new();
+	mainwin_menu_append(section, _("Play File"), MW(gen-play-file), -1);
+	mainwin_menu_append(section, _("Play Directory"),
+			    MW(gen-play-directory), -1);
+	mainwin_menu_append(section, _("Play Location"),
+			    MW(gen-play-location), -1);
+	mainwin_menu_append(section, _("View File Info"), MW(gen-file-info),
+			    -1);
+	g_menu_append_section(menu, NULL, G_MENU_MODEL(section));
+
+	section = g_menu_new();
+	mainwin_menu_append(section, _("Main Window"), MW(gen-show-main), -1);
+	mainwin_menu_append(section, _("Playlist Editor"),
+			    MW(gen-show-playlist), -1);
+	mainwin_menu_append(section, _("Graphical EQ"), MW(gen-show-eq), -1);
+	g_menu_append_section(menu, NULL, G_MENU_MODEL(section));
+
+	g_menu_append_submenu(menu, _("Options"), G_MENU_MODEL(mainwin_options_menu));
+
+	branch = g_menu_new();
+	section = g_menu_new();
+	mainwin_menu_append(section, _("Previous"), MW(gen-prev), -1);
+	mainwin_menu_append(section, _("Play"), MW(gen-play), -1);
+	mainwin_menu_append(section, _("Pause"), MW(gen-pause), -1);
+	mainwin_menu_append(section, _("Stop"), MW(gen-stop), -1);
+	mainwin_menu_append(section, _("Next"), MW(gen-next), -1);
+	g_menu_append_section(branch, NULL, G_MENU_MODEL(section));
+	section = g_menu_new();
+	mainwin_menu_append(section, _("Back 5 Seconds"), MW(gen-back5), -1);
+	mainwin_menu_append(section, _("Fwd 5 Seconds"), MW(gen-fwd5), -1);
+	mainwin_menu_append(section, _("Start of List"), MW(gen-start), -1);
+	mainwin_menu_append(section, _("10 Tracks Back"), MW(gen-back10), -1);
+	mainwin_menu_append(section, _("10 Tracks Fwd"), MW(gen-fwd10), -1);
+	g_menu_append_section(branch, NULL, G_MENU_MODEL(section));
+	section = g_menu_new();
+	mainwin_menu_append(section, _("Jump to Time"), MW(gen-jump-to-time),
+			    -1);
+	mainwin_menu_append(section, _("Jump to File"), MW(gen-jump-to-file),
+			    -1);
+	mainwin_menu_append(section, _("Clear Queue"), MW(gen-clear-queue),
+			    -1);
+	g_menu_append_section(branch, NULL, G_MENU_MODEL(section));
+	g_menu_append_submenu(menu, _("Playback"), G_MENU_MODEL(branch));
+
+	g_menu_append_submenu(menu, _("Visualization"),
+			      G_MENU_MODEL(mainwin_vis_menu));
+
+	section = g_menu_new();
+	mainwin_menu_append(section, _("Exit"), MW(gen-exit), -1);
+	g_menu_append_section(menu, NULL, G_MENU_MODEL(section));
+	mainwin_general_menu = menu;
+
+	mainwin_menu_add(MW(gen-about), MAINWIN_MENU_GENERAL,
+			 MAINWIN_GENERAL_ABOUT,
+			 G_CALLBACK(mainwin_menu_plain_cb), NULL, 0);
+	mainwin_menu_add(MW(gen-play-file), MAINWIN_MENU_GENERAL,
+			 MAINWIN_GENERAL_PLAYFILE,
+			 G_CALLBACK(mainwin_menu_plain_cb), NULL, 0);
+	mainwin_menu_add(MW(gen-play-directory), MAINWIN_MENU_GENERAL,
+			 MAINWIN_GENERAL_PLAYDIRECTORY,
+			 G_CALLBACK(mainwin_menu_plain_cb), NULL, 0);
+	mainwin_menu_add(MW(gen-play-location), MAINWIN_MENU_GENERAL,
+			 MAINWIN_GENERAL_PLAYLOCATION,
+			 G_CALLBACK(mainwin_menu_plain_cb), NULL, 0);
+	mainwin_menu_add(MW(gen-file-info), MAINWIN_MENU_GENERAL,
+			 MAINWIN_GENERAL_FILEINFO,
+			 G_CALLBACK(mainwin_menu_plain_cb), NULL, 0);
+	mainwin_menu_add_toggle(MW(gen-show-main), MAINWIN_MENU_GENERAL,
+				MAINWIN_GENERAL_SHOWMWIN);
+	mainwin_menu_add_toggle(MW(gen-show-playlist), MAINWIN_MENU_GENERAL,
+				MAINWIN_GENERAL_SHOWPLWIN);
+	mainwin_menu_add_toggle(MW(gen-show-eq), MAINWIN_MENU_GENERAL,
+				MAINWIN_GENERAL_SHOWEQWIN);
+	mainwin_menu_add(MW(gen-prev), MAINWIN_MENU_GENERAL,
+			 MAINWIN_GENERAL_PREV,
+			 G_CALLBACK(mainwin_menu_plain_cb), NULL, 0);
+	mainwin_menu_add(MW(gen-play), MAINWIN_MENU_GENERAL,
+			 MAINWIN_GENERAL_PLAY,
+			 G_CALLBACK(mainwin_menu_plain_cb), NULL, 0);
+	mainwin_menu_add(MW(gen-pause), MAINWIN_MENU_GENERAL,
+			 MAINWIN_GENERAL_PAUSE,
+			 G_CALLBACK(mainwin_menu_plain_cb), NULL, 0);
+	mainwin_menu_add(MW(gen-stop), MAINWIN_MENU_GENERAL,
+			 MAINWIN_GENERAL_STOP,
+			 G_CALLBACK(mainwin_menu_plain_cb), NULL, 0);
+	mainwin_menu_add(MW(gen-next), MAINWIN_MENU_GENERAL,
+			 MAINWIN_GENERAL_NEXT,
+			 G_CALLBACK(mainwin_menu_plain_cb), NULL, 0);
+	mainwin_menu_add(MW(gen-stopfade), MAINWIN_MENU_GENERAL,
+			 MAINWIN_GENERAL_STOPFADE,
+			 G_CALLBACK(mainwin_menu_plain_cb), NULL, 0);
+	mainwin_menu_add(MW(gen-back5), MAINWIN_MENU_GENERAL,
+			 MAINWIN_GENERAL_BACK5SEC,
+			 G_CALLBACK(mainwin_menu_plain_cb), NULL, 0);
+	mainwin_menu_add(MW(gen-fwd5), MAINWIN_MENU_GENERAL,
+			 MAINWIN_GENERAL_FWD5SEC,
+			 G_CALLBACK(mainwin_menu_plain_cb), NULL, 0);
+	mainwin_menu_add(MW(gen-start), MAINWIN_MENU_GENERAL,
+			 MAINWIN_GENERAL_START,
+			 G_CALLBACK(mainwin_menu_plain_cb), NULL, 0);
+	mainwin_menu_add(MW(gen-back10), MAINWIN_MENU_GENERAL,
+			 MAINWIN_GENERAL_BACK10,
+			 G_CALLBACK(mainwin_menu_plain_cb), NULL, 0);
+	mainwin_menu_add(MW(gen-fwd10), MAINWIN_MENU_GENERAL,
+			 MAINWIN_GENERAL_FWD10,
+			 G_CALLBACK(mainwin_menu_plain_cb), NULL, 0);
+	mainwin_menu_add(MW(gen-jump-to-time), MAINWIN_MENU_GENERAL,
+			 MAINWIN_GENERAL_JTT,
+			 G_CALLBACK(mainwin_menu_plain_cb), NULL, 0);
+	mainwin_menu_add(MW(gen-jump-to-file), MAINWIN_MENU_GENERAL,
+			 MAINWIN_GENERAL_JTF,
+			 G_CALLBACK(mainwin_menu_plain_cb), NULL, 0);
+	mainwin_menu_add(MW(gen-clear-queue), MAINWIN_MENU_GENERAL,
+			 MAINWIN_GENERAL_CQUEUE,
+			 G_CALLBACK(mainwin_menu_plain_cb), NULL, 0);
+	mainwin_menu_add(MW(gen-exit), MAINWIN_MENU_GENERAL,
+			 MAINWIN_GENERAL_EXIT,
+			 G_CALLBACK(mainwin_menu_plain_cb), NULL, 0);
+
+	/* The models address the group by name, so the group has to be
+	 * reachable from wherever util_menu_popup() parents the
+	 * popover; it installs it on that window on every pop. */
+	util_menu_set_action_group("mw", G_ACTION_GROUP(mainwin_menu_actions));
+}
+
+/* --- Menu accelerators -------------------------------------------------
+ * GTK2 kept every menu accelerator in one GtkAccelGroup that was
+ * attached to the player window (gtk_window_add_accel_group), so the
+ * menu keys worked whenever the player had focus. GTK4 has no accel
+ * groups: a GtkShortcutController on the window does the same job, one
+ * shortcut per old entry-table accelerator. Plain and toggle items are
+ * activated by name - that flips the state and dispatches, exactly like
+ * a click; radio items carry their enum as the activation's target.
+ *
+ * <Control>E is registered twice, as the entry table listed it for Time
+ * Elapsed and for Easy Move; both are kept in table order. */
+
+typedef struct
+{
+	const gchar *accel;
+	const gchar *action;
+	gint target;		/* >= 0: radio item activated with it */
+} MainwinAccel;
+
+static const MainwinAccel mainwin_accelerators[] =
+{
+	{ "<Control>P", MW(opt-prefs), -1 },
+	{ "<Alt>S", MW(opt-skin), -1 },
+	{ "F5", MW(opt-reload-skin), -1 },
+	{ "R", MW(opt-repeat), -1 },
+	{ "S", MW(opt-shuffle), -1 },
+	{ "<Control>N", MW(opt-npa), -1 },
+	{ "<Control>E", MW(opt-timer), MAINWIN_OPT_TELAPSED },
+	{ "<Control>R", MW(opt-timer), MAINWIN_OPT_TREMAINING },
+	{ "<Shift><Control>L", MW(opt-timer-display), -1 },
+	{ "<Control>A", MW(opt-always-on-top), -1 },
+	{ "<Control>S", MW(opt-sticky), -1 },
+	{ "<Control>W", MW(opt-main-shade), -1 },
+	{ "<Control><Shift>W", MW(opt-playlist-shade), -1 },
+	{ "<Control><Alt>W", MW(opt-eq-shade), -1 },
+	{ "<Control>D", MW(opt-double-size), -1 },
+	{ "<Control>E", MW(opt-easy-move), -1 },
+	{ "J", MW(song-jump-to-file), -1 },
+	{ "<Control>J", MW(song-jump-to-time), -1 },
+	{ "<Control>V", MW(vis-plugins), -1 },
+	{ "L", MW(gen-play-file), -1 },
+	{ "<Shift>L", MW(gen-play-directory), -1 },
+	{ "<Control>L", MW(gen-play-location), -1 },
+	{ "<Control>3", MW(gen-file-info), -1 },
+	{ "<Alt>W", MW(gen-show-main), -1 },
+	{ "<Alt>E", MW(gen-show-playlist), -1 },
+	{ "<Alt>G", MW(gen-show-eq), -1 },
+	{ "Z", MW(gen-prev), -1 },
+	{ "X", MW(gen-play), -1 },
+	{ "C", MW(gen-pause), -1 },
+	{ "V", MW(gen-stop), -1 },
+	{ "B", MW(gen-next), -1 },
+	{ "<Control>Z", MW(gen-start), -1 },
+	{ "<Control>J", MW(gen-jump-to-time), -1 },
+	{ "J", MW(gen-jump-to-file), -1 },
+	{ "<Shift>Q", MW(gen-clear-queue), -1 },
+	{ "<Control>Q", MW(gen-exit), -1 }
+};
+
+static gboolean mainwin_accelerator_cb(GtkWidget * widget, GVariant * args,
+				       gpointer data)
+{
+	const MainwinAccel *accel = data;
+
+	if (!mainwin_menu_actions)
+		return TRUE;
+	g_action_group_activate_action(G_ACTION_GROUP(mainwin_menu_actions),
+				       accel->action,
+				       accel->target >= 0 ?
+				       g_variant_new_int32(accel->target) :
+				       NULL);
+	return TRUE;
+}
+
+static void mainwin_install_accelerators(void)
+{
+	GtkEventController *controller;
+	GtkShortcutController *shortcuts;
+	guint i;
+
+	controller = gtk_shortcut_controller_new();
+	shortcuts = GTK_SHORTCUT_CONTROLLER(controller);
+	gtk_shortcut_controller_set_scope(shortcuts, GTK_SHORTCUT_SCOPE_MANAGED);
+	for (i = 0; i < G_N_ELEMENTS(mainwin_accelerators); i++)
+	{
+		guint key;
+		GdkModifierType mods;
+
+		if (!gtk_accelerator_parse(mainwin_accelerators[i].accel,
+					    &key, &mods))
+			continue;
+		/* gtk_shortcut_new() and add_shortcut() both consume
+		 * their arguments (transfer full). */
+		gtk_shortcut_controller_add_shortcut(shortcuts,
+						     gtk_shortcut_new(
+							     gtk_keyval_trigger_new(key, mods),
+							     gtk_callback_action_new(mainwin_accelerator_cb,
+											(gpointer) &mainwin_accelerators[i],
+											NULL)));
+	}
+	gtk_widget_add_controller(mainwin, GTK_EVENT_CONTROLLER(controller));
+}
+
 
 static void make_xmms_dir(void)
 {
@@ -803,16 +1334,38 @@ gchar *xmms_get_gentitle_format(void)
 
 void mainwin_set_always_on_top(gboolean always)
 {
-	GtkWidget *widget = gtk_item_factory_get_widget(mainwin_options_menu, "/Always On Top");
-	gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(widget), mainwin_menurow->mr_always_selected);
+	/* GTK2 set the Options check item from the menurow's flag (the
+	 * argument was never read) and the item's callback then applied
+	 * the value to the config, the menurow and the WM hint. */
+	mainwin_menu_sync("opt-always-on-top", MAINWIN_MENU_OPTIONS,
+			  MAINWIN_OPT_ALWAYS,
+			  mainwin_menurow->mr_always_selected);
+}
+
+/* gdk_window_raise() is gone; XRaiseWindow stacks without the focus
+ * change gtk_window_present() makes, which is what the old handlers
+ * relied on (the window is raised from a button press that has already
+ * focused it). */
+static void mainwin_raise_widget(GtkWidget * widget)
+{
+	GdkSurface *surface;
+
+	surface = gtk_native_get_surface(GTK_NATIVE(widget));
+	if (surface)
+		XRaiseWindow(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()),
+			     GDK_SURFACE_XID(surface));
 }
 
 void mainwin_set_shape_mask(void)
 {
+	/* TODO(xmms-gtk4-gh9): GTK4 has no output shaping and
+	 * gtk_widget_shape_combine_mask() is gone; the A1 raster from
+	 * skin_get_mask() is applied with XShape when the X11 layer
+	 * lands (96c's handoff). Until then the window is never
+	 * shaped, which is the default X shape anyway - the same
+	 * decision trq took for playlistwin_create_mask(). */
 	if (!cfg.player_visible || cfg.show_wm_decorations)
 		return;
-
-	gtk_widget_shape_combine_mask(mainwin, skin_get_mask(SKIN_MASK_MAIN, cfg.doublesize + 1, cfg.player_shaded), 0, 0);
 }
 
 
@@ -950,10 +1503,11 @@ void set_doublesize(gboolean ds)
 
 void mainwin_set_shade(gboolean shaded)
 {
-	GtkWidget *widget;
-	widget = gtk_item_factory_get_widget(mainwin_options_menu,
-					     "/WindowShade Mode");
-	gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(widget), shaded);
+	/* GTK2 set the Options check item and the item's callback ran
+	 * mainwin_set_shade_menu_cb(), which is what makes the titlebar
+	 * double-click and the shade button work. */
+	mainwin_menu_sync("opt-main-shade", MAINWIN_MENU_OPTIONS,
+			  MAINWIN_OPT_WS, shaded);
 }
 
 void mainwin_set_shade_menu_cb(gboolean shaded)
@@ -1058,9 +1612,10 @@ void mainwin_vis_set_analyzer_type(AnalyzerType mode)
 
 void mainwin_vis_set_type(VisType mode)
 {
-	char* path = mainwin_vis_menu_entries[MAINWIN_VIS_MENU_VIS_MODE + mode].path;
-	GtkWidget *widget = gtk_item_factory_get_widget(mainwin_vis_menu, path);
-	gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(widget), TRUE);
+	/* GTK2 checked the mode's radio item; its callback stored the
+	 * mode and cleared the analyzer, which is the point of the call
+	 * (mainwin_press and playlistwin_press cycle the mode with it). */
+	mainwin_menu_sync_radio("vis-mode", MAINWIN_MENU_VIS, mode);
 }
 
 static void mainwin_vis_set_type_menu_cb(VisType mode)
@@ -1085,19 +1640,24 @@ void mainwin_menubtn_cb(void)
 {
 	gint x, y;
 	dock_get_widget_pos(mainwin, &x, &y);
-	util_item_factory_popup(mainwin_general_menu, x + 6 * (1 + cfg.doublesize),
-				y + 14 * (1 + cfg.doublesize), 1, GDK_CURRENT_TIME);
+	util_menu_popup(mainwin_general_menu,
+			x + 6 * (1 + cfg.doublesize),
+			y + 14 * (1 + cfg.doublesize));
 }
 
 void mainwin_minimize_cb(void)
 {
-	Window xwindow;
+	GdkSurface *surface;
 
-	if (!mainwin->window)
+	surface = gtk_native_get_surface(GTK_NATIVE(mainwin));
+	if (!surface)
 		return;
-
-	xwindow = GDK_WINDOW_XWINDOW(mainwin->window);
-	XIconifyWindow(GDK_DISPLAY(), xwindow, DefaultScreen(GDK_DISPLAY()));
+	/* GTK4 has no gdk_window_iconify(); iconifying is XIconifyWindow
+	 * on the native surface, the direct-Xlib route the rest of the
+	 * migration takes. */
+	XIconifyWindow(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()),
+		       GDK_SURFACE_XID(surface),
+		       DefaultScreen(GDK_DISPLAY_XDISPLAY(gdk_display_get_default())));
 }
 
 void mainwin_shade_toggle(void)
@@ -1112,7 +1672,7 @@ void mainwin_quit_cb(void)
 	gtk_widget_hide(playlistwin);
 	gtk_widget_hide(mainwin);
 	util_dump_menu_rc();
-	gtk_timeout_remove(mainwin_timeout_tag);
+	g_source_remove(mainwin_timeout_tag);
 	util_set_cursor(NULL);
 	save_config();
 	cleanup_ctrlsocket();
@@ -1120,7 +1680,9 @@ void mainwin_quit_cb(void)
 	playlist_clear();
 	cleanup_plugins();
 	sm_cleanup();
-	gtk_exit(0);
+	/* gtk_exit() is gone; it only ever ran the GTK teardown and
+	 * exited, which exit() does after the cleanup above. */
+	exit(0);
 }
 
 void mainwin_destroy(GtkWidget * widget, gpointer data)
@@ -1524,7 +2086,7 @@ void mainwin_press(GtkWidget * widget, WidgetEvent * event, gpointer callback_da
 		}
 		else
 		{
-			gdk_window_raise(mainwin->window);
+			mainwin_raise_widget(mainwin);
 			equalizerwin_raise();
 			playlistwin_raise();
 			dock_move_press(dock_window_list, mainwin, event, TRUE);
@@ -1561,16 +2123,14 @@ void mainwin_press(GtkWidget * widget, WidgetEvent * event, gpointer callback_da
 	{
 		if (inside_widget(event->x, event->y, mainwin_info))
 		{
-			util_item_factory_popup(mainwin_songname_menu,
-						event->x_root, event->y_root,
-						3, event->time);
+			util_menu_popup(mainwin_songname_menu,
+					event->x_root, event->y_root);
 		}
 		else if (inside_widget(event->x, event->y, mainwin_vis) ||
 			 inside_widget(event->x, event->y, mainwin_svis))
 		{
-			util_item_factory_popup(mainwin_vis_menu, event->x_root,
-						event->y_root, 3,
-						event->time);
+			util_menu_popup(mainwin_vis_menu, event->x_root,
+					event->y_root);
 		}
 		else
 		{
@@ -1580,10 +2140,8 @@ void mainwin_press(GtkWidget * widget, WidgetEvent * event, gpointer callback_da
 			 * if one right-clicks to focus the window
 			 * without raising it.
 			 */
-			util_item_factory_popup(mainwin_general_menu,
-						event->x_root,
-						event->y_root + 2,
-						3, event->time);
+			util_menu_popup(mainwin_general_menu,
+					event->x_root, event->y_root + 2);
 		}
 	}
 	if (event->button == 1)
@@ -1671,7 +2229,10 @@ void mainwin_jump_to_time_cb(GtkWidget * widget, GtkWidget * entry)
 	guint min = 0, sec = 0, params, time;
 	gchar timestr[6];
 
-	strcpy(timestr, gtk_entry_get_text(GTK_ENTRY(entry)));
+	/* g_strlcpy, not strcpy: the entry can hold more than the six
+	 * bytes of timestr, and the reference overflowed here. */
+	g_strlcpy(timestr, gtk_editable_get_text(GTK_EDITABLE(entry)),
+		  sizeof(timestr));
 
 	params = sscanf(timestr, "%u:%u", &min, &sec);
 	if (params == 2)
@@ -1685,8 +2246,26 @@ void mainwin_jump_to_time_cb(GtkWidget * widget, GtkWidget * entry)
 	    time <= (playlist_get_current_length() / 1000))
 	{
 		input_seek(time);
-		gtk_widget_destroy(mainwin_jtt);
+		gtk_window_destroy(GTK_WINDOW(mainwin_jtt));
 	}
+}
+
+/* Escape closes a dialog. util_dialog_keypress_cb() has the plain
+ * WidgetEventCb shape, while the key adapter wants a callback that
+ * answers whether it consumed the key - so run it only for Escape and
+ * claim that key, leaving every other one to the dialog's widgets. */
+static gboolean mainwin_dialog_keypress(GtkWidget * widget, WidgetEvent * event,
+					gpointer data)
+{
+	if (!event || event->keyval != GDK_KEY_Escape)
+		return FALSE;
+	util_dialog_keypress_cb(widget, event, data);
+	return TRUE;
+}
+
+static void mainwin_dialog_cancel_clicked(GtkWidget * button, gpointer data)
+{
+	gtk_window_destroy(GTK_WINDOW(data));
 }
 
 void mainwin_jump_to_time(void)
@@ -1699,128 +2278,267 @@ void mainwin_jump_to_time(void)
 	if (!get_input_playing())
 		return;
 
-	mainwin_jtt = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+	mainwin_jtt = gtk_window_new();
 	gtk_window_set_title(GTK_WINDOW(mainwin_jtt), _("Jump to time"));
-	gtk_window_set_policy(GTK_WINDOW(mainwin_jtt), FALSE, FALSE, FALSE);
+	/* gtk_window_set_policy(shrink, grow, resizable): GTK2 honoured
+	 * only the resizable flag. */
+	gtk_window_set_resizable(GTK_WINDOW(mainwin_jtt), FALSE);
 	gtk_window_set_transient_for(GTK_WINDOW(mainwin_jtt), GTK_WINDOW(mainwin));
-	gtk_signal_connect(GTK_OBJECT(mainwin_jtt), "destroy", GTK_SIGNAL_FUNC(gtk_widget_destroyed), &mainwin_jtt);
-	gtk_signal_connect(GTK_OBJECT(mainwin_jtt), "key_press_event",
-			   GTK_SIGNAL_FUNC(util_dialog_keypress_cb), NULL);
-	gtk_container_border_width(GTK_CONTAINER(mainwin_jtt), 10);
+	g_signal_connect(mainwin_jtt, "destroy",
+			 G_CALLBACK(mainwin_widget_destroyed), &mainwin_jtt);
+	widget_connect_key(mainwin_jtt, mainwin_dialog_keypress, NULL);
+	gtk_widget_set_margin_start(mainwin_jtt, 10);
+	gtk_widget_set_margin_end(mainwin_jtt, 10);
+	gtk_widget_set_margin_top(mainwin_jtt, 10);
+	gtk_widget_set_margin_bottom(mainwin_jtt, 10);
 
-	vbox = gtk_vbox_new(FALSE, 5);
-	gtk_container_add(GTK_CONTAINER(mainwin_jtt), vbox);
-	gtk_widget_show(vbox);
+	vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
+	gtk_window_set_child(GTK_WINDOW(mainwin_jtt), vbox);
 	frame = gtk_frame_new(_("Jump to:"));
-	gtk_box_pack_start(GTK_BOX(vbox), frame, TRUE, TRUE, 0);
-	gtk_widget_set_usize(frame, 250, -1);
-	gtk_widget_show(frame);
-	vbox_inside = gtk_vbox_new(FALSE, 0);
-	gtk_container_add(GTK_CONTAINER(frame), vbox_inside);
-	gtk_widget_show(vbox_inside);
+	gtk_box_append(GTK_BOX(vbox), frame);
+	gtk_widget_set_size_request(frame, 250, -1);
+	vbox_inside = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+	gtk_frame_set_child(GTK_FRAME(frame), vbox_inside);
 
-	hbox_new = gtk_hbox_new(FALSE, 0);
-	gtk_box_pack_start(GTK_BOX(vbox_inside), hbox_new, TRUE, TRUE, 5);
-	gtk_widget_show(hbox_new);
+	hbox_new = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+	gtk_box_append(GTK_BOX(vbox_inside), hbox_new);
+	gtk_widget_set_hexpand(hbox_new, TRUE);
 	time_entry = gtk_entry_new();
-	gtk_box_pack_start(GTK_BOX(hbox_new), time_entry, FALSE, FALSE, 5);
-	gtk_signal_connect(GTK_OBJECT(time_entry), "activate", GTK_SIGNAL_FUNC(mainwin_jump_to_time_cb), time_entry);
-	gtk_widget_show(time_entry);
-	gtk_widget_set_usize(time_entry, 70, -1);
+	gtk_box_append(GTK_BOX(hbox_new), time_entry);
+	g_signal_connect(time_entry, "activate",
+			 G_CALLBACK(mainwin_jump_to_time_cb), time_entry);
+	gtk_widget_set_size_request(time_entry, 70, -1);
 	label = gtk_label_new(_("minutes:seconds"));
-	gtk_box_pack_start(GTK_BOX(hbox_new), label, FALSE, FALSE, 5);
-	gtk_widget_show(label);
+	gtk_box_append(GTK_BOX(hbox_new), label);
 
-	hbox_total = gtk_hbox_new(FALSE, 0);
-	gtk_box_pack_start(GTK_BOX(vbox_inside), hbox_total, TRUE, TRUE, 5);
-	gtk_widget_show(hbox_total);
+	hbox_total = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+	gtk_box_append(GTK_BOX(vbox_inside), hbox_total);
+	gtk_widget_set_hexpand(hbox_total, TRUE);
 	label = gtk_label_new(_("Track length:"));
-	gtk_box_pack_start(GTK_BOX(hbox_total), label, FALSE, FALSE, 5);
-	gtk_widget_show(label);
+	gtk_box_append(GTK_BOX(hbox_total), label);
 	len = playlist_get_current_length() / 1000;
 	sprintf(timestr, "%u:%2.2u", len / 60, len % 60);
 	label = gtk_label_new(timestr);
-	gtk_box_pack_start(GTK_BOX(hbox_total), label, FALSE, FALSE, 10);
-	gtk_widget_show(label);
+	gtk_box_append(GTK_BOX(hbox_total), label);
 
-	bbox = gtk_hbutton_box_new();
-	gtk_box_pack_start(GTK_BOX(vbox), bbox, TRUE, TRUE, 0);
-	gtk_button_box_set_layout(GTK_BUTTON_BOX(bbox), GTK_BUTTONBOX_END);
-	gtk_button_box_set_spacing(GTK_BUTTON_BOX(bbox), 5);
-	gtk_widget_show(bbox);
+	/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END is a centered,
+	 * spaced button row in GTK4. */
+	bbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+	gtk_widget_set_halign(bbox, GTK_ALIGN_END);
+	gtk_widget_set_hexpand(bbox, TRUE);
+	gtk_box_append(GTK_BOX(vbox), bbox);
 	jump = gtk_button_new_with_label(_("Jump"));
-	GTK_WIDGET_SET_FLAGS(jump, GTK_CAN_DEFAULT);
-	gtk_container_add(GTK_CONTAINER(bbox), jump);
-	gtk_signal_connect(GTK_OBJECT(jump), "clicked", GTK_SIGNAL_FUNC(mainwin_jump_to_time_cb), time_entry);
-	gtk_widget_show(jump);
+	gtk_box_append(GTK_BOX(bbox), jump);
+	g_signal_connect(jump, "clicked",
+			 G_CALLBACK(mainwin_jump_to_time_cb), time_entry);
 	cancel = gtk_button_new_with_label(_("Cancel"));
-	GTK_WIDGET_SET_FLAGS(cancel, GTK_CAN_DEFAULT);
-	gtk_container_add(GTK_CONTAINER(bbox), cancel);
-	gtk_signal_connect_object(GTK_OBJECT(cancel), "clicked", GTK_SIGNAL_FUNC(gtk_widget_destroy), GTK_OBJECT(mainwin_jtt));
-	gtk_widget_show(cancel);
+	gtk_box_append(GTK_BOX(bbox), cancel);
+	g_signal_connect(cancel, "clicked",
+			 G_CALLBACK(mainwin_dialog_cancel_clicked),
+			 mainwin_jtt);
+	gtk_window_set_default_widget(GTK_WINDOW(mainwin_jtt), jump);
 
 	tindex = input_get_time() / 1000;
 	sprintf(timestr, "%u:%2.2u", tindex / 60, tindex % 60);
-	gtk_entry_set_text(GTK_ENTRY(time_entry), timestr);
-	gtk_entry_select_region(GTK_ENTRY(time_entry), 0, strlen(timestr));
+	gtk_editable_set_text(GTK_EDITABLE(time_entry), timestr);
+	gtk_editable_select_region(GTK_EDITABLE(time_entry), 0, strlen(timestr));
 
-	gtk_window_set_modal(GTK_WINDOW(mainwin_jtt), 1);
+	gtk_window_set_modal(GTK_WINDOW(mainwin_jtt), TRUE);
 	gtk_widget_show(mainwin_jtt);
 	gtk_widget_grab_focus(time_entry);
-	gtk_widget_grab_default(jump);
 }
 
-static void mainwin_jump_to_file_real_cb(GtkCList* clist)
+/* --- The jump-to-file and queue-manager lists --------------------------
+ *
+ * GtkCList has no GTK4 successor (GtkColumnView would be a different
+ * widget with a different model), so both lists are GtkListBoxes with
+ * two labels per row - the queue number right-aligned over a fixed
+ * width, the title taking the rest, which is what the two clist
+ * columns looked like. What GtkCList provided by way of row data,
+ * selection and focus now comes from:
+ *
+ *   row data      the playlist (or queue) position, stored on the row
+ *                 as pos + 1, because GINT_TO_POINTER(0) is NULL and
+ *                 position 0 is the first track;
+ *   selection     GTK_SELECTION_BROWSE meant "one row is always
+ *                 selected"; that is GTK_SELECTION_SINGLE plus an
+ *                 explicit selection after every rebuild;
+ *   focus_row     the selected row's position, which is what the old
+ *                 code read back through clist->selection anyway;
+ *   sort          cfg.sort_jump_to_file sorts the collected matches
+ *                 before the rows are built, because GtkListBox has no
+ *                 sort function (GTK4 sorts through GtkSortListModel);
+ *   row-move      drag reordering is gone with GtkCList; the Move
+ *                 up/Move down buttons are the reorder path now. */
+
+typedef struct
 {
-	if (clist->selection)
+	gint pos;
+	const gchar *queue;
+	const gchar *title;
+} MainwinListEntry;
+
+static void mainwin_list_entry_free(gpointer data)
+{
+	MainwinListEntry *entry = data;
+
+	g_free((gchar *) entry->queue);
+	g_free((gchar *) entry->title);
+	g_free(entry);
+}
+
+/* Row data: pos + 1, so 0 still means "no row". */
+static gint mainwin_list_row_pos(GtkListBoxRow * row)
+{
+	if (!row)
+		return -1;
+	return GPOINTER_TO_INT(g_object_get_data(G_OBJECT(row),
+						 "xmms-list-pos")) - 1;
+}
+
+static GtkListBoxRow *mainwin_list_row_new(const gchar * queue,
+					   const gchar * title, gint pos)
+{
+	GtkWidget *row, *box, *queue_label, *title_label;
+
+	row = gtk_list_box_row_new();
+	box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+	queue_label = gtk_label_new(queue);
+	gtk_label_set_xalign(GTK_LABEL(queue_label), 1.0);
+	gtk_widget_set_size_request(queue_label, 40, -1);
+	title_label = gtk_label_new(title);
+	gtk_label_set_xalign(GTK_LABEL(title_label), 0.0);
+	gtk_widget_set_hexpand(title_label, TRUE);
+	gtk_label_set_ellipsize(GTK_LABEL(title_label), PANGO_ELLIPSIZE_END);
+	gtk_box_append(GTK_BOX(box), queue_label);
+	gtk_box_append(GTK_BOX(box), title_label);
+	gtk_list_box_row_set_child(GTK_LIST_BOX_ROW(row), box);
+	g_object_set_data(G_OBJECT(row), "xmms-list-pos",
+			  GINT_TO_POINTER(pos + 1));
+	return GTK_LIST_BOX_ROW(row);
+}
+
+static GtkScrolledWindow *mainwin_list_scrolled(GtkListBox * list)
+{
+	GtkWidget *ancestor;
+
+	ancestor = gtk_widget_get_ancestor(GTK_WIDGET(list),
+					   GTK_TYPE_SCROLLED_WINDOW);
+	return ancestor ? GTK_SCROLLED_WINDOW(ancestor) : NULL;
+}
+
+/* Keep the selection on screen; GTK2 did this with
+ * gtk_clist_moveto(row, 0.5), i.e. centred. */
+static void mainwin_list_scroll_into_view(GtkListBox * list)
+{
+	GtkScrolledWindow *scroll;
+	GtkListBoxRow *row;
+	GtkAdjustment *adjustment;
+	GtkAllocation allocation;
+	gdouble value;
+
+	scroll = mainwin_list_scrolled(list);
+	row = scroll ? gtk_list_box_get_selected_row(list) : NULL;
+	if (!scroll || !row)
+		return;
+	adjustment = gtk_scrolled_window_get_vadjustment(scroll);
+	gtk_widget_get_allocation(GTK_WIDGET(row), &allocation);
+	value = allocation.y + allocation.height / 2 -
+		gtk_adjustment_get_page_size(adjustment) / 2;
+	gtk_adjustment_set_value(adjustment,
+				 CLAMP(value,
+				       gtk_adjustment_get_lower(adjustment),
+				       gtk_adjustment_get_upper(adjustment) -
+				       gtk_adjustment_get_page_size(adjustment)));
+}
+
+static void mainwin_list_move_selection(GtkListBox * list, gint step)
+{
+	GtkListBoxRow *row, *next;
+	gint index, last;
+
+	row = gtk_list_box_get_selected_row(list);
+	index = row ? gtk_list_box_row_get_index(row) : 0;
+	last = index;
+	while (gtk_list_box_get_row_at_index(list, last + 1))
+		last++;
+	index = CLAMP(index + step, 0, last);
+	next = gtk_list_box_get_row_at_index(list, index);
+	if (next)
+		gtk_list_box_select_row(list, next);
+}
+
+static void mainwin_jump_to_file_real_cb(GtkListBox * list)
+{
+	GtkListBoxRow *row;
+	gint pos;
+
+	row = gtk_list_box_get_selected_row(list);
+	pos = mainwin_list_row_pos(row);
+	if (pos < 0)
+		return;
+	if (get_input_playing())
+		input_stop();
+	playlist_set_position(pos);
+	playlist_play();
+	gtk_window_destroy(GTK_WINDOW(mainwin_jtf));
+}
+
+static void mainwin_jtf_set_qbtn_label(GtkListBox * list, GtkWidget * button)
+{
+	const char *label = _("Queue");
+	gint pos;
+
+	pos = mainwin_list_row_pos(gtk_list_box_get_selected_row(list));
+	if (pos >= 0 && playlist_is_position_queued(pos))
+		label = _("Unqueue");
+	gtk_button_set_label(GTK_BUTTON(button), label);
+}
+
+static void mainwin_jump_to_file_row_selected(GtkListBox * list,
+					      GtkListBoxRow * row,
+					      gpointer cb_data)
+{
+	mainwin_jtf_set_qbtn_label(list, GTK_WIDGET(cb_data));
+}
+
+/* row-activated is a double click or Return - both of which used to
+ * arrive as select_row with n_press == 2 or a Return keypress. */
+static void mainwin_jump_to_file_row_activated(GtkListBox * list,
+					       GtkListBoxRow * row,
+					       gpointer cb_data)
+{
+	mainwin_jump_to_file_real_cb(list);
+}
+
+static gboolean mainwin_jump_to_file_keypress_cb(GtkWidget * widget,
+						 WidgetEvent * event,
+						 gpointer userdata)
+{
+	if (!event)
+		return FALSE;
+	if (event->keyval == GDK_KEY_Return)
 	{
-		int *pos;
-
-		if (get_input_playing())
-			input_stop();
-		pos = gtk_clist_get_row_data(clist, GPOINTER_TO_INT(clist->selection->data));
-		playlist_set_position(*pos);
-		playlist_play();
-		gtk_widget_destroy(mainwin_jtf);
+		mainwin_jump_to_file_real_cb(GTK_LIST_BOX(widget));
+		return TRUE;
 	}
-}
-
-static void mainwin_jtf_set_qbtn_label(GtkCList *clist, GtkWidget *button)
-{
-	char *label = _("Queue");
-
-	if (clist->selection)
+	if (event->keyval == GDK_KEY_Escape)
 	{
-		int *pos, lpos = GPOINTER_TO_INT(clist->selection->data);
-		pos = gtk_clist_get_row_data(clist, lpos);
-		if (pos)
-		{
-			if (playlist_is_position_queued(*pos))
-				label = _("Unqueue");
-		}
+		gtk_window_destroy(GTK_WINDOW(mainwin_jtf));
+		return TRUE;
 	}
-	gtk_widget_set(GTK_WIDGET(button), "label", label, NULL);
+	return FALSE;
 }
 
-static void mainwin_jump_to_file_select_row_cb(GtkCList * widget, gint row, gint column, WidgetEvent * event, gpointer cb_data)
-{
-	if (event && event->button == 1 && event->n_press == 2)
-		mainwin_jump_to_file_real_cb(widget);
-	else
-		mainwin_jtf_set_qbtn_label(widget, GTK_WIDGET(cb_data));
-}
+/* A "page" is ten rows: GtkCList scrolled by its visible page height,
+ * which GtkListBox does not expose. */
+#define MAINWIN_LIST_PAGE 10
 
-static void mainwin_jump_to_file_keypress_cb(GtkWidget * widget, WidgetEvent * event, gpointer userdata)
+static gboolean mainwin_jump_to_file_entry_keypress_cb(GtkWidget * widget,
+						       WidgetEvent * event,
+						       gpointer userdata)
 {
-	if (event && (event->keyval == GDK_KEY_Return))
-		mainwin_jump_to_file_real_cb(GTK_CLIST(widget));
-	else if (event && (event->keyval == GDK_KEY_Escape))
-		gtk_widget_destroy(mainwin_jtf);
-}
-
-static gboolean mainwin_jump_to_file_entry_keypress_cb(GtkWidget * widget, WidgetEvent * event, gpointer userdata)
-{
-	GtkCList* clist = GTK_CLIST(userdata);
+	GtkListBox *clist = GTK_LIST_BOX(userdata);
 	gboolean stop = FALSE;
 
 	if (!event)
@@ -1832,20 +2550,27 @@ static gboolean mainwin_jump_to_file_entry_keypress_cb(GtkWidget * widget, Widge
 			mainwin_jump_to_file_real_cb(clist);
 			break;
 		case GDK_KEY_Escape:
-			gtk_widget_destroy(mainwin_jtf);
+			gtk_window_destroy(GTK_WINDOW(mainwin_jtf));
 			break;
 		case GDK_KEY_Up:
+			mainwin_list_move_selection(clist, -1);
+			stop = TRUE;
+			break;
 		case GDK_KEY_Down:
+			mainwin_list_move_selection(clist, 1);
+			stop = TRUE;
+			break;
 		case GDK_KEY_Page_Up:
+			mainwin_list_move_selection(clist, -MAINWIN_LIST_PAGE);
+			stop = TRUE;
+			break;
 		case GDK_KEY_Page_Down:
-			/* TODO(nt4/s9m): forward these keys to the
-			 * replacement list widget; GtkCList had no GTK4
-			 * successor and gtk_widget_event() is gone. */
+			mainwin_list_move_selection(clist, MAINWIN_LIST_PAGE);
 			stop = TRUE;
 			break;
 		case GDK_KEY_BackSpace:
 		case GDK_KEY_Delete:
-			if (strlen(gtk_entry_get_text(GTK_ENTRY(widget))) == 0)
+			if (strlen(gtk_editable_get_text(GTK_EDITABLE(widget))) == 0)
 				/* Optimization: Ignore delete keys if
 				 * the string already is empty */
 				stop = TRUE;
@@ -1854,19 +2579,15 @@ static gboolean mainwin_jump_to_file_entry_keypress_cb(GtkWidget * widget, Widge
 			return FALSE;
 	}
 
-	if (stop)
-		gtk_signal_emit_stop_by_name(GTK_OBJECT(widget),
-					     "key_press_event");
-
-	return TRUE;
+	return stop;
 }
 
 static void mainwin_jump_to_file_jump_cb(GtkButton * widget, gpointer userdata)
 {
-	mainwin_jump_to_file_real_cb(GTK_CLIST(userdata));
+	mainwin_jump_to_file_real_cb(GTK_LIST_BOX(userdata));
 }
 
-static int mainwin_jump_to_file_match(gchar* song, gchar * keys[], gint nw)
+static int mainwin_jump_to_file_match(gchar * song, gchar * keys[], gint nw)
 {
 	gint i;
 
@@ -1879,29 +2600,37 @@ static int mainwin_jump_to_file_match(gchar* song, gchar * keys[], gint nw)
 	return 1;
 }
 
-static void mainwin_jump_to_file_edit_real(GtkWidget * widget, gpointer userdata)
+static gint mainwin_list_entry_compare(gconstpointer a, gconstpointer b)
 {
-	char* key;
-	GtkCList* clist;
-	GList *playlist;
-	char *desc_buf[2];
-	int songnr = 0;
+	const MainwinListEntry *ea = *(const MainwinListEntry * const *) a;
+	const MainwinListEntry *eb = *(const MainwinListEntry * const *) b;
 
+	return strcmp(ea->title, eb->title);
+}
+
+static void mainwin_jump_to_file_edit_real(GtkWidget * widget,
+					   gpointer userdata)
+{
+	char *key;
+	GtkListBox *clist;
+	GList *playlist;
+	GPtrArray *entries;
+	gint songnr = 0, i;
 	char *words[20];
-	int nw = 0, i;
-	char* ptr;
+	gint nw = 0;
+	char *ptr;
 
 	PL_LOCK();
 	playlist = get_playlist();
-	key = g_strdup(gtk_entry_get_text(GTK_ENTRY(widget)));
-	clist = GTK_CLIST(userdata);
+	key = g_strdup(gtk_editable_get_text(GTK_EDITABLE(widget)));
+	clist = GTK_LIST_BOX(userdata);
 
-	/* Figure out what is currently selected */
+	/* The row the rebuild has to keep selected: the one that held
+	 * the selection, as clist->focus_row did. */
 	gint row_to_select = -1;
 	gint prev_focus = -1;
-	gint *tmp = gtk_clist_get_row_data(clist, clist->focus_row);
-	if (tmp != NULL)
-		prev_focus = *tmp;
+
+	prev_focus = mainwin_list_row_pos(gtk_list_box_get_selected_row(clist));
 
 	/* lowercase the key string */
 	g_strdown(key);
@@ -1909,13 +2638,13 @@ static void mainwin_jump_to_file_edit_real(GtkWidget * widget, gpointer userdata
 	/* Chop the key string into ' '-separeted key words */
 	for (ptr = key; nw < 20; ptr = strchr(ptr, ' '))
 	{
-	        if (!ptr)
+		if (!ptr)
 			break;
 		else if (*ptr == ' ')
 		{
 			while (*ptr == ' ')
 			{
-		        	*ptr = '\0';
+				*ptr = '\0';
 				ptr++;
 			}
 			words[nw++] = ptr;
@@ -1926,7 +2655,7 @@ static void mainwin_jump_to_file_edit_real(GtkWidget * widget, gpointer userdata
 		}
 	}
 
-	gtk_clist_clear(clist);
+	entries = g_ptr_array_new_with_free_func(mainwin_list_entry_free);
 
 	while (playlist)
 	{
@@ -1937,11 +2666,11 @@ static void mainwin_jump_to_file_edit_real(GtkWidget * widget, gpointer userdata
 		filename = ((PlaylistEntry *) playlist->data)->filename;
 
 		if (title)
-			desc_buf[1] = title;
+			;
 		else if (strchr(filename, '/'))
-			desc_buf[1] = strrchr(filename, '/') + 1;
+			title = strrchr(filename, '/') + 1;
 		else
-			desc_buf[1] = filename;
+			title = filename;
 
 		/*
 		 * Optimize a little since the delay when beginning to
@@ -1976,7 +2705,8 @@ static void mainwin_jump_to_file_edit_real(GtkWidget * widget, gpointer userdata
 			/* Cook up a lowercased string that contains
 			 * the filename and the (possible) title
 			 */
-			for (ptr = title, i = 0; ptr && *ptr && i < 254; i++, ptr++)
+			for (ptr = (char *) title, i = 0; ptr && *ptr && i < 254;
+			     i++, ptr++)
 				song[i] = tolower(*ptr);
 			for (ptr = filename; *ptr && i < 254; i++, ptr++)
 				song[i] = tolower(*ptr);
@@ -1990,24 +2720,17 @@ static void mainwin_jump_to_file_edit_real(GtkWidget * widget, gpointer userdata
 
 		if (match)
 		{
-			int row, queue_pos, *data_buf;
-			char *tmp_buf;
-			queue_pos = playlist_get_queue_position((PlaylistEntry *) playlist->data);
-			if (queue_pos != -1) {
-				tmp_buf = g_strdup_printf("%i", queue_pos+1);
-				desc_buf[0] = tmp_buf;
-				row = gtk_clist_append(GTK_CLIST(clist), desc_buf);
-				g_free(tmp_buf);
-			} else {
-				desc_buf[0] = g_strdup_printf(" ");
-				row = gtk_clist_append(GTK_CLIST(clist), desc_buf);
-			}
+			MainwinListEntry *entry;
+			gint queue_pos;
 
-			data_buf = g_malloc(sizeof (int));
-			*data_buf = songnr;
-			gtk_clist_set_row_data_full(clist, row, data_buf, g_free);
-			if (songnr == prev_focus)
-				row_to_select = row;
+			queue_pos = playlist_get_queue_position((PlaylistEntry *) playlist->data);
+			entry = g_new0(MainwinListEntry, 1);
+			entry->pos = songnr;
+			entry->queue = queue_pos != -1 ?
+				g_strdup_printf("%i", queue_pos + 1) :
+				g_strdup(" ");
+			entry->title = g_strdup(title);
+			g_ptr_array_add(entries, entry);
 		}
 
 		songnr++;
@@ -2016,88 +2739,101 @@ static void mainwin_jump_to_file_edit_real(GtkWidget * widget, gpointer userdata
 
 	PL_UNLOCK();
 
-	if (row_to_select != -1)
-		gtk_clist_select_row(clist, row_to_select, 0);
-
+	/* GtkCList sorted its rows in place when cfg.sort_jump_to_file
+	 * was set; sort the collected matches before the rows exist. */
 	if (cfg.sort_jump_to_file)
+		g_ptr_array_sort(entries, mainwin_list_entry_compare);
+
+	gtk_list_box_remove_all(clist);
+	for (i = 0; i < (gint) entries->len; i++)
 	{
-		gtk_clist_set_sort_column(clist, 1);
-		gtk_clist_set_sort_type(clist, GTK_SORT_ASCENDING);
-		gtk_clist_sort(clist);
+		MainwinListEntry *entry = g_ptr_array_index(entries, i);
+		GtkListBoxRow *row;
+
+		row = mainwin_list_row_new(entry->queue, entry->title,
+					   entry->pos);
+		/* gtk_list_box_append() sinks the row's floating
+		 * reference, so the array keeps a borrowed pointer and
+		 * must not free it. */
+		gtk_list_box_append(clist, GTK_WIDGET(row));
+		if (entry->pos == prev_focus)
+			row_to_select = i;
 	}
+	g_ptr_array_free(entries, TRUE);
+
+	gtk_list_box_select_row(clist, row_to_select >= 0 ?
+				gtk_list_box_get_row_at_index(clist,
+							     row_to_select) :
+				gtk_list_box_get_row_at_index(clist, 0));
 
 	g_free(key);
-
-	if (clist->selection)
-		clist->focus_row = GPOINTER_TO_INT(clist->selection->data);
 }
 
 static void mainwin_jump_to_file_edit_cb(GtkWidget * widget, gpointer userdata)
 {
-	GtkCList* clist = GTK_CLIST(userdata);
-	gtk_clist_freeze(clist);
 	mainwin_jump_to_file_edit_real(widget, userdata);
-	if (clist->focus_row) {
-		gtk_clist_thaw(clist);
-		gtk_clist_moveto(clist, clist->focus_row, -1, 0.5, 0.0);
-	}
-	else
-	{
-		gtk_clist_select_row(clist, 0, 0);
-		gtk_clist_thaw(clist);
-	}
+	mainwin_list_scroll_into_view(GTK_LIST_BOX(userdata));
 }
 
-static void mainwin_jump_to_file_clist_refresh(GtkWidget * widget, gpointer userdata)
+static void mainwin_jump_to_file_clist_refresh(GtkWidget * widget,
+					       gpointer userdata)
 {
-	gfloat adjustment;
-	GtkCList* clist = GTK_CLIST(userdata);
-	gtk_clist_freeze(clist);
-	adjustment = clist->vadjustment->value;
+	GtkListBox *clist = GTK_LIST_BOX(userdata);
+	GtkScrolledWindow *scroll;
+	GtkAdjustment *adjustment;
+	gdouble value = 0;
+
+	scroll = mainwin_list_scrolled(clist);
+	if (scroll)
+	{
+		adjustment = gtk_scrolled_window_get_vadjustment(scroll);
+		value = gtk_adjustment_get_value(adjustment);
+	}
 	mainwin_jump_to_file_edit_real(widget, userdata);
-	gtk_adjustment_set_value(clist->vadjustment, adjustment);
-	gtk_clist_thaw(clist);
+	if (scroll)
+	{
+		adjustment = gtk_scrolled_window_get_vadjustment(scroll);
+		gtk_adjustment_set_value(adjustment, value);
+	}
 }
 
 static void mainwin_jump_to_file_queue_toggle(gint pos, gpointer userdata)
 {
 	GtkWidget **data = (GtkWidget **) userdata;
 	GtkEditable *edit = GTK_EDITABLE(data[0]);
-	GtkCList *clist = GTK_CLIST(data[1]);
+	GtkListBox *clist = GTK_LIST_BOX(data[1]);
 	gpointer qlist = data[2];
 
 	playlist_queue_position(pos);
-	if (strlen(gtk_entry_get_text(GTK_ENTRY(edit))) > 0) {
+	if (strlen(gtk_editable_get_text(edit)) > 0) {
 		/*
 		 * XXX: It might be a good idea to add a setting such as
 		 *		cfg.reset_search_on_queue or something and check for it here.
 		 */
-		gtk_editable_delete_text(GTK_EDITABLE(edit), 0, -1);
+		gtk_editable_delete_text(edit, 0, -1);
 	} else {
-		mainwin_jump_to_file_clist_refresh(GTK_WIDGET(edit),clist);
+		mainwin_jump_to_file_clist_refresh(GTK_WIDGET(edit), clist);
 		if (qlist != NULL)
-			mainwin_queue_manager_queue_refresh(GTK_WIDGET(edit), GTK_CLIST(qlist));
+			mainwin_queue_manager_queue_refresh(GTK_WIDGET(edit),
+							    GTK_LIST_BOX(qlist));
 	}
 }
 
 static void mainwin_jump_to_file_queue_cb(GtkButton * widget, gpointer userdata)
 {
 	GtkWidget **data = (GtkWidget **) userdata;
-	GtkCList *clist = GTK_CLIST(data[1]);
-	int *pos;
+	GtkListBox *clist = GTK_LIST_BOX(data[1]);
+	gint pos;
 
-	if (clist->selection)
-	{
-		int lpos = GPOINTER_TO_INT(clist->selection->data);
-		pos = gtk_clist_get_row_data(clist, lpos);
-		mainwin_jump_to_file_queue_toggle(*pos, userdata);
-	}
+	pos = mainwin_list_row_pos(gtk_list_box_get_selected_row(clist));
+	if (pos >= 0)
+		mainwin_jump_to_file_queue_toggle(pos, userdata);
 	mainwin_jtf_set_qbtn_label(clist, GTK_WIDGET(widget));
 }
 
-static void mainwin_jump_to_file_cleanup(GtkWidget *window, gpointer userdata)
+static void mainwin_jump_to_file_cleanup(GtkWidget * window, gpointer userdata)
 {
-	gtk_widget_destroyed(window, &window);
+	mainwin_widget_destroyed(window, &window);
 	/* Free memory allocated for edit_clist_qlist_and_queue
 	   in mainwin_jump_to_file  */
 	g_free(userdata);
@@ -2106,7 +2842,7 @@ static void mainwin_jump_to_file_cleanup(GtkWidget *window, gpointer userdata)
 static void mainwin_jump_to_file(void)
 {
 	GtkWidget *vbox, *scrollwin, *clist, *sep, *bbox, *jump, *queue, *cancel, *edit, *search_label, *hbox;
-	char *title[2];
+	GtkListBox *list;
 	/*
 	 * This little bugger is because I need all these widgets in some of
 	 * the signal handlers. It will be freed when the window
@@ -2114,50 +2850,48 @@ static void mainwin_jump_to_file(void)
 	 */
 	GtkWidget **edit_clist_qlist_and_queue = g_malloc(sizeof(GtkWidget *)*4);
 
-	mainwin_jtf = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+	mainwin_jtf = gtk_window_new();
 	gtk_window_set_title(GTK_WINDOW(mainwin_jtf), _("Jump to file"));
 	gtk_window_set_transient_for(GTK_WINDOW(mainwin_jtf),
 				     GTK_WINDOW(mainwin));
-	gtk_signal_connect(GTK_OBJECT(mainwin_jtf), "destroy",
-			   GTK_SIGNAL_FUNC(mainwin_jump_to_file_cleanup), edit_clist_qlist_and_queue);
-	gtk_container_border_width(GTK_CONTAINER(mainwin_jtf), 10);
+	g_signal_connect(mainwin_jtf, "destroy",
+			 G_CALLBACK(mainwin_jump_to_file_cleanup),
+			 edit_clist_qlist_and_queue);
+	gtk_widget_set_margin_start(mainwin_jtf, 10);
+	gtk_widget_set_margin_end(mainwin_jtf, 10);
+	gtk_widget_set_margin_top(mainwin_jtf, 10);
+	gtk_widget_set_margin_bottom(mainwin_jtf, 10);
 	gtk_window_set_default_size(GTK_WINDOW(mainwin_jtf), 300, 350);
 
-	vbox = gtk_vbox_new(FALSE, 5);
-	gtk_container_add(GTK_CONTAINER(mainwin_jtf), vbox);
-	gtk_widget_show(vbox);
+	vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
+	gtk_window_set_child(GTK_WINDOW(mainwin_jtf), vbox);
 
 	queue = gtk_button_new_with_label(_("Queue"));
 
-	title[0] = _("Q");
-	title[1] = _("Files");
-	clist = gtk_clist_new_with_titles(2, title);
+	/* The two clist columns: a right-aligned queue number over a
+	 * fixed width, then the title. */
+	clist = gtk_list_box_new();
+	list = GTK_LIST_BOX(clist);
+	gtk_list_box_set_selection_mode(list, GTK_SELECTION_SINGLE);
+	gtk_widget_set_focusable(clist, TRUE);
 
-	gtk_clist_set_column_auto_resize(GTK_CLIST(clist), 0, TRUE);
-	gtk_clist_set_column_justification(GTK_CLIST(clist), 0, GTK_JUSTIFY_RIGHT);
-	gtk_clist_set_selection_mode(GTK_CLIST(clist), GTK_SELECTION_BROWSE);
-	gtk_signal_connect(GTK_OBJECT(clist), "select_row",
-			   GTK_SIGNAL_FUNC(mainwin_jump_to_file_select_row_cb),
-			   queue);
-	gtk_signal_connect(GTK_OBJECT(clist), "key_press_event",
-			   GTK_SIGNAL_FUNC(mainwin_jump_to_file_keypress_cb),
-			   NULL);
-	hbox = gtk_hbox_new(FALSE, 3);
-	gtk_box_pack_start(GTK_BOX(vbox), hbox, FALSE, FALSE, 3);
-	gtk_widget_show(hbox);
+	hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 3);
+	gtk_box_append(GTK_BOX(vbox), hbox);
+	gtk_widget_set_margin_top(hbox, 3);
+	gtk_widget_set_margin_bottom(hbox, 3);
 
 	search_label = gtk_label_new(_("Search: "));
-	gtk_box_pack_start(GTK_BOX(hbox), search_label, FALSE, FALSE, 0);
-	gtk_widget_show(search_label);
+	gtk_box_append(GTK_BOX(hbox), search_label);
 
 	edit = gtk_entry_new();
-	gtk_entry_set_editable(GTK_ENTRY(edit), TRUE);
-	gtk_signal_connect(GTK_OBJECT(edit), "changed",
-			   GTK_SIGNAL_FUNC(mainwin_jump_to_file_edit_cb), clist);
-	gtk_signal_connect(GTK_OBJECT(edit), "key_press_event",
-			   GTK_SIGNAL_FUNC(mainwin_jump_to_file_entry_keypress_cb), clist);
-	gtk_box_pack_start(GTK_BOX(hbox), edit, TRUE, TRUE, 3);
-	gtk_widget_show(edit);
+	gtk_editable_set_editable(GTK_EDITABLE(edit), TRUE);
+	g_signal_connect(edit, "changed",
+			 G_CALLBACK(mainwin_jump_to_file_edit_cb), clist);
+	widget_connect_key(edit, mainwin_jump_to_file_entry_keypress_cb, clist);
+	gtk_box_append(GTK_BOX(hbox), edit);
+	gtk_widget_set_hexpand(edit, TRUE);
+	gtk_widget_set_margin_start(edit, 3);
+	gtk_widget_set_margin_end(edit, 3);
 
 	/* looks messy putting them down here, but edit isn't
 	   defined until just above */
@@ -2166,82 +2900,88 @@ static void mainwin_jump_to_file(void)
 	edit_clist_qlist_and_queue[2] = NULL;
 	edit_clist_qlist_and_queue[3] = queue;
 
-	scrollwin = gtk_scrolled_window_new(NULL, NULL);
-	gtk_container_add(GTK_CONTAINER(scrollwin), clist);
+	scrollwin = gtk_scrolled_window_new();
+	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scrollwin), clist);
 	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scrollwin),
 				       GTK_POLICY_AUTOMATIC, GTK_POLICY_ALWAYS);
-	gtk_box_pack_start(GTK_BOX(vbox), scrollwin, TRUE, TRUE, 0);
-	gtk_widget_set_usize(scrollwin, 330, 200);
-	gtk_widget_show(clist);
-	gtk_widget_show(scrollwin);
+	gtk_box_append(GTK_BOX(vbox), scrollwin);
+	gtk_widget_set_vexpand(scrollwin, TRUE);
+	gtk_widget_set_size_request(scrollwin, 330, 200);
 
-	sep = gtk_hseparator_new();
-	gtk_box_pack_start(GTK_BOX(vbox), sep, FALSE, FALSE, 0);
-	gtk_widget_show(sep);
+	sep = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
+	gtk_box_append(GTK_BOX(vbox), sep);
 
-	bbox = gtk_hbutton_box_new();
-	gtk_button_box_set_layout(GTK_BUTTON_BOX(bbox), GTK_BUTTONBOX_END);
-	gtk_button_box_set_spacing(GTK_BUTTON_BOX(bbox), 5);
-	gtk_box_pack_start(GTK_BOX(vbox), bbox, FALSE, FALSE, 0);
+	bbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+	gtk_widget_set_halign(bbox, GTK_ALIGN_END);
+	gtk_box_append(GTK_BOX(vbox), bbox);
 
 	jump = gtk_button_new_with_label(_("Jump"));
-	gtk_box_pack_start(GTK_BOX(bbox), jump, FALSE, FALSE, 0);
-	gtk_signal_connect(GTK_OBJECT(jump), "clicked",
-			   GTK_SIGNAL_FUNC(mainwin_jump_to_file_jump_cb), clist);
-	GTK_WIDGET_SET_FLAGS(jump, GTK_CAN_DEFAULT);
-	gtk_widget_show(jump);
-	gtk_widget_grab_default(jump);
+	gtk_box_append(GTK_BOX(bbox), jump);
+	g_signal_connect(jump, "clicked",
+			 G_CALLBACK(mainwin_jump_to_file_jump_cb), clist);
 
-	gtk_box_pack_start(GTK_BOX(bbox), queue, FALSE, FALSE, 0);
-	gtk_signal_connect(GTK_OBJECT(queue), "clicked",
-			   GTK_SIGNAL_FUNC(mainwin_jump_to_file_queue_cb), edit_clist_qlist_and_queue);
-	GTK_WIDGET_SET_FLAGS(queue, GTK_CAN_DEFAULT);
-	gtk_widget_show(queue);
+	gtk_box_append(GTK_BOX(bbox), queue);
+	g_signal_connect(queue, "clicked",
+			 G_CALLBACK(mainwin_jump_to_file_queue_cb),
+			 edit_clist_qlist_and_queue);
 
 	cancel = gtk_button_new_with_label(_("Close"));
-	gtk_box_pack_start(GTK_BOX(bbox), cancel, FALSE, FALSE, 0);
-	gtk_signal_connect_object(GTK_OBJECT(cancel), "clicked",
-				  GTK_SIGNAL_FUNC(gtk_widget_destroy),
-				  GTK_OBJECT(mainwin_jtf));
-	GTK_WIDGET_SET_FLAGS(cancel, GTK_CAN_DEFAULT);
-	gtk_widget_show(cancel);
-	gtk_widget_show(bbox);
+	gtk_box_append(GTK_BOX(bbox), cancel);
+	g_signal_connect(cancel, "clicked",
+			 G_CALLBACK(mainwin_dialog_cancel_clicked),
+			 mainwin_jtf);
+	gtk_window_set_default_widget(GTK_WINDOW(mainwin_jtf), jump);
+
+	g_signal_connect(clist, "row-selected",
+			 G_CALLBACK(mainwin_jump_to_file_row_selected), queue);
+	g_signal_connect(clist, "row-activated",
+			 G_CALLBACK(mainwin_jump_to_file_row_activated), NULL);
+	widget_connect_key(clist, mainwin_jump_to_file_keypress_cb, NULL);
 
 	/* Initial read of playlist (will take care of locking by itself) */
 	mainwin_jump_to_file_edit_cb(GTK_WIDGET(edit), clist);
 
-	gtk_clist_select_row(GTK_CLIST(clist), get_playlist_position(), 0);
+	gtk_list_box_select_row(list,
+				gtk_list_box_get_row_at_index(list,
+							      get_playlist_position()));
 
-	gtk_window_set_modal(GTK_WINDOW(mainwin_jtf), 1);
+	gtk_window_set_modal(GTK_WINDOW(mainwin_jtf), TRUE);
 	gtk_widget_show(mainwin_jtf);
 	gtk_widget_grab_focus(edit);
-
-	/* Only do this if there is a selection, or else we get a segfault */
-	if (GTK_CLIST(clist)->selection) {
-		gtk_clist_moveto(GTK_CLIST(clist),
-			 GPOINTER_TO_INT(GTK_CLIST(clist)->selection->data),
-			 0, 0.5, 0.0);
-		GTK_CLIST(clist)->focus_row = GPOINTER_TO_INT(GTK_CLIST(clist)->selection->data);
-	}
 }
 
-static void mainwin_queue_manager_select_row_cb(GtkCList * widget, gint row, gint column, WidgetEvent * event, gpointer cb_data)
+static void mainwin_queue_manager_select_row_cb(GtkListBox * list,
+						GtkListBoxRow * row,
+						gpointer cb_data)
 {
 	GtkWidget **data = (GtkWidget **) cb_data;
-	GtkCList *clist = GTK_CLIST(data[1]);
+	GtkListBox *clist = GTK_LIST_BOX(data[1]);
 	GtkWidget *queue = GTK_WIDGET(data[3]);
 
-	if (event && event->button == 1 && event->n_press == 2 && clist->selection) {
-		int *pos = gtk_clist_get_row_data(clist, GPOINTER_TO_INT(clist->selection->data));
-		mainwin_jump_to_file_queue_toggle(*pos, cb_data);
-	}
-	mainwin_jtf_set_qbtn_label(clist, GTK_WIDGET(queue));
+	mainwin_jtf_set_qbtn_label(clist, queue);
 }
 
-static gboolean mainwin_queue_manager_entry_keypress_cb(GtkWidget * widget, WidgetEvent * event, gpointer userdata)
+/* Double click or Return on a search result queues it, as select_row
+ * with n_press == 2 used to. */
+static void mainwin_queue_manager_activate_cb(GtkListBox * list,
+					      GtkListBoxRow * row,
+					      gpointer cb_data)
+{
+	gint pos;
+
+	pos = mainwin_list_row_pos(gtk_list_box_get_selected_row(
+					   GTK_LIST_BOX(((GtkWidget **) cb_data)[1])));
+	if (pos >= 0)
+		mainwin_jump_to_file_queue_toggle(pos, cb_data);
+	mainwin_queue_manager_select_row_cb(list, row, cb_data);
+}
+
+static gboolean mainwin_queue_manager_entry_keypress_cb(GtkWidget * widget,
+							WidgetEvent * event,
+							gpointer userdata)
 {
 	GtkWidget **data = (GtkWidget **) userdata;
-	GtkCList *clist = GTK_CLIST(data[1]);
+	GtkListBox *clist = GTK_LIST_BOX(data[1]);
 	gboolean stop = FALSE;
 
 	if (!event)
@@ -2250,186 +2990,213 @@ static gboolean mainwin_queue_manager_entry_keypress_cb(GtkWidget * widget, Widg
 	switch (event->keyval)
 	{
 		case GDK_KEY_Return:
-            if (clist->selection) {
-				int *pos = gtk_clist_get_row_data(clist, GPOINTER_TO_INT(clist->selection->data));
-				mainwin_jump_to_file_queue_toggle(*pos, userdata);
-			}
+		{
+			gint pos;
+
+			pos = mainwin_list_row_pos(gtk_list_box_get_selected_row(clist));
+			if (pos >= 0)
+				mainwin_jump_to_file_queue_toggle(pos, userdata);
 			break;
+		}
 		case GDK_KEY_Escape:
-			gtk_widget_destroy(mainwin_qm);
+			gtk_window_destroy(GTK_WINDOW(mainwin_qm));
 			break;
 		case GDK_KEY_Up:
+			mainwin_list_move_selection(clist, -1);
+			stop = TRUE;
+			break;
 		case GDK_KEY_Down:
+			mainwin_list_move_selection(clist, 1);
+			stop = TRUE;
+			break;
 		case GDK_KEY_Page_Up:
+			mainwin_list_move_selection(clist, -MAINWIN_LIST_PAGE);
+			stop = TRUE;
+			break;
 		case GDK_KEY_Page_Down:
-			/* TODO(nt4/s9m): forward these keys to the
-			 * replacement list widget; GtkCList had no GTK4
-			 * successor and gtk_widget_event() is gone. */
+			mainwin_list_move_selection(clist, MAINWIN_LIST_PAGE);
 			stop = TRUE;
 			break;
 		case GDK_KEY_BackSpace:
 		case GDK_KEY_Delete:
-			if (strlen(gtk_entry_get_text(GTK_ENTRY(widget))) == 0)
-				/* Optimization: Ignore delete keys if
-				 * the string already is empty */
+			if (strlen(gtk_editable_get_text(GTK_EDITABLE(widget))) == 0)
 				stop = TRUE;
 			break;
 		default:
 			return FALSE;
 	}
 
-	if (stop)
-		gtk_signal_emit_stop_by_name(GTK_OBJECT(widget),
-					     "key_press_event");
-
-	return TRUE;
+	return stop;
 }
 
-static void mainwin_queue_manager_queue_refresh(GtkWidget * widget, gpointer userdata)
+static void mainwin_queue_manager_queue_refresh(GtkWidget * widget,
+						gpointer userdata)
 {
-	GtkCList* qlist = GTK_CLIST(userdata);
+	GtkListBox *qlist = GTK_LIST_BOX(userdata);
 	GList *queue;
-	int pos = 0;
+	GtkScrolledWindow *scroll;
+	GtkAdjustment *adjustment;
+	gdouble value = 0;
+	gint pos = 0;
 	gint row_to_select = -1;
-	gint prev_focus = -1;
-	gint *tmp;
-	gfloat adjustment;
+	gint prev_focus;
 
-	gtk_clist_freeze(qlist);
+	scroll = mainwin_list_scrolled(qlist);
+	if (scroll)
+	{
+		adjustment = gtk_scrolled_window_get_vadjustment(scroll);
+		value = gtk_adjustment_get_value(adjustment);
+	}
+
+	prev_focus = mainwin_list_row_pos(gtk_list_box_get_selected_row(qlist));
 
 	PL_LOCK();
 
-	adjustment = qlist->vadjustment->value;
-
-	tmp = gtk_clist_get_row_data(qlist, qlist->focus_row);
-	if (tmp != NULL)
-		prev_focus = playlist_get_playlist_position_from_playqueue_position(*tmp);
-
-	gtk_clist_clear(qlist);
+	gtk_list_box_remove_all(qlist);
 
 	for (queue = get_queue(); queue; queue = queue->next) {
-		int row, *data_buf;
-		char *title, *filename, *tmp_buf, *desc_buf[2];
+		GtkListBoxRow *row;
+		char *title, *filename, *tmp_buf;
 
 		title = ((PlaylistEntry *) queue->data)->title;
 		filename = ((PlaylistEntry *) queue->data)->filename;
 		if (title)
-			desc_buf[1] = title;
+			;
 		else if (strchr(filename, '/'))
-			desc_buf[1] = strrchr(filename, '/') + 1;
+			title = strrchr(filename, '/') + 1;
 		else
-			desc_buf[1] = filename;
+			title = filename;
 
-		tmp_buf = g_strdup_printf("%i", pos+1);
-		desc_buf[0] = tmp_buf;
-		row = gtk_clist_append(GTK_CLIST(qlist), desc_buf);
+		tmp_buf = g_strdup_printf("%i", pos + 1);
+		/* Row data is the queue index, which is what the
+		 * Move up/Move down/Remove handlers read; the queue
+		 * index is also the row index. */
+		row = mainwin_list_row_new(tmp_buf, title, pos);
 		g_free(tmp_buf);
+		gtk_list_box_append(qlist, GTK_WIDGET(row));
 
-		data_buf = g_malloc(sizeof (int));
-		*data_buf = pos;
-		gtk_clist_set_row_data_full(qlist, row, data_buf, g_free);
-
-		if (prev_focus != -1 && prev_focus == playlist_get_playlist_position_from_playqueue_position(pos))
-			row_to_select = row;
+		if (prev_focus != -1 &&
+		    prev_focus == playlist_get_playlist_position_from_playqueue_position(pos))
+			row_to_select = pos;
 
 		++pos;
 	}
 
 	PL_UNLOCK();
 
-	if (row_to_select != -1) {
-		gtk_clist_select_row(qlist, row_to_select, 0);
-		qlist->focus_row = GPOINTER_TO_INT(qlist->selection->data);
-	}
-	gtk_clist_thaw(qlist);
+	gtk_list_box_select_row(qlist, row_to_select != -1 ?
+				gtk_list_box_get_row_at_index(qlist,
+							     row_to_select) :
+				gtk_list_box_get_row_at_index(qlist, 0));
+
 	/* make sure we don't scroll out of the list */
-	if (adjustment + qlist->vadjustment->page_size > qlist->vadjustment->upper)
-    	adjustment = qlist->vadjustment->upper - qlist->vadjustment->page_size;
-	gtk_adjustment_set_value(qlist->vadjustment, adjustment);
+	if (scroll)
+	{
+		adjustment = gtk_scrolled_window_get_vadjustment(scroll);
+		if (value + gtk_adjustment_get_page_size(adjustment) >
+		    gtk_adjustment_get_upper(adjustment))
+			value = gtk_adjustment_get_upper(adjustment) -
+				gtk_adjustment_get_page_size(adjustment);
+		gtk_adjustment_set_value(adjustment, value);
+	}
 }
 
-static void mainwin_queue_manager_reorder_real(GtkCList *widget, gint arg1, gint arg2, gpointer userdata) {
+static void mainwin_queue_manager_reorder_real(GtkListBox * widget,
+					       gint arg1, gint arg2,
+					       gpointer userdata)
+{
 	GtkWidget **data = (GtkWidget **) userdata;
 	GtkEditable *edit = GTK_EDITABLE(data[0]);
-	GtkCList *clist = GTK_CLIST(data[1]);
-	GtkCList *qlist = GTK_CLIST(data[2]);
+	GtkListBox *clist = GTK_LIST_BOX(data[1]);
+	GtkListBox *qlist = GTK_LIST_BOX(data[2]);
 
 	/* move and adjust qlist selection accordingly */
 	playlist_queue_move(arg1, arg2);
-	gtk_clist_select_row(qlist, arg2, 0);
-	qlist->focus_row = GPOINTER_TO_INT(qlist->selection->data);
+	gtk_list_box_select_row(qlist,
+				gtk_list_box_get_row_at_index(qlist, arg2));
 	/* refresh qlist */
 	mainwin_queue_manager_queue_refresh(GTK_WIDGET(widget), qlist);
 	/* refresh clist */
-	mainwin_jump_to_file_clist_refresh(GTK_WIDGET(edit),clist);
+	mainwin_jump_to_file_clist_refresh(GTK_WIDGET(edit), clist);
 }
 
-static void mainwin_queue_manager_reorder(GtkCList *widget, gint arg1, gint arg2, gpointer userdata) {
-	mainwin_queue_manager_reorder_real(widget, arg1, arg2, userdata);
-	/* stop the signal to prevent it from reordering our newly reread queue. */
-	gtk_signal_emit_stop_by_name(GTK_OBJECT(widget), "row-move");
-}
-
-static void mainwin_queue_manager_move_up_cb(GtkWidget *widget, gpointer userdata)
+static void mainwin_queue_manager_move_up_cb(GtkWidget * widget,
+					     gpointer userdata)
 {
 	GtkWidget **data = (GtkWidget **) userdata;
-	GtkCList *qlist = GTK_CLIST(data[2]);
+	GtkListBox *qlist = GTK_LIST_BOX(data[2]);
+	gint pos;
 
-	if (qlist->selection) {
-		int *pos = gtk_clist_get_row_data(qlist,qlist->focus_row);
-		if (pos != NULL && *pos > 0)
-			mainwin_queue_manager_reorder_real(qlist, *pos, (*pos)-1, userdata);
-	}
+	pos = mainwin_list_row_pos(gtk_list_box_get_selected_row(qlist));
+	if (pos > 0)
+		mainwin_queue_manager_reorder_real(qlist, pos, pos - 1,
+						   userdata);
 }
 
-static void mainwin_queue_manager_move_down_cb(GtkWidget *widget, gpointer userdata)
+static void mainwin_queue_manager_move_down_cb(GtkWidget * widget,
+					       gpointer userdata)
 {
 	GtkWidget **data = (GtkWidget **) userdata;
-	GtkCList *qlist = GTK_CLIST(data[2]);
+	GtkListBox *qlist = GTK_LIST_BOX(data[2]);
+	gint pos;
 
-	if (qlist->selection) {
-		int *pos = gtk_clist_get_row_data(qlist,qlist->focus_row);
-		if (pos != NULL && *pos < get_playlist_queue_length()-1)
-			mainwin_queue_manager_reorder_real(qlist, *pos, (*pos)+1, userdata);
-	}
+	pos = mainwin_list_row_pos(gtk_list_box_get_selected_row(qlist));
+	if (pos >= 0 && pos < get_playlist_queue_length() - 1)
+		mainwin_queue_manager_reorder_real(qlist, pos, pos + 1,
+						   userdata);
 }
 
-static void mainwin_queue_manager_remove_cb(GtkWidget *widget, gpointer userdata)
+static void mainwin_queue_manager_remove_cb(GtkWidget * widget,
+					    gpointer userdata)
 {
 	GtkWidget **data = (GtkWidget **) userdata;
-	GtkCList *qlist = GTK_CLIST(data[2]);
+	GtkListBox *qlist = GTK_LIST_BOX(data[2]);
+	gint pos;
 
-	if (qlist->selection) {
-		int *tmp = gtk_clist_get_row_data(qlist, GPOINTER_TO_INT(qlist->selection->data));
-		int pos = playlist_get_playlist_position_from_playqueue_position(*tmp);
-		mainwin_jump_to_file_queue_toggle(pos, userdata);
+	pos = mainwin_list_row_pos(gtk_list_box_get_selected_row(qlist));
+	if (pos >= 0)
+		mainwin_jump_to_file_queue_toggle(
+			playlist_get_playlist_position_from_playqueue_position(pos),
+			userdata);
+}
+
+static gboolean mainwin_queue_manager_search_keypress_cb(GtkWidget * widget,
+							  WidgetEvent * event,
+							  gpointer userdata)
+{
+	if (event && event->keyval == GDK_KEY_Escape)
+	{
+		gtk_window_destroy(GTK_WINDOW(mainwin_qm));
+		return TRUE;
 	}
+	return FALSE;
 }
 
-static void mainwin_queue_manager_keypress_cb(GtkWidget * widget, WidgetEvent * event, gpointer userdata)
+static gboolean mainwin_queue_manager_qlist_keypress_cb(GtkWidget * widget,
+							WidgetEvent * event,
+							gpointer userdata)
 {
-	if (event && (event->keyval == GDK_KEY_Escape))
-		gtk_widget_destroy(mainwin_qm);
-}
-
-static void mainwin_queue_manager_qlist_keypress_cb(GtkWidget * widget, WidgetEvent * event, gpointer userdata)
-{
-	if (event && (event->keyval == GDK_KEY_Escape))
-		gtk_widget_destroy(mainwin_qm);
-	/* for some reason, this is needed to avoid clist from reading the Return
-	   keypress from qlist (which is really confusing behaviour for the user) */
-	else if (event && (event->keyval == GDK_KEY_Return))
-		gtk_signal_emit_stop_by_name(GTK_OBJECT(widget), "key_press_event");
-	else if (event && (event->keyval == GDK_KEY_Delete)) {
+	if (!event)
+		return FALSE;
+	if (event->keyval == GDK_KEY_Escape)
+	{
+		gtk_window_destroy(GTK_WINDOW(mainwin_qm));
+		return TRUE;
+	}
+	/* Delete removes the queued row, as GtkCList's Delete binding
+	 * did; Return does nothing here (GtkCList's row-move binding
+	 * went with it). */
+	if (event->keyval == GDK_KEY_Delete)
+	{
 		mainwin_queue_manager_remove_cb(widget, userdata);
-		gtk_signal_emit_stop_by_name(GTK_OBJECT(widget), "key_press_event");
+		return TRUE;
 	}
+	return FALSE;
 }
 
 void mainwin_queue_manager(void)
 {
 	GtkWidget *bigbox, *lbox, *vbox, *qscrollwin, *scrollwin, *qlist, *clist, *qsep, *sep, *bbox, *qbox, *queue, *cancel, *edit, *queue_label, *search_label, *hbox, *move_up, *move_down, *remove;
-	char *title[2];
 	/*
 	 * This little bugger is because I need all these widgets in some of
 	 * the signal handlers. It will be freed when the window
@@ -2437,117 +3204,100 @@ void mainwin_queue_manager(void)
 	 */
 	GtkWidget **edit_clist_qlist_and_queue = g_malloc(sizeof(GtkWidget *)*4);
 
-	mainwin_qm = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+	mainwin_qm = gtk_window_new();
 	gtk_window_set_title(GTK_WINDOW(mainwin_qm), _("Jump to file"));
 	gtk_window_set_transient_for(GTK_WINDOW(mainwin_qm),
 				     GTK_WINDOW(mainwin));
-	gtk_signal_connect(GTK_OBJECT(mainwin_qm), "destroy",
-			   GTK_SIGNAL_FUNC(mainwin_jump_to_file_cleanup), edit_clist_qlist_and_queue);
-	gtk_container_border_width(GTK_CONTAINER(mainwin_qm), 10);
+	g_signal_connect(mainwin_qm, "destroy",
+			 G_CALLBACK(mainwin_jump_to_file_cleanup),
+			 edit_clist_qlist_and_queue);
+	gtk_widget_set_margin_start(mainwin_qm, 10);
+	gtk_widget_set_margin_end(mainwin_qm, 10);
+	gtk_widget_set_margin_top(mainwin_qm, 10);
+	gtk_widget_set_margin_bottom(mainwin_qm, 10);
 	gtk_window_set_default_size(GTK_WINDOW(mainwin_qm), 600, 350);
 
-	bigbox = gtk_hbox_new(FALSE, 5);
-	gtk_container_add(GTK_CONTAINER(mainwin_qm), bigbox);
-	gtk_widget_show(bigbox);
+	bigbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+	gtk_window_set_child(GTK_WINDOW(mainwin_qm), bigbox);
 
-	lbox = gtk_vbox_new(FALSE, 5);
-	gtk_container_add(GTK_CONTAINER(bigbox), lbox);
-	gtk_widget_show(lbox);
+	lbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
+	gtk_box_append(GTK_BOX(bigbox), lbox);
+	gtk_widget_set_hexpand(lbox, TRUE);
 
-	qsep = gtk_vseparator_new();
-	gtk_box_pack_start(GTK_BOX(bigbox), qsep, FALSE, FALSE, 0);
-	gtk_widget_show(qsep);
+	qsep = gtk_separator_new(GTK_ORIENTATION_VERTICAL);
+	gtk_box_append(GTK_BOX(bigbox), qsep);
 
-	vbox = gtk_vbox_new(FALSE, 5);
-	gtk_container_add(GTK_CONTAINER(bigbox), vbox);
-	gtk_widget_show(vbox);
+	vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
+	gtk_box_append(GTK_BOX(bigbox), vbox);
+	gtk_widget_set_hexpand(vbox, TRUE);
 
 	queue = gtk_button_new_with_label(_("Queue"));
 
-	title[0] = _("Q");
-	title[1] = _("Files");
-	qlist = gtk_clist_new_with_titles(2, title);
-	qscrollwin = gtk_scrolled_window_new(NULL, NULL);
+	qlist = gtk_list_box_new();
+	gtk_list_box_set_selection_mode(GTK_LIST_BOX(qlist),
+					GTK_SELECTION_SINGLE);
+	gtk_widget_set_focusable(qlist, TRUE);
+	qscrollwin = gtk_scrolled_window_new();
+	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(qscrollwin), qlist);
 	queue_label = gtk_label_new(_("Queued files: "));
-	gtk_box_pack_start(GTK_BOX(lbox), queue_label, FALSE, FALSE, 0);
-	gtk_widget_show(queue_label);
-	gtk_clist_set_column_auto_resize(GTK_CLIST(qlist), 0, TRUE);
-	gtk_clist_set_column_justification(GTK_CLIST(qlist), 0, GTK_JUSTIFY_RIGHT);
-	gtk_clist_set_selection_mode(GTK_CLIST(qlist), GTK_SELECTION_BROWSE);
-	gtk_signal_connect(GTK_OBJECT(qlist), "key_press_event",
-			   GTK_SIGNAL_FUNC(mainwin_queue_manager_qlist_keypress_cb),
+	gtk_box_append(GTK_BOX(lbox), queue_label);
+	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(qscrollwin),
+				       GTK_POLICY_AUTOMATIC, GTK_POLICY_ALWAYS);
+	gtk_box_append(GTK_BOX(lbox), qscrollwin);
+	gtk_widget_set_vexpand(qscrollwin, TRUE);
+	gtk_widget_set_size_request(qscrollwin, 330, 200);
+	widget_connect_key(qlist, mainwin_queue_manager_qlist_keypress_cb,
 			   edit_clist_qlist_and_queue);
-	gtk_signal_connect(GTK_OBJECT(qlist), "row-move",
-			GTK_SIGNAL_FUNC(mainwin_queue_manager_reorder), edit_clist_qlist_and_queue);
-	gtk_clist_set_reorderable(GTK_CLIST(qlist), TRUE);
-	gtk_container_add(GTK_CONTAINER(qscrollwin), qlist);
-	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(qscrollwin), GTK_POLICY_AUTOMATIC, GTK_POLICY_ALWAYS);
-	gtk_box_pack_start(GTK_BOX(lbox), qscrollwin, TRUE, TRUE, 0);
-	gtk_widget_set_usize(qscrollwin, 330, 200);
-	gtk_widget_show(qlist);
-	gtk_widget_show(qscrollwin);
 
-	sep = gtk_hseparator_new();
-	gtk_box_pack_start(GTK_BOX(lbox), sep, FALSE, FALSE, 0);
-	gtk_widget_show(sep);
+	sep = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
+	gtk_box_append(GTK_BOX(lbox), sep);
 
-	qbox = gtk_hbutton_box_new();
-	gtk_button_box_set_layout(GTK_BUTTON_BOX(qbox), GTK_BUTTONBOX_START);
-	gtk_button_box_set_spacing(GTK_BUTTON_BOX(qbox), 5);
-	gtk_box_pack_start(GTK_BOX(lbox), qbox, FALSE, FALSE, 0);
+	qbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+	gtk_box_append(GTK_BOX(lbox), qbox);
 
 	move_up = gtk_button_new_with_label(_("Move up"));
-	gtk_box_pack_start(GTK_BOX(qbox), move_up, FALSE, FALSE, 0);
-	gtk_signal_connect(GTK_OBJECT(move_up), "clicked",
-			   GTK_SIGNAL_FUNC(mainwin_queue_manager_move_up_cb), edit_clist_qlist_and_queue);
-	GTK_WIDGET_SET_FLAGS(move_up, GTK_CAN_DEFAULT);
-	gtk_widget_show(move_up);
+	gtk_box_append(GTK_BOX(qbox), move_up);
+	g_signal_connect(move_up, "clicked",
+			 G_CALLBACK(mainwin_queue_manager_move_up_cb),
+			 edit_clist_qlist_and_queue);
 
 	move_down = gtk_button_new_with_label(_("Move down"));
-	gtk_box_pack_start(GTK_BOX(qbox), move_down, FALSE, FALSE, 0);
-	gtk_signal_connect(GTK_OBJECT(move_down), "clicked",
-			   GTK_SIGNAL_FUNC(mainwin_queue_manager_move_down_cb), edit_clist_qlist_and_queue);
-	GTK_WIDGET_SET_FLAGS(move_down, GTK_CAN_DEFAULT);
-	gtk_widget_show(move_down);
+	gtk_box_append(GTK_BOX(qbox), move_down);
+	g_signal_connect(move_down, "clicked",
+			 G_CALLBACK(mainwin_queue_manager_move_down_cb),
+			 edit_clist_qlist_and_queue);
 
 	remove = gtk_button_new_with_label(_("Remove"));
-	gtk_box_pack_start(GTK_BOX(qbox), remove, FALSE, FALSE, 0);
-	gtk_signal_connect(GTK_OBJECT(remove), "clicked",
-			   GTK_SIGNAL_FUNC(mainwin_queue_manager_remove_cb), edit_clist_qlist_and_queue);
-	GTK_WIDGET_SET_FLAGS(remove, GTK_CAN_DEFAULT);
-	gtk_widget_show(remove);
+	gtk_box_append(GTK_BOX(qbox), remove);
+	g_signal_connect(remove, "clicked",
+			 G_CALLBACK(mainwin_queue_manager_remove_cb),
+			 edit_clist_qlist_and_queue);
 
-	gtk_widget_show(qbox);
-
-	clist = gtk_clist_new_with_titles(2, title);
-	gtk_clist_set_column_auto_resize(GTK_CLIST(clist), 0, TRUE);
-	gtk_clist_set_column_justification(GTK_CLIST(clist), 0, GTK_JUSTIFY_RIGHT);
-	gtk_clist_set_selection_mode(GTK_CLIST(clist), GTK_SELECTION_BROWSE);
-	gtk_signal_connect(GTK_OBJECT(clist), "select_row",
-			   GTK_SIGNAL_FUNC(mainwin_queue_manager_select_row_cb),
-			   edit_clist_qlist_and_queue);
-	gtk_signal_connect(GTK_OBJECT(clist), "key_press_event",
-			   GTK_SIGNAL_FUNC(mainwin_queue_manager_keypress_cb),
-			   qlist);
-	hbox = gtk_hbox_new(FALSE, 3);
-	gtk_box_pack_start(GTK_BOX(vbox), hbox, FALSE, FALSE, 3);
-	gtk_widget_show(hbox);
+	clist = gtk_list_box_new();
+	gtk_list_box_set_selection_mode(GTK_LIST_BOX(clist),
+					GTK_SELECTION_SINGLE);
+	gtk_widget_set_focusable(clist, TRUE);
+	hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 3);
+	gtk_box_append(GTK_BOX(vbox), hbox);
+	gtk_widget_set_margin_top(hbox, 3);
+	gtk_widget_set_margin_bottom(hbox, 3);
 
 	search_label = gtk_label_new(_("Search: "));
-	gtk_box_pack_start(GTK_BOX(hbox), search_label, FALSE, FALSE, 0);
-	gtk_widget_show(search_label);
+	gtk_box_append(GTK_BOX(hbox), search_label);
 
 	edit = gtk_entry_new();
-	gtk_entry_set_editable(GTK_ENTRY(edit), TRUE);
-	gtk_signal_connect(GTK_OBJECT(edit), "changed",
-			   GTK_SIGNAL_FUNC(mainwin_jump_to_file_edit_cb), clist);
+	gtk_editable_set_editable(GTK_EDITABLE(edit), TRUE);
+	g_signal_connect(edit, "changed",
+			 G_CALLBACK(mainwin_jump_to_file_edit_cb), clist);
 	/* For updating the queue when people press enter */
-	gtk_signal_connect(GTK_OBJECT(edit), "changed",
-			   GTK_SIGNAL_FUNC(mainwin_queue_manager_queue_refresh), qlist);
-	gtk_signal_connect(GTK_OBJECT(edit), "key_press_event",
-			   GTK_SIGNAL_FUNC(mainwin_queue_manager_entry_keypress_cb), edit_clist_qlist_and_queue);
-	gtk_box_pack_start(GTK_BOX(hbox), edit, TRUE, TRUE, 3);
-	gtk_widget_show(edit);
+	g_signal_connect(edit, "changed",
+			 G_CALLBACK(mainwin_queue_manager_queue_refresh), qlist);
+	widget_connect_key(edit, mainwin_queue_manager_entry_keypress_cb,
+			   edit_clist_qlist_and_queue);
+	gtk_box_append(GTK_BOX(hbox), edit);
+	gtk_widget_set_hexpand(edit, TRUE);
+	gtk_widget_set_margin_start(edit, 3);
+	gtk_widget_set_margin_end(edit, 3);
 
 	/* looks messy putting them down here, but edit isn't
 	   defined until just above */
@@ -2556,58 +3306,54 @@ void mainwin_queue_manager(void)
 	edit_clist_qlist_and_queue[2] = qlist;
 	edit_clist_qlist_and_queue[3] = queue;
 
+	g_signal_connect(clist, "row-selected",
+			 G_CALLBACK(mainwin_queue_manager_select_row_cb),
+			 edit_clist_qlist_and_queue);
+	g_signal_connect(clist, "row-activated",
+			 G_CALLBACK(mainwin_queue_manager_activate_cb),
+			 edit_clist_qlist_and_queue);
+	widget_connect_key(clist, mainwin_queue_manager_search_keypress_cb,
+			   NULL);
 
-	scrollwin = gtk_scrolled_window_new(NULL, NULL);
-	gtk_container_add(GTK_CONTAINER(scrollwin), clist);
+	scrollwin = gtk_scrolled_window_new();
+	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scrollwin), clist);
 	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scrollwin),
 				       GTK_POLICY_AUTOMATIC, GTK_POLICY_ALWAYS);
-	gtk_box_pack_start(GTK_BOX(vbox), scrollwin, TRUE, TRUE, 0);
-	gtk_widget_set_usize(scrollwin, 330, 200);
-	gtk_widget_show(clist);
-	gtk_widget_show(scrollwin);
+	gtk_box_append(GTK_BOX(vbox), scrollwin);
+	gtk_widget_set_vexpand(scrollwin, TRUE);
+	gtk_widget_set_size_request(scrollwin, 330, 200);
 
-	sep = gtk_hseparator_new();
-	gtk_box_pack_start(GTK_BOX(vbox), sep, FALSE, FALSE, 0);
-	gtk_widget_show(sep);
+	sep = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
+	gtk_box_append(GTK_BOX(vbox), sep);
 
-	bbox = gtk_hbutton_box_new();
-	gtk_button_box_set_layout(GTK_BUTTON_BOX(bbox), GTK_BUTTONBOX_END);
-	gtk_button_box_set_spacing(GTK_BUTTON_BOX(bbox), 5);
-	gtk_box_pack_start(GTK_BOX(vbox), bbox, FALSE, FALSE, 0);
+	bbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+	gtk_widget_set_halign(bbox, GTK_ALIGN_END);
+	gtk_box_append(GTK_BOX(vbox), bbox);
 
-	gtk_box_pack_start(GTK_BOX(bbox), queue, FALSE, FALSE, 0);
-	gtk_signal_connect(GTK_OBJECT(queue), "clicked",
-			   GTK_SIGNAL_FUNC(mainwin_jump_to_file_queue_cb), edit_clist_qlist_and_queue);
-	GTK_WIDGET_SET_FLAGS(queue, GTK_CAN_DEFAULT);
-	gtk_widget_show(queue);
-	gtk_widget_grab_default(queue);
+	gtk_box_append(GTK_BOX(bbox), queue);
+	g_signal_connect(queue, "clicked",
+			 G_CALLBACK(mainwin_jump_to_file_queue_cb),
+			 edit_clist_qlist_and_queue);
 
 	cancel = gtk_button_new_with_label(_("Close"));
-	gtk_box_pack_start(GTK_BOX(bbox), cancel, FALSE, FALSE, 0);
-	gtk_signal_connect_object(GTK_OBJECT(cancel), "clicked",
-				  GTK_SIGNAL_FUNC(gtk_widget_destroy),
-				  GTK_OBJECT(mainwin_qm));
-	GTK_WIDGET_SET_FLAGS(cancel, GTK_CAN_DEFAULT);
-	gtk_widget_show(cancel);
-	gtk_widget_show(bbox);
+	gtk_box_append(GTK_BOX(bbox), cancel);
+	g_signal_connect(cancel, "clicked",
+			 G_CALLBACK(mainwin_dialog_cancel_clicked),
+			 mainwin_qm);
+	gtk_window_set_default_widget(GTK_WINDOW(mainwin_qm), queue);
 
 	/* Initial read of playlist and queue */
 	mainwin_jump_to_file_edit_cb(GTK_WIDGET(edit), clist);
 	mainwin_queue_manager_queue_refresh(GTK_WIDGET(clist), qlist);
 
-	gtk_clist_select_row(GTK_CLIST(clist), get_playlist_position(), 0);
+	gtk_list_box_select_row(GTK_LIST_BOX(clist),
+				gtk_list_box_get_row_at_index(
+					GTK_LIST_BOX(clist),
+					get_playlist_position()));
 
-	gtk_window_set_modal(GTK_WINDOW(mainwin_qm), 1);
+	gtk_window_set_modal(GTK_WINDOW(mainwin_qm), TRUE);
 	gtk_widget_show(mainwin_qm);
 	gtk_widget_grab_focus(edit);
-
-	/* Only do this if there is a selection, or else we get a segfault */
-	if (GTK_CLIST(clist)->selection) {
-		gtk_clist_moveto(GTK_CLIST(clist),
-			 GPOINTER_TO_INT(GTK_CLIST(clist)->selection->data),
-			 0, 0.5, 0.0);
-		GTK_CLIST(clist)->focus_row = GPOINTER_TO_INT(GTK_CLIST(clist)->selection->data);
-	}
 }
 
 static gboolean mainwin_configure(GtkWidget * window, WidgetEvent *event, gpointer data)
@@ -2722,25 +3468,33 @@ void mainwin_show_dirbrowser(void)
 {
 	if (!mainwin_dir_browser)
 	{
+		/* TODO(xmms-gtk4-59s): GTK_SELECTION_SINGLE is the
+		 * libxmms dirbrowser's selection mode, ported with it. */
 		mainwin_dir_browser = xmms_create_dir_browser(_("Select directory to add:"), cfg.filesel_path, GTK_SELECTION_SINGLE, mainwin_add_dir_handler);
-		gtk_signal_connect(GTK_OBJECT(mainwin_dir_browser), "destroy", GTK_SIGNAL_FUNC(gtk_widget_destroyed), &mainwin_dir_browser);
-		gtk_signal_connect(GTK_OBJECT(mainwin_dir_browser),
-				   "key_press_event",
-				   GTK_SIGNAL_FUNC(util_dialog_keypress_cb), NULL);
+		g_signal_connect(mainwin_dir_browser, "destroy",
+				 G_CALLBACK(mainwin_widget_destroyed),
+				 &mainwin_dir_browser);
+		widget_connect_key(mainwin_dir_browser, mainwin_dialog_keypress,
+				   NULL);
 		gtk_window_set_transient_for(GTK_WINDOW(mainwin_dir_browser), GTK_WINDOW(mainwin));
 	}
-	if (!GTK_WIDGET_VISIBLE(mainwin_dir_browser))
+	if (!gtk_widget_get_visible(mainwin_dir_browser))
 		gtk_widget_show(mainwin_dir_browser);
 
 }
 
 void mainwin_url_ok_clicked(GtkWidget * w, GtkWidget * entry)
 {
-	char *text = gtk_entry_get_text(GTK_ENTRY(entry));
+	const char *raw = gtk_editable_get_text(GTK_EDITABLE(entry));
+	char *text;
 
-	if (text && *text)
+	if (raw && *raw)
 	{
 		playlist_clear();
+		/* gtk_entry_get_text() handed back the entry's own
+		 * buffer, which g_strstrip() edited in place; the GTK4
+		 * accessor is const, so strip a copy. */
+		text = g_strdup(raw);
 		g_strstrip(text);
 		if (strstr(text, ":/") == NULL && text[0] != '/')
 		{
@@ -2751,18 +3505,19 @@ void mainwin_url_ok_clicked(GtkWidget * w, GtkWidget * entry)
 		else
 			playlist_add_url_string(text);
 		playlist_play();
+		g_free(text);
 	}
-	gtk_widget_destroy(mainwin_url_window);
+	gtk_window_destroy(GTK_WINDOW(mainwin_url_window));
 }
 
 void mainwin_url_enqueue_clicked(GtkWidget * w, GtkWidget * entry)
 {
-	gchar *text;
+	const char *text;
 
-	text = gtk_entry_get_text(GTK_ENTRY(entry));
+	text = gtk_editable_get_text(GTK_EDITABLE(entry));
 	if (text && *text)
 		playlist_add_url_string(text);
-	gtk_widget_destroy(mainwin_url_window);
+	gtk_window_destroy(GTK_WINDOW(mainwin_url_window));
 }
 
 void mainwin_show_add_url_window(void)
@@ -2770,17 +3525,19 @@ void mainwin_show_add_url_window(void)
 	if (mainwin_url_window)
 		return;
 
+	/* TODO(xmms-gtk4-s9m): the add-URL dialog and its callback slot
+	 * are util.c/s9m's port; GTK_SIGNAL_FUNC stays with the
+	 * GtkSignalFunc parameter it is passed to. */
 	mainwin_url_window =
 		util_create_add_url_window(_("Enter location to play:"),
 					   GTK_SIGNAL_FUNC(mainwin_url_ok_clicked),
 					   GTK_SIGNAL_FUNC(mainwin_url_enqueue_clicked));
 	gtk_window_set_transient_for(GTK_WINDOW(mainwin_url_window),
 				     GTK_WINDOW(mainwin));
-	gtk_signal_connect(GTK_OBJECT(mainwin_url_window), "destroy",
-			   GTK_SIGNAL_FUNC(gtk_widget_destroyed),
-			   &mainwin_url_window);
-	gtk_signal_connect(GTK_OBJECT(mainwin_url_window), "key_press_event",
-			   GTK_SIGNAL_FUNC(util_dialog_keypress_cb), NULL);
+	g_signal_connect(mainwin_url_window, "destroy",
+			 G_CALLBACK(mainwin_widget_destroyed),
+			 &mainwin_url_window);
+	widget_connect_key(mainwin_url_window, mainwin_dialog_keypress, NULL);
 	gtk_widget_show(mainwin_url_window);
 }
 
@@ -2789,14 +3546,13 @@ void mainwin_eject_pushed(void)
 	static GtkWidget *filebrowser;
 	if (filebrowser != NULL)
 	{
-		gdk_window_raise(filebrowser->window);
+		mainwin_raise_widget(filebrowser);
 		return;
 	}
 	filebrowser = util_create_filebrowser(TRUE);
-	gtk_signal_connect(GTK_OBJECT(filebrowser), "destroy",
-			   GTK_SIGNAL_FUNC(gtk_widget_destroyed), &filebrowser);
-	gtk_signal_connect(GTK_OBJECT(filebrowser), "key_press_event",
-			   GTK_SIGNAL_FUNC(util_dialog_keypress_cb),  NULL);
+	g_signal_connect(filebrowser, "destroy",
+			 G_CALLBACK(mainwin_widget_destroyed), &filebrowser);
+	widget_connect_key(filebrowser, mainwin_dialog_keypress, NULL);
 }
 
 void mainwin_play_pushed(void)
@@ -2820,16 +3576,14 @@ void mainwin_stop_pushed(void)
 
 void mainwin_shuffle_pushed(gboolean toggled)
 {
-	GtkWidget *widget;
-	widget = gtk_item_factory_get_widget(mainwin_options_menu, "/Shuffle");
-	gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(widget), toggled);
+	mainwin_menu_sync("opt-shuffle", MAINWIN_MENU_OPTIONS,
+			  MAINWIN_OPT_SHUFFLE, toggled);
 }
 
 void mainwin_repeat_pushed(gboolean toggled)
 {
-	GtkWidget *widget;
-	widget = gtk_item_factory_get_widget(mainwin_options_menu, "/Repeat");
-	gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(widget), toggled);
+	mainwin_menu_sync("opt-repeat", MAINWIN_MENU_OPTIONS,
+			  MAINWIN_OPT_REPEAT, toggled);
 }
 
 void mainwin_advance_pushed(gboolean toggled)
@@ -2837,9 +3591,8 @@ void mainwin_advance_pushed(gboolean toggled)
 	/* there isn't really an advance button, but it's easier to handle
 	   the advance command in the same way as the shuffle and repeat cases
 	   if we pretend that there is. */
-	GtkWidget *widget;
-	widget = gtk_item_factory_get_widget(mainwin_options_menu, "/No Playlist Advance");
-	gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(widget), toggled);
+	mainwin_menu_sync("opt-npa", MAINWIN_MENU_OPTIONS, MAINWIN_OPT_NPA,
+			  toggled);
 }
 
 void mainwin_pl_pushed(gboolean toggled)
@@ -3042,8 +3795,14 @@ void mainwin_set_balance_diff(gint diff)
 
 void mainwin_show(gboolean show)
 {
-	GtkWidget *widget = gtk_item_factory_get_widget(mainwin_general_menu, "/Main Window");
-	gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(widget), show);
+	/* GTK2 set the General menu's "Main Window" check item and the
+	 * item's callback ran real_show()/real_hide(); setting the
+	 * state is silent now, so the work runs here. */
+	mainwin_menu_set_checked("gen-show-main", show);
+	if (show)
+		mainwin_real_show();
+	else
+		mainwin_real_hide();
 }
 
 void mainwin_real_show(void)
@@ -3064,25 +3823,20 @@ void mainwin_real_show(void)
 			dock_set_uposition(mainwin, cfg.player_x, cfg.player_y);
 		return;
 	}
-	if (!nullmask)
-		/* Startup */
-		return;
-	gdk_pixmap_unref(nullmask);
-	nullmask = NULL;
-	gdk_window_set_hints(mainwin->window, 0, 0,
-			     PLAYER_WIDTH, PLAYER_HEIGHT,
-			     PLAYER_WIDTH, PLAYER_HEIGHT,
-			     GDK_HINT_MIN_SIZE | GDK_HINT_MAX_SIZE);
-	gdk_window_resize(mainwin->window, PLAYER_WIDTH, PLAYER_HEIGHT);
+	/* GTK2 un-shaped the window (the nullmask), resized it back to
+	 * the player size and raised it. GTK4 has no shape API, so the
+	 * window is mapped and raised instead; the shape half is
+	 * xmms-gtk4-gh9's, like mainwin_set_shape_mask(). The startup
+	 * guard the nullmask stood in for is gone: mapping a mapped
+	 * window is a no-op, so the first call from main() costs
+	 * nothing. */
+	gtk_widget_show(mainwin);
 	draw_main_window(TRUE);
-	gdk_window_raise(mainwin->window);
+	mainwin_raise_widget(mainwin);
 }
 
 void mainwin_real_hide(void)
 {
-	GdkGC *gc;
-	GdkColor pattern;
-
 /*  	if (!cfg.player_visible) */
 /*  		return; */
 
@@ -3091,22 +3845,12 @@ void mainwin_real_hide(void)
 		svis_clear_data(mainwin_svis);
 		vis_clear_data(playlistwin_vis);
 	}
-	if (cfg.show_wm_decorations)
-		gtk_widget_hide(mainwin);
-	else
-	{
-		nullmask = gdk_pixmap_new(mainwin->window, 20, 20, 1);
-		gc = gdk_gc_new(nullmask);
-		pattern.pixel = 0;
-		gdk_gc_set_foreground(gc, &pattern);
-		gdk_draw_rectangle(nullmask, gc, TRUE, 0, 0, 20, 20);
-		gdk_gc_destroy(gc);
-		gtk_widget_shape_combine_mask(mainwin, nullmask, 0, 0);
-
-		gdk_window_set_hints(mainwin->window, 0, 0, 0, 0, 0, 0, GDK_HINT_MIN_SIZE | GDK_HINT_MAX_SIZE);
-		gdk_window_resize(mainwin->window, 0, 0);
-
-	}
+	/* The undecorated path used to shape the window to an empty
+	 * raster (nullmask) and shrink it to 0x0, leaving an invisible
+	 * mapped X window; GTK4 has no shape API, so both branches
+	 * unmap the window, which is what the decorated branch already
+	 * did. Applying the real rasters is xmms-gtk4-gh9's. */
+	gtk_widget_hide(mainwin);
 	mainwin_vis_set_active_vis(MAINWIN_VIS_ACTIVE_PLAYLISTWIN);
 	cfg.player_visible = FALSE;
 }
@@ -3125,7 +3869,7 @@ void mainwin_songname_menu_callback(gpointer cb_data, guint action, GtkWidget * 
 			mainwin_jump_to_time();
 			break;
 		case MAINWIN_SONGNAME_SCROLL:
-			cfg.autoscroll = GTK_CHECK_MENU_ITEM(gtk_item_factory_get_widget(mainwin_songname_menu, "/Autoscroll Song Name"))->active;
+			cfg.autoscroll = mainwin_menu_get_checked("song-autoscroll");
 			textbox_set_scroll(mainwin_info, cfg.autoscroll);
 			break;
 	}
@@ -3147,15 +3891,13 @@ void mainwin_options_menu_callback(gpointer cb_data, guint action, GtkWidget * w
 	case MAINWIN_OPT_SHUFFLE:
 	{
 		gboolean shuffle;
-		GtkWidget *w = gtk_item_factory_get_widget(mainwin_options_menu,
-							   "/Shuffle");
-		shuffle = GTK_CHECK_MENU_ITEM(w)->active;
+		shuffle = mainwin_menu_get_checked("opt-shuffle");
 		tbutton_set_toggled(mainwin_shuffle, shuffle);
 		playlist_set_shuffle(shuffle);
 		break;
 	}
 	case MAINWIN_OPT_REPEAT:
-		cfg.repeat = GTK_CHECK_MENU_ITEM(gtk_item_factory_get_widget(mainwin_options_menu, "/Repeat"))->active;
+		cfg.repeat = mainwin_menu_get_checked("opt-repeat");
 		tbutton_set_toggled(mainwin_repeat, cfg.repeat);
 		break;
 	case MAINWIN_OPT_TELAPSED:
@@ -3165,42 +3907,37 @@ void mainwin_options_menu_callback(gpointer cb_data, guint action, GtkWidget * w
 		set_timer_mode_menu_cb(TIMER_REMAINING);
 		break;
 	case MAINWIN_OPT_TDISPLAY:
-		cfg.timer_minutes_only = GTK_CHECK_MENU_ITEM(gtk_item_factory_get_widget(mainwin_options_menu, "/Time Display (MMM:SS)"))->active;
+		cfg.timer_minutes_only = mainwin_menu_get_checked("opt-timer-display");
 		break;
 	case MAINWIN_OPT_ALWAYS:
-		mainwin_menurow->mr_always_selected = GTK_CHECK_MENU_ITEM(gtk_item_factory_get_widget(mainwin_options_menu, "/Always On Top"))->active;
+		mainwin_menurow->mr_always_selected = mainwin_menu_get_checked("opt-always-on-top");
 		cfg.always_on_top = mainwin_menurow->mr_always_selected;
 		draw_widget(mainwin_menurow);
 		hint_set_always(cfg.always_on_top);
 		break;
 	case MAINWIN_OPT_STICKY:
-	{
-		GtkWidget *w;
-		w = gtk_item_factory_get_widget(mainwin_options_menu,
-						"/Show on all desktops");
-		cfg.sticky = GTK_CHECK_MENU_ITEM(w)->active;
+		cfg.sticky = mainwin_menu_get_checked("opt-sticky");
 		hint_set_sticky(cfg.sticky);
 		break;
-	}
 	case MAINWIN_OPT_WS:
-		mainwin_set_shade_menu_cb(GTK_CHECK_MENU_ITEM(gtk_item_factory_get_widget(mainwin_options_menu, "/WindowShade Mode"))->active);
+		mainwin_set_shade_menu_cb(mainwin_menu_get_checked("opt-main-shade"));
 		break;
 	case MAINWIN_OPT_PWS:
-		playlistwin_set_shade_menu_cb(GTK_CHECK_MENU_ITEM(gtk_item_factory_get_widget(mainwin_options_menu, "/Playlist WindowShade Mode"))->active);
+		playlistwin_set_shade_menu_cb(mainwin_menu_get_checked("opt-playlist-shade"));
 		break;
 	case MAINWIN_OPT_EQWS:
-		equalizerwin_set_shade_menu_cb(GTK_CHECK_MENU_ITEM(gtk_item_factory_get_widget(mainwin_options_menu, "/Equalizer WindowShade Mode"))->active);
+		equalizerwin_set_shade_menu_cb(mainwin_menu_get_checked("opt-eq-shade"));
 		break;
 	case MAINWIN_OPT_DOUBLESIZE:
-		mainwin_menurow->mr_doublesize_selected = GTK_CHECK_MENU_ITEM(gtk_item_factory_get_widget(mainwin_options_menu, "/DoubleSize"))->active;
+		mainwin_menurow->mr_doublesize_selected = mainwin_menu_get_checked("opt-double-size");
 		draw_widget(mainwin_menurow);
 		set_doublesize(mainwin_menurow->mr_doublesize_selected);
 		break;
 	case MAINWIN_OPT_EASY_MOVE:
-		cfg.easy_move = GTK_CHECK_MENU_ITEM(gtk_item_factory_get_widget(mainwin_options_menu, "/Easy Move"))->active;
+		cfg.easy_move = mainwin_menu_get_checked("opt-easy-move");
 		break;
 	case MAINWIN_OPT_NPA:
-		cfg.no_playlist_advance = GTK_CHECK_MENU_ITEM(gtk_item_factory_get_widget(mainwin_options_menu, "/No Playlist Advance"))->active;
+		cfg.no_playlist_advance = mainwin_menu_get_checked("opt-npa");
 	}
 }
 
@@ -3223,7 +3960,7 @@ void mainwin_vis_menu_callback(gpointer cb_data, guint action, GtkWidget * w)
 		mainwin_vis_set_analyzer_type(action - MAINWIN_VIS_ANALYZER_LINES);
 		break;
 	case MAINWIN_VIS_ANALYZER_PEAKS:
-		cfg.analyzer_peaks = GTK_CHECK_MENU_ITEM(gtk_item_factory_get_widget(mainwin_vis_menu, mainwin_vis_menu_entries[MAINWIN_VIS_MENU_ANALYZER_PEAKS].path))->active;
+		cfg.analyzer_peaks = mainwin_menu_get_checked("vis-analyzer-peaks");
 		break;
 	case MAINWIN_VIS_SCOPE_DOT:
 	case MAINWIN_VIS_SCOPE_LINE:
@@ -3281,19 +4018,19 @@ void mainwin_general_menu_callback(gpointer cb_data, guint action, GtkWidget * w
 		playlist_fileinfo_current();
 		break;
 	case MAINWIN_GENERAL_SHOWMWIN:
-		if (GTK_CHECK_MENU_ITEM(gtk_item_factory_get_widget(mainwin_general_menu, "/Main Window"))->active)
+		if (mainwin_menu_get_checked("gen-show-main"))
 			mainwin_real_show();
 		else
 			mainwin_real_hide();
 		break;
 	case MAINWIN_GENERAL_SHOWPLWIN:
-		if (GTK_CHECK_MENU_ITEM(gtk_item_factory_get_widget(mainwin_general_menu, "/Playlist Editor"))->active)
+		if (mainwin_menu_get_checked("gen-show-playlist"))
 			playlistwin_real_show();
 		else
 			playlistwin_real_hide();
 		break;
 	case MAINWIN_GENERAL_SHOWEQWIN:
-		if (GTK_CHECK_MENU_ITEM(gtk_item_factory_get_widget(mainwin_general_menu, "/Graphical EQ"))->active)
+		if (mainwin_menu_get_checked("gen-show-eq"))
 			equalizerwin_real_show();
 		else
 			equalizerwin_real_hide();
@@ -3387,30 +4124,37 @@ void mainwin_mr_change(MenuRowItem i)
 
 void mainwin_mr_release(MenuRowItem i)
 {
-	GdkModifierType modmask;
-	GtkWidget *widget;
-	gint x, y;
+	WidgetEvent event;
+
+	/* gdk_window_get_pointer(NULL, ...) is gone: ask GDK where the
+	 * pointer is now, the same way the drag handlers do. */
+	memset(&event, 0, sizeof(event));
+	widget_event_update_pointer(mainwin, &event);
 
 	switch (i)
 	{
 		case MENUROW_OPTIONS:
-			gdk_window_get_pointer(NULL, &x, &y, &modmask);
-			util_item_factory_popup(mainwin_options_menu, x, y, 1, GDK_CURRENT_TIME);
+			util_menu_popup(mainwin_options_menu, event.x_root,
+					event.y_root);
 			break;
 		case MENUROW_ALWAYS:
-			widget = gtk_item_factory_get_widget(mainwin_options_menu, "/Always On Top");
-			gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(widget), mainwin_menurow->mr_always_selected);
+			mainwin_menu_sync("opt-always-on-top",
+					  MAINWIN_MENU_OPTIONS,
+					  MAINWIN_OPT_ALWAYS,
+					  mainwin_menurow->mr_always_selected);
 			break;
 		case MENUROW_FILEINFOBOX:
 			playlist_fileinfo_current();
 			break;
 		case MENUROW_DOUBLESIZE:
-			widget = gtk_item_factory_get_widget(mainwin_options_menu, "/DoubleSize");
-			gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(widget), mainwin_menurow->mr_doublesize_selected);
+			mainwin_menu_sync("opt-double-size",
+					  MAINWIN_MENU_OPTIONS,
+					  MAINWIN_OPT_DOUBLESIZE,
+					  mainwin_menurow->mr_doublesize_selected);
 			break;
 		case MENUROW_VISUALIZATION:
-			gdk_window_get_pointer(NULL, &x, &y, &modmask);
-			util_item_factory_popup(mainwin_vis_menu, x, y, 1, GDK_CURRENT_TIME);
+			util_menu_popup(mainwin_vis_menu, event.x_root,
+					event.y_root);
 			break;
 		case MENUROW_NONE:
 			break;
@@ -3535,68 +4279,74 @@ void read_volume(gint when)
 
 }
 
-#define CHECK_SET(menu, path, cfg)						\
-  gtk_check_menu_item_set_active(						\
-    GTK_CHECK_MENU_ITEM(gtk_item_factory_get_widget(menu, path)), cfg);
-
 void create_popups(void)
 {
-	GtkWidget *widget;
+	mainwin_build_menus();
 
-	mainwin_options_menu = gtk_item_factory_new(GTK_TYPE_MENU, "<Main>", mainwin_accel);
-	gtk_item_factory_set_translate_func(mainwin_options_menu,
-					    util_menu_translate, NULL, NULL);
-	gtk_item_factory_create_items(mainwin_options_menu, mainwin_options_menu_entries_num, mainwin_options_menu_entries, NULL);
-	CHECK_SET(mainwin_options_menu, "/Shuffle", cfg.shuffle);
-	CHECK_SET(mainwin_options_menu, "/Repeat", cfg.repeat);
-	CHECK_SET(mainwin_options_menu, "/Easy Move", cfg.easy_move);
-	CHECK_SET(mainwin_options_menu, "/No Playlist Advance", cfg.no_playlist_advance);
-	if (cfg.timer_mode == TIMER_ELAPSED)
-		widget = gtk_item_factory_get_widget(mainwin_options_menu, "/Time Elapsed");
-	else
-		widget = gtk_item_factory_get_widget(mainwin_options_menu, "/Time Remaining");
-	gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(widget), TRUE);
-	CHECK_SET(mainwin_options_menu, "/Time Display (MMM:SS)", cfg.timer_minutes_only);
+	/* Initial states, read from the config. GTK2's CHECK_SET() set
+	 * each item and gtk_check_menu_item_set_active() ran the item's
+	 * callback whenever the state changed, so a config value that
+	 * differed from the ItemFactory default also ran the handler -
+	 * that is how the shuffle button, the WM hints and a shaded
+	 * startup got applied. mainwin_menu_sync() keeps exactly that,
+	 * and the defaults are the states build_menus() starts from:
+	 * unchecked toggles and Time Elapsed. */
+	mainwin_menu_sync("opt-shuffle", MAINWIN_MENU_OPTIONS,
+			  MAINWIN_OPT_SHUFFLE, cfg.shuffle);
+	mainwin_menu_sync("opt-repeat", MAINWIN_MENU_OPTIONS,
+			  MAINWIN_OPT_REPEAT, cfg.repeat);
+	mainwin_menu_sync("opt-easy-move", MAINWIN_MENU_OPTIONS,
+			  MAINWIN_OPT_EASY_MOVE, cfg.easy_move);
+	mainwin_menu_sync("opt-npa", MAINWIN_MENU_OPTIONS, MAINWIN_OPT_NPA,
+			  cfg.no_playlist_advance);
+	mainwin_menu_sync_radio("opt-timer", MAINWIN_MENU_OPTIONS,
+				cfg.timer_mode == TIMER_ELAPSED ?
+				MAINWIN_OPT_TELAPSED : MAINWIN_OPT_TREMAINING);
+	mainwin_menu_sync("opt-timer-display", MAINWIN_MENU_OPTIONS,
+			  MAINWIN_OPT_TDISPLAY, cfg.timer_minutes_only);
+	mainwin_menu_sync("opt-always-on-top", MAINWIN_MENU_OPTIONS,
+			  MAINWIN_OPT_ALWAYS, cfg.always_on_top);
+	mainwin_menu_sync("opt-sticky", MAINWIN_MENU_OPTIONS,
+			  MAINWIN_OPT_STICKY, cfg.sticky);
+	mainwin_menu_sync("opt-double-size", MAINWIN_MENU_OPTIONS,
+			  MAINWIN_OPT_DOUBLESIZE, cfg.doublesize);
+	mainwin_menu_sync("opt-main-shade", MAINWIN_MENU_OPTIONS,
+			  MAINWIN_OPT_WS, cfg.player_shaded);
+	mainwin_menu_sync("opt-playlist-shade", MAINWIN_MENU_OPTIONS,
+			  MAINWIN_OPT_PWS, cfg.playlist_shaded);
+	mainwin_menu_sync("opt-eq-shade", MAINWIN_MENU_OPTIONS,
+			  MAINWIN_OPT_EQWS, cfg.equalizer_shaded);
 
-	CHECK_SET(mainwin_options_menu, "/Always On Top", cfg.always_on_top);
-	CHECK_SET(mainwin_options_menu, "/Show on all desktops", cfg.sticky);
-	CHECK_SET(mainwin_options_menu, "/DoubleSize", cfg.doublesize);
-	CHECK_SET(mainwin_options_menu, "/WindowShade Mode", cfg.player_shaded);
-	CHECK_SET(mainwin_options_menu, "/Playlist WindowShade Mode", cfg.playlist_shaded);
-	CHECK_SET(mainwin_options_menu, "/Equalizer WindowShade Mode", cfg.equalizer_shaded);
-	mainwin_songname_menu = gtk_item_factory_new(GTK_TYPE_MENU, "<Main>", mainwin_accel);
-	gtk_item_factory_set_translate_func(mainwin_songname_menu,
-					    util_menu_translate, NULL, NULL);
-	gtk_item_factory_create_items(mainwin_songname_menu, mainwin_songname_menu_entries_num, mainwin_songname_menu_entries, NULL);
+	mainwin_menu_sync("song-autoscroll", MAINWIN_MENU_SONGNAME,
+			  MAINWIN_SONGNAME_SCROLL, cfg.autoscroll);
 
-	CHECK_SET(mainwin_songname_menu, "/Autoscroll Song Name", cfg.autoscroll);
-
-	mainwin_vis_menu = gtk_item_factory_new(GTK_TYPE_MENU, "<Main>", mainwin_accel);
-	gtk_item_factory_set_translate_func(mainwin_vis_menu,
-					    util_menu_translate, NULL, NULL);
-	gtk_item_factory_create_items(mainwin_vis_menu, mainwin_vis_menu_entries_num, mainwin_vis_menu_entries, NULL);
-	CHECK_SET(mainwin_vis_menu, mainwin_vis_menu_entries[MAINWIN_VIS_MENU_VIS_MODE + cfg.vis_type].path, TRUE);
-	CHECK_SET(mainwin_vis_menu, mainwin_vis_menu_entries[MAINWIN_VIS_MENU_ANALYZER_MODE + cfg.analyzer_mode].path, TRUE);
-	CHECK_SET(mainwin_vis_menu, mainwin_vis_menu_entries[MAINWIN_VIS_MENU_ANALYZER_TYPE + cfg.analyzer_type].path, TRUE);
-	CHECK_SET(mainwin_vis_menu, mainwin_vis_menu_entries[MAINWIN_VIS_MENU_ANALYZER_PEAKS].path, cfg.analyzer_peaks);
-	CHECK_SET(mainwin_vis_menu, mainwin_vis_menu_entries[MAINWIN_VIS_MENU_SCOPE_MODE + cfg.scope_mode].path, TRUE);
-	CHECK_SET(mainwin_vis_menu, mainwin_vis_menu_entries[MAINWIN_VIS_MENU_WSHADEVU_MODE + cfg.vu_mode].path, TRUE);
-	CHECK_SET(mainwin_vis_menu, mainwin_vis_menu_entries[MAINWIN_VIS_MENU_REFRESH_RATE + cfg.vis_refresh].path, TRUE);
-	CHECK_SET(mainwin_vis_menu, mainwin_vis_menu_entries[MAINWIN_VIS_MENU_AFALLOFF + cfg.analyzer_falloff].path, TRUE);
-	gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(gtk_item_factory_get_widget(mainwin_vis_menu, mainwin_vis_menu_entries[MAINWIN_VIS_MENU_PFALLOFF + cfg.peaks_falloff].path)), TRUE);
-
-	mainwin_general_menu = gtk_item_factory_new(GTK_TYPE_MENU, "<Main>", mainwin_accel);
-	gtk_item_factory_set_translate_func(mainwin_general_menu,
-					    util_menu_translate, NULL, NULL);
-	gtk_item_factory_create_items(mainwin_general_menu, mainwin_general_menu_entries_num, mainwin_general_menu_entries, NULL);
-
-	gtk_menu_item_set_submenu(GTK_MENU_ITEM(gtk_item_factory_get_widget(mainwin_general_menu, "/Options")), GTK_WIDGET(gtk_item_factory_get_widget(mainwin_options_menu, "")));
-	gtk_menu_item_set_submenu(GTK_MENU_ITEM(gtk_item_factory_get_widget(mainwin_general_menu, "/Visualization")), GTK_WIDGET(gtk_item_factory_get_widget(mainwin_vis_menu, "")));
+	mainwin_menu_sync_radio("vis-mode", MAINWIN_MENU_VIS, cfg.vis_type);
+	mainwin_menu_sync_radio("vis-analyzer-mode", MAINWIN_MENU_VIS,
+				MAINWIN_VIS_ANALYZER_NORMAL + cfg.analyzer_mode);
+	mainwin_menu_sync_radio("vis-analyzer-type", MAINWIN_MENU_VIS,
+				MAINWIN_VIS_ANALYZER_LINES + cfg.analyzer_type);
+	mainwin_menu_sync("vis-analyzer-peaks", MAINWIN_MENU_VIS,
+			  MAINWIN_VIS_ANALYZER_PEAKS, cfg.analyzer_peaks);
+	mainwin_menu_sync_radio("vis-scope-mode", MAINWIN_MENU_VIS,
+				MAINWIN_VIS_SCOPE_DOT + cfg.scope_mode);
+	mainwin_menu_sync_radio("vis-vu-mode", MAINWIN_MENU_VIS,
+				MAINWIN_VIS_VU_NORMAL + cfg.vu_mode);
+	mainwin_menu_sync_radio("vis-refresh", MAINWIN_MENU_VIS,
+				MAINWIN_VIS_REFRESH_FULL + cfg.vis_refresh);
+	mainwin_menu_sync_radio("vis-afalloff", MAINWIN_MENU_VIS,
+				MAINWIN_VIS_AFALLOFF_SLOWEST + cfg.analyzer_falloff);
+	mainwin_menu_sync_radio("vis-pfalloff", MAINWIN_MENU_VIS,
+				MAINWIN_VIS_PFALLOFF_SLOWEST + cfg.peaks_falloff);
 }
 
 /* The window icon in increasing sizes, published as _NET_WM_ICON so that
  * panels pick a size-matched rendition instead of upscaling the 16x16
  * pixmap the legacy WM hints carry. Created once, smallest first. */
+/* TODO(xmms-gtk4-gh9): the window-icon code below still speaks GDK2
+ * (GdkPixmap, gdk_property_change, gdk_window_set_icon_list); 96c's
+ * handoff gives it to the X11 ticket, which replaces it with the
+ * _NET_WM_ICON / KWM_WIN_ICON property writes. */
+
 static GList *mainwin_icon_pixbufs (void)
 {
 	static gchar **xpms[] =
@@ -3733,12 +4483,20 @@ static void mainwin_create_widgets(void)
 
 static void mainwin_create_gtk(void)
 {
-	mainwin = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+	mainwin = gtk_window_new();
 	dock_window_list = dock_add_window(dock_window_list, mainwin);
-	gtk_widget_set_app_paintable(mainwin, TRUE);
+	/* gtk_window_set_policy(resizable, allow_shrink, allow_grow):
+	 * GTK2 honoured only the resizable flag, and the player window
+	 * is not user-resizable - its own drag resizes it.
+	 * gtk_widget_set_app_paintable() is gone: the drawing area
+	 * below paints its content. */
+	gtk_window_set_resizable(GTK_WINDOW(mainwin), FALSE);
 	gtk_window_set_title(GTK_WINDOW(mainwin), "XMMS");
-	gtk_window_set_policy(GTK_WINDOW(mainwin), FALSE, FALSE, TRUE);
-	gtk_window_set_wmclass(GTK_WINDOW(mainwin), "XMMS_Player", "xmms");
+	if (!cfg.show_wm_decorations)
+		gtk_window_set_decorated(GTK_WINDOW(mainwin), FALSE);
+	/* gtk_window_set_wmclass() is gone; GTK4 derives WM_CLASS from
+	 * the program name. Setting it back through XSetWMProperties is
+	 * xmms-gtk4-gh9's X11 layer if the smoke test asks for it. */
 
 	/* GTK4 has no event masks: controllers receive their events
 	 * regardless, so gtk_widget_set_events() is gone. */
@@ -3757,13 +4515,12 @@ static void mainwin_create_gtk(void)
 	mainwin_set_icon(mainwin);
 	util_set_cursor(mainwin);
 
-	gtk_widget_set_usize(mainwin, PLAYER_WIDTH, PLAYER_HEIGHT);
-	if (!cfg.show_wm_decorations)
-		gdk_window_set_decorations(mainwin->window, 0);
-	gtk_window_add_accel_group(GTK_WINDOW(mainwin), mainwin_accel);
+	gtk_window_set_default_size(GTK_WINDOW(mainwin), PLAYER_WIDTH,
+				    PLAYER_HEIGHT);
+	mainwin_install_accelerators();
 
-	gtk_signal_connect(GTK_OBJECT(mainwin), "destroy",
-			   GTK_SIGNAL_FUNC(mainwin_destroy), NULL);
+	g_signal_connect(mainwin, "destroy", G_CALLBACK(mainwin_destroy),
+			 NULL);
 	/* The GTK2 event signals are replaced by the WidgetEvent adapters
 	 * (widget.c). They sit on the window in bubble phase, so the
 	 * events targeted at the drawing area reach them exactly as the
@@ -3780,7 +4537,9 @@ static void mainwin_create_gtk(void)
 	widget_connect_configure(mainwin_area, mainwin_configure, NULL);
 	xmms_drop_dest_set(mainwin, G_CALLBACK(mainwin_drop));
 
-	gdk_window_set_group(mainwin->window, mainwin->window);
+	/* gdk_window_set_group() made the player the leader of its own
+	 * window group; GTK4 manages window groups internally and has
+	 * no equivalent to set. */
 	mainwin_queue_redraw();
 }
 
@@ -3793,9 +4552,12 @@ void mainwin_create(void)
 
 void mainwin_recreate(void)
 {
-	gtk_signal_disconnect_by_func(GTK_OBJECT(mainwin), GTK_SIGNAL_FUNC(mainwin_destroy), NULL);
+	g_signal_handlers_disconnect_by_func(mainwin, mainwin_destroy, NULL);
 	dock_window_list = g_list_remove(dock_window_list, mainwin);
-	gtk_widget_destroy(mainwin);
+	/* Any menu popover is a child of a window and dies with it;
+	 * util.c tracks its popover through a weak pointer, so the next
+	 * pop builds a fresh one on the new window. */
+	gtk_window_destroy(GTK_WINDOW(mainwin));
 	mainwin_create_gtk();
 	mainwin_set_shape_mask();
 	draw_main_window(TRUE);
@@ -3804,14 +4566,12 @@ void mainwin_recreate(void)
 
 void set_timer_mode(TimerMode mode)
 {
-	char *path;
-
-	if (mode == TIMER_ELAPSED)
-		path = "/Time Elapsed";
-	else
-		path = "/Time Remaining";
-
-	CHECK_SET(mainwin_options_menu, path, TRUE);
+	/* GTK2 checked the mode's radio item through CHECK_SET(), whose
+	 * callback stored the mode. The radio state is the item's enum,
+	 * so convert the TimerMode on the way in. */
+	mainwin_menu_sync_radio("opt-timer", MAINWIN_MENU_OPTIONS,
+				mode == TIMER_ELAPSED ? MAINWIN_OPT_TELAPSED :
+				MAINWIN_OPT_TREMAINING);
 }
 
 static void set_timer_mode_menu_cb(TimerMode mode)
@@ -3831,11 +4591,19 @@ static void output_failed(void)
 			  "You have the correct output plugin selected\n"
 			  "No other program is blocking the soundcard"),
 			_("OK"), FALSE, NULL, NULL);
-		gtk_signal_connect(GTK_OBJECT(infobox), "destroy",
-				   GTK_SIGNAL_FUNC(gtk_widget_destroyed), &infobox);
+		g_signal_connect(infobox, "destroy",
+				 G_CALLBACK(mainwin_widget_destroyed), &infobox);
 	}
 	else
-		gdk_window_raise(infobox->window);
+	{
+		/* gdk_window_raise() is gone; XRaiseWindow stacks
+		 * without the focus change gtk_window_present() makes. */
+		GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(infobox));
+
+		if (surface)
+			XRaiseWindow(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()),
+				     GDK_SURFACE_XID(surface));
+	}
 
 }
 
@@ -4373,6 +5141,11 @@ static gboolean pposition_configure(GtkWidget *w, WidgetEvent *event, gpointer d
 	return FALSE;
 }
 
+/* TODO(xmms-gtk4-gh9): the probe window below still speaks GDK2
+ * (shape mask, GdkGC, configure-event); 96c's handoff gives
+ * check_pposition() to the X11 ticket, which needs the shape to keep
+ * the probe invisible and a StructureNotify hook to read the position,
+ * since GTK4 has no configure-event. */
 void check_pposition(void)
 {
 	GtkWidget *window;
@@ -4452,7 +5225,10 @@ static void enable_x11r5_session_management(int argc, char **argv)
 	restart_argv = g_malloc(sizeof (char *));
 	restart_argv[0] = g_strdup(argv[0]);
 
-	XSetCommand(GDK_DISPLAY(), GDK_WINDOW_XWINDOW(mainwin->window),
+	/* GDK_DISPLAY()/GDK_WINDOW_XWINDOW() are gone; the X11R5
+	 * restart command goes out through the native surface. */
+	XSetCommand(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()),
+		    GDK_SURFACE_XID(gtk_native_get_surface(GTK_NATIVE(mainwin))),
 		    restart_argv, restart_argc);
 #if 0
 	save_yourself = gdk_atom_intern("WM_SAVE_YOURSELF", FALSE);
@@ -4487,14 +5263,43 @@ static void enable_x11r5_session_management(int argc, char **argv)
  * overrides every automatic signal; otherwise the strongest automatic
  * signal (display resolution vs. Xft.dpi) decides, and only when
  * skin_autoscale has not opted out. */
+/* gdk_screen_width()/gdk_screen_height() are gone; the primary
+ * monitor's geometry is the screen size the startup scale decisions
+ * were made from. */
+static void mainwin_screen_size(gint * width, gint * height)
+{
+	GdkDisplay *display;
+	GdkMonitor *monitor;
+	GdkRectangle geometry;
+
+	display = gdk_display_get_default();
+	monitor = display ?
+		g_list_model_get_item(gdk_display_get_monitors(display), 0) :
+		NULL;
+	if (!monitor)
+	{
+		*width = XMMS_SKIN_BASE_WIDTH;
+		*height = XMMS_SKIN_BASE_HEIGHT;
+		return;
+	}
+	gdk_monitor_get_geometry(monitor, &geometry);
+	*width = geometry.width;
+	*height = geometry.height;
+	g_object_unref(monitor);
+}
+
 static gint startup_skin_scale(void)
 {
 	if (cfg.skin_scale >= 1.0)
 		return util_skin_scale_for_coefficient(cfg.skin_scale);
 	if (cfg.skin_autoscale)
-		return util_skin_scale_for_display(gdk_screen_width(),
-						   gdk_screen_height(),
+	{
+		gint width, height;
+
+		mainwin_screen_size(&width, &height);
+		return util_skin_scale_for_display(width, height,
 						   util_get_xft_dpi());
+	}
 	return 0;
 }
 
@@ -4506,8 +5311,11 @@ static gint startup_skin_scale(void)
  * below). */
 static void first_run_layout(gint scale)
 {
-	gint x = (gdk_screen_width() - (2 * 275) * scale) / 2;
-	gint y = (gdk_screen_height() - (116 + cfg.playlist_height) * scale) / 2;
+	gint width, height, x, y;
+
+	mainwin_screen_size(&width, &height);
+	x = (width - (2 * 275) * scale) / 2;
+	y = (height - (116 + cfg.playlist_height) * scale) / 2;
 
 	if (x < 0)
 		x = 0;
@@ -4541,7 +5349,7 @@ int main(int argc, char **argv)
 	signal(SIGPIPE, SIG_IGN); /* for controlsocket.c */
 	signal(SIGSEGV, segfault_handler);
 	g_thread_init(NULL);
-	gtk_set_locale();
+	setlocale(LC_ALL, "");
 	if (!g_thread_supported())
 		g_error(_("GLib does not support threads."));
 
@@ -4576,7 +5384,7 @@ int main(int argc, char **argv)
 	if (geteuid() == 0)
 		setuid(getuid());
 
-	if (!gtk_init_check(&argc, &argv))
+	if (!gtk_init_check())
 	{
 		if (argc < 2)
 			g_log(NULL, G_LOG_LEVEL_CRITICAL, "Unable to open display");
@@ -4598,20 +5406,15 @@ int main(int argc, char **argv)
 	 * setup that used to live here went with GdkPixmap: skin art is
 	 * decoded straight into ARGB32 surfaces now. */
 
-	if (gtk_major_version == 1 && (gtk_minor_version < 2 || (gtk_minor_version == 2 && gtk_micro_version < 2)))
-	{
-		printf(_("Sorry, your GTK+ version (%d.%d.%d) doesn't work with XMMS.\n"
-			 "Please use GTK+ %s or newer.\n"),
-		       gtk_major_version, gtk_minor_version, gtk_micro_version, "1.2.2");
-		exit(0);
-	}
+	/* The GTK 1.2 version check is gone: configure refuses to build
+	 * against anything older than GTK 4.10. */
 
 	check_wm_hints();
 	check_pposition();
-	mainwin_accel = gtk_accel_group_new();
 
 	sm_client_id = sm_init(argc, argv, options.previous_session_id);
-	gdk_set_sm_client_id(sm_client_id);
+	/* gdk_set_sm_client_id() moved to the X11 backend. */
+	gdk_x11_set_sm_client_id(sm_client_id);
 	/* Adopt the scale the display calls for: either the resolution
 	 * is well above the QHD baseline (e.g. a 32" 4K panel) or
 	 * Xft.dpi reports a desktop scale that the compositor leaves
@@ -4639,13 +5442,8 @@ int main(int argc, char **argv)
 		first_run_layout(cfg.doublesize + 1);
 	mainwin_create();
 
-	filename = g_strconcat(g_get_home_dir(), "/.xmms/gtkrc", NULL);
-	/* gtk_rc_init(); */
-	gtk_rc_parse(filename);
-	g_free(filename);
-
-	/* Plugins might start threads that can call gtk */
-	GDK_THREADS_ENTER();
+	/* GTK4 has no rc files: the gtkrc parse that used to live here
+	 * is gone with gtk_rc_parse(). */
 
 	init_plugins();
 
@@ -4685,10 +5483,8 @@ int main(int argc, char **argv)
 	playlist_load(filename);
 	g_free(filename);
 	playlist_set_position(cfg.playlist_position);
-	GDK_THREADS_LEAVE();
 	start_ctrlsocket();
 	handle_cmd_line_options(&options, FALSE);
-	GDK_THREADS_ENTER();
 	mainwin_set_info_text();
 
 	gtk_widget_show(mainwin);
@@ -4706,12 +5502,19 @@ int main(int argc, char **argv)
 
 	draw_main_window(TRUE);
 
-	mainwin_timeout_tag = gtk_timeout_add(10, idle_func, NULL);
+	mainwin_timeout_tag = g_timeout_add(10, idle_func, NULL);
 	playlist_start_get_info_thread();
 
 	enable_x11r5_session_management(argc, argv);
-	gtk_main();
-	GDK_THREADS_LEAVE();
+	/* gtk_main() is gone; it only ran the default main context,
+	 * which is what this loop does. Nothing ever returns from it:
+	 * every exit path goes through mainwin_quit_cb() -> exit(). */
+	{
+		GMainLoop *loop = g_main_loop_new(NULL, FALSE);
+
+		g_main_loop_run(loop);
+		g_main_loop_unref(loop);
+	}
 
 	return 0;
 }

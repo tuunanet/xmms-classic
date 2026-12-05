@@ -26,8 +26,6 @@
 #include <fts.h>
 #endif
 
-static GQuark quark_popup_data;
-
 
 /*
  * find_file_recursively() by J�rg Schuler Wed, 17 Feb 1999 23:50:52
@@ -325,12 +323,6 @@ void glist_moveup(GList * list)
 	}
 }
 
-struct MenuPos
-{
-	gint x;
-	gint y;
-};
-
 void util_move_popup_window(GtkWidget *window, gint x, gint y)
 {
 	GdkSurface *surface;
@@ -348,90 +340,112 @@ void util_move_popup_window(GtkWidget *window, gint x, gint y)
 		    GDK_SURFACE_XID(surface), x, y);
 }
 
-static void util_menu_position(GtkMenu *menu, gint *x, gint *y,
-			       gboolean *push_in, gpointer data)
-{
-	GtkRequisition requisition;
-	gint screen_width;
-	gint screen_height;
-	struct MenuPos *pos = data;
-
-	gtk_widget_size_request(GTK_WIDGET(menu), &requisition);
-
-	screen_width = gdk_screen_width();
-	screen_height = gdk_screen_height();
-
-	*x = CLAMP(pos->x - 2, 0, MAX(0, screen_width - requisition.width));
-	*y = CLAMP(pos->y - 2, 0, MAX(0, screen_height - requisition.height));
-	*push_in = FALSE;
-}
-
-static void util_menu_delete_popup_data(GtkObject *object,
-					GtkItemFactory *ifactory)
-{
-	gtk_signal_disconnect_by_func(object,
-				      GTK_SIGNAL_FUNC(util_menu_delete_popup_data),
-				      ifactory);
-	gtk_object_remove_data_by_id(GTK_OBJECT(ifactory), quark_popup_data);
-}
-
-
-/*
- * util_item_factory_popup[_with_data]() is a replacement for
- * gtk_item_factory_popup[_with_data]().
+/* --- GTK4 menu popups -------------------------------------------------
  *
- * The difference is that the menu is always popped up whithin the
- * screen.  This means it does not neccesarily pop up at (x,y).
- */
+ * util_menu_popup() replaces util_item_factory_popup[_with_data]().
+ * GTK2 popped a GtkItemFactory menu at absolute root coordinates
+ * (gtk_menu_popup() + util_menu_position(), which clamped the menu to
+ * the screen); GTK4 removed both GtkItemFactory and absolute menu
+ * positioning, so the menu is a GMenu model shown by a GtkPopoverMenu.
+ *
+ * The popover is parented on the toplevel window that contains the
+ * requested point, which is the window the menu was opened from: a
+ * popover stacks with its parent, so this keeps the menu above the
+ * window the user clicked (parenting it to the main window would let
+ * the playlist or equalizer cover it). The anchor is a one-pixel rect
+ * at the requested root point, translated into that window's
+ * coordinates; GTK4 flips and clamps the popover to the screen, which
+ * is what util_menu_position() did by hand. GTK4 only lays a popover
+ * out when it is shown, so a fresh one is created for every pop -
+ * reusing a mapped popover leaves it where it was last shown.
+ *
+ * Mouse button and event time are gone: a popover takes no button to
+ * open with and takes its dismissal timing from GTK itself. */
 
-void util_item_factory_popup_with_data(GtkItemFactory * ifactory,
-				       gpointer data, GtkDestroyNotify destroy,
-				       guint x, guint y,
-				       guint mouse_button, guint32 time)
+static GtkWidget *util_menu_popover = NULL;
+static gchar *util_menu_action_prefix = NULL;
+static GActionGroup *util_menu_action_group = NULL;
+
+/* The models address their items as "<prefix>.<name>", and a popover
+ * resolves that through the window it is parented on - which is the
+ * window the menu was opened from, not necessarily the one that owns
+ * the menu. mainwin's menus are popped from all three skinned windows,
+ * so the group is installed on whichever window the pop lands on. */
+void util_menu_set_action_group(const gchar * prefix, GActionGroup * group)
 {
-	static GQuark quark_user_menu_pos = 0;
-	struct MenuPos *pos;
-
-	if (!quark_user_menu_pos)
-		quark_user_menu_pos =
-			g_quark_from_static_string("user_menu_pos");
-
-	if (!quark_popup_data)
-		quark_popup_data =
-			g_quark_from_static_string("GtkItemFactory-popup-data");
-
-	pos = gtk_object_get_data_by_id(GTK_OBJECT(ifactory),
-					quark_user_menu_pos);
-	if (!pos)
-	{
-		pos = g_malloc0(sizeof (struct MenuPos));
-
-		gtk_object_set_data_by_id_full(GTK_OBJECT(ifactory->widget),
-					       quark_user_menu_pos, pos, g_free);
-	}
-	pos->x = x;
-	pos->y = y;
-
-	if (data != NULL)
-	{
-		gtk_object_set_data_by_id_full(GTK_OBJECT (ifactory),
-					       quark_popup_data,
-					       data, destroy);
-		gtk_signal_connect(GTK_OBJECT(ifactory->widget),
-				   "selection-done",
-				   GTK_SIGNAL_FUNC(util_menu_delete_popup_data),
-				   ifactory);
-	}
-
-	gtk_menu_popup(GTK_MENU(ifactory->widget), NULL, NULL,
-		       util_menu_position, pos, mouse_button, time);
+	g_free(util_menu_action_prefix);
+	util_menu_action_prefix = g_strdup(prefix);
+	g_clear_object(&util_menu_action_group);
+	if (group)
+		util_menu_action_group = g_object_ref(group);
 }
 
-void util_item_factory_popup(GtkItemFactory * ifactory, guint x, guint y,
-			     guint mouse_button, guint32 time)
+static GtkWidget *util_menu_popup_parent(guint x_root, guint y_root)
 {
-	util_item_factory_popup_with_data(ifactory, NULL, NULL, x, y,
-					  mouse_button, time);
+	GList *windows, *node;
+	GtkWidget *parent = NULL, *fallback = NULL;
+
+	windows = gtk_window_list_toplevels();
+	for (node = windows; node; node = node->next)
+	{
+		GtkWidget *window = node->data;
+		gint wx, wy;
+
+		if (!gtk_widget_get_visible(window))
+			continue;
+		if (!fallback)
+			fallback = window;
+		widget_surface_root_origin(window, &wx, &wy);
+		if (x_root >= (guint) MAX(wx, 0) && y_root >= (guint) MAX(wy, 0) &&
+		    x_root < wx + gtk_widget_get_width(window) &&
+		    y_root < wy + gtk_widget_get_height(window))
+		{
+			parent = window;
+			break;
+		}
+	}
+	g_list_free(windows);
+
+	/* No window under the point (the caller used coordinates of its
+	 * own): fall back to any visible toplevel rather than dropping
+	 * the menu. */
+	return parent ? parent : fallback;
+}
+
+void util_menu_popup(GMenu *menu, guint x_root, guint y_root)
+{
+	GtkWidget *parent;
+	GdkRectangle rect;
+	gint wx, wy;
+
+	if (!menu)
+		return;
+	parent = util_menu_popup_parent(x_root, y_root);
+	if (!parent)
+		return;
+	if (util_menu_action_prefix && util_menu_action_group)
+		gtk_widget_insert_action_group(parent, util_menu_action_prefix,
+					       util_menu_action_group);
+
+	/* The parent owns the popover's only reference, so unparenting
+	 * destroys it - and so does destroying the window it hangs on
+	 * (mainwin_recreate()). A weak pointer keeps the static honest
+	 * either way. */
+	if (util_menu_popover)
+		gtk_widget_unparent(util_menu_popover);
+	util_menu_popover = gtk_popover_menu_new_from_model(G_MENU_MODEL(menu));
+	g_object_add_weak_pointer(G_OBJECT(util_menu_popover),
+				  (gpointer *) &util_menu_popover);
+	gtk_widget_set_parent(util_menu_popover, parent);
+	gtk_popover_set_has_arrow(GTK_POPOVER(util_menu_popover), FALSE);
+
+	widget_surface_root_origin(parent, &wx, &wy);
+	rect.x = (gint) x_root - wx;
+	rect.y = (gint) y_root - wy;
+	rect.width = 1;
+	rect.height = 1;
+	gtk_popover_set_pointing_to(GTK_POPOVER(util_menu_popover), &rect);
+	gtk_popover_popup(GTK_POPOVER(util_menu_popover));
 }
 
 static gint util_find_compare_func(gconstpointer a, gconstpointer b)
