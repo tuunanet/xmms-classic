@@ -8,7 +8,7 @@ Build-Depends:
  gettext,
  libasound2-dev [linux-any],
  libgl-dev,
- libgtk2.0-dev,
+ libgtk-4-dev (>= 4.10),
  libmikmod-dev,
  libsm-dev,
  libvorbis-dev,
@@ -26,9 +26,10 @@ Architecture: any
 Depends: ${misc:Depends}, ${shlibs:Depends}, xfonts-base
 Recommends: unzip
 Description: classic skinnable audio player
- XMMS GTK2 is a maintained preservation fork of XMMS 1.2.11. It keeps the
- classic skinnable interface and plugin architecture usable on current Linux
- and BSD systems while retaining historical runtime identifiers.
+ XMMS GTK4 is a maintained preservation fork of XMMS 1.2.11, ported to the
+ GTK4 toolkit. It keeps the classic skinnable interface and plugin
+ architecture usable on current Linux and BSD systems while retaining
+ historical runtime identifiers.
  .
  This package includes the player, bundled input and output plugins,
  visualizations, effects, translations, and the Window Maker dock applet.
@@ -38,9 +39,9 @@ Section: libdevel
 Architecture: any
 Depends:
  libglib2.0-dev,
- libgtk2.0-dev,
+ libgtk-4-dev (>= 4.10),
  xmms (= ${binary:Version}),
  ${misc:Depends}
-Description: development files for XMMS GTK2 plugins
+Description: development files for XMMS GTK4 plugins
  Headers, static and shared-library linker files, xmms-config, and the Autoconf
  macro required to build compatible XMMS plugins.

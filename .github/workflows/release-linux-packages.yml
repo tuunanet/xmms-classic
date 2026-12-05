@@ -162,7 +162,7 @@ jobs:
             gettext \
             libasound2-dev \
             libgl-dev \
-            libgtk2.0-dev \
+            libgtk-4-dev \
             libmikmod-dev \
             libsm-dev \
             libvorbis-dev \
