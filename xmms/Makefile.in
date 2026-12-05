@@ -53,6 +53,7 @@ am__installdirs = "$(DESTDIR)$(bindir)" "$(DESTDIR)$(xmmsincludedir)"
 binPROGRAMS_INSTALL = $(INSTALL_PROGRAM)
 PROGRAMS = $(bin_PROGRAMS)
 am_xmms_OBJECTS = bmp.$(OBJEXT) skin.$(OBJEXT) util.$(OBJEXT) \
+	bitmapfont.$(OBJEXT) \
 	output.$(OBJEXT) fft.$(OBJEXT) input.$(OBJEXT) \
 	effect.$(OBJEXT) general.$(OBJEXT) visualization.$(OBJEXT) \
 	fullscreen.$(OBJEXT) pluginenum.$(OBJEXT) outputplugin.$(OBJEXT) \
@@ -310,7 +311,7 @@ SUBDIRS = defskin
 xmmsincludedir = $(includedir)/xmms
 xmms_LDFLAGS = -export-dynamic
 xmms_LDADD = @GTK_LIBS@ @PTHREAD_LIBS@ @SM_LIBS@ @VM_LIBS@ \
-@POSIX_LIBS@ $(top_builddir)/libxmms/libxmms.la @LTLIBINTL@ -lX11 -lm
+@POSIX_LIBS@ $(top_builddir)/libxmms/libxmms.la @LTLIBINTL@ -lX11 -lm -lz
 
 INCLUDES = @GTK_CFLAGS@ @XMMS_DEFINES@ @ARCH_DEFINES@ \
 -I$(top_builddir)/intl -I$(top_srcdir)
@@ -318,6 +319,7 @@ INCLUDES = @GTK_CFLAGS@ @XMMS_DEFINES@ @ARCH_DEFINES@ \
 xmms_SOURCES = bmp.c bmp.h \
 skin.c skin.h \
 util.c util.h \
+bitmapfont.c bitmapfont.h \
 output.c output.h \
 fft.c fft.h \
 input.c input.h \
@@ -455,6 +457,7 @@ distclean-compile:
 	-rm -f *.tab.c
 
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/about.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/bitmapfont.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/bmp.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/controlsocket.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/dock.Po@am__quote@

@@ -979,73 +979,29 @@ gchar *util_filter_text(const gchar *text)
 }
 
 /*
- * GDK reports, per fontset load, every legacy charset the locale
- * declares required (ISO8859-2..15, KOI8-R, JISX0208, KSC5601,
- * GB2312, ...) that the fontset lacks. With the deliberate two-charset
- * Unicode defaults that noise is pure log spam: no installable font
- * set covers all of them at these sizes, and rendering of practical
- * text is unaffected (specs/2026-11-29-unicode-fontset-defaults.md).
- * gdk_fontset_load_for_display() emits these via g_printerr, which
- * bypasses the g_log machinery entirely (no log handler or writer sees
- * them), so install a filtering printerr handler once: swallow exactly
- * the charset reports, forward everything else to the previous
- * handler (or stderr, GLib's default).
+ * Load a bitmap font honouring the use_fontsets preference, without
+ * any fallback rewriting. Returns NULL when nothing loads; callers
+ * decide on fallbacks (snap ladder, unscaled retry, classic "fixed").
+ *
+ * use_fontsets used to choose between an X core font and an X
+ * fontset. Both orders reached the same glyphs in practice: a
+ * comma-separated name always ended up in the fontset path (a single
+ * XLoadQueryFont cannot carry a comma) and a single name resolved to
+ * the same font either way. The in-process loader therefore treats a
+ * comma-separated name as a fallback chain unconditionally; the key
+ * survives as configuration (epic decision D8) with the same
+ * observable behaviour and no more charset-warning noise.
  */
-static GPrintFunc util_prev_printerr_handler;
-static gboolean util_printerr_installed;
-
-static void util_gdk_charset_printerr(const gchar *message)
+BitmapFont *util_font_try_load(const gchar *name)
 {
-	if (strstr(message, "does not support all the required character sets") ||
-	    strstr(message, "(Missing character set"))
-		return;
-	if (util_prev_printerr_handler)
-		util_prev_printerr_handler(message);
-	else
-		fputs(message, stderr);
-}
-
-static GdkFont *util_fontset_load(const gchar *name)
-{
-	if (!util_printerr_installed)
-	{
-		util_printerr_installed = TRUE;
-		util_prev_printerr_handler =
-			g_set_printerr_handler(util_gdk_charset_printerr);
-	}
-	return gdk_fontset_load(name);
-}
-
-/*
- * Load a font honouring the use_fontsets preference, without any
- * fallback rewriting. Returns NULL when nothing loads; callers decide
- * on fallbacks (snap ladder, unscaled retry, classic "fixed").
- */
-GdkFont *util_font_try_load(const gchar *name)
-{
-	GdkFont *font = NULL;
-
 	if (!name || !*name)
 		return NULL;
-
-	if (cfg.use_fontsets)
-	{
-		font = util_fontset_load(name);
-		if (!font)
-			font = gdk_font_load(name);
-	}
-	else
-	{
-		font = gdk_font_load(name);
-		if (!font)
-			font = util_fontset_load(name);
-	}
-	return font;
+	return bitmap_font_load(name);
 }
 
-GdkFont *util_font_load(char *name)
+BitmapFont *util_font_load(char *name)
 {
-	GdkFont *font;
+	BitmapFont *font;
 	const gchar *default_name;
 
 	/* Migrate the historical defaults to the current one. */
@@ -1055,7 +1011,7 @@ GdkFont *util_font_load(char *name)
 	if (!font)
 	{
 		g_warning("Failed to open font: \"%s\".", name);
-		font = gdk_font_load("fixed");
+		font = bitmap_font_load("fixed");
 	}
 
 	return font;
