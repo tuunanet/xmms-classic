@@ -225,54 +225,87 @@ static const char *translators[] =
 	NULL
 };
 
+/* One row of a credit list: the category right-aligned like GtkCList's
+ * column 0 was, the entry starting the second column. */
+static void credit_list_append(GtkWidget * list, const gchar * left,
+			       const gchar * right)
+{
+	GtkWidget *row, *box, *label;
+
+	row = gtk_list_box_row_new();
+	box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+	label = gtk_label_new(left);
+	gtk_label_set_xalign(GTK_LABEL(label), 1.0);
+	gtk_box_append(GTK_BOX(box), label);
+	label = gtk_label_new(right);
+	gtk_label_set_xalign(GTK_LABEL(label), 0.0);
+	gtk_widget_set_hexpand(label, TRUE);
+	gtk_box_append(GTK_BOX(box), label);
+	gtk_list_box_row_set_child(GTK_LIST_BOX_ROW(row), box);
+	gtk_list_box_append(GTK_LIST_BOX(list), row);
+}
+
 static GtkWidget* generate_credit_list(const char *text[], gboolean sec_space)
 {
-	GtkWidget *clist, *scrollwin;
+	GtkWidget *list, *scrollwin;
 	int i = 0;
 
-	clist = gtk_clist_new(2);
+	/* GtkCList with non-selectable rows becomes a GtkListBox in
+	 * selection mode NONE. */
+	list = gtk_list_box_new();
+	gtk_list_box_set_selection_mode(GTK_LIST_BOX(list), GTK_SELECTION_NONE);
 
 	while (text[i])
 	{
-		gchar *temp[2];
-		guint row;
-		
-		temp[0] = gettext(text[i++]);
-		temp[1] = gettext(text[i++]);
-		row = gtk_clist_append(GTK_CLIST(clist), temp);
-		gtk_clist_set_selectable(GTK_CLIST(clist), row, FALSE);
-		temp[0] = "";
+		const gchar *left, *right;
+
+		left = gettext(text[i++]);
+		right = gettext(text[i++]);
+		credit_list_append(list, left, right);
 		while (text[i])
 		{
-			temp[1] = gettext(text[i++]);
-			row = gtk_clist_append(GTK_CLIST(clist), temp);
-			gtk_clist_set_selectable(GTK_CLIST(clist), row, FALSE);
+			right = gettext(text[i++]);
+			credit_list_append(list, "", right);
 		}
 		i++;
 		if (text[i] && sec_space)
-		{
-			temp[1] = "";
-			row = gtk_clist_append(GTK_CLIST(clist), temp);
-			gtk_clist_set_selectable(GTK_CLIST(clist), row, FALSE);
-		}
+			credit_list_append(list, "", "");
 	}
-	gtk_clist_columns_autosize(GTK_CLIST(clist));
-	gtk_clist_set_column_justification(GTK_CLIST(clist), 0, GTK_JUSTIFY_RIGHT);
-	
-	scrollwin = gtk_scrolled_window_new(NULL, NULL);
+
+	scrollwin = gtk_scrolled_window_new();
 	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scrollwin),
 				       GTK_POLICY_NEVER, GTK_POLICY_ALWAYS);
-	gtk_container_add(GTK_CONTAINER(scrollwin), clist);
-	gtk_container_set_border_width(GTK_CONTAINER(scrollwin), 10);
-	gtk_widget_set_usize(scrollwin, -1, 120);
+	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scrollwin), list);
+	gtk_widget_set_margin_start(scrollwin, 10);
+	gtk_widget_set_margin_end(scrollwin, 10);
+	gtk_widget_set_margin_top(scrollwin, 10);
+	gtk_widget_set_margin_bottom(scrollwin, 10);
+	gtk_widget_set_size_request(scrollwin, -1, 120);
 
 	return scrollwin;
+}
+
+
+/* gtk_widget_destroyed(): clear the static pointer when the window
+ * dies. */
+static void about_destroyed(GtkWidget * widget, gpointer data)
+{
+	*(GtkWidget **) data = NULL;
+}
+
+/* util_dialog_keypress_cb() returns void; widget_connect_key() wants a
+ * gboolean, so Escape closes through this wrapper. */
+static gboolean about_dialog_keypress(GtkWidget * widget, WidgetEvent * event,
+				      gpointer data)
+{
+	util_dialog_keypress_cb(widget, event, data);
+	return FALSE;
 }
 
 void show_about_window(void)
 {
 	static GtkWidget *about_window = NULL;
-	static GdkPixmap *xmms_logo_pmap = NULL, *xmms_logo_mask = NULL;
+	static GdkTexture *xmms_logo_texture = NULL;
 
 	GtkWidget *about_vbox, *about_notebook;
 	GtkWidget *about_credits_logo_box, *about_credits_logo_frame;
@@ -283,75 +316,82 @@ void show_about_window(void)
 
 	if (about_window)
 		return;
-	
-	about_window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+
+	about_window = gtk_window_new();
 	gtk_window_set_title(GTK_WINDOW(about_window), _("About XMMS"));
-	gtk_window_set_policy(GTK_WINDOW(about_window), FALSE, TRUE, FALSE);
-	gtk_container_set_border_width(GTK_CONTAINER(about_window), 10);
-	gtk_signal_connect(GTK_OBJECT(about_window), "destroy",
-			   GTK_SIGNAL_FUNC(gtk_widget_destroyed), &about_window);
-	gtk_signal_connect(GTK_OBJECT(about_window), "key_press_event",
-			   GTK_SIGNAL_FUNC(util_dialog_keypress_cb), NULL);
-	gtk_widget_realize(about_window);
-	
-	about_vbox = gtk_vbox_new(FALSE, 5);
-	gtk_container_add(GTK_CONTAINER(about_window), about_vbox);
-	
-	if (!xmms_logo_pmap)
-		xmms_logo_pmap =
-			gdk_pixmap_create_from_xpm_d(about_window->window,
-						     &xmms_logo_mask, NULL,
-						     xmms_logo);
-	
-	about_credits_logo_box = gtk_hbox_new(TRUE, 0);
-	gtk_box_pack_start(GTK_BOX(about_vbox), about_credits_logo_box,
-			   FALSE, FALSE, 0);
-	
+	g_signal_connect(about_window, "destroy",
+			 G_CALLBACK(about_destroyed), &about_window);
+	widget_connect_key(about_window, about_dialog_keypress, NULL);
+
+	about_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
+	/* gtk_container_set_border_width() has no GTK4 equivalent: the
+	 * margins live on the child. */
+	gtk_widget_set_margin_start(about_vbox, 10);
+	gtk_widget_set_margin_end(about_vbox, 10);
+	gtk_widget_set_margin_top(about_vbox, 10);
+	gtk_widget_set_margin_bottom(about_vbox, 10);
+	gtk_window_set_child(GTK_WINDOW(about_window), about_vbox);
+
+	if (!xmms_logo_texture)
+		xmms_logo_texture = gdk_texture_new_for_pixbuf(
+			gdk_pixbuf_new_from_xpm_data((const char **) xmms_logo));
+
+	/* gtk_hbox_new(TRUE, 0): homogeneous box. The logo frame loses
+	 * gtk_frame_set_shadow_type(), which GTK4 dropped; the XPM
+	 * paints opaque, so the mask the GTK2 pixmap carried is not
+	 * needed. */
+	about_credits_logo_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+	gtk_box_set_homogeneous(GTK_BOX(about_credits_logo_box), TRUE);
+	gtk_box_append(GTK_BOX(about_vbox), about_credits_logo_box);
+
 	about_credits_logo_frame = gtk_frame_new(NULL);
-	gtk_frame_set_shadow_type(GTK_FRAME(about_credits_logo_frame),
-				  GTK_SHADOW_OUT);
-	gtk_box_pack_start(GTK_BOX(about_credits_logo_box),
-			   about_credits_logo_frame, FALSE, FALSE, 0);
-	
-	about_credits_logo = gtk_pixmap_new(xmms_logo_pmap, xmms_logo_mask);
-	gtk_container_add(GTK_CONTAINER(about_credits_logo_frame),
-			  about_credits_logo);
-	
+	gtk_box_append(GTK_BOX(about_credits_logo_box),
+		       about_credits_logo_frame);
+
+	about_credits_logo = gtk_image_new_from_paintable(
+		GDK_PAINTABLE(xmms_logo_texture));
+	gtk_frame_set_child(GTK_FRAME(about_credits_logo_frame),
+			    about_credits_logo);
+
 	text = g_strdup_printf(_("XMMS %s - Cross platform multimedia player"),
 			       VERSION);
 	label = gtk_label_new(text);
 	g_free(text);
-	
-	gtk_box_pack_start(GTK_BOX(about_vbox), label, FALSE, FALSE, 0);
-	
+
+	gtk_box_append(GTK_BOX(about_vbox), label);
+
 	label = gtk_label_new(_("Copyright (C) 1997-2004 4Front Technologies "
 				"and The XMMS Team"));
-	gtk_box_pack_start(GTK_BOX(about_vbox), label, FALSE, FALSE, 0);
-	
+	gtk_box_append(GTK_BOX(about_vbox), label);
+
 	about_notebook = gtk_notebook_new();
-	gtk_box_pack_start(GTK_BOX(about_vbox), about_notebook, TRUE, TRUE, 0);
-	
+	gtk_box_append(GTK_BOX(about_vbox), about_notebook);
+	gtk_widget_set_vexpand(about_notebook, TRUE);
+
 	list = generate_credit_list(credit_text, TRUE);
-	
+
 	gtk_notebook_append_page(GTK_NOTEBOOK(about_notebook), list,
 				 gtk_label_new(_("Credits")));
 
 	list = generate_credit_list(translators, FALSE);
-	
+
 	gtk_notebook_append_page(GTK_NOTEBOOK(about_notebook), list,
 				 gtk_label_new(_("Translators")));
-	bbox = gtk_hbutton_box_new();
-	gtk_button_box_set_layout(GTK_BUTTON_BOX(bbox), GTK_BUTTONBOX_END);
-	gtk_button_box_set_spacing(GTK_BUTTON_BOX(bbox), 5);
-	gtk_box_pack_start(GTK_BOX(about_vbox), bbox, FALSE, FALSE, 0);
+
+	/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END becomes a
+	 * homogeneous box aligned to the end of the window. */
+	bbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+	gtk_box_set_homogeneous(GTK_BOX(bbox), TRUE);
+	gtk_widget_set_halign(bbox, GTK_ALIGN_END);
+	gtk_box_append(GTK_BOX(about_vbox), bbox);
 
 	close_btn = gtk_button_new_with_label(_("Close"));
-	gtk_signal_connect_object(GTK_OBJECT(close_btn), "clicked",
-				  GTK_SIGNAL_FUNC(gtk_widget_destroy),
-				  GTK_OBJECT(about_window));
-	GTK_WIDGET_SET_FLAGS(close_btn, GTK_CAN_DEFAULT);
-	gtk_box_pack_start(GTK_BOX(bbox), close_btn, TRUE, TRUE, 0);
-	gtk_widget_grab_default(close_btn);
+	g_signal_connect_swapped(close_btn, "clicked",
+				 G_CALLBACK(gtk_window_destroy), about_window);
+	gtk_box_append(GTK_BOX(bbox), close_btn);
+	/* GTK2 flagged the button GTK_CAN_DEFAULT and grabbed it;
+	 * GTK4 has one default widget per window. */
+	gtk_window_set_default_widget(GTK_WINDOW(about_window), close_btn);
 
-	gtk_widget_show_all(about_window);
+	gtk_window_present(GTK_WINDOW(about_window));
 }

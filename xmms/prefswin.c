@@ -40,7 +40,9 @@ static GtkWidget *prefswin_mainwin_xfont, *prefswin_options_mouse_spin;
 static gboolean updating_ilist = FALSE, updating_glist = FALSE, updating_vlist = FALSE, updating_elist = FALSE;
 
 static GtkWidget *prefswin_title_entry;
-static GtkTooltips *prefswin_tooltips;
+/* The output-plugin chooser: a GtkDropDown where GTK2 had a
+ * GtkOptionMenu (its model is filled by add_output_plugins()). */
+static GtkWidget *prefswin_audio_odropdown;
 
 extern MenuRow *mainwin_menurow;
 
@@ -54,34 +56,37 @@ static gint selected_oplugin;
 
 static GList *option_list = NULL;
 
-void add_input_plugins(GtkCList *clist);
-void add_general_plugins(GtkCList *clist);
-void add_vis_plugins(GtkCList *clist);
-void add_effect_plugins(GtkCList *clist);
-void add_output_plugins(GtkOptionMenu *omenu);
+void add_input_plugins(GtkListBox *list);
+void add_general_plugins(GtkListBox *list);
+void add_vis_plugins(GtkListBox *list);
+void add_effect_plugins(GtkListBox *list);
+void add_output_plugins(GtkDropDown *omenu);
 static void prefswin_options_write_data(void);
 
-gint prefswin_delete_event(GtkWidget * widget, WidgetEvent * event, gpointer data)
+/* close-request replaces delete-event: hide the window instead of
+ * destroying it, and return TRUE to stop the close. */
+static gboolean prefswin_close(GtkWidget * widget, gpointer data)
 {
 	gtk_widget_hide(prefswin);
-	return (TRUE);
+	return TRUE;
 }
 
-void prefswin_ilist_clicked(GtkCList *clist, gint row, gint column, WidgetEvent *event, gpointer data)
+void prefswin_ilist_clicked(GtkListBox * clist, gpointer data)
 {
+	GtkListBoxRow *row = gtk_list_box_get_selected_row(clist);
 	InputPlugin *ip;
 	gint index;
 	GList *iplist;
 
-	if (clist->selection)
+	if (row)
 	{
+		index = gtk_list_box_row_get_index(row);
 		iplist = get_input_list();
-		index = GPOINTER_TO_INT(clist->selection->data);
 		ip = g_list_nth(iplist, index)->data;
 
 		gtk_widget_set_sensitive(prefswin_audio_ie_cbox, 1);
 		updating_ilist = TRUE;
-		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(prefswin_audio_ie_cbox), (g_list_find(disabled_iplugins, ip) ? FALSE : TRUE));
+		gtk_check_button_set_active(GTK_CHECK_BUTTON(prefswin_audio_ie_cbox), (g_list_find(disabled_iplugins, ip) ? FALSE : TRUE));
 		updating_ilist = FALSE;
 
 		if (ip->configure != NULL)
@@ -93,9 +98,6 @@ void prefswin_ilist_clicked(GtkCList *clist, gint row, gint column, WidgetEvent 
 			gtk_widget_set_sensitive(prefswin_audio_iabout, 1);
 		else
 			gtk_widget_set_sensitive(prefswin_audio_iabout, 0);
-
-		if (event && event->n_press == 2)
-			gtk_signal_emit_by_name(GTK_OBJECT(prefswin_audio_iconfig), "clicked");
 	}
 	else
 	{
@@ -105,18 +107,29 @@ void prefswin_ilist_clicked(GtkCList *clist, gint row, gint column, WidgetEvent 
 	}
 }
 
+/* The double click GtkCList reported through select_row with
+ * event->n_press == 2 arrives as GtkListBox's "row-activated". */
+void prefswin_ilist_activated(GtkListBox * clist, GtkListBoxRow * row,
+			      gpointer data)
+{
+	if (row)
+		g_signal_emit_by_name(prefswin_audio_iconfig, "clicked");
+}
+
 void prefswin_iconfigure(GtkButton * w, gpointer data)
 {
-	GtkCList *clist = GTK_CLIST(data);
-	if (clist->selection)
-		input_configure(GPOINTER_TO_INT(clist->selection->data));
+	GtkListBoxRow *row = gtk_list_box_get_selected_row(GTK_LIST_BOX(data));
+
+	if (row)
+		input_configure(gtk_list_box_row_get_index(row));
 }
 
 void prefswin_iabout(GtkButton * w, gpointer data)
 {
-	GtkCList *clist = GTK_CLIST(data);
-	if (clist->selection)
-		input_about(GPOINTER_TO_INT(clist->selection->data));
+	GtkListBoxRow *row = gtk_list_box_get_selected_row(GTK_LIST_BOX(data));
+
+	if (row)
+		input_about(gtk_list_box_row_get_index(row));
 }
 
 void prefswin_oconfigure(GtkWidget * w, gpointer data)
@@ -131,35 +144,36 @@ void prefswin_oabout(GtkWidget * w, gpointer data)
 
 void prefswin_gconfigure(GtkButton * w, gpointer data)
 {
-	GtkCList *clist = GTK_CLIST(data);
-	gint sel = GPOINTER_TO_INT(clist->selection->data);
+	GtkListBoxRow *row = gtk_list_box_get_selected_row(GTK_LIST_BOX(data));
 
-	general_configure(sel);
+	if (row)
+		general_configure(gtk_list_box_row_get_index(row));
 }
 
 void prefswin_gabout(GtkButton * w, gpointer data)
 {
-	GtkCList *clist = GTK_CLIST(data);
-	gint sel = GPOINTER_TO_INT(clist->selection->data);
+	GtkListBoxRow *row = gtk_list_box_get_selected_row(GTK_LIST_BOX(data));
 
-	general_about(sel);
+	if (row)
+		general_about(gtk_list_box_row_get_index(row));
 }
 
-void prefswin_glist_clicked(GtkCList * clist, gint row, gint column, WidgetEvent *event, gpointer data)
+void prefswin_glist_clicked(GtkListBox * clist, gpointer data)
 {
+	GtkListBoxRow *row = gtk_list_box_get_selected_row(clist);
 	GeneralPlugin *gp;
 	gint index;
 	GList *gplist;
 
-	if (clist->selection)
+	if (row)
 	{
+		index = gtk_list_box_row_get_index(row);
 		gplist = get_general_list();
-		index = GPOINTER_TO_INT(clist->selection->data);
 		gp = g_list_nth(gplist, index)->data;
 
 		gtk_widget_set_sensitive(prefswin_gplugins_use_cbox, 1);
 		updating_glist = TRUE;
-		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(prefswin_gplugins_use_cbox), general_enabled(index));
+		gtk_check_button_set_active(GTK_CHECK_BUTTON(prefswin_gplugins_use_cbox), general_enabled(index));
 		updating_glist = FALSE;
 
 		if (gp && gp->configure)
@@ -171,9 +185,6 @@ void prefswin_glist_clicked(GtkCList * clist, gint row, gint column, WidgetEvent
 			gtk_widget_set_sensitive(prefswin_gplugins_about, 1);
 		else
 			gtk_widget_set_sensitive(prefswin_gplugins_about, 0);
-
-		if (event && event->n_press == 2)
-			gtk_signal_emit_by_name(GTK_OBJECT(prefswin_gplugins_config), "clicked");
 	}
 	else
 	{
@@ -183,37 +194,45 @@ void prefswin_glist_clicked(GtkCList * clist, gint row, gint column, WidgetEvent
 	}
 }
 
+void prefswin_glist_activated(GtkListBox * clist, GtkListBoxRow * row,
+			      gpointer data)
+{
+	if (row)
+		g_signal_emit_by_name(prefswin_gplugins_config, "clicked");
+}
+
 void prefswin_vconfigure(GtkButton * w, gpointer data)
 {
-	GtkCList *clist = GTK_CLIST(data);
-	gint sel = GPOINTER_TO_INT(clist->selection->data);
+	GtkListBoxRow *row = gtk_list_box_get_selected_row(GTK_LIST_BOX(data));
 
-	vis_configure(sel);
+	if (row)
+		vis_configure(gtk_list_box_row_get_index(row));
 }
 
 void prefswin_vabout(GtkButton * w, gpointer data)
 {
-	GtkCList *clist = GTK_CLIST(data);
-	gint sel = GPOINTER_TO_INT(clist->selection->data);
+	GtkListBoxRow *row = gtk_list_box_get_selected_row(GTK_LIST_BOX(data));
 
-	vis_about(sel);
+	if (row)
+		vis_about(gtk_list_box_row_get_index(row));
 }
 
-void prefswin_vlist_clicked(GtkCList * clist, gint row, gint column, WidgetEvent *event, gpointer data)
+void prefswin_vlist_clicked(GtkListBox * clist, gpointer data)
 {
+	GtkListBoxRow *row = gtk_list_box_get_selected_row(clist);
 	VisPlugin *vp;
 	gint index;
 	GList *vplist;
 
-	if (clist->selection)
+	if (row)
 	{
+		index = gtk_list_box_row_get_index(row);
 		vplist = get_vis_list();
-		index = GPOINTER_TO_INT(clist->selection->data);
 		vp = g_list_nth(vplist, index)->data;
 
 		gtk_widget_set_sensitive(prefswin_vplugins_use_cbox, 1);
 		updating_vlist = TRUE;
-		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(prefswin_vplugins_use_cbox), vis_enabled(index));
+		gtk_check_button_set_active(GTK_CHECK_BUTTON(prefswin_vplugins_use_cbox), vis_enabled(index));
 		updating_vlist = FALSE;
 
 		if (vp && vp->configure)
@@ -225,9 +244,6 @@ void prefswin_vlist_clicked(GtkCList * clist, gint row, gint column, WidgetEvent
 			gtk_widget_set_sensitive(prefswin_vplugins_about, 1);
 		else
 			gtk_widget_set_sensitive(prefswin_vplugins_about, 0);
-
-		if (event && event->n_press == 2)
-			gtk_signal_emit_by_name(GTK_OBJECT(prefswin_vplugins_config), "clicked");
 	}
 	else
 	{
@@ -237,37 +253,45 @@ void prefswin_vlist_clicked(GtkCList * clist, gint row, gint column, WidgetEvent
 	}
 }
 
+void prefswin_vlist_activated(GtkListBox * clist, GtkListBoxRow * row,
+			      gpointer data)
+{
+	if (row)
+		g_signal_emit_by_name(prefswin_vplugins_config, "clicked");
+}
+
 void prefswin_econfigure(GtkButton * w, gpointer data)
 {
-	GtkCList *clist = GTK_CLIST(data);
-	gint sel = GPOINTER_TO_INT(clist->selection->data);
+	GtkListBoxRow *row = gtk_list_box_get_selected_row(GTK_LIST_BOX(data));
 
-	effect_configure(sel);
+	if (row)
+		effect_configure(gtk_list_box_row_get_index(row));
 }
 
 void prefswin_eabout(GtkButton * w, gpointer data)
 {
-	GtkCList *clist = GTK_CLIST(data);
-	gint sel = GPOINTER_TO_INT(clist->selection->data);
+	GtkListBoxRow *row = gtk_list_box_get_selected_row(GTK_LIST_BOX(data));
 
-	effect_about(sel);
+	if (row)
+		effect_about(gtk_list_box_row_get_index(row));
 }
 
-void prefswin_elist_clicked(GtkCList * clist, gint row, gint column, WidgetEvent *event, gpointer data)
+void prefswin_elist_clicked(GtkListBox * clist, gpointer data)
 {
+	GtkListBoxRow *row = gtk_list_box_get_selected_row(clist);
 	EffectPlugin *ep;
 	gint index;
 	GList *eplist;
 
-	if (clist->selection)
+	if (row)
 	{
+		index = gtk_list_box_row_get_index(row);
 		eplist = get_effect_list();
-		index = GPOINTER_TO_INT(clist->selection->data);
 		ep = g_list_nth(eplist, index)->data;
 
 		gtk_widget_set_sensitive(prefswin_eplugins_use_cbox, 1);
 		updating_elist = TRUE;
-		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(prefswin_eplugins_use_cbox), effect_enabled(index));
+		gtk_check_button_set_active(GTK_CHECK_BUTTON(prefswin_eplugins_use_cbox), effect_enabled(index));
 		updating_elist = FALSE;
 
 		if (ep && ep->configure)
@@ -279,9 +303,6 @@ void prefswin_elist_clicked(GtkCList * clist, gint row, gint column, WidgetEvent
 			gtk_widget_set_sensitive(prefswin_eplugins_about, 1);
 		else
 			gtk_widget_set_sensitive(prefswin_eplugins_about, 0);
-
-		if (event && event->n_press == 2)
-			gtk_signal_emit_by_name(GTK_OBJECT(prefswin_eplugins_config), "clicked");
 	}
 	else
 	{
@@ -291,10 +312,17 @@ void prefswin_elist_clicked(GtkCList * clist, gint row, gint column, WidgetEvent
 	}
 }
 
-
-void prefswin_rt_callback(GtkToggleButton * w, gpointer data)
+void prefswin_elist_activated(GtkListBox * clist, GtkListBoxRow * row,
+			      gpointer data)
 {
-	if (!gtk_toggle_button_get_active(w) || is_opening)
+	if (row)
+		g_signal_emit_by_name(prefswin_eplugins_config, "clicked");
+}
+
+
+void prefswin_rt_callback(GtkCheckButton * w, gpointer data)
+{
+	if (!gtk_check_button_get_active(w) || is_opening)
 		return;
 
 	xmms_show_message(
@@ -344,11 +372,11 @@ void prefswin_apply_changes(void)
 	g_free(cfg.mainwin_font);
 	g_free(cfg.gentitle_format);
 	prefswin_options_write_data();
-	cfg.snap_distance = CLAMP(atoi(gtk_entry_get_text(GTK_ENTRY(prefswin_options_sd_entry))), 0, 1000);
-	cfg.playlist_font = g_strdup(gtk_entry_get_text(GTK_ENTRY(prefswin_options_font_entry)));
-	cfg.mainwin_font = g_strdup(gtk_entry_get_text(GTK_ENTRY(prefswin_mainwin_font_entry)));
-	cfg.gentitle_format = g_strdup(gtk_entry_get_text(GTK_ENTRY(prefswin_title_entry)));
-	cfg.pause_between_songs_time = CLAMP(atoi(gtk_entry_get_text(GTK_ENTRY(prefswin_options_pbs_entry))), 0, 1000);
+	cfg.snap_distance = CLAMP(atoi(gtk_editable_get_text(GTK_EDITABLE(prefswin_options_sd_entry))), 0, 1000);
+	cfg.playlist_font = g_strdup(gtk_editable_get_text(GTK_EDITABLE(prefswin_options_font_entry)));
+	cfg.mainwin_font = g_strdup(gtk_editable_get_text(GTK_EDITABLE(prefswin_mainwin_font_entry)));
+	cfg.gentitle_format = g_strdup(gtk_editable_get_text(GTK_EDITABLE(prefswin_title_entry)));
+	cfg.pause_between_songs_time = CLAMP(atoi(gtk_editable_get_text(GTK_EDITABLE(prefswin_options_pbs_entry))), 0, 1000);
 	cfg.mouse_change = gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(prefswin_options_mouse_spin));
 
 	set_current_output_plugin(selected_oplugin);
@@ -509,25 +537,45 @@ void prefswin_mainwin_font_browse_cb(GtkWidget * w, gpointer data)
 				    GTK_ENTRY(prefswin_mainwin_font_entry));
 }
 
-void prefswin_gplugins_use_cb(GtkToggleButton * w, gpointer data)
+/* The list's scroll position lives on the scrolled window that holds
+ * it: gtk_clist_get_vadjustment() had it directly. */
+static GtkAdjustment *prefswin_list_vadjustment(GtkListBox * list)
+{
+	return gtk_scrolled_window_get_vadjustment(
+		GTK_SCROLLED_WINDOW(gtk_widget_get_parent(GTK_WIDGET(list))));
+}
+
+/* Re-select the row a refill dropped, if there was one. */
+static void prefswin_list_reselect(GtkListBox * list, gint sel)
+{
+	GtkListBoxRow *row;
+
+	if (sel == -1)
+		return;
+	row = gtk_list_box_get_row_at_index(list, sel);
+	if (row)
+		gtk_list_box_select_row(list, row);
+}
+
+void prefswin_gplugins_use_cb(GtkCheckButton * w, gpointer data)
 {
 	gint sel;
 	GtkAdjustment *adj;
 	gfloat pos;
-	GtkCList *clist = GTK_CLIST(data);
+	GtkListBox *list = GTK_LIST_BOX(data);
+	GtkListBoxRow *row = gtk_list_box_get_selected_row(list);
 
-	if (!clist->selection || updating_glist)
+	if (!row || updating_glist)
 		return;
 
-	sel = GPOINTER_TO_INT(clist->selection->data);
+	sel = gtk_list_box_row_get_index(row);
 
-	enable_general_plugin(sel, gtk_toggle_button_get_active(w));
-	adj = gtk_clist_get_vadjustment(clist);
-	pos = adj->value;
-	add_general_plugins(clist);
+	enable_general_plugin(sel, gtk_check_button_get_active(w));
+	adj = prefswin_list_vadjustment(list);
+	pos = gtk_adjustment_get_value(adj);
+	add_general_plugins(list);
 	gtk_adjustment_set_value(adj, pos);
-	gtk_clist_set_vadjustment(clist, adj);
-	gtk_clist_select_row(clist, sel, 0);
+	prefswin_list_reselect(list, sel);
 }
 
 void prefswin_vplugins_rescan(void)
@@ -535,33 +583,30 @@ void prefswin_vplugins_rescan(void)
 	gint sel;
 	GtkAdjustment *adj;
 	gfloat pos;
-	GtkCList *clist = GTK_CLIST(prefswin_vplugins_list);
+	GtkListBox *list = GTK_LIST_BOX(prefswin_vplugins_list);
+	GtkListBoxRow *row = gtk_list_box_get_selected_row(list);
 
-	if (clist->selection)
-		sel = GPOINTER_TO_INT(clist->selection->data);
-	else
-		sel = -1;
-	adj = gtk_clist_get_vadjustment(clist);
-	pos = adj->value;
-	add_vis_plugins(clist);
+	sel = row ? gtk_list_box_row_get_index(row) : -1;
+	adj = prefswin_list_vadjustment(list);
+	pos = gtk_adjustment_get_value(adj);
+	add_vis_plugins(list);
 	gtk_adjustment_set_value(adj, pos);
-	gtk_clist_set_vadjustment(clist, adj);
-	if(sel != -1)
-		gtk_clist_select_row(clist, sel, 0);
+	prefswin_list_reselect(list, sel);
 }
-		
-void prefswin_vplugins_use_cb(GtkToggleButton * w, gpointer data)
+
+void prefswin_vplugins_use_cb(GtkCheckButton * w, gpointer data)
 {
 	gint sel;
-	GtkCList *clist = GTK_CLIST(data);
+	GtkListBox *list = GTK_LIST_BOX(data);
+	GtkListBoxRow *row = gtk_list_box_get_selected_row(list);
 
-	if (!clist->selection || updating_vlist)
+	if (!row || updating_vlist)
 		return;
 
-	sel = GPOINTER_TO_INT(clist->selection->data);
-	
-	enable_vis_plugin(sel, gtk_toggle_button_get_active(w));
-	
+	sel = gtk_list_box_row_get_index(row);
+
+	enable_vis_plugin(sel, gtk_check_button_get_active(w));
+
 	prefswin_vplugins_rescan();
 }
 
@@ -570,58 +615,55 @@ void prefswin_eplugins_rescan(void)
 	gint sel;
 	GtkAdjustment *adj;
 	gfloat pos;
-	GtkCList *clist = GTK_CLIST(prefswin_eplugins_list);
+	GtkListBox *list = GTK_LIST_BOX(prefswin_eplugins_list);
+	GtkListBoxRow *row = gtk_list_box_get_selected_row(list);
 
-	if (clist->selection)
-		sel = GPOINTER_TO_INT(clist->selection->data);
-	else
-		sel = -1;
-	adj = gtk_clist_get_vadjustment(clist);
-	pos = adj->value;
-	add_effect_plugins(clist);
+	sel = row ? gtk_list_box_row_get_index(row) : -1;
+	adj = prefswin_list_vadjustment(list);
+	pos = gtk_adjustment_get_value(adj);
+	add_effect_plugins(list);
 	gtk_adjustment_set_value(adj, pos);
-	gtk_clist_set_vadjustment(clist, adj);
-	if(sel != -1)
-		gtk_clist_select_row(clist, sel, 0);
+	prefswin_list_reselect(list, sel);
 }
-		
-void prefswin_eplugins_use_cb(GtkToggleButton * w, gpointer data)
+
+void prefswin_eplugins_use_cb(GtkCheckButton * w, gpointer data)
 {
 	gint sel;
-	GtkCList *clist = GTK_CLIST(data);
+	GtkListBox *list = GTK_LIST_BOX(data);
+	GtkListBoxRow *row = gtk_list_box_get_selected_row(list);
 
-	if (!clist->selection || updating_elist)
+	if (!row || updating_elist)
 		return;
-	sel = GPOINTER_TO_INT(clist->selection->data);
-	enable_effect_plugin(sel, gtk_toggle_button_get_active(w));
+	sel = gtk_list_box_row_get_index(row);
+	enable_effect_plugin(sel, gtk_check_button_get_active(w));
 	prefswin_eplugins_rescan();
 }
 
-void prefswin_ip_toggled(GtkToggleButton * w, gpointer data)
+void prefswin_ip_toggled(GtkCheckButton * w, gpointer data)
 {
 	InputPlugin *selected;
 	gint sel;
 	GtkAdjustment *adj;
 	gfloat pos;
-	GtkCList *clist = GTK_CLIST(data);
+	GtkListBox *list = GTK_LIST_BOX(data);
+	GtkListBoxRow *row = gtk_list_box_get_selected_row(list);
 
-	if (!clist->selection || updating_ilist)
+	if (!row || updating_ilist)
 		return;
 
-	sel = GPOINTER_TO_INT(clist->selection->data);
+	sel = gtk_list_box_row_get_index(row);
 
 	selected = (InputPlugin *) (g_list_nth(get_input_list(), sel)->data);
 
-	if (!gtk_toggle_button_get_active(w))
+	if (!gtk_check_button_get_active(w))
 		disabled_iplugins = g_list_append(disabled_iplugins, selected);
 	else if (g_list_find(disabled_iplugins, selected))
 		disabled_iplugins = g_list_remove(disabled_iplugins, selected);
-	adj = gtk_clist_get_vadjustment(clist);
-	pos = adj->value;
-	add_input_plugins(clist);
+	adj = prefswin_list_vadjustment(list);
+	pos = gtk_adjustment_get_value(adj);
+	add_input_plugins(list);
 	gtk_adjustment_set_value(adj, pos);
-	gtk_clist_set_vadjustment(clist, adj);
-	gtk_clist_select_row(clist, sel, 0);
+	prefswin_list_reselect(list, sel);
 }
 
 static GtkWidget * prefswin_option_new(gboolean * cfg)
@@ -637,37 +679,33 @@ static GtkWidget * prefswin_option_new(gboolean * cfg)
 
 static GtkWidget * prefswin_option_new_with_label(gboolean * cfg, char * label)
 {
-	GtkWidget *buttonw, *labelw;
+	GtkWidget *buttonw;
 	buttonw = prefswin_option_new(cfg);
-	labelw = gtk_label_new(label);
-	gtk_misc_set_alignment(GTK_MISC(labelw), 0.0, 0.5);
-	gtk_container_add(GTK_CONTAINER(buttonw), labelw);
+	/* GTK2 built the label as the button's child; GTK4 gives the
+	 * check button a label property instead. */
+	gtk_check_button_set_label(GTK_CHECK_BUTTON(buttonw), label);
 
 	return buttonw;
 }
 
-static GtkWidget * prefswin_option_new_with_label_to_table(gboolean * cfg, char * label, GtkTable * table, int x, int y)
+static GtkWidget * prefswin_option_new_with_label_to_table(gboolean * cfg, char * label, GtkGrid * grid, int x, int y)
 {
 	GtkWidget *buttonw;
 	buttonw = prefswin_option_new_with_label(cfg, label);
-	gtk_table_attach_defaults(table, buttonw, x, x + 1, y, y + 1);
+	gtk_grid_attach(grid, buttonw, x, y, 1, 1);
 
 	return buttonw;
 }
 
-static GtkWidget * prefswin_option_new_to_table(gboolean * cfg, GtkTable * table, int x, int y)
-{
-	GtkWidget *buttonw;
-	buttonw = prefswin_option_new(cfg);
-	gtk_table_attach_defaults(table, buttonw, x, x + 1, y, y + 1);
-
-	return buttonw;
-}
-
-static GtkWidget * prefswin_radio_new(gboolean *cfg, GtkRadioButton *group)
+static GtkWidget * prefswin_radio_new(gboolean *cfg, GtkCheckButton *group)
 {
 	struct option_info *info;
-	GtkWidget *button = gtk_radio_button_new_from_widget(group);
+	GtkWidget *button = gtk_check_button_new();
+	/* gtk_radio_button_new_from_widget(): grouped check buttons are
+	 * GTK4's radio buttons. The first button starts ungrouped and
+	 * becomes the group's source as soon as the next one joins it. */
+	if (group)
+		gtk_check_button_set_group(GTK_CHECK_BUTTON(button), group);
 	if (cfg != NULL)
 	{
 		info = g_malloc(sizeof(struct option_info));
@@ -679,13 +717,11 @@ static GtkWidget * prefswin_radio_new(gboolean *cfg, GtkRadioButton *group)
 	return button;
 }
 
-static GtkWidget * prefswin_radio_new_with_label(gboolean *cfg, GtkRadioButton *group, char *label)
+static GtkWidget * prefswin_radio_new_with_label(gboolean *cfg, GtkCheckButton *group, char *label)
 {
-	GtkWidget *buttonw, *labelw;
+	GtkWidget *buttonw;
 	buttonw = prefswin_radio_new(cfg, group);
-	labelw = gtk_label_new(label);
-	gtk_misc_set_alignment(GTK_MISC(labelw), 0.0, 0.5);
-	gtk_container_add(GTK_CONTAINER(buttonw), labelw);
+	gtk_check_button_set_label(GTK_CHECK_BUTTON(buttonw), label);
 
 	return buttonw;
 }
@@ -697,7 +733,7 @@ static void prefswin_options_read_data(void)
 	for (node = option_list; node; node = g_list_next(node))
 	{
 		struct option_info *info = node->data;
-		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(info->button), *(info->cfg));
+		gtk_check_button_set_active(GTK_CHECK_BUTTON(info->button), *(info->cfg));
 	}
 }
 
@@ -708,8 +744,38 @@ static void prefswin_options_write_data(void)
 	for (node = option_list; node; node = g_list_next(node))
 	{
 		struct option_info *info = node->data;
-		*info->cfg = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(info->button));
+		*(info->cfg) = gtk_check_button_get_active(GTK_CHECK_BUTTON(info->button));
 	}
+}
+
+/* gtk_box_pack_start()'s expand/fill/padding triplet becomes append
+ * plus the expand flags and margins on the child. */
+static void prefswin_pack_start(GtkBox * box, GtkWidget * child,
+				gboolean expand, gint padding)
+{
+	gtk_box_append(box, child);
+	if (expand)
+	{
+		gtk_widget_set_hexpand(child, TRUE);
+		gtk_widget_set_vexpand(child, TRUE);
+	}
+	if (padding)
+	{
+		gtk_widget_set_margin_start(child, padding);
+		gtk_widget_set_margin_end(child, padding);
+		gtk_widget_set_margin_top(child, padding);
+		gtk_widget_set_margin_bottom(child, padding);
+	}
+}
+
+/* gtk_container_border_width() becomes margins on the container's
+ * child. */
+static void prefswin_margins(GtkWidget * widget, gint space)
+{
+	gtk_widget_set_margin_start(widget, space);
+	gtk_widget_set_margin_end(widget, space);
+	gtk_widget_set_margin_top(widget, space);
+	gtk_widget_set_margin_bottom(widget, space);
 }
 
 void create_prefs_window(void)
@@ -723,11 +789,11 @@ void create_prefs_window(void)
 	GtkWidget *prefswin_eplugins_hbbox, *prefswin_gplugins_hbbox;
 	GtkWidget *prefswin_gplugins_frame, *prefswin_gplugins_vbox;
 	GtkWidget *prefswin_gplugins_hbox, *prefswin_gplugins_list;
-	
+
 	GtkWidget *prefswin_vplugins_box, *prefswin_vplugins_vbox;
 	GtkWidget *prefswin_vplugins_frame, *prefswin_vplugins_hbox;
 	GtkWidget *prefswin_vplugins_hbbox;
-	
+
 	GtkWidget *prefswin_options_frame, *prefswin_options_vbox;
 	GtkWidget *prefswin_mainwin_frame, *prefswin_mainwin_vbox;
 	GtkWidget *prefswin_fonts_vbox, *prefswin_fonts_playlist_frame;
@@ -739,112 +805,113 @@ void create_prefs_window(void)
 	GtkWidget *prefswin_title_frame, *prefswin_title_vbox;
 	GtkWidget *prefswin_title_hbox, *prefswin_title_vbox2;
 
-	GtkWidget *options_table;
+	GtkWidget *options_grid;
 	GtkWidget *options_giop, *options_giod, *options_giol, *options_rt;
-	GtkWidget *options_sw, *options_sw_box, *options_sw_label;
-	GtkWidget *options_pbs, *options_pbs_box, *options_pbs_label;
+	GtkWidget *options_sw, *options_sw_box;
+	GtkWidget *options_pbs, *options_pbs_box;
 	GtkWidget *options_pbs_label2, *options_sd_label;
 	GtkWidget *options_gi_box, *options_gi_label;
 	GtkWidget *options_font_hbox, *options_font_vbox;
 	GtkWidget *options_mouse_box, *options_mouse_label;
-	GtkObject *options_mouse_adj;
+	GtkAdjustment *options_mouse_adj;
 	GtkWidget *prefswin_title_desc, *prefswin_title_label, *prefswin_moreinfo_label, *opt;
+	GtkWidget *header;
 
-	char *titles[1];
-
-	prefswin = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+	prefswin = gtk_window_new();
 	gtk_window_set_title(GTK_WINDOW(prefswin), _("Preferences"));
-	gtk_window_set_policy(GTK_WINDOW(prefswin), FALSE, FALSE, FALSE);
+	gtk_window_set_resizable(GTK_WINDOW(prefswin), FALSE);
 	gtk_window_set_transient_for(GTK_WINDOW(prefswin), GTK_WINDOW(mainwin));
-	gtk_signal_connect(GTK_OBJECT(prefswin), "delete_event", GTK_SIGNAL_FUNC(prefswin_delete_event), NULL);
-	gtk_container_border_width(GTK_CONTAINER(prefswin), 10);
+	widget_connect_close(prefswin, prefswin_close, NULL);
 
-	prefswin_tooltips = gtk_tooltips_new();
-
-	prefswin_vbox = gtk_vbox_new(FALSE, 10);
-	gtk_container_add(GTK_CONTAINER(prefswin), prefswin_vbox);
+	prefswin_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+	prefswin_margins(prefswin_vbox, 10);
+	gtk_window_set_child(GTK_WINDOW(prefswin), prefswin_vbox);
 	prefswin_notebook = gtk_notebook_new();
-	gtk_box_pack_start(GTK_BOX(prefswin_vbox), prefswin_notebook, TRUE, TRUE, 0);
+	prefswin_pack_start(GTK_BOX(prefswin_vbox), prefswin_notebook, TRUE, 0);
 
 	/*
 	 * Audio I/O Page
 	 */
 
-	prefswin_audio_vbox = gtk_vbox_new(FALSE, 0);
+	prefswin_audio_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 
 	/*
 	 * Input plugins
 	 */
 
 	prefswin_audio_iframe = gtk_frame_new(_("Input Plugins"));
-	gtk_container_border_width(GTK_CONTAINER(prefswin_audio_iframe), 5);
-	gtk_box_pack_start(GTK_BOX(prefswin_audio_vbox), prefswin_audio_iframe, TRUE, TRUE, 0);
+	prefswin_pack_start(GTK_BOX(prefswin_audio_vbox), prefswin_audio_iframe, TRUE, 0);
 
-	prefswin_audio_ivbox = gtk_vbox_new(FALSE, 5);
-	gtk_container_border_width(GTK_CONTAINER(prefswin_audio_ivbox), 5);
-	gtk_container_add(GTK_CONTAINER(prefswin_audio_iframe), prefswin_audio_ivbox);
+	prefswin_audio_ivbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
+	prefswin_margins(prefswin_audio_ivbox, 5);
+	gtk_frame_set_child(GTK_FRAME(prefswin_audio_iframe), prefswin_audio_ivbox);
 
-	titles[0] = _("Input plugins");
-	prefswin_audio_ilist = gtk_clist_new_with_titles(1, titles);
-	gtk_widget_set_usize(prefswin_audio_ilist, -1, 80);
-	gtk_clist_column_titles_passive(GTK_CLIST(prefswin_audio_ilist));
-	gtk_clist_set_selection_mode(GTK_CLIST(prefswin_audio_ilist), GTK_SELECTION_SINGLE);
-	gtk_signal_connect(GTK_OBJECT(prefswin_audio_ilist), "select_row", GTK_SIGNAL_FUNC(prefswin_ilist_clicked), NULL);
-	gtk_signal_connect(GTK_OBJECT(prefswin_audio_ilist), "unselect_row", GTK_SIGNAL_FUNC(prefswin_ilist_clicked), NULL);
-	scrolled_win = gtk_scrolled_window_new(NULL, NULL);
-	gtk_container_add(GTK_CONTAINER(scrolled_win), prefswin_audio_ilist);
-	gtk_container_border_width(GTK_CONTAINER(scrolled_win), 5);
+	/* GtkCList's column title becomes a plain header label. */
+	header = gtk_label_new(_("Input plugins"));
+	gtk_widget_set_halign(header, GTK_ALIGN_START);
+	gtk_box_append(GTK_BOX(prefswin_audio_ivbox), header);
+	prefswin_audio_ilist = gtk_list_box_new();
+	gtk_list_box_set_selection_mode(GTK_LIST_BOX(prefswin_audio_ilist), GTK_SELECTION_SINGLE);
+	g_signal_connect(prefswin_audio_ilist, "selection-changed",
+			 G_CALLBACK(prefswin_ilist_clicked), NULL);
+	g_signal_connect(prefswin_audio_ilist, "row-activated",
+			 G_CALLBACK(prefswin_ilist_activated), NULL);
+	scrolled_win = gtk_scrolled_window_new();
 	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scrolled_win), GTK_POLICY_AUTOMATIC, GTK_POLICY_ALWAYS);
-	gtk_box_pack_start(GTK_BOX(prefswin_audio_ivbox), scrolled_win, TRUE, TRUE, 0);
+	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scrolled_win), prefswin_audio_ilist);
+	prefswin_margins(scrolled_win, 5);
+	gtk_widget_set_size_request(scrolled_win, -1, 80);
+	prefswin_pack_start(GTK_BOX(prefswin_audio_ivbox), scrolled_win, TRUE, 0);
 
-	prefswin_audio_ihbox = gtk_hbox_new(FALSE, 0);
-	gtk_box_pack_start(GTK_BOX(prefswin_audio_ivbox), prefswin_audio_ihbox, FALSE, FALSE, 5);
+	prefswin_audio_ihbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+	prefswin_pack_start(GTK_BOX(prefswin_audio_ivbox), prefswin_audio_ihbox, FALSE, 5);
 
-	prefswin_audio_ihbbox = gtk_hbutton_box_new();
-	gtk_button_box_set_layout(GTK_BUTTON_BOX(prefswin_audio_ihbbox), GTK_BUTTONBOX_START);
-	gtk_button_box_set_spacing(GTK_BUTTON_BOX(prefswin_audio_ihbbox), 10);
-	gtk_button_box_set_child_size(GTK_BUTTON_BOX(prefswin_audio_ihbbox), 85, 17);
-	gtk_box_pack_start(GTK_BOX(prefswin_audio_ihbox), prefswin_audio_ihbbox, TRUE, TRUE, 0);
+	/* gtk_hbutton_box_new() + GTK_BUTTONBOX_START becomes a
+	 * homogeneous box aligned to the start. */
+	prefswin_audio_ihbbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+	gtk_box_set_homogeneous(GTK_BOX(prefswin_audio_ihbbox), TRUE);
+	gtk_widget_set_halign(prefswin_audio_ihbbox, GTK_ALIGN_START);
+	prefswin_pack_start(GTK_BOX(prefswin_audio_ihbox), prefswin_audio_ihbbox, TRUE, 0);
 
 	prefswin_audio_iconfig = gtk_button_new_with_label(_("Configure"));
-	gtk_signal_connect(GTK_OBJECT(prefswin_audio_iconfig), "clicked", GTK_SIGNAL_FUNC(prefswin_iconfigure), prefswin_audio_ilist);
-	gtk_box_pack_start(GTK_BOX(prefswin_audio_ihbbox), prefswin_audio_iconfig, TRUE, TRUE, 0);
+	g_signal_connect(prefswin_audio_iconfig, "clicked", G_CALLBACK(prefswin_iconfigure), prefswin_audio_ilist);
+	prefswin_pack_start(GTK_BOX(prefswin_audio_ihbbox), prefswin_audio_iconfig, TRUE, 0);
 	prefswin_audio_iabout = gtk_button_new_with_label(_("About"));
-	gtk_signal_connect(GTK_OBJECT(prefswin_audio_iabout), "clicked", GTK_SIGNAL_FUNC(prefswin_iabout), prefswin_audio_ilist);
-	gtk_box_pack_start(GTK_BOX(prefswin_audio_ihbbox), prefswin_audio_iabout, TRUE, TRUE, 0);
+	g_signal_connect(prefswin_audio_iabout, "clicked", G_CALLBACK(prefswin_iabout), prefswin_audio_ilist);
+	prefswin_pack_start(GTK_BOX(prefswin_audio_ihbbox), prefswin_audio_iabout, TRUE, 0);
 
 	prefswin_audio_ie_cbox = gtk_check_button_new_with_label(_("Enable plugin"));
-	gtk_signal_connect(GTK_OBJECT(prefswin_audio_ie_cbox), "toggled", GTK_SIGNAL_FUNC(prefswin_ip_toggled), prefswin_audio_ilist);
-	gtk_box_pack_start(GTK_BOX(prefswin_audio_ihbox), prefswin_audio_ie_cbox, FALSE, FALSE, 10);
+	g_signal_connect(prefswin_audio_ie_cbox, "toggled", G_CALLBACK(prefswin_ip_toggled), prefswin_audio_ilist);
+	prefswin_pack_start(GTK_BOX(prefswin_audio_ihbox), prefswin_audio_ie_cbox, FALSE, 10);
 
-	/* 
+	/*
 	 * Output plugin
 	 */
 
 	prefswin_audio_oframe = gtk_frame_new(_("Output Plugin"));
-	gtk_container_border_width(GTK_CONTAINER(prefswin_audio_oframe), 5);
-	gtk_box_pack_start(GTK_BOX(prefswin_audio_vbox), prefswin_audio_oframe, FALSE, FALSE, 0);
+	prefswin_pack_start(GTK_BOX(prefswin_audio_vbox), prefswin_audio_oframe, FALSE, 0);
 
-	prefswin_audio_ovbox = gtk_vbox_new(FALSE, 10);
-	gtk_container_border_width(GTK_CONTAINER(prefswin_audio_ovbox), 5);
-	gtk_container_add(GTK_CONTAINER(prefswin_audio_oframe), prefswin_audio_ovbox);
+	prefswin_audio_ovbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+	prefswin_margins(prefswin_audio_ovbox, 5);
+	gtk_frame_set_child(GTK_FRAME(prefswin_audio_oframe), prefswin_audio_ovbox);
 
-	prefswin_audio_olist = gtk_option_menu_new();
-	gtk_box_pack_start(GTK_BOX(prefswin_audio_ovbox), prefswin_audio_olist, TRUE, TRUE, 0);
+	/* GtkOptionMenu becomes a GtkDropDown; add_output_plugins()
+	 * fills its model. */
+	prefswin_audio_olist = gtk_drop_down_new(NULL, NULL);
+	prefswin_pack_start(GTK_BOX(prefswin_audio_ovbox), prefswin_audio_olist, TRUE, 0);
 
-	prefswin_audio_ohbox = gtk_hbutton_box_new();
-	gtk_button_box_set_layout(GTK_BUTTON_BOX(prefswin_audio_ohbox), GTK_BUTTONBOX_START);
-	gtk_button_box_set_spacing(GTK_BUTTON_BOX(prefswin_audio_ohbox), 10);
-	gtk_button_box_set_child_size(GTK_BUTTON_BOX(prefswin_audio_ohbox), 85, 17);
-	gtk_box_pack_start(GTK_BOX(prefswin_audio_ovbox), prefswin_audio_ohbox, FALSE, FALSE, 6);
+	prefswin_audio_ohbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+	gtk_box_set_homogeneous(GTK_BOX(prefswin_audio_ohbox), TRUE);
+	gtk_widget_set_halign(prefswin_audio_ohbox, GTK_ALIGN_START);
+	prefswin_pack_start(GTK_BOX(prefswin_audio_ovbox), prefswin_audio_ohbox, FALSE, 6);
 
 	prefswin_audio_oconfig = gtk_button_new_with_label(_("Configure"));
-	gtk_signal_connect(GTK_OBJECT(prefswin_audio_oconfig), "clicked", GTK_SIGNAL_FUNC(prefswin_oconfigure), NULL);
-	gtk_box_pack_start(GTK_BOX(prefswin_audio_ohbox), prefswin_audio_oconfig, TRUE, TRUE, 0);
+	g_signal_connect(prefswin_audio_oconfig, "clicked", G_CALLBACK(prefswin_oconfigure), NULL);
+	prefswin_pack_start(GTK_BOX(prefswin_audio_ohbox), prefswin_audio_oconfig, TRUE, 0);
 
 	prefswin_audio_oabout = gtk_button_new_with_label(_("About"));
-	gtk_signal_connect(GTK_OBJECT(prefswin_audio_oabout), "clicked", GTK_SIGNAL_FUNC(prefswin_oabout), NULL);
-	gtk_box_pack_start(GTK_BOX(prefswin_audio_ohbox), prefswin_audio_oabout, TRUE, TRUE, 0);
+	g_signal_connect(prefswin_audio_oabout, "clicked", G_CALLBACK(prefswin_oabout), NULL);
+	prefswin_pack_start(GTK_BOX(prefswin_audio_ohbox), prefswin_audio_oabout, TRUE, 0);
 
 	gtk_notebook_append_page(GTK_NOTEBOOK(prefswin_notebook), prefswin_audio_vbox, gtk_label_new(_("Audio I/O Plugins")));
 
@@ -853,44 +920,45 @@ void create_prefs_window(void)
 	 */
 
 	prefswin_eplugins_frame = gtk_frame_new(_("Effects Plugins"));
-	gtk_container_border_width(GTK_CONTAINER(prefswin_eplugins_frame), 5);
 
-	prefswin_eplugins_vbox = gtk_vbox_new(FALSE, 10);
-	gtk_container_border_width(GTK_CONTAINER(prefswin_eplugins_vbox), 5);
-	gtk_container_add(GTK_CONTAINER(prefswin_eplugins_frame), prefswin_eplugins_vbox);
+	prefswin_eplugins_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+	prefswin_margins(prefswin_eplugins_vbox, 5);
+	gtk_frame_set_child(GTK_FRAME(prefswin_eplugins_frame), prefswin_eplugins_vbox);
 
-	titles[0] = _("Effects plugins");
-	prefswin_eplugins_list = gtk_clist_new_with_titles(1, titles);
-	gtk_clist_column_titles_passive(GTK_CLIST(prefswin_eplugins_list));
-	gtk_clist_set_selection_mode(GTK_CLIST(prefswin_eplugins_list), GTK_SELECTION_SINGLE);
-	gtk_signal_connect(GTK_OBJECT(prefswin_eplugins_list), "select_row", GTK_SIGNAL_FUNC(prefswin_elist_clicked), NULL);
-	gtk_signal_connect(GTK_OBJECT(prefswin_eplugins_list), "unselect_row", GTK_SIGNAL_FUNC(prefswin_elist_clicked), NULL);
-	scrolled_win = gtk_scrolled_window_new(NULL, NULL);
-	gtk_container_add(GTK_CONTAINER(scrolled_win), prefswin_eplugins_list);
-	gtk_container_border_width(GTK_CONTAINER(scrolled_win), 5);
+	header = gtk_label_new(_("Effects plugins"));
+	gtk_widget_set_halign(header, GTK_ALIGN_START);
+	gtk_box_append(GTK_BOX(prefswin_eplugins_vbox), header);
+	prefswin_eplugins_list = gtk_list_box_new();
+	gtk_list_box_set_selection_mode(GTK_LIST_BOX(prefswin_eplugins_list), GTK_SELECTION_SINGLE);
+	g_signal_connect(prefswin_eplugins_list, "selection-changed",
+			 G_CALLBACK(prefswin_elist_clicked), NULL);
+	g_signal_connect(prefswin_eplugins_list, "row-activated",
+			 G_CALLBACK(prefswin_elist_activated), NULL);
+	scrolled_win = gtk_scrolled_window_new();
 	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scrolled_win), GTK_POLICY_AUTOMATIC, GTK_POLICY_ALWAYS);
-	gtk_box_pack_start(GTK_BOX(prefswin_eplugins_vbox), scrolled_win, TRUE, TRUE, 0);
+	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scrolled_win), prefswin_eplugins_list);
+	prefswin_margins(scrolled_win, 5);
+	prefswin_pack_start(GTK_BOX(prefswin_eplugins_vbox), scrolled_win, TRUE, 0);
 
-	prefswin_eplugins_hbox = gtk_hbox_new(FALSE, 0);
-	gtk_box_pack_start(GTK_BOX(prefswin_eplugins_vbox), prefswin_eplugins_hbox, FALSE, FALSE, 5);	
+	prefswin_eplugins_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+	prefswin_pack_start(GTK_BOX(prefswin_eplugins_vbox), prefswin_eplugins_hbox, FALSE, 5);
 
-	prefswin_eplugins_hbbox = gtk_hbutton_box_new();
-	gtk_button_box_set_layout(GTK_BUTTON_BOX(prefswin_eplugins_hbbox), GTK_BUTTONBOX_START);
-	gtk_button_box_set_spacing(GTK_BUTTON_BOX(prefswin_eplugins_hbbox), 10);
-	gtk_button_box_set_child_size(GTK_BUTTON_BOX(prefswin_eplugins_hbbox), 85, 17);
-	gtk_box_pack_start(GTK_BOX(prefswin_eplugins_hbox), prefswin_eplugins_hbbox, TRUE, TRUE, 0);
+	prefswin_eplugins_hbbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+	gtk_box_set_homogeneous(GTK_BOX(prefswin_eplugins_hbbox), TRUE);
+	gtk_widget_set_halign(prefswin_eplugins_hbbox, GTK_ALIGN_START);
+	prefswin_pack_start(GTK_BOX(prefswin_eplugins_hbox), prefswin_eplugins_hbbox, TRUE, 0);
 
 	prefswin_eplugins_config = gtk_button_new_with_label(_("Configure"));
-	gtk_signal_connect(GTK_OBJECT(prefswin_eplugins_config), "clicked", GTK_SIGNAL_FUNC(prefswin_econfigure), prefswin_eplugins_list);
-	gtk_box_pack_start(GTK_BOX(prefswin_eplugins_hbbox), prefswin_eplugins_config, TRUE, TRUE, 0);
+	g_signal_connect(prefswin_eplugins_config, "clicked", G_CALLBACK(prefswin_econfigure), prefswin_eplugins_list);
+	prefswin_pack_start(GTK_BOX(prefswin_eplugins_hbbox), prefswin_eplugins_config, TRUE, 0);
 
 	prefswin_eplugins_about = gtk_button_new_with_label(_("About"));
-	gtk_signal_connect(GTK_OBJECT(prefswin_eplugins_about), "clicked", GTK_SIGNAL_FUNC(prefswin_eabout), prefswin_eplugins_list);
-	gtk_box_pack_start(GTK_BOX(prefswin_eplugins_hbbox), prefswin_eplugins_about, TRUE, TRUE, 0);
+	g_signal_connect(prefswin_eplugins_about, "clicked", G_CALLBACK(prefswin_eabout), prefswin_eplugins_list);
+	prefswin_pack_start(GTK_BOX(prefswin_eplugins_hbbox), prefswin_eplugins_about, TRUE, 0);
 
 	prefswin_eplugins_use_cbox = gtk_check_button_new_with_label(_("Enable plugin"));
-	gtk_signal_connect(GTK_OBJECT(prefswin_eplugins_use_cbox), "toggled", GTK_SIGNAL_FUNC(prefswin_eplugins_use_cb), prefswin_eplugins_list);
-	gtk_box_pack_start(GTK_BOX(prefswin_eplugins_hbox), prefswin_eplugins_use_cbox, FALSE, FALSE, 10);
+	g_signal_connect(prefswin_eplugins_use_cbox, "toggled", G_CALLBACK(prefswin_eplugins_use_cb), prefswin_eplugins_list);
+	prefswin_pack_start(GTK_BOX(prefswin_eplugins_hbox), prefswin_eplugins_use_cbox, FALSE, 10);
 
 	gtk_notebook_append_page(GTK_NOTEBOOK(prefswin_notebook), prefswin_eplugins_frame, gtk_label_new(_("Effects Plugins")));
 
@@ -899,93 +967,96 @@ void create_prefs_window(void)
 	 */
 
 	prefswin_gplugins_frame = gtk_frame_new(_("General Plugins"));
-	gtk_container_border_width(GTK_CONTAINER(prefswin_gplugins_frame), 5);
 
-	prefswin_gplugins_vbox = gtk_vbox_new(FALSE, 10);
-	gtk_container_border_width(GTK_CONTAINER(prefswin_gplugins_vbox), 5);
-	gtk_container_add(GTK_CONTAINER(prefswin_gplugins_frame), prefswin_gplugins_vbox);
-	titles[0] = _("General plugins");
-	prefswin_gplugins_list = gtk_clist_new_with_titles(1, titles);
-	gtk_clist_column_titles_passive(GTK_CLIST(prefswin_gplugins_list));
-	gtk_clist_set_selection_mode(GTK_CLIST(prefswin_gplugins_list), GTK_SELECTION_SINGLE);
-	gtk_signal_connect(GTK_OBJECT(prefswin_gplugins_list), "select_row", GTK_SIGNAL_FUNC(prefswin_glist_clicked), NULL);
-	gtk_signal_connect(GTK_OBJECT(prefswin_gplugins_list), "unselect_row", GTK_SIGNAL_FUNC(prefswin_glist_clicked), NULL);
-	scrolled_win = gtk_scrolled_window_new(NULL, NULL);
-	gtk_container_add(GTK_CONTAINER(scrolled_win), prefswin_gplugins_list);
-	gtk_container_border_width(GTK_CONTAINER(scrolled_win), 5);
+	prefswin_gplugins_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+	prefswin_margins(prefswin_gplugins_vbox, 5);
+	gtk_frame_set_child(GTK_FRAME(prefswin_gplugins_frame), prefswin_gplugins_vbox);
+
+	header = gtk_label_new(_("General plugins"));
+	gtk_widget_set_halign(header, GTK_ALIGN_START);
+	gtk_box_append(GTK_BOX(prefswin_gplugins_vbox), header);
+	prefswin_gplugins_list = gtk_list_box_new();
+	gtk_list_box_set_selection_mode(GTK_LIST_BOX(prefswin_gplugins_list), GTK_SELECTION_SINGLE);
+	g_signal_connect(prefswin_gplugins_list, "selection-changed",
+			 G_CALLBACK(prefswin_glist_clicked), NULL);
+	g_signal_connect(prefswin_gplugins_list, "row-activated",
+			 G_CALLBACK(prefswin_glist_activated), NULL);
+	scrolled_win = gtk_scrolled_window_new();
 	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scrolled_win), GTK_POLICY_AUTOMATIC, GTK_POLICY_ALWAYS);
-	gtk_box_pack_start(GTK_BOX(prefswin_gplugins_vbox), scrolled_win, TRUE, TRUE, 0);
+	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scrolled_win), prefswin_gplugins_list);
+	prefswin_margins(scrolled_win, 5);
+	prefswin_pack_start(GTK_BOX(prefswin_gplugins_vbox), scrolled_win, TRUE, 0);
 
-	prefswin_gplugins_hbox = gtk_hbox_new(FALSE, 0);
-	gtk_box_pack_start(GTK_BOX(prefswin_gplugins_vbox), prefswin_gplugins_hbox, FALSE, FALSE, 5);
+	prefswin_gplugins_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+	prefswin_pack_start(GTK_BOX(prefswin_gplugins_vbox), prefswin_gplugins_hbox, FALSE, 5);
 
-	prefswin_gplugins_hbbox = gtk_hbutton_box_new();
-	gtk_button_box_set_layout(GTK_BUTTON_BOX(prefswin_gplugins_hbbox), GTK_BUTTONBOX_START);
-	gtk_button_box_set_spacing(GTK_BUTTON_BOX(prefswin_gplugins_hbbox), 10);
-	gtk_button_box_set_child_size(GTK_BUTTON_BOX(prefswin_gplugins_hbbox), 85, 17);
-	gtk_box_pack_start(GTK_BOX(prefswin_gplugins_hbox), prefswin_gplugins_hbbox, TRUE, TRUE, 0);
+	prefswin_gplugins_hbbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+	gtk_box_set_homogeneous(GTK_BOX(prefswin_gplugins_hbbox), TRUE);
+	gtk_widget_set_halign(prefswin_gplugins_hbbox, GTK_ALIGN_START);
+	prefswin_pack_start(GTK_BOX(prefswin_gplugins_hbox), prefswin_gplugins_hbbox, TRUE, 0);
 
 	prefswin_gplugins_config = gtk_button_new_with_label(_("Configure"));
-	gtk_signal_connect(GTK_OBJECT(prefswin_gplugins_config), "clicked", GTK_SIGNAL_FUNC(prefswin_gconfigure), prefswin_gplugins_list);
-	gtk_box_pack_start(GTK_BOX(prefswin_gplugins_hbbox), prefswin_gplugins_config, TRUE, TRUE, 0);
+	g_signal_connect(prefswin_gplugins_config, "clicked", G_CALLBACK(prefswin_gconfigure), prefswin_gplugins_list);
+	prefswin_pack_start(GTK_BOX(prefswin_gplugins_hbbox), prefswin_gplugins_config, TRUE, 0);
 
 	prefswin_gplugins_about = gtk_button_new_with_label(_("About"));
-	gtk_signal_connect(GTK_OBJECT(prefswin_gplugins_about), "clicked", GTK_SIGNAL_FUNC(prefswin_gabout), prefswin_gplugins_list);
-	gtk_box_pack_start(GTK_BOX(prefswin_gplugins_hbbox), prefswin_gplugins_about, TRUE, TRUE, 0);
+	g_signal_connect(prefswin_gplugins_about, "clicked", G_CALLBACK(prefswin_gabout), prefswin_gplugins_list);
+	prefswin_pack_start(GTK_BOX(prefswin_gplugins_hbbox), prefswin_gplugins_about, TRUE, 0);
 
 	prefswin_gplugins_use_cbox = gtk_check_button_new_with_label(_("Enable plugin"));
-	gtk_signal_connect(GTK_OBJECT(prefswin_gplugins_use_cbox), "toggled", GTK_SIGNAL_FUNC(prefswin_gplugins_use_cb), prefswin_gplugins_list);
-	gtk_box_pack_start(GTK_BOX(prefswin_gplugins_hbox), prefswin_gplugins_use_cbox, FALSE, FALSE, 10);
+	g_signal_connect(prefswin_gplugins_use_cbox, "toggled", G_CALLBACK(prefswin_gplugins_use_cb), prefswin_gplugins_list);
+	prefswin_pack_start(GTK_BOX(prefswin_gplugins_hbox), prefswin_gplugins_use_cbox, FALSE, 10);
 
 	gtk_notebook_append_page(GTK_NOTEBOOK(prefswin_notebook), prefswin_gplugins_frame, gtk_label_new(_("General Plugins")));
 
 	/*
 	 * Visualization plugins page
 	 */
-	
-	prefswin_vplugins_box = gtk_vbox_new(FALSE, 0);
-	
+
+	prefswin_vplugins_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+
 	prefswin_vplugins_frame = gtk_frame_new(_("Visualization Plugins"));
-	gtk_container_border_width(GTK_CONTAINER(prefswin_vplugins_frame), 5);
-	gtk_box_pack_start(GTK_BOX(prefswin_vplugins_box), prefswin_vplugins_frame, TRUE, TRUE, 0);
+	prefswin_pack_start(GTK_BOX(prefswin_vplugins_box), prefswin_vplugins_frame, TRUE, 0);
 
-	prefswin_vplugins_vbox = gtk_vbox_new(FALSE, 10);
-	gtk_container_border_width(GTK_CONTAINER(prefswin_vplugins_vbox), 5);
-	gtk_container_add(GTK_CONTAINER(prefswin_vplugins_frame), prefswin_vplugins_vbox);
+	prefswin_vplugins_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+	prefswin_margins(prefswin_vplugins_vbox, 5);
+	gtk_frame_set_child(GTK_FRAME(prefswin_vplugins_frame), prefswin_vplugins_vbox);
 
-	titles[0] = _("Visualization plugins");
-	prefswin_vplugins_list = gtk_clist_new_with_titles(1, titles);
-	gtk_clist_column_titles_passive(GTK_CLIST(prefswin_vplugins_list));
-	gtk_clist_set_selection_mode(GTK_CLIST(prefswin_vplugins_list), GTK_SELECTION_SINGLE);
-	gtk_signal_connect(GTK_OBJECT(prefswin_vplugins_list), "select_row", GTK_SIGNAL_FUNC(prefswin_vlist_clicked), NULL);
-	gtk_signal_connect(GTK_OBJECT(prefswin_vplugins_list), "unselect_row", GTK_SIGNAL_FUNC(prefswin_vlist_clicked), NULL);
+	header = gtk_label_new(_("Visualization plugins"));
+	gtk_widget_set_halign(header, GTK_ALIGN_START);
+	gtk_box_append(GTK_BOX(prefswin_vplugins_vbox), header);
+	prefswin_vplugins_list = gtk_list_box_new();
+	gtk_list_box_set_selection_mode(GTK_LIST_BOX(prefswin_vplugins_list), GTK_SELECTION_SINGLE);
+	g_signal_connect(prefswin_vplugins_list, "selection-changed",
+			 G_CALLBACK(prefswin_vlist_clicked), NULL);
+	g_signal_connect(prefswin_vplugins_list, "row-activated",
+			 G_CALLBACK(prefswin_vlist_activated), NULL);
 
-	scrolled_win = gtk_scrolled_window_new(NULL, NULL);
-	gtk_container_add(GTK_CONTAINER(scrolled_win), prefswin_vplugins_list);
-	gtk_container_border_width(GTK_CONTAINER(scrolled_win), 5);
+	scrolled_win = gtk_scrolled_window_new();
 	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scrolled_win), GTK_POLICY_AUTOMATIC, GTK_POLICY_ALWAYS);
-	gtk_box_pack_start(GTK_BOX(prefswin_vplugins_vbox), scrolled_win, TRUE, TRUE, 0);
+	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scrolled_win), prefswin_vplugins_list);
+	prefswin_margins(scrolled_win, 5);
+	prefswin_pack_start(GTK_BOX(prefswin_vplugins_vbox), scrolled_win, TRUE, 0);
 
-	prefswin_vplugins_hbox = gtk_hbox_new(FALSE, 0);
-	gtk_box_pack_start(GTK_BOX(prefswin_vplugins_vbox), prefswin_vplugins_hbox, FALSE, FALSE, 5);
+	prefswin_vplugins_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+	prefswin_pack_start(GTK_BOX(prefswin_vplugins_vbox), prefswin_vplugins_hbox, FALSE, 5);
 
-	prefswin_vplugins_hbbox = gtk_hbutton_box_new();
-	gtk_button_box_set_layout(GTK_BUTTON_BOX(prefswin_vplugins_hbbox), GTK_BUTTONBOX_START);
-	gtk_button_box_set_spacing(GTK_BUTTON_BOX(prefswin_vplugins_hbbox), 10);
-	gtk_button_box_set_child_size(GTK_BUTTON_BOX(prefswin_vplugins_hbbox), 85, 17);
-	gtk_box_pack_start(GTK_BOX(prefswin_vplugins_hbox), prefswin_vplugins_hbbox, TRUE, TRUE, 0);
+	prefswin_vplugins_hbbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+	gtk_box_set_homogeneous(GTK_BOX(prefswin_vplugins_hbbox), TRUE);
+	gtk_widget_set_halign(prefswin_vplugins_hbbox, GTK_ALIGN_START);
+	prefswin_pack_start(GTK_BOX(prefswin_vplugins_hbox), prefswin_vplugins_hbbox, TRUE, 0);
 
 	prefswin_vplugins_config = gtk_button_new_with_label(_("Configure"));
-	gtk_signal_connect(GTK_OBJECT(prefswin_vplugins_config), "clicked", GTK_SIGNAL_FUNC(prefswin_vconfigure), prefswin_vplugins_list);
-	gtk_box_pack_start(GTK_BOX(prefswin_vplugins_hbbox), prefswin_vplugins_config, TRUE, TRUE, 0);
+	g_signal_connect(prefswin_vplugins_config, "clicked", G_CALLBACK(prefswin_vconfigure), prefswin_vplugins_list);
+	prefswin_pack_start(GTK_BOX(prefswin_vplugins_hbbox), prefswin_vplugins_config, TRUE, 0);
 
 	prefswin_vplugins_about = gtk_button_new_with_label(_("About"));
-	gtk_signal_connect(GTK_OBJECT(prefswin_vplugins_about), "clicked", GTK_SIGNAL_FUNC(prefswin_vabout), prefswin_vplugins_list);
-	gtk_box_pack_start(GTK_BOX(prefswin_vplugins_hbbox), prefswin_vplugins_about, TRUE, TRUE, 0);
+	g_signal_connect(prefswin_vplugins_about, "clicked", G_CALLBACK(prefswin_vabout), prefswin_vplugins_list);
+	prefswin_pack_start(GTK_BOX(prefswin_vplugins_hbbox), prefswin_vplugins_about, TRUE, 0);
 
 	prefswin_vplugins_use_cbox = gtk_check_button_new_with_label(_("Enable plugin"));
-	gtk_signal_connect(GTK_OBJECT(prefswin_vplugins_use_cbox), "toggled", GTK_SIGNAL_FUNC(prefswin_vplugins_use_cb), prefswin_vplugins_list);
-	gtk_box_pack_start(GTK_BOX(prefswin_vplugins_hbox), prefswin_vplugins_use_cbox, FALSE, FALSE, 10);
+	g_signal_connect(prefswin_vplugins_use_cbox, "toggled", G_CALLBACK(prefswin_vplugins_use_cb), prefswin_vplugins_list);
+	prefswin_pack_start(GTK_BOX(prefswin_vplugins_hbox), prefswin_vplugins_use_cbox, FALSE, 10);
 
 	gtk_notebook_append_page(GTK_NOTEBOOK(prefswin_notebook), prefswin_vplugins_box, gtk_label_new(_("Visualization Plugins")));
 
@@ -993,182 +1064,186 @@ void create_prefs_window(void)
 	 * Options page
 	 */
 
-	prefswin_options_vbox = gtk_vbox_new(FALSE, 0);
+	prefswin_options_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 	prefswin_options_frame = gtk_frame_new(_("Options"));
-	gtk_box_pack_start(GTK_BOX(prefswin_options_vbox), prefswin_options_frame, FALSE, FALSE, 0);
-	gtk_container_border_width(GTK_CONTAINER(prefswin_options_frame), 5);
-	options_table = gtk_table_new(10, 2, FALSE);
-	gtk_container_add(GTK_CONTAINER(prefswin_options_frame), options_table);
-	gtk_container_border_width(GTK_CONTAINER(options_table), 5);
+	prefswin_pack_start(GTK_BOX(prefswin_options_vbox), prefswin_options_frame, FALSE, 0);
 
-	options_gi_box = gtk_hbox_new(FALSE, 3);
+	/* gtk_table_new(10, 2, FALSE) + attach_defaults becomes a grid
+	 * with the same column/row coordinates. */
+	options_grid = gtk_grid_new();
+	gtk_grid_set_column_spacing(GTK_GRID(options_grid), 10);
+	gtk_grid_set_row_spacing(GTK_GRID(options_grid), 2);
+	prefswin_margins(options_grid, 5);
+	gtk_frame_set_child(GTK_FRAME(prefswin_options_frame), options_grid);
+
+	options_gi_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 3);
 	options_gi_label = gtk_label_new(_("Read info on"));
-	gtk_box_pack_start(GTK_BOX(options_gi_box), options_gi_label, FALSE, FALSE, 0);
+	gtk_box_append(GTK_BOX(options_gi_box), options_gi_label);
 	options_giop = prefswin_radio_new_with_label(NULL, NULL, _("play"));
-	gtk_tooltips_set_tip(prefswin_tooltips, options_giop, _("Read song title and length only when starting to play"), NULL);
-	gtk_box_pack_start(GTK_BOX(options_gi_box), options_giop, FALSE, FALSE, 0);
-	options_giod = prefswin_radio_new_with_label(&cfg.get_info_on_demand, GTK_RADIO_BUTTON(options_giop), _("demand"));
-	gtk_tooltips_set_tip(prefswin_tooltips, options_giod, _("Read song title and length when the song is visible in the playlist"), NULL);
-	gtk_box_pack_start(GTK_BOX(options_gi_box), options_giod, FALSE, FALSE, 0);
-	options_giol = prefswin_radio_new_with_label(&cfg.get_info_on_load, GTK_RADIO_BUTTON(options_giop), _("load"));
-	gtk_tooltips_set_tip(prefswin_tooltips, options_giol, _("Read song title and length as soon as the song is loaded to the playlist"), NULL);
-	gtk_box_pack_start(GTK_BOX(options_gi_box), options_giol, FALSE, FALSE, 0);
-	gtk_table_attach_defaults(GTK_TABLE(options_table), options_gi_box, 0, 1, 0, 1);
-	prefswin_option_new_with_label_to_table(&cfg.allow_multiple_instances, _("Allow multiple instances"), GTK_TABLE(options_table), 1, 0);
+	gtk_widget_set_tooltip_text(options_giop, _("Read song title and length only when starting to play"));
+	gtk_box_append(GTK_BOX(options_gi_box), options_giop);
+	options_giod = prefswin_radio_new_with_label(&cfg.get_info_on_demand, GTK_CHECK_BUTTON(options_giop), _("demand"));
+	gtk_widget_set_tooltip_text(options_giod, _("Read song title and length when the song is visible in the playlist"));
+	gtk_box_append(GTK_BOX(options_gi_box), options_giod);
+	options_giol = prefswin_radio_new_with_label(&cfg.get_info_on_load, GTK_CHECK_BUTTON(options_giop), _("load"));
+	gtk_widget_set_tooltip_text(options_giol, _("Read song title and length as soon as the song is loaded to the playlist"));
+	gtk_box_append(GTK_BOX(options_gi_box), options_giol);
+	gtk_grid_attach(GTK_GRID(options_grid), options_gi_box, 0, 0, 1, 1);
+	prefswin_option_new_with_label_to_table(&cfg.allow_multiple_instances, _("Allow multiple instances"), GTK_GRID(options_grid), 1, 0);
 
-	prefswin_option_new_with_label_to_table(&cfg.convert_twenty, _("Convert %20 to space"), GTK_TABLE(options_table), 0, 1);
-	opt = prefswin_option_new_with_label_to_table(&cfg.always_show_cb, _("Always show clutterbar"), GTK_TABLE(options_table), 1, 1);
-	gtk_tooltips_set_tip(prefswin_tooltips, opt, _("The \"clutterbar\" is the row of buttons at the left side of the main window"), NULL);
+	prefswin_option_new_with_label_to_table(&cfg.convert_twenty, _("Convert %20 to space"), GTK_GRID(options_grid), 0, 1);
+	opt = prefswin_option_new_with_label_to_table(&cfg.always_show_cb, _("Always show clutterbar"), GTK_GRID(options_grid), 1, 1);
+	gtk_widget_set_tooltip_text(opt, _("The \"clutterbar\" is the row of buttons at the left side of the main window"));
 
-	prefswin_option_new_with_label_to_table(&cfg.convert_underscore, _("Convert underscore to space"), GTK_TABLE(options_table), 0, 2);
-	prefswin_option_new_with_label_to_table(&cfg.save_window_position, _("Save window positions"), GTK_TABLE(options_table), 1, 2);
+	prefswin_option_new_with_label_to_table(&cfg.convert_underscore, _("Convert underscore to space"), GTK_GRID(options_grid), 0, 2);
+	prefswin_option_new_with_label_to_table(&cfg.save_window_position, _("Save window positions"), GTK_GRID(options_grid), 1, 2);
 
-	prefswin_option_new_with_label_to_table(&cfg.dim_titlebar, _("Dim titlebar when inactive"), GTK_TABLE(options_table), 0, 3);
-	prefswin_option_new_with_label_to_table(&cfg.show_numbers_in_pl, _("Show numbers in playlist"), GTK_TABLE(options_table), 1, 3);
+	prefswin_option_new_with_label_to_table(&cfg.dim_titlebar, _("Dim titlebar when inactive"), GTK_GRID(options_grid), 0, 3);
+	prefswin_option_new_with_label_to_table(&cfg.show_numbers_in_pl, _("Show numbers in playlist"), GTK_GRID(options_grid), 1, 3);
 
-	prefswin_option_new_with_label_to_table(&cfg.sort_jump_to_file, _("Sort \"Jump to file\" alphabetically"), GTK_TABLE(options_table), 0, 4);
-	prefswin_option_new_with_label_to_table(&cfg.eq_doublesize_linked, _("Equalizer doublesize linked"), GTK_TABLE(options_table), 1, 4);
+	prefswin_option_new_with_label_to_table(&cfg.sort_jump_to_file, _("Sort \"Jump to file\" alphabetically"), GTK_GRID(options_grid), 0, 4);
+	prefswin_option_new_with_label_to_table(&cfg.eq_doublesize_linked, _("Equalizer doublesize linked"), GTK_GRID(options_grid), 1, 4);
 
-	options_rt = prefswin_option_new_with_label_to_table(&cfg.use_realtime, _("Use realtime priority when available"), GTK_TABLE(options_table), 0, 5);
-	gtk_tooltips_set_tip(prefswin_tooltips, options_rt, _("Run XMMS with higher priority (not recommended)"), NULL);
-	gtk_signal_connect(GTK_OBJECT(options_rt), "toggled", GTK_SIGNAL_FUNC(prefswin_rt_callback), NULL);
-	prefswin_option_new_with_label_to_table(&cfg.smooth_title_scroll, _("Smooth title scroll"), GTK_TABLE(options_table), 1, 5);
+	options_rt = prefswin_option_new_with_label_to_table(&cfg.use_realtime, _("Use realtime priority when available"), GTK_GRID(options_grid), 0, 5);
+	gtk_widget_set_tooltip_text(options_rt, _("Run XMMS with higher priority (not recommended)"));
+	g_signal_connect(options_rt, "toggled", G_CALLBACK(prefswin_rt_callback), NULL);
+	prefswin_option_new_with_label_to_table(&cfg.smooth_title_scroll, _("Smooth title scroll"), GTK_GRID(options_grid), 1, 5);
 
-	options_pbs = prefswin_option_new_to_table(&cfg.pause_between_songs, GTK_TABLE(options_table), 0, 6);
-	options_pbs_box = gtk_hbox_new(FALSE, 5);
-	options_pbs_label = gtk_label_new(_("Pause between songs for"));
-	gtk_box_pack_start(GTK_BOX(options_pbs_box), options_pbs_label, FALSE, FALSE, 0);
-	prefswin_options_pbs_entry = gtk_entry_new_with_max_length(3);
-	gtk_widget_set_usize(prefswin_options_pbs_entry, 30, -1);
-	gtk_box_pack_start(GTK_BOX(options_pbs_box), prefswin_options_pbs_entry, FALSE, FALSE, 0);
+	/* The composite checkbox rows (GTK2: a box inside the check
+	 * button) become a row of checkbox plus entry: GTK4's check
+	 * button takes no arbitrary child that stays clickable. */
+	options_pbs_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+	options_pbs = prefswin_option_new(&cfg.pause_between_songs);
+	gtk_check_button_set_label(GTK_CHECK_BUTTON(options_pbs), _("Pause between songs for"));
+	gtk_box_append(GTK_BOX(options_pbs_box), options_pbs);
+	prefswin_options_pbs_entry = gtk_entry_new();
+	gtk_entry_set_max_length(GTK_ENTRY(prefswin_options_pbs_entry), 3);
+	gtk_widget_set_size_request(prefswin_options_pbs_entry, 30, -1);
+	gtk_box_append(GTK_BOX(options_pbs_box), prefswin_options_pbs_entry);
 	options_pbs_label2 = gtk_label_new(_("seconds"));
-	gtk_box_pack_start(GTK_BOX(options_pbs_box), options_pbs_label2, FALSE, FALSE, 0);
-	gtk_container_add(GTK_CONTAINER(options_pbs), options_pbs_box);
+	gtk_box_append(GTK_BOX(options_pbs_box), options_pbs_label2);
+	gtk_grid_attach(GTK_GRID(options_grid), options_pbs_box, 0, 6, 1, 1);
 
-	options_sw = prefswin_option_new_to_table(&cfg.snap_windows, GTK_TABLE(options_table), 1, 6);
-	gtk_tooltips_set_tip(prefswin_tooltips, options_sw,
-			     _("When moving windows around, snap them "
-			       "together, and towards screen edges at "
-			       "this distance"), NULL);
-	options_sw_box = gtk_hbox_new(FALSE, 5);
-	options_sw_label = gtk_label_new(_("Snap windows at"));
-	gtk_box_pack_start(GTK_BOX(options_sw_box), options_sw_label, FALSE, FALSE, 0);
-	prefswin_options_sd_entry = gtk_entry_new_with_max_length(3);
-	gtk_widget_set_usize(prefswin_options_sd_entry, 30, -1);
-	gtk_box_pack_start(GTK_BOX(options_sw_box), prefswin_options_sd_entry, FALSE, FALSE, 0);
+	options_sw_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+	options_sw = prefswin_option_new(&cfg.snap_windows);
+	gtk_check_button_set_label(GTK_CHECK_BUTTON(options_sw), _("Snap windows at"));
+	gtk_widget_set_tooltip_text(options_sw,
+				    _("When moving windows around, snap them "
+				      "together, and towards screen edges at "
+				      "this distance"));
+	gtk_box_append(GTK_BOX(options_sw_box), options_sw);
+	prefswin_options_sd_entry = gtk_entry_new();
+	gtk_entry_set_max_length(GTK_ENTRY(prefswin_options_sd_entry), 3);
+	gtk_widget_set_size_request(prefswin_options_sd_entry, 30, -1);
+	gtk_box_append(GTK_BOX(options_sw_box), prefswin_options_sd_entry);
 	options_sd_label = gtk_label_new(_("pixels"));
-	gtk_box_pack_start(GTK_BOX(options_sw_box), options_sd_label, FALSE, FALSE, 0);
-	gtk_container_add(GTK_CONTAINER(options_sw), options_sw_box);
-
+	gtk_box_append(GTK_BOX(options_sw_box), options_sd_label);
+	gtk_grid_attach(GTK_GRID(options_grid), options_sw_box, 1, 6, 1, 1);
 
 	prefswin_option_new_with_label_to_table(&cfg.show_wm_decorations,
 						_("Show window manager decorations"),
-						GTK_TABLE(options_table), 0, 7);
+						GTK_GRID(options_grid), 0, 7);
 	opt = prefswin_option_new_with_label_to_table(
 		&cfg.use_backslash_as_dir_delimiter,
 		_("Use \'\\\' as a directory delimiter"),
-		GTK_TABLE(options_table), 1, 7);
-	gtk_tooltips_set_tip(prefswin_tooltips, opt,
+		GTK_GRID(options_grid), 1, 7);
+	gtk_widget_set_tooltip_text(opt,
 			     _("Recommended if you want to load playlists "
-			       "that were created in MS Windows"), NULL);
+			       "that were created in MS Windows"));
 
-	options_mouse_box = gtk_hbox_new(FALSE, 5);
+	options_mouse_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 	options_mouse_label = gtk_label_new(_("Mouse Wheel adjusts Volume by (%)"));
-	gtk_box_pack_start(GTK_BOX(options_mouse_box), options_mouse_label, FALSE, FALSE, 0);
+	gtk_box_append(GTK_BOX(options_mouse_box), options_mouse_label);
 	options_mouse_adj = gtk_adjustment_new(cfg.mouse_change, 1, 100, 1, 1, 1);
 	prefswin_options_mouse_spin = gtk_spin_button_new(GTK_ADJUSTMENT(options_mouse_adj), 1, 0);
-        gtk_widget_set_usize(prefswin_options_mouse_spin, 45, -1);
-	gtk_box_pack_start(GTK_BOX(options_mouse_box), prefswin_options_mouse_spin, FALSE, FALSE, 0);
-	gtk_table_attach_defaults(GTK_TABLE(options_table), options_mouse_box, 0, 1, 8, 9);
-	
+	gtk_widget_set_size_request(prefswin_options_mouse_spin, 45, -1);
+	gtk_box_append(GTK_BOX(options_mouse_box), prefswin_options_mouse_spin);
+	gtk_grid_attach(GTK_GRID(options_grid), options_mouse_box, 0, 8, 1, 1);
+
 	opt = prefswin_option_new_with_label_to_table(&cfg.use_pl_metadata,
 						      _("Use meta-data in playlists"),
-						      GTK_TABLE(options_table), 1, 8);
-	gtk_tooltips_set_tip(prefswin_tooltips, opt,
+						      GTK_GRID(options_grid), 1, 8);
+	gtk_widget_set_tooltip_text(opt,
 			     _("Store information such as song title and "
-			       "length to playlists"), NULL);
+			       "length to playlists"));
 
-	
+
 	gtk_notebook_append_page(GTK_NOTEBOOK(prefswin_notebook), prefswin_options_vbox, gtk_label_new(_("Options")));
 
 	/*
 	 * Fonts page
 	 */
 
-	prefswin_fonts_vbox = gtk_vbox_new(FALSE, 0);
+	prefswin_fonts_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 	prefswin_fonts_options_frame = gtk_frame_new(_("Options"));
-	gtk_box_pack_start(GTK_BOX(prefswin_fonts_vbox), prefswin_fonts_options_frame, FALSE, FALSE, 0);
-	gtk_container_border_width(GTK_CONTAINER(prefswin_fonts_options_frame), 5);
-	prefswin_fonts_options_vbox = gtk_vbox_new(FALSE, 0);
-	gtk_container_add(GTK_CONTAINER(prefswin_fonts_options_frame), prefswin_fonts_options_vbox);
+	prefswin_pack_start(GTK_BOX(prefswin_fonts_vbox), prefswin_fonts_options_frame, FALSE, 0);
+	prefswin_fonts_options_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+	prefswin_margins(prefswin_fonts_options_vbox, 5);
+	gtk_frame_set_child(GTK_FRAME(prefswin_fonts_options_frame), prefswin_fonts_options_vbox);
 	prefswin_options_fontset = prefswin_option_new_with_label(&cfg.use_fontsets, _("Use fontsets (Enable for multi-byte charset support)"));
-	gtk_box_pack_start_defaults(GTK_BOX(prefswin_fonts_options_vbox), prefswin_options_fontset);
-	
+	prefswin_pack_start(GTK_BOX(prefswin_fonts_options_vbox), prefswin_options_fontset, TRUE, 0);
+
 	prefswin_fonts_playlist_frame = gtk_frame_new(_("Playlist"));
-	gtk_container_set_border_width(GTK_CONTAINER(prefswin_fonts_playlist_frame), 5);
-	gtk_box_pack_start(GTK_BOX(prefswin_fonts_vbox), prefswin_fonts_playlist_frame, FALSE, FALSE, 0);
-	options_font_vbox = gtk_vbox_new(FALSE, 5);
-	gtk_container_border_width(GTK_CONTAINER(options_font_vbox), 5);
-	gtk_container_add(GTK_CONTAINER(prefswin_fonts_playlist_frame), options_font_vbox);
-	options_font_hbox = gtk_hbox_new(FALSE, 5);
-	gtk_box_pack_start_defaults(GTK_BOX(options_font_vbox), options_font_hbox);
+	prefswin_pack_start(GTK_BOX(prefswin_fonts_vbox), prefswin_fonts_playlist_frame, FALSE, 0);
+	options_font_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
+	prefswin_margins(options_font_vbox, 5);
+	gtk_frame_set_child(GTK_FRAME(prefswin_fonts_playlist_frame), options_font_vbox);
+	options_font_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+	prefswin_pack_start(GTK_BOX(options_font_vbox), options_font_hbox, TRUE, 0);
 	prefswin_options_font_entry = gtk_entry_new();
-	gtk_box_pack_start(GTK_BOX(options_font_hbox), prefswin_options_font_entry, TRUE, TRUE, 0);
+	prefswin_pack_start(GTK_BOX(options_font_hbox), prefswin_options_font_entry, TRUE, 0);
 	prefswin_options_font_browse = gtk_button_new_with_label(_("Browse"));
-	gtk_signal_connect(GTK_OBJECT(prefswin_options_font_browse), "clicked", GTK_SIGNAL_FUNC(prefswin_font_browse_cb), NULL);
-	gtk_widget_set_usize(prefswin_options_font_browse, 85, 17);
-	gtk_box_pack_start(GTK_BOX(options_font_hbox), prefswin_options_font_browse, FALSE, TRUE, 0);
+	g_signal_connect(prefswin_options_font_browse, "clicked", G_CALLBACK(prefswin_font_browse_cb), NULL);
+	gtk_widget_set_size_request(prefswin_options_font_browse, 85, 17);
+	prefswin_pack_start(GTK_BOX(options_font_hbox), prefswin_options_font_browse, FALSE, 0);
 
 
 	prefswin_mainwin_frame = gtk_frame_new(_("Main Window"));
-	gtk_box_pack_start(GTK_BOX(prefswin_fonts_vbox), prefswin_mainwin_frame, FALSE, FALSE, 0);
-	gtk_container_border_width(GTK_CONTAINER(prefswin_mainwin_frame), 5);
-	prefswin_mainwin_vbox = gtk_vbox_new(FALSE, 10);
-	gtk_container_add(GTK_CONTAINER(prefswin_mainwin_frame), prefswin_mainwin_vbox);
-	gtk_container_border_width(GTK_CONTAINER(prefswin_mainwin_vbox), 5);
+	prefswin_pack_start(GTK_BOX(prefswin_fonts_vbox), prefswin_mainwin_frame, FALSE, 0);
+	prefswin_mainwin_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+	prefswin_margins(prefswin_mainwin_vbox, 5);
+	gtk_frame_set_child(GTK_FRAME(prefswin_mainwin_frame), prefswin_mainwin_vbox);
 
 	prefswin_mainwin_xfont = prefswin_option_new_with_label(&cfg.mainwin_use_xfont, _("Use X font"));
-	gtk_box_pack_start_defaults(GTK_BOX(prefswin_mainwin_vbox), prefswin_mainwin_xfont);
+	prefswin_pack_start(GTK_BOX(prefswin_mainwin_vbox), prefswin_mainwin_xfont, TRUE, 0);
 
-	prefswin_mainwin_font_hbox = gtk_hbox_new(FALSE, 5);
-	gtk_box_pack_start_defaults(GTK_BOX(prefswin_mainwin_vbox), prefswin_mainwin_font_hbox);
+	prefswin_mainwin_font_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+	prefswin_pack_start(GTK_BOX(prefswin_mainwin_vbox), prefswin_mainwin_font_hbox, TRUE, 0);
 	prefswin_mainwin_font_entry = gtk_entry_new();
-	gtk_box_pack_start(GTK_BOX(prefswin_mainwin_font_hbox), prefswin_mainwin_font_entry, TRUE, TRUE, 0);
+	prefswin_pack_start(GTK_BOX(prefswin_mainwin_font_hbox), prefswin_mainwin_font_entry, TRUE, 0);
 	prefswin_mainwin_font_browse = gtk_button_new_with_label(_("Browse"));
-	gtk_signal_connect(GTK_OBJECT(prefswin_mainwin_font_browse), "clicked", GTK_SIGNAL_FUNC(prefswin_mainwin_font_browse_cb), NULL);
-	gtk_widget_set_usize(prefswin_mainwin_font_browse, 85, 17);
-	gtk_box_pack_start(GTK_BOX(prefswin_mainwin_font_hbox), prefswin_mainwin_font_browse, FALSE, TRUE, 0);
+	g_signal_connect(prefswin_mainwin_font_browse, "clicked", G_CALLBACK(prefswin_mainwin_font_browse_cb), NULL);
+	gtk_widget_set_size_request(prefswin_mainwin_font_browse, 85, 17);
+	prefswin_pack_start(GTK_BOX(prefswin_mainwin_font_hbox), prefswin_mainwin_font_browse, FALSE, 0);
 
 	gtk_notebook_append_page(GTK_NOTEBOOK(prefswin_notebook), prefswin_fonts_vbox, gtk_label_new(_("Fonts")));
 
 	/*
 	 * Title page
 	 */
-	prefswin_title_vbox = gtk_vbox_new(FALSE, 0);
+	prefswin_title_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 	prefswin_title_frame = gtk_frame_new(_("Title"));
-	gtk_box_pack_start(GTK_BOX(prefswin_title_vbox), prefswin_title_frame, FALSE, FALSE, 0);
-	gtk_container_border_width(GTK_CONTAINER(prefswin_title_frame), 5);
-	prefswin_title_vbox2 = gtk_vbox_new(FALSE, 10);
-	gtk_container_add(GTK_CONTAINER(prefswin_title_frame), prefswin_title_vbox2);
-	gtk_container_border_width(GTK_CONTAINER(prefswin_title_vbox2), 5);
+	prefswin_pack_start(GTK_BOX(prefswin_title_vbox), prefswin_title_frame, FALSE, 0);
+	prefswin_title_vbox2 = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+	prefswin_margins(prefswin_title_vbox2, 5);
+	gtk_frame_set_child(GTK_FRAME(prefswin_title_frame), prefswin_title_vbox2);
 
-	prefswin_title_hbox = gtk_hbox_new(FALSE, 5);
-	gtk_box_pack_start(GTK_BOX(prefswin_title_vbox2), prefswin_title_hbox, FALSE, FALSE, 0);
+	prefswin_title_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+	prefswin_pack_start(GTK_BOX(prefswin_title_vbox2), prefswin_title_hbox, FALSE, 0);
 	prefswin_title_label = gtk_label_new(_("Title format:"));
-	gtk_box_pack_start(GTK_BOX(prefswin_title_hbox), prefswin_title_label, FALSE, FALSE, 0);
+	gtk_box_append(GTK_BOX(prefswin_title_hbox), prefswin_title_label);
 	prefswin_title_entry = gtk_entry_new();
-	gtk_box_pack_start(GTK_BOX(prefswin_title_hbox), prefswin_title_entry, TRUE, TRUE, 0);
+	prefswin_pack_start(GTK_BOX(prefswin_title_hbox), prefswin_title_entry, TRUE, 0);
 
 	prefswin_title_desc = xmms_titlestring_descriptions("pagfFetndyc", 2);
-	gtk_box_pack_start(GTK_BOX(prefswin_title_vbox2), prefswin_title_desc, FALSE, FALSE, 0);
+	prefswin_pack_start(GTK_BOX(prefswin_title_vbox2), prefswin_title_desc, FALSE, 0);
 
 
 	prefswin_title_frame = gtk_frame_new(_("Advanced Title Options"));
-	gtk_box_pack_start(GTK_BOX(prefswin_title_vbox), prefswin_title_frame, FALSE, FALSE, 0);
-	gtk_container_border_width(GTK_CONTAINER(prefswin_title_frame), 5);
-	prefswin_title_vbox2 = gtk_vbox_new(FALSE, 10);
-	gtk_container_add(GTK_CONTAINER(prefswin_title_frame), prefswin_title_vbox2);
-	gtk_container_border_width(GTK_CONTAINER(prefswin_title_vbox2), 5);
+	prefswin_pack_start(GTK_BOX(prefswin_title_vbox), prefswin_title_frame, FALSE, 0);
+	prefswin_title_vbox2 = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+	prefswin_margins(prefswin_title_vbox2, 5);
+	gtk_frame_set_child(GTK_FRAME(prefswin_title_frame), prefswin_title_vbox2);
 
 	prefswin_moreinfo_label = gtk_label_new(_(
 	"%0.2n - Display a 0 padded 2 char long tracknumber\n"
@@ -1176,50 +1251,61 @@ void create_prefs_window(void)
 	"For more details, please read the included README or "
 	"http://www.xmms.org/docs/readme.php"));
 
-	gtk_box_pack_start(GTK_BOX(prefswin_title_vbox2), prefswin_moreinfo_label, FALSE, FALSE, 0);
+	prefswin_pack_start(GTK_BOX(prefswin_title_vbox2), prefswin_moreinfo_label, FALSE, 0);
 	gtk_label_set_justify (GTK_LABEL(prefswin_moreinfo_label), GTK_JUSTIFY_LEFT);
-	gtk_misc_set_alignment(GTK_MISC(prefswin_moreinfo_label), 0.0, 0.5);
+	gtk_label_set_xalign(GTK_LABEL(prefswin_moreinfo_label), 0.0);
 
 	gtk_notebook_append_page(GTK_NOTEBOOK(prefswin_notebook), prefswin_title_vbox, gtk_label_new(_("Title")));
 
 
-	/* 
-	 * OK, Cancel & Apply 
+	/*
+	 * OK, Cancel & Apply
 	 */
 
-	prefswin_hbox = gtk_hbutton_box_new();
-	gtk_button_box_set_layout(GTK_BUTTON_BOX(prefswin_hbox), GTK_BUTTONBOX_END);
-	gtk_button_box_set_spacing(GTK_BUTTON_BOX(prefswin_hbox), 5);
-	gtk_box_pack_start(GTK_BOX(prefswin_vbox), prefswin_hbox, FALSE, FALSE, 0);
+	/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END becomes a
+	 * homogeneous box aligned to the end of the window. */
+	prefswin_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+	gtk_box_set_homogeneous(GTK_BOX(prefswin_hbox), TRUE);
+	gtk_widget_set_halign(prefswin_hbox, GTK_ALIGN_END);
+	prefswin_pack_start(GTK_BOX(prefswin_vbox), prefswin_hbox, FALSE, 0);
 
 	prefswin_ok = gtk_button_new_with_label(_("OK"));
-	gtk_signal_connect(GTK_OBJECT(prefswin_ok), "clicked", GTK_SIGNAL_FUNC(prefswin_ok_cb), NULL);
-	GTK_WIDGET_SET_FLAGS(prefswin_ok, GTK_CAN_DEFAULT);
-	gtk_box_pack_start(GTK_BOX(prefswin_hbox), prefswin_ok, TRUE, TRUE, 0);
+	g_signal_connect(prefswin_ok, "clicked", G_CALLBACK(prefswin_ok_cb), NULL);
+	prefswin_pack_start(GTK_BOX(prefswin_hbox), prefswin_ok, TRUE, 0);
 	prefswin_cancel = gtk_button_new_with_label(_("Cancel"));
-	gtk_signal_connect(GTK_OBJECT(prefswin_cancel), "clicked", GTK_SIGNAL_FUNC(prefswin_cancel_cb), NULL);
-	GTK_WIDGET_SET_FLAGS(prefswin_cancel, GTK_CAN_DEFAULT);
-	gtk_box_pack_start(GTK_BOX(prefswin_hbox), prefswin_cancel, TRUE, TRUE, 0);
+	g_signal_connect(prefswin_cancel, "clicked", G_CALLBACK(prefswin_cancel_cb), NULL);
+	prefswin_pack_start(GTK_BOX(prefswin_hbox), prefswin_cancel, TRUE, 0);
 	prefswin_apply = gtk_button_new_with_label(_("Apply"));
-	gtk_signal_connect(GTK_OBJECT(prefswin_apply), "clicked", GTK_SIGNAL_FUNC(prefswin_apply_cb), NULL);
-	GTK_WIDGET_SET_FLAGS(prefswin_apply, GTK_CAN_DEFAULT);
-	gtk_box_pack_start(GTK_BOX(prefswin_hbox), prefswin_apply, TRUE, TRUE, 0);
+	g_signal_connect(prefswin_apply, "clicked", G_CALLBACK(prefswin_apply_cb), NULL);
+	prefswin_pack_start(GTK_BOX(prefswin_hbox), prefswin_apply, TRUE, 0);
 
-	add_input_plugins(GTK_CLIST(prefswin_audio_ilist));
-	add_output_plugins(GTK_OPTION_MENU(prefswin_audio_olist));
-	add_general_plugins(GTK_CLIST(prefswin_gplugins_list));
-	add_effect_plugins(GTK_CLIST(prefswin_eplugins_list));
-	add_vis_plugins(GTK_CLIST(prefswin_vplugins_list));
+	/* GTK2 flagged the buttons GTK_CAN_DEFAULT and grabbed ok;
+	 * GTK4 has one default widget per window. */
+	gtk_window_set_default_widget(GTK_WINDOW(prefswin), prefswin_ok);
+
+	add_input_plugins(GTK_LIST_BOX(prefswin_audio_ilist));
+	add_output_plugins(GTK_DROP_DOWN(prefswin_audio_olist));
+	add_general_plugins(GTK_LIST_BOX(prefswin_gplugins_list));
+	add_effect_plugins(GTK_LIST_BOX(prefswin_eplugins_list));
+	add_vis_plugins(GTK_LIST_BOX(prefswin_vplugins_list));
 }
 
-void prefswin_output_cb(GtkWidget * w, gpointer item)
+/* notify::selected on the output GtkDropDown: the chosen index is the
+ * plugin's position in get_output_list(), what the GtkOptionMenu item
+ * carried as its action data. */
+void prefswin_output_cb(GtkWidget * w, GParamSpec * pspec, gpointer data)
 {
 	OutputPlugin *cp;
 	GList *output;
+	guint selected;
 
-	selected_oplugin = GPOINTER_TO_INT(item);
+	selected = gtk_drop_down_get_selected(GTK_DROP_DOWN(w));
+	if (selected == GTK_INVALID_LIST_POSITION)
+		return;
+
+	selected_oplugin = selected;
 	output = get_output_list();
-	cp = (OutputPlugin *) g_list_nth(output, GPOINTER_TO_INT(item))->data;
+	cp = (OutputPlugin *) g_list_nth(output, selected)->data;
 
 	if (cp->configure != NULL)
 		gtk_widget_set_sensitive(prefswin_audio_oconfig, 1);
@@ -1237,13 +1323,13 @@ void gen_module_description(gchar * file, gchar * desc, gchar ** full_desc)
 	(*full_desc) = g_strdup_printf("%s   [%s]", desc, g_basename(file));
 }
 
-void add_output_plugins(GtkOptionMenu *omenu)
+void add_output_plugins(GtkDropDown *omenu)
 {
 	GList *olist = get_output_list();
-	GtkWidget *menu, *item;
+	GtkStringList *descriptions;
 	gchar *description;
 	OutputPlugin *op, *cp = get_current_output_plugin();
-	gint i = 0;
+	guint i = 0;
 
 	if (!olist)
 	{
@@ -1253,7 +1339,10 @@ void add_output_plugins(GtkOptionMenu *omenu)
 		return;
 	}
 
-	menu = gtk_menu_new();
+	g_signal_connect(omenu, "notify::selected",
+			 G_CALLBACK(prefswin_output_cb), NULL);
+
+	descriptions = gtk_string_list_new(NULL);
 	while (olist)
 	{
 		op = (OutputPlugin *) olist->data;
@@ -1262,20 +1351,14 @@ void add_output_plugins(GtkOptionMenu *omenu)
 			selected_oplugin = i;
 
 		gen_module_description(op->filename, op->description, &description);
-		item = gtk_menu_item_new_with_label(description);
+		gtk_string_list_append(descriptions, description);
 		g_free(description);
-
-		gtk_signal_connect(GTK_OBJECT(item), "activate",
-				   GTK_SIGNAL_FUNC(prefswin_output_cb),
-				   GINT_TO_POINTER(i));
-		gtk_widget_show(item);
-		gtk_menu_append(GTK_MENU(menu), item);
 		olist = olist->next;
 		i++;
 	}
-	gtk_option_menu_remove_menu(omenu);
-	gtk_option_menu_set_menu(omenu, menu);
-	gtk_option_menu_set_history(omenu, selected_oplugin);
+	gtk_drop_down_set_model(GTK_DROP_DOWN(omenu), G_LIST_MODEL(descriptions));
+	g_object_unref(descriptions);
+	gtk_drop_down_set_selected(GTK_DROP_DOWN(omenu), selected_oplugin);
 
 	if (cp->configure != NULL)
 		gtk_widget_set_sensitive(prefswin_audio_oconfig, TRUE);
@@ -1288,14 +1371,38 @@ void add_output_plugins(GtkOptionMenu *omenu)
 		gtk_widget_set_sensitive(prefswin_audio_oabout, FALSE);
 }
 
-void add_effect_plugins(GtkCList *clist)
+/* gtk_clist_clear() + gtk_clist_append() become a row-at-index removal
+ * loop plus labelled rows. */
+static void prefswin_list_clear(GtkListBox * list)
+{
+	for (;;)
+	{
+		GtkListBoxRow *row = gtk_list_box_get_row_at_index(list, 0);
+
+		if (!row)
+			break;
+		gtk_list_box_remove(list, GTK_WIDGET(row));
+	}
+}
+
+static void prefswin_list_append(GtkListBox * list, const gchar * text)
+{
+	GtkWidget *row = gtk_list_box_row_new();
+	GtkWidget *label = gtk_label_new(text);
+
+	gtk_label_set_xalign(GTK_LABEL(label), 0.0);
+	gtk_list_box_row_set_child(GTK_LIST_BOX_ROW(row), label);
+	gtk_list_box_append(list, row);
+}
+
+void add_effect_plugins(GtkListBox *clist)
 {
 	GList *glist = get_effect_list();
 	gchar *description, *temp;
 	EffectPlugin *ep;
 	gint i = 0;
 
-	gtk_clist_clear(clist);
+	prefswin_list_clear(clist);
 
 	while (glist)
 	{
@@ -1308,7 +1415,7 @@ void add_effect_plugins(GtkCList *clist)
 			description = temp;
 		}
 
-		gtk_clist_append(clist, &description);
+		prefswin_list_append(clist, description);
 		g_free(description);
 		glist = glist->next;
 		i++;
@@ -1318,14 +1425,14 @@ void add_effect_plugins(GtkCList *clist)
 	gtk_widget_set_sensitive(prefswin_eplugins_about, 0);
 }
 
-void add_general_plugins(GtkCList *clist)
+void add_general_plugins(GtkListBox *clist)
 {
 	GList *glist = get_general_list();
 	gchar *description, *temp;
 	GeneralPlugin *gp;
 	gint i = 0;
 
-	gtk_clist_clear(clist);
+	prefswin_list_clear(clist);
 
 	while (glist)
 	{
@@ -1338,7 +1445,7 @@ void add_general_plugins(GtkCList *clist)
 			description = temp;
 		}
 
-		gtk_clist_append(clist, &description);
+		prefswin_list_append(clist, description);
 		g_free(description);
 		glist = glist->next;
 		i++;
@@ -1348,14 +1455,14 @@ void add_general_plugins(GtkCList *clist)
 	gtk_widget_set_sensitive(prefswin_gplugins_about, 0);
 }
 
-void add_vis_plugins(GtkCList *clist)
+void add_vis_plugins(GtkListBox *clist)
 {
 	GList *glist = get_vis_list();
 	gchar *description, *temp;
 	VisPlugin *vp;
 	gint i = 0;
 
-	gtk_clist_clear(clist);
+	prefswin_list_clear(clist);
 
 	while (glist)
 	{
@@ -1368,7 +1475,7 @@ void add_vis_plugins(GtkCList *clist)
 			description = temp;
 		}
 
-		gtk_clist_append(clist, &description);
+		prefswin_list_append(clist, description);
 		g_free(description);
 		glist = glist->next;
 		i++;
@@ -1378,13 +1485,13 @@ void add_vis_plugins(GtkCList *clist)
 	gtk_widget_set_sensitive(prefswin_vplugins_about, 0);
 }
 
-void add_input_plugins(GtkCList *clist)
+void add_input_plugins(GtkListBox *clist)
 {
 	GList *ilist = get_input_list();
 	gchar *description, *temp;
 	InputPlugin *ip;
 
-	gtk_clist_clear(clist);
+	prefswin_list_clear(clist);
 	while (ilist)
 	{
 		ip = (InputPlugin *) ilist->data;
@@ -1396,7 +1503,7 @@ void add_input_plugins(GtkCList *clist)
 			g_free(description);
 			description = temp;
 		}
-		gtk_clist_append(clist, &description);
+		prefswin_list_append(clist, description);
 		g_free(description);
 		ilist = ilist->next;
 	}
@@ -1409,37 +1516,37 @@ void show_prefs_window(void)
 {
 	char temp[10];
 
-	if (GTK_WIDGET_VISIBLE(prefswin))
+	if (gtk_widget_get_visible(prefswin))
 	{
-		gdk_window_raise(prefswin->window);
+		/* gdk_window_raise() + prefswin->window are gone:
+		 * present() raises and maps the window. */
+		gtk_window_present(GTK_WINDOW(prefswin));
 		return;
 	}
 
 	is_opening = TRUE;
 
-	gtk_entry_set_text(GTK_ENTRY(prefswin_options_font_entry), cfg.playlist_font);
-	gtk_entry_set_text(GTK_ENTRY(prefswin_mainwin_font_entry), cfg.mainwin_font);
-	gtk_entry_set_text(GTK_ENTRY(prefswin_title_entry), cfg.gentitle_format);
+	gtk_editable_set_text(GTK_EDITABLE(prefswin_options_font_entry), cfg.playlist_font);
+	gtk_editable_set_text(GTK_EDITABLE(prefswin_mainwin_font_entry), cfg.mainwin_font);
+	gtk_editable_set_text(GTK_EDITABLE(prefswin_title_entry), cfg.gentitle_format);
 	sprintf(temp, "%u", cfg.snap_distance);
-	gtk_entry_set_text(GTK_ENTRY(prefswin_options_sd_entry), temp);
+	gtk_editable_set_text(GTK_EDITABLE(prefswin_options_sd_entry), temp);
 	prefswin_options_read_data();
 	sprintf(temp, "%u", cfg.pause_between_songs_time);
-	gtk_entry_set_text(GTK_ENTRY(prefswin_options_pbs_entry), temp);
+	gtk_editable_set_text(GTK_EDITABLE(prefswin_options_pbs_entry), temp);
 	gtk_spin_button_set_value(GTK_SPIN_BUTTON(prefswin_options_mouse_spin), cfg.mouse_change);
 
- 	gtk_widget_show_all(prefswin);
-	gtk_widget_grab_default(prefswin_ok);
-
-	GDK_THREADS_LEAVE();
-	while(g_main_iteration(FALSE));
-	GDK_THREADS_ENTER();
+	/* gtk_widget_show_all() + grab_default() become present(); the
+	 * default widget is set once in create_prefs_window(). The
+	 * GDK_THREADS_LEAVE/ENTER pair around a main-loop spin is gone
+	 * too: GTK4 has no lock to drop, and the toggled signals the
+	 * spin flushed were already emitted synchronously above. */
+	gtk_window_present(GTK_WINDOW(prefswin));
 
 	is_opening = FALSE;
 }
 
 void prefswin_show_vis_plugins_page(void)
 {
-	gtk_notebook_set_page(GTK_NOTEBOOK(prefswin_notebook), 3);
+	gtk_notebook_set_current_page(GTK_NOTEBOOK(prefswin_notebook), 3);
 }
-
-
