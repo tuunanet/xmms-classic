@@ -509,6 +509,10 @@ static gboolean launch_xmms(const gchar *binary, const gchar *home,
 				       TRUE);
 	environment = g_environ_setenv(environment, "LC_ALL", "C", TRUE);
 	environment = g_environ_setenv(environment, "LANG", "C", TRUE);
+	/* Pin X11: a Wayland session would hide the windows from the
+	 * X11 probes below. */
+	environment = g_environ_setenv(environment, "GDK_BACKEND", "x11",
+				       TRUE);
 	environment = g_environ_unsetenv(environment, "GTK_RC_FILES");
 	environment = g_environ_unsetenv(environment, "GTK2_RC_FILES");
 	environment = g_environ_unsetenv(environment, "GTK_PATH");

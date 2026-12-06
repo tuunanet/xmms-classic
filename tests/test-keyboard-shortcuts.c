@@ -161,6 +161,10 @@ static void test_main_window_activates_menu_shortcuts(void)
 				       TRUE);
 	environment = g_environ_setenv(environment, "TMPDIR", runtime_directory,
 				       TRUE);
+	/* Pin X11: a Wayland session would hide the windows from the
+	 * X11 probes below. */
+	environment = g_environ_setenv(environment, "GDK_BACKEND", "x11",
+				       TRUE);
 	g_assert_true(g_spawn_async(NULL, arguments, environment,
 				    G_SPAWN_DO_NOT_REAP_CHILD, NULL, NULL,
 				    &child, &error));
