@@ -32,14 +32,23 @@ static GtkWidget *adevice_entry, *actldevice_entry, *mdevice_entry;
 static GtkWidget *keepopen_cbutton;
 static char devaudio[64], devaudioctl[64], devmixer[64], mixer_toggle[64];
 
+/* One row of the volume-controls-device GtkDropDown: the mixer device
+ * index behind the display name, what each GTK2 option menu item's
+ * activate used to carry as its data. */
+struct mixervol_dev {
+	gchar name[32];
+	gint index;
+};
+static GArray *mixervol_devs = NULL;
+
 static void configure_win_destroy();
 
 static void configure_win_ok_cb(GtkWidget *w, gpointer data)
 {
 	ConfigFile *cfgfile;
 
-	strcpy(audio.devaudio, gtk_entry_get_text(GTK_ENTRY(adevice_entry)));
-	strcpy(audio.devmixer, gtk_entry_get_text(GTK_ENTRY(mdevice_entry)));
+	strcpy(audio.devaudio, gtk_editable_get_text(GTK_EDITABLE(adevice_entry)));
+	strcpy(audio.devmixer, gtk_editable_get_text(GTK_EDITABLE(mdevice_entry)));
 
 	audio.req_buffer_size = gtk_spin_button_get_value_as_int(
 		GTK_SPIN_BUTTON(buffer_size_spin));
@@ -48,8 +57,8 @@ static void configure_win_ok_cb(GtkWidget *w, gpointer data)
 
 	if (sun_mixer_open() == 0)
 	{
-		audio.mixer_keepopen = gtk_toggle_button_get_active(
-			GTK_TOGGLE_BUTTON(keepopen_cbutton));
+		audio.mixer_keepopen = gtk_check_button_get_active(
+			GTK_CHECK_BUTTON(keepopen_cbutton));
 		sun_mixer_close();
 	}
 
@@ -75,16 +84,17 @@ static void configure_win_ok_cb(GtkWidget *w, gpointer data)
 	xmms_cfg_write_default_file(cfgfile);
 	xmms_cfg_free(cfgfile);
 
-	gtk_widget_destroy(configure_win);
+	gtk_window_destroy(GTK_WINDOW(configure_win));
 }
 
 static void configure_win_cancel_cb(GtkWidget *w, gpointer data)
 {
-	gtk_widget_destroy(configure_win);
+	gtk_window_destroy(GTK_WINDOW(configure_win));
 }
 
-static void mixer_cbutton_toggled_cb(GtkWidget *w, int id)
+static void mixer_cbutton_toggled_cb(GtkWidget *w, gpointer data)
 {
+	int id = GPOINTER_TO_INT(data);
 	mixer_ctrl_t mixer;
 
 	if (sun_mixer_open() == 0)
@@ -100,17 +110,34 @@ static void mixer_cbutton_toggled_cb(GtkWidget *w, int id)
 	}
 }
 
-static void configure_win_mixer_volume_dev_cb(GtkWidget *w, gint voldev_index)
+static void configure_win_mixer_volume_dev_cb(GtkWidget *w, gpointer data)
 {
 	mixer_devinfo_t info;
 
 	if (sun_mixer_open() == 0)
 	{
-		info.index = voldev_index;
+		info.index = GPOINTER_TO_INT(data);
 		if (!ioctl(audio.mixerfd, AUDIO_MIXER_DEVINFO, &info))
 			strcpy(audio.mixer_voldev, info.label.name);
 		sun_mixer_close();
 	}
+}
+
+/* notify::selected on the volume-controls-device GtkDropDown: the
+ * row's mixer index is what the GTK2 option menu item activate carried. */
+static void configure_win_mixer_volume_dev_selected(GtkDropDown *dropdown,
+						    GParamSpec *pspec,
+						    gpointer data)
+{
+	guint index = gtk_drop_down_get_selected(dropdown);
+
+	if (index == GTK_INVALID_LIST_POSITION || !mixervol_devs ||
+	    index >= mixervol_devs->len)
+		return;
+	configure_win_mixer_volume_dev_cb(GTK_WIDGET(dropdown),
+		GINT_TO_POINTER(g_array_index(mixervol_devs,
+					       struct mixervol_dev,
+					       index).index));
 }
 
 static void configure_win_destroy(void)
@@ -135,39 +162,63 @@ static void configure_win_destroy(void)
 	configure_win = NULL;
 }
 
-static void configure_mixer_volumedev_scan(gchar *type, GtkWidget *option_menu)
+static void configure_mixer_volumedev_scan(gchar *type, GtkDropDown *dropdown)
 {
 	mixer_devinfo_t info;
-	GtkWidget *menu;
+	GtkStringList *devices;
+	guint i;
 
 	if (sun_mixer_open() < 0)
 		return;
 
-	menu = gtk_menu_new();
+	if (mixervol_devs)
+		g_array_free(mixervol_devs, TRUE);
+	mixervol_devs = g_array_new(FALSE, FALSE, sizeof (struct mixervol_dev));
 
 	/* FIXME: info is used while undefined here */
 	for (info.index = 0;
 	     ioctl(audio.mixerfd, AUDIO_MIXER_DEVINFO, &info) == 0;
 	     info.index++)
 	{
-		GtkWidget *item;
-
 		if (info.type == AUDIO_MIXER_VALUE)
 		{
-			item = gtk_menu_item_new_with_label(info.label.name);
-			gtk_signal_connect(GTK_OBJECT(item), "activate",
-					   configure_win_mixer_volume_dev_cb,
-					   (gpointer) info.index);
+			struct mixervol_dev dev;
 
-			gtk_widget_show(item);
-			gtk_menu_append(GTK_MENU(menu), item);
-
-			if (!strcmp(info.label.name, audio.mixer_voldev))
-				gtk_menu_reorder_child(GTK_MENU(menu), item, 0);
+			strcpy(dev.name, info.label.name);
+			dev.index = info.index;
+			g_array_append_val(mixervol_devs, dev);
 		}
 	}
 
-	gtk_option_menu_set_menu(GTK_OPTION_MENU(option_menu), menu);
+	/* The current device goes first, the way
+	 * gtk_menu_reorder_child() moved it to the top. */
+	for (i = 0; i < mixervol_devs->len; i++)
+	{
+		struct mixervol_dev *dev;
+
+		dev = &g_array_index(mixervol_devs, struct mixervol_dev, i);
+		if (!strcmp(dev->name, audio.mixer_voldev))
+		{
+			struct mixervol_dev current = *dev;
+
+			g_array_remove_index(mixervol_devs, i);
+			g_array_insert_val(mixervol_devs, 0, current);
+			break;
+		}
+	}
+
+	devices = gtk_string_list_new(NULL);
+	for (i = 0; i < mixervol_devs->len; i++)
+		gtk_string_list_append(devices,
+			g_array_index(mixervol_devs, struct mixervol_dev,
+				      i).name);
+	gtk_drop_down_set_model(dropdown, G_LIST_MODEL(devices));
+	g_object_unref(devices);
+	/* GTK2's set_menu() showed the first row without activating
+	 * it; select before the caller connects notify::selected so
+	 * the initial display does not rewrite mixer_voldev. */
+	if (mixervol_devs->len > 0)
+		gtk_drop_down_set_selected(dropdown, 0);
 
 	sun_mixer_close();
 }
@@ -177,17 +228,22 @@ static void configure_adevice_box(GtkWidget *dev_vbox)
 	GtkWidget *adevice_frame, *adevice_vbox;
 
 	adevice_frame = gtk_frame_new(_("Audio device:"));
-	gtk_box_pack_start(GTK_BOX(dev_vbox), adevice_frame, FALSE, FALSE, 0);
+	gtk_box_append(GTK_BOX(dev_vbox), adevice_frame);
 
-	adevice_vbox = gtk_vbox_new(FALSE, 5);
-	gtk_container_set_border_width(GTK_CONTAINER(adevice_vbox), 5);
-	gtk_container_add(GTK_CONTAINER(adevice_frame), adevice_vbox);
+	adevice_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
+	gtk_widget_set_margin_start(adevice_vbox, 5);
+	gtk_widget_set_margin_end(adevice_vbox, 5);
+	gtk_widget_set_margin_top(adevice_vbox, 5);
+	gtk_widget_set_margin_bottom(adevice_vbox, 5);
+	gtk_frame_set_child(GTK_FRAME(adevice_frame), adevice_vbox);
 
 	strcpy(devaudio, audio.devaudio);
 
 	adevice_entry = gtk_entry_new();
-	gtk_entry_set_text(GTK_ENTRY(adevice_entry), devaudio);
-	gtk_box_pack_start_defaults(GTK_BOX(adevice_vbox), adevice_entry);
+	gtk_editable_set_text(GTK_EDITABLE(adevice_entry), devaudio);
+	gtk_box_append(GTK_BOX(adevice_vbox), adevice_entry);
+	gtk_widget_set_hexpand(adevice_entry, TRUE);
+	gtk_widget_set_vexpand(adevice_entry, TRUE);
 }
 
 static void configure_actldevice_box(GtkWidget *dev_vbox)
@@ -195,18 +251,22 @@ static void configure_actldevice_box(GtkWidget *dev_vbox)
 	GtkWidget *actldevice_frame, *actldevice_vbox;
 
 	actldevice_frame = gtk_frame_new(_("Audio control device:"));
-	gtk_box_pack_start(GTK_BOX(dev_vbox), actldevice_frame,
-			   FALSE, FALSE, 0);
+	gtk_box_append(GTK_BOX(dev_vbox), actldevice_frame);
 
-	actldevice_vbox = gtk_vbox_new(FALSE, 5);
-	gtk_container_set_border_width(GTK_CONTAINER(actldevice_vbox), 5);
-	gtk_container_add(GTK_CONTAINER(actldevice_frame), actldevice_vbox);
+	actldevice_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
+	gtk_widget_set_margin_start(actldevice_vbox, 5);
+	gtk_widget_set_margin_end(actldevice_vbox, 5);
+	gtk_widget_set_margin_top(actldevice_vbox, 5);
+	gtk_widget_set_margin_bottom(actldevice_vbox, 5);
+	gtk_frame_set_child(GTK_FRAME(actldevice_frame), actldevice_vbox);
 
 	strcpy(devaudioctl, audio.devaudioctl);
 
 	actldevice_entry = gtk_entry_new();
-	gtk_entry_set_text(GTK_ENTRY(actldevice_entry), devaudioctl);
-	gtk_box_pack_start_defaults(GTK_BOX(actldevice_vbox), actldevice_entry);
+	gtk_editable_set_text(GTK_EDITABLE(actldevice_entry), devaudioctl);
+	gtk_box_append(GTK_BOX(actldevice_vbox), actldevice_entry);
+	gtk_widget_set_hexpand(actldevice_entry, TRUE);
+	gtk_widget_set_vexpand(actldevice_entry, TRUE);
 }
 
 static void configure_mdevice_box(GtkWidget *dev_vbox)
@@ -214,17 +274,22 @@ static void configure_mdevice_box(GtkWidget *dev_vbox)
 	GtkWidget *mdevice_frame, *mdevice_vbox;
 
 	mdevice_frame = gtk_frame_new(_("Mixer device:"));
-	gtk_box_pack_start(GTK_BOX(dev_vbox), mdevice_frame, FALSE, FALSE, 0);
+	gtk_box_append(GTK_BOX(dev_vbox), mdevice_frame);
 
-	mdevice_vbox = gtk_vbox_new(FALSE, 0);
-	gtk_container_set_border_width(GTK_CONTAINER(mdevice_vbox), 5);
-	gtk_container_add(GTK_CONTAINER(mdevice_frame), mdevice_vbox);
+	mdevice_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+	gtk_widget_set_margin_start(mdevice_vbox, 5);
+	gtk_widget_set_margin_end(mdevice_vbox, 5);
+	gtk_widget_set_margin_top(mdevice_vbox, 5);
+	gtk_widget_set_margin_bottom(mdevice_vbox, 5);
+	gtk_frame_set_child(GTK_FRAME(mdevice_frame), mdevice_vbox);
 
 	strcpy(devmixer, audio.devmixer);
 
 	mdevice_entry = gtk_entry_new();
-	gtk_entry_set_text(GTK_ENTRY(mdevice_entry), devmixer);
-	gtk_box_pack_start_defaults(GTK_BOX(mdevice_vbox), mdevice_entry);
+	gtk_editable_set_text(GTK_EDITABLE(mdevice_entry), devmixer);
+	gtk_box_append(GTK_BOX(mdevice_vbox), mdevice_entry);
+	gtk_widget_set_hexpand(mdevice_entry, TRUE);
+	gtk_widget_set_vexpand(mdevice_entry, TRUE);
 
 }
 
@@ -233,8 +298,11 @@ static void configure_devices_frame(GtkWidget *vbox, GtkWidget * notebook)
 {
 	GtkWidget *dev_vbox;
 
-	dev_vbox = gtk_vbox_new(FALSE, 5);
-	gtk_container_set_border_width(GTK_CONTAINER(dev_vbox), 5);
+	dev_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
+	gtk_widget_set_margin_start(dev_vbox, 5);
+	gtk_widget_set_margin_end(dev_vbox, 5);
+	gtk_widget_set_margin_top(dev_vbox, 5);
+	gtk_widget_set_margin_bottom(dev_vbox, 5);
 
 	configure_adevice_box(dev_vbox);
 	configure_actldevice_box(dev_vbox);
@@ -249,52 +317,55 @@ static void configure_buffering_frame(GtkWidget *vbox, GtkWidget * notebook)
 {
 	GtkWidget *buffer_frame, *buffer_vbox, *buffer_table;
 	GtkWidget *buffer_size_box, *buffer_size_label;
-	GtkObject *buffer_size_adj, *buffer_pre_adj;
+	GtkAdjustment *buffer_size_adj, *buffer_pre_adj;
 	GtkWidget *buffer_pre_box, *buffer_pre_label;
 
 	buffer_frame = gtk_frame_new(_("Buffering:"));
-	gtk_container_set_border_width(GTK_CONTAINER(buffer_frame), 5);
+	gtk_widget_set_margin_start(buffer_frame, 5);
+	gtk_widget_set_margin_end(buffer_frame, 5);
+	gtk_widget_set_margin_top(buffer_frame, 5);
+	gtk_widget_set_margin_bottom(buffer_frame, 5);
 
-	buffer_vbox = gtk_vbox_new(FALSE, 0);
-	gtk_container_add(GTK_CONTAINER(buffer_frame), buffer_vbox);
+	buffer_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+	gtk_frame_set_child(GTK_FRAME(buffer_frame), buffer_vbox);
 
-	buffer_table = gtk_table_new(2, 1, TRUE);
-	gtk_container_set_border_width(GTK_CONTAINER(buffer_table), 5);
-	gtk_box_pack_start(GTK_BOX(buffer_vbox), buffer_table, FALSE, FALSE, 0);
+	/* gtk_table_new(2, 1, TRUE) + attach_defaults becomes a
+	 * homogeneous grid with the same column/row coordinates. */
+	buffer_table = gtk_grid_new();
+	gtk_grid_set_row_homogeneous(GTK_GRID(buffer_table), TRUE);
+	gtk_grid_set_column_homogeneous(GTK_GRID(buffer_table), TRUE);
+	gtk_widget_set_margin_start(buffer_table, 5);
+	gtk_widget_set_margin_end(buffer_table, 5);
+	gtk_widget_set_margin_top(buffer_table, 5);
+	gtk_widget_set_margin_bottom(buffer_table, 5);
+	gtk_box_append(GTK_BOX(buffer_vbox), buffer_table);
 
-	buffer_size_box = gtk_hbox_new(FALSE, 5);
-	gtk_table_attach_defaults( GTK_TABLE(buffer_table),
-	    buffer_size_box, 0, 1, 0, 1);
+	buffer_size_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+	gtk_grid_attach(GTK_GRID(buffer_table), buffer_size_box, 0, 0, 1, 1);
 	buffer_size_label = gtk_label_new(_("Buffer size (ms):"));
 
-	gtk_box_pack_start(GTK_BOX(buffer_size_box), buffer_size_label,
-			   FALSE, FALSE, 0);
+	gtk_box_append(GTK_BOX(buffer_size_box), buffer_size_label);
 
 	buffer_size_adj = gtk_adjustment_new(audio.req_buffer_size,
 					     200, 131072, 100, 100, 100);
 
-	buffer_size_spin = gtk_spin_button_new(GTK_ADJUSTMENT(buffer_size_adj),
-					       8, 0);
+	buffer_size_spin = gtk_spin_button_new(buffer_size_adj, 8, 0);
 
-	gtk_widget_set_usize(buffer_size_spin, 60, -1);
-	gtk_box_pack_start(GTK_BOX(buffer_size_box),
-			   buffer_size_spin, FALSE, FALSE, 0);
+	/* gtk_widget_set_usize() becomes set_size_request(). */
+	gtk_widget_set_size_request(buffer_size_spin, 60, -1);
+	gtk_box_append(GTK_BOX(buffer_size_box), buffer_size_spin);
 
-	buffer_pre_box = gtk_hbox_new(FALSE, 5);
-	gtk_table_attach_defaults(GTK_TABLE(buffer_table),
-				  buffer_pre_box, 1, 2, 0, 1);
+	buffer_pre_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+	gtk_grid_attach(GTK_GRID(buffer_table), buffer_pre_box, 1, 0, 1, 1);
 	buffer_pre_label = gtk_label_new(_("Pre-buffer (percent):"));
-	gtk_box_pack_start(GTK_BOX(buffer_pre_box), buffer_pre_label,
-			   FALSE, FALSE, 0);
+	gtk_box_append(GTK_BOX(buffer_pre_box), buffer_pre_label);
 
 	buffer_pre_adj = gtk_adjustment_new(audio.req_prebuffer_size,
 					    0, 90, 1, 1, 1);
-	buffer_pre_spin = gtk_spin_button_new(GTK_ADJUSTMENT(buffer_pre_adj),
-					      1, 0);
+	buffer_pre_spin = gtk_spin_button_new(buffer_pre_adj, 1, 0);
 
-	gtk_widget_set_usize(buffer_pre_spin, 60, -1);
-	gtk_box_pack_start(GTK_BOX(buffer_pre_box), buffer_pre_spin,
-			   FALSE, FALSE, 0);
+	gtk_widget_set_size_request(buffer_pre_spin, 60, -1);
+	gtk_box_append(GTK_BOX(buffer_pre_box), buffer_pre_spin);
 
 	gtk_notebook_append_page(GTK_NOTEBOOK(notebook), buffer_frame,
 				 gtk_label_new(_("Buffering")));
@@ -315,13 +386,14 @@ static void configure_mixer_toggle_button(GtkWidget *vbox, gchar *devname, gchar
 		{
 			toggle_cbutton =
 				gtk_check_button_new_with_label(_(label));
-			gtk_box_pack_start_defaults(GTK_BOX(vbox),
-						    toggle_cbutton);
+			gtk_box_append(GTK_BOX(vbox), toggle_cbutton);
+			gtk_widget_set_hexpand(toggle_cbutton, TRUE);
+			gtk_widget_set_vexpand(toggle_cbutton, TRUE);
 
 			if (mixer.un.ord)
 			{
-				gtk_toggle_button_set_active(
-				    GTK_TOGGLE_BUTTON(toggle_cbutton), TRUE);
+				gtk_check_button_set_active(
+				    GTK_CHECK_BUTTON(toggle_cbutton), TRUE);
 				mixer_toggle[mixer.dev]++;
 			}
 			else
@@ -329,10 +401,9 @@ static void configure_mixer_toggle_button(GtkWidget *vbox, gchar *devname, gchar
 				mixer_toggle[mixer.dev] = 0;
 			}
 
-			gtk_signal_connect(GTK_OBJECT(toggle_cbutton),
-			    "toggled",
-			    GTK_SIGNAL_FUNC(mixer_cbutton_toggled_cb),
-			    (gpointer) mixer.dev);
+			g_signal_connect(toggle_cbutton, "toggled",
+			    G_CALLBACK(mixer_cbutton_toggled_cb),
+			    GINT_TO_POINTER(mixer.dev));
 		}
 	}
 }
@@ -341,27 +412,40 @@ static void configure_mixer_toggle_button(GtkWidget *vbox, gchar *devname, gchar
 static void configure_mixer_box(GtkWidget *vbox, GtkWidget *notebook)
 {
 	GtkWidget *mixervol_frame, *mixervol_box;
-	GtkWidget *mixervol_menu;
+	GtkWidget *mixervol_drop;
 
 	mixervol_frame = gtk_frame_new(_("Volume controls device:"));
-	gtk_box_pack_start(GTK_BOX(vbox), mixervol_frame, FALSE, FALSE, 0);
+	gtk_box_append(GTK_BOX(vbox), mixervol_frame);
 
-	mixervol_box = gtk_vbox_new(FALSE, 0);
-	gtk_container_set_border_width(GTK_CONTAINER(mixervol_box), 5);
-	gtk_container_add(GTK_CONTAINER(mixervol_frame), mixervol_box);
+	mixervol_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+	gtk_widget_set_margin_start(mixervol_box, 5);
+	gtk_widget_set_margin_end(mixervol_box, 5);
+	gtk_widget_set_margin_top(mixervol_box, 5);
+	gtk_widget_set_margin_bottom(mixervol_box, 5);
+	gtk_frame_set_child(GTK_FRAME(mixervol_frame), mixervol_box);
 
-	mixervol_menu = gtk_option_menu_new();
-	gtk_box_pack_start(GTK_BOX(mixervol_box), mixervol_menu, TRUE, TRUE, 0);
+	/* GTK2 option menu becomes a GtkDropDown; the scan fills its
+	 * model and mixervol_devs[] maps rows to mixer indexes. */
+	mixervol_drop = gtk_drop_down_new(NULL, NULL);
+	gtk_box_append(GTK_BOX(mixervol_box), mixervol_drop);
+	gtk_widget_set_hexpand(mixervol_drop, TRUE);
+	gtk_widget_set_vexpand(mixervol_drop, TRUE);
 
-	configure_mixer_volumedev_scan("Volume devices:", mixervol_menu);
+	configure_mixer_volumedev_scan("Volume devices:",
+				       GTK_DROP_DOWN(mixervol_drop));
+	g_signal_connect(mixervol_drop, "notify::selected",
+			 G_CALLBACK(configure_win_mixer_volume_dev_selected),
+			 NULL);
 
 	keepopen_cbutton = gtk_check_button_new_with_label(
 		_("XMMS uses mixer exclusively."));
 	if (audio.mixer_keepopen)
-		gtk_toggle_button_set_active(
-			GTK_TOGGLE_BUTTON(keepopen_cbutton), TRUE);
+		gtk_check_button_set_active(
+			GTK_CHECK_BUTTON(keepopen_cbutton), TRUE);
 
-	gtk_box_pack_start_defaults(GTK_BOX(vbox), keepopen_cbutton);
+	gtk_box_append(GTK_BOX(vbox), keepopen_cbutton);
+	gtk_widget_set_hexpand(keepopen_cbutton, TRUE);
+	gtk_widget_set_vexpand(keepopen_cbutton, TRUE);
 
 	if (sun_mixer_open() == 0)
 	{
@@ -381,8 +465,11 @@ static void configure_mixer_frame(GtkWidget *vbox, GtkWidget *notebook)
 {
 	GtkWidget *mixervol_vbox;
 
-	mixervol_vbox = gtk_vbox_new(FALSE, 5);
-	gtk_container_set_border_width(GTK_CONTAINER(mixervol_vbox), 5);
+	mixervol_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
+	gtk_widget_set_margin_start(mixervol_vbox, 5);
+	gtk_widget_set_margin_end(mixervol_vbox, 5);
+	gtk_widget_set_margin_top(mixervol_vbox, 5);
+	gtk_widget_set_margin_bottom(mixervol_vbox, 5);
 
 	configure_mixer_box(mixervol_vbox, notebook);
 
@@ -466,21 +553,24 @@ static void configure_status_frame(GtkWidget *vbox, GtkWidget *notebook)
 		perror("active_mutex");
 		return;
 	}
-	status_vbox = gtk_vbox_new(FALSE, 5);
-	gtk_container_set_border_width(GTK_CONTAINER(status_vbox), 5);
+	status_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
+	gtk_widget_set_margin_start(status_vbox, 5);
+	gtk_widget_set_margin_end(status_vbox, 5);
+	gtk_widget_set_margin_top(status_vbox, 5);
+	gtk_widget_set_margin_bottom(status_vbox, 5);
 
 	name_label = gtk_label_new(NULL);
-	gtk_container_add(GTK_CONTAINER(status_vbox), name_label);
+	gtk_box_append(GTK_BOX(status_vbox), name_label);
 	props_label = gtk_label_new(NULL);
-	gtk_container_add(GTK_CONTAINER(status_vbox), props_label);
+	gtk_box_append(GTK_BOX(status_vbox), props_label);
 
 	stats_frame.mode_label = gtk_label_new(NULL);
-	gtk_container_add(GTK_CONTAINER(status_vbox), stats_frame.mode_label);
+	gtk_box_append(GTK_BOX(status_vbox), stats_frame.mode_label);
 	stats_frame.blocksize_label = gtk_label_new(NULL);
-	gtk_container_add(GTK_CONTAINER(status_vbox),
+	gtk_box_append(GTK_BOX(status_vbox),
 	    stats_frame.blocksize_label);
 	stats_frame.ooffs_label = gtk_label_new(NULL);
-	gtk_container_add(GTK_CONTAINER(status_vbox), stats_frame.ooffs_label);
+	gtk_box_append(GTK_BOX(status_vbox), stats_frame.ooffs_label);
 
 	gtk_notebook_append_page(GTK_NOTEBOOK(notebook), status_vbox,
 				 gtk_label_new(_("Status")));
@@ -525,51 +615,62 @@ void sun_configure(void)
 
 	if (configure_win)
 	{
-		gdk_window_raise(configure_win->window);
+		/* gdk_window_raise() is gone: present() raises and
+		 * focuses an open window. */
+		gtk_window_present(GTK_WINDOW(configure_win));
 		return;
 	}
-	configure_win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-	gtk_signal_connect(GTK_OBJECT(configure_win), "destroy",
-			   GTK_SIGNAL_FUNC(configure_win_destroy), NULL);
+	configure_win = gtk_window_new();
+	g_signal_connect(configure_win, "destroy",
+			 G_CALLBACK(configure_win_destroy), NULL);
 
 	gtk_window_set_title(GTK_WINDOW(configure_win),
 			     _("Sun driver configuration"));
-	gtk_window_set_policy(GTK_WINDOW(configure_win), FALSE, FALSE, FALSE);
-	gtk_window_set_position(GTK_WINDOW(configure_win), GTK_WIN_POS_MOUSE);
-	gtk_container_border_width(GTK_CONTAINER(configure_win), 10);
+	/* gtk_window_set_policy(FALSE, FALSE, FALSE): GTK4 only keeps
+	 * the grow half as gtk_window_set_resizable(); and
+	 * gtk_window_set_position(GTK_WIN_POS_MOUSE) is gone - GTK4
+	 * leaves placement to the window manager. */
+	gtk_window_set_resizable(GTK_WINDOW(configure_win), FALSE);
 
-	vbox = gtk_vbox_new(FALSE, 10);
-	gtk_container_add(GTK_CONTAINER(configure_win), vbox);
+	/* The window's container border width moves onto its child. */
+	vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+	gtk_widget_set_margin_start(vbox, 10);
+	gtk_widget_set_margin_end(vbox, 10);
+	gtk_widget_set_margin_top(vbox, 10);
+	gtk_widget_set_margin_bottom(vbox, 10);
+	gtk_window_set_child(GTK_WINDOW(configure_win), vbox);
 
 	notebook = gtk_notebook_new();
-	gtk_box_pack_start(GTK_BOX(vbox), notebook, TRUE, TRUE, 0);
+	gtk_box_append(GTK_BOX(vbox), notebook);
+	gtk_widget_set_hexpand(notebook, TRUE);
+	gtk_widget_set_vexpand(notebook, TRUE);
 
 	configure_devices_frame(vbox, notebook);
 	configure_buffering_frame(vbox, notebook);
 	configure_mixer_frame(vbox, notebook);
 	configure_status_frame(vbox, notebook);
 
-	bbox = gtk_hbutton_box_new();
-	gtk_button_box_set_layout(GTK_BUTTON_BOX(bbox), GTK_BUTTONBOX_END);
-	gtk_button_box_set_spacing(GTK_BUTTON_BOX(bbox), 5);
-	gtk_box_pack_start(GTK_BOX(vbox), bbox, FALSE, FALSE, 0);
+	/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END becomes a
+	 * homogeneous box aligned to the end of the window. */
+	bbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+	gtk_box_set_homogeneous(GTK_BOX(bbox), TRUE);
+	gtk_widget_set_halign(bbox, GTK_ALIGN_END);
+	gtk_box_append(GTK_BOX(vbox), bbox);
 
 	ok = gtk_button_new_with_label(_("OK"));
-	gtk_signal_connect(GTK_OBJECT(ok), "clicked",
-			   GTK_SIGNAL_FUNC(configure_win_ok_cb), NULL);
-
-	GTK_WIDGET_SET_FLAGS(ok, GTK_CAN_DEFAULT);
-	gtk_box_pack_start(GTK_BOX(bbox), ok, TRUE, TRUE, 0);
-	gtk_widget_grab_default(ok);
+	g_signal_connect(ok, "clicked",
+			 G_CALLBACK(configure_win_ok_cb), NULL);
+	gtk_box_append(GTK_BOX(bbox), ok);
+	/* GTK2 flagged the buttons GTK_CAN_DEFAULT and grabbed one;
+	 * GTK4 has one default widget per window. */
+	gtk_window_set_default_widget(GTK_WINDOW(configure_win), ok);
 
 	cancel = gtk_button_new_with_label(_("Cancel"));
-	gtk_signal_connect_object(GTK_OBJECT(cancel), "clicked",
-				  GTK_SIGNAL_FUNC(configure_win_cancel_cb),
-				  GTK_OBJECT(configure_win));
+	g_signal_connect(cancel, "clicked",
+			 G_CALLBACK(configure_win_cancel_cb), NULL);
+	gtk_box_append(GTK_BOX(bbox), cancel);
 
-	GTK_WIDGET_SET_FLAGS(cancel, GTK_CAN_DEFAULT);
-	gtk_box_pack_start(GTK_BOX(bbox), cancel, TRUE, TRUE, 0);
-
-	gtk_widget_show_all(configure_win);
+	/* Children are visible by default in GTK4; present() replaces
+	 * gtk_widget_show_all(). */
+	gtk_window_present(GTK_WINDOW(configure_win));
 }
-
