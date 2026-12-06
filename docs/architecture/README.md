@@ -1,6 +1,6 @@
-# XMMS GTK2 — Architecture
+# XMMS GTK4 — Architecture
 
-This directory documents the internal architecture of XMMS GTK2: UI, audio
+This directory documents the internal architecture of XMMS GTK4: UI, audio
 pipeline, plugins, external control, playlist/streaming side paths, and
 build/test layout.
 

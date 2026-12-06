@@ -39,10 +39,17 @@ static gchar *ir_playlist[10] =
 static gchar *irbutton_to_edit;
 static gint ir_was_enabled;
 
+/* gtk_widget_destroyed(): clear the static pointer when the window
+ * dies. */
+static void irconf_destroyed(GtkWidget * widget, gpointer data)
+{
+	*(GtkWidget **) data = NULL;
+}
+
 static void irconf_ok_cb(GtkWidget * w, gpointer data)
 {
-	ircfg.device = g_strdup(gtk_entry_get_text(GTK_ENTRY(dev_entry)));
-	ircfg.codelen = atoi(gtk_entry_get_text(GTK_ENTRY(codelen_entry)));
+	ircfg.device = g_strdup(gtk_editable_get_text(GTK_EDITABLE(dev_entry)));
+	ircfg.codelen = atoi(gtk_editable_get_text(GTK_EDITABLE(codelen_entry)));
 	if(ircfg.codelen > IR_MAX_CODE_LEN)
 	    ircfg.codelen = IR_MAX_CODE_LEN;
 	if(ircfg.codelen < 0)
@@ -51,13 +58,13 @@ static void irconf_ok_cb(GtkWidget * w, gpointer data)
 	ir_close_port();
 	ir_open_port(ircfg.device);
 	irapp_save_config();
-	gtk_widget_destroy(irconf_mainwin);
+	gtk_window_destroy(GTK_WINDOW(irconf_mainwin));
 }
 
 static void irconf_cancel_cb(GtkWidget * w, gpointer data)
 {
 	irapp_read_config();
-	gtk_widget_destroy(irconf_mainwin);
+	gtk_window_destroy(GTK_WINDOW(irconf_mainwin));
 }
 
 static gint irconf_codeentry_routine(gpointer data)
@@ -69,7 +76,7 @@ static gint irconf_codeentry_routine(gpointer data)
 	if (code)
 	{
 		text = ir_code_to_text(code);
-		gtk_entry_set_text(GTK_ENTRY(ircode_entry), text);
+		gtk_editable_set_text(GTK_EDITABLE(ircode_entry), text);
 	}
 	if (keepConfGoing)
 		return TRUE;
@@ -87,37 +94,37 @@ static void irconf_control_ok_cb(GtkWidget * w, gpointer data)
 		irapp_init_port(ircfg.device);
 	irconf_is_going = FALSE;
 	if (!strcmp(irbutton_to_edit, ir_control[0]))
-		ircfg.button_play = g_strdup(gtk_entry_get_text(GTK_ENTRY(ircode_entry)));
+		ircfg.button_play = g_strdup(gtk_editable_get_text(GTK_EDITABLE(ircode_entry)));
 	else if (!strcmp(irbutton_to_edit, ir_control[1]))
-		ircfg.button_stop = g_strdup(gtk_entry_get_text(GTK_ENTRY(ircode_entry)));
+		ircfg.button_stop = g_strdup(gtk_editable_get_text(GTK_EDITABLE(ircode_entry)));
 	else if (!strcmp(irbutton_to_edit, ir_control[2]))
-		ircfg.button_pause = g_strdup(gtk_entry_get_text(GTK_ENTRY(ircode_entry)));
+		ircfg.button_pause = g_strdup(gtk_editable_get_text(GTK_EDITABLE(ircode_entry)));
 	else if (!strcmp(irbutton_to_edit, ir_control[3]))
-		ircfg.button_prev = g_strdup(gtk_entry_get_text(GTK_ENTRY(ircode_entry)));
+		ircfg.button_prev = g_strdup(gtk_editable_get_text(GTK_EDITABLE(ircode_entry)));
 	else if (!strcmp(irbutton_to_edit, ir_control[4]))
-		ircfg.button_next = g_strdup(gtk_entry_get_text(GTK_ENTRY(ircode_entry)));
+		ircfg.button_next = g_strdup(gtk_editable_get_text(GTK_EDITABLE(ircode_entry)));
 	else if (!strcmp(irbutton_to_edit, ir_control[5]))
-		ircfg.button_volup = g_strdup(gtk_entry_get_text(GTK_ENTRY(ircode_entry)));
+		ircfg.button_volup = g_strdup(gtk_editable_get_text(GTK_EDITABLE(ircode_entry)));
 	else if (!strcmp(irbutton_to_edit, ir_control[6]))
-		ircfg.button_seekb = g_strdup(gtk_entry_get_text(GTK_ENTRY(ircode_entry)));
+		ircfg.button_seekb = g_strdup(gtk_editable_get_text(GTK_EDITABLE(ircode_entry)));
 	else if (!strcmp(irbutton_to_edit, ir_control[7]))
-		ircfg.button_seekf = g_strdup(gtk_entry_get_text(GTK_ENTRY(ircode_entry)));
+		ircfg.button_seekf = g_strdup(gtk_editable_get_text(GTK_EDITABLE(ircode_entry)));
 	else if (!strcmp(irbutton_to_edit, ir_control[8]))
-		ircfg.button_voldown = g_strdup(gtk_entry_get_text(GTK_ENTRY(ircode_entry)));
+		ircfg.button_voldown = g_strdup(gtk_editable_get_text(GTK_EDITABLE(ircode_entry)));
 	else if (!strcmp(irbutton_to_edit, ir_control[9]))
-		ircfg.button_shuffle = g_strdup(gtk_entry_get_text(GTK_ENTRY(ircode_entry)));
+		ircfg.button_shuffle = g_strdup(gtk_editable_get_text(GTK_EDITABLE(ircode_entry)));
 	else if (!strcmp(irbutton_to_edit, ir_control[10]))
-		ircfg.button_repeat = g_strdup(gtk_entry_get_text(GTK_ENTRY(ircode_entry)));
+		ircfg.button_repeat = g_strdup(gtk_editable_get_text(GTK_EDITABLE(ircode_entry)));
 	else if (!strcmp(irbutton_to_edit, ir_control[11]))
-		ircfg.button_playlist = g_strdup(gtk_entry_get_text(GTK_ENTRY(ircode_entry)));
+		ircfg.button_playlist = g_strdup(gtk_editable_get_text(GTK_EDITABLE(ircode_entry)));
 	else if (!strcmp(irbutton_to_edit, ir_control[12]))
-		ircfg.button_plus100 = g_strdup(gtk_entry_get_text(GTK_ENTRY(ircode_entry)));
+		ircfg.button_plus100 = g_strdup(gtk_editable_get_text(GTK_EDITABLE(ircode_entry)));
 	else
 		for (i = 0; i < 10; i++)
 			if (!strcmp(irbutton_to_edit, ir_playlist[i]))
-				ircfg.button[i] = g_strdup(gtk_entry_get_text(GTK_ENTRY(ircode_entry)));
+				ircfg.button[i] = g_strdup(gtk_editable_get_text(GTK_EDITABLE(ircode_entry)));
 
-	gtk_widget_destroy(irconf_controlwin);
+	gtk_window_destroy(GTK_WINDOW(irconf_controlwin));
 }
 
 static void irconf_control_cancel_cb(GtkWidget * w, gpointer data)
@@ -127,7 +134,7 @@ static void irconf_control_cancel_cb(GtkWidget * w, gpointer data)
 	if (ir_was_enabled)
 		irapp_init_port(ircfg.device);
 	irconf_is_going = FALSE;
-	gtk_widget_destroy(irconf_controlwin);
+	gtk_window_destroy(GTK_WINDOW(irconf_controlwin));
 }
 
 static void irconf_control_cb(GtkWidget * w, gchar * data)
@@ -141,102 +148,117 @@ static void irconf_control_cb(GtkWidget * w, gchar * data)
 
 		keepConfGoing = TRUE;
 		irbutton_to_edit = data;
-		irconf_controlwin = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-		gtk_signal_connect(GTK_OBJECT(irconf_controlwin), "destroy", GTK_SIGNAL_FUNC(gtk_widget_destroyed), &irconf_controlwin);
+		irconf_controlwin = gtk_window_new();
+		g_signal_connect(irconf_controlwin, "destroy",
+				 G_CALLBACK(irconf_destroyed), &irconf_controlwin);
 		tmp=g_strdup_printf(_("`%s' Button Setup"),_(data));
 		gtk_window_set_title(GTK_WINDOW(irconf_controlwin), tmp);
 		g_free(tmp);
-		gtk_window_set_policy(GTK_WINDOW(irconf_controlwin), FALSE, FALSE, FALSE);
-		gtk_window_set_position(GTK_WINDOW(irconf_controlwin), GTK_WIN_POS_MOUSE);
-		gtk_container_border_width(GTK_CONTAINER(irconf_controlwin), 10);
+		/* gtk_window_set_policy(FALSE, FALSE, FALSE) becomes
+		 * gtk_window_set_resizable(FALSE). */
+		gtk_window_set_resizable(GTK_WINDOW(irconf_controlwin), FALSE);
+		/* GTK_WIN_POS_MOUSE has no GTK4 equivalent: GTK4 removed
+		 * window positioning, so the window manager places this
+		 * dialog. */
+		/* gtk_container_border_width() has no GTK4 equivalent:
+		 * the margins live on the child. */
 
-		vbox = gtk_vbox_new(FALSE, 10);
-		gtk_container_add(GTK_CONTAINER(irconf_controlwin), vbox);
+		vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+		gtk_widget_set_margin_start(vbox, 10);
+		gtk_widget_set_margin_end(vbox, 10);
+		gtk_widget_set_margin_top(vbox, 10);
+		gtk_widget_set_margin_bottom(vbox, 10);
+		gtk_window_set_child(GTK_WINDOW(irconf_controlwin), vbox);
 
 		frame = gtk_frame_new(_("Enter code or use remote"));
-		gtk_container_border_width(GTK_CONTAINER(frame), 5);
-		gtk_box_pack_start(GTK_BOX(vbox), frame, FALSE, FALSE, 0);
+		gtk_widget_set_margin_start(frame, 5);
+		gtk_widget_set_margin_end(frame, 5);
+		gtk_widget_set_margin_top(frame, 5);
+		gtk_widget_set_margin_bottom(frame, 5);
+		gtk_box_append(GTK_BOX(vbox), frame);
 
-		table = gtk_table_new(1, 1, FALSE);
-		gtk_container_set_border_width(GTK_CONTAINER(table), 5);
-		gtk_container_add(GTK_CONTAINER(frame), table);
-		gtk_table_set_row_spacings(GTK_TABLE(table), 2);
-		gtk_table_set_col_spacings(GTK_TABLE(table), 5);
+		/* gtk_table_new(1, 1, FALSE) + attach_defaults becomes a
+		 * grid. */
+		table = gtk_grid_new();
+		gtk_widget_set_margin_start(table, 5);
+		gtk_widget_set_margin_end(table, 5);
+		gtk_widget_set_margin_top(table, 5);
+		gtk_widget_set_margin_bottom(table, 5);
+		gtk_frame_set_child(GTK_FRAME(frame), table);
+		gtk_grid_set_row_spacing(GTK_GRID(table), 2);
+		gtk_grid_set_column_spacing(GTK_GRID(table), 5);
 
 		ircode_entry = gtk_entry_new();
-		gtk_table_attach_defaults(GTK_TABLE(table), ircode_entry, 0, 1, 0, 1);
+		gtk_grid_attach(GTK_GRID(table), ircode_entry, 0, 0, 1, 1);
 		if (!strcmp(data, ir_control[0]))
-			gtk_entry_set_text(GTK_ENTRY(ircode_entry), ircfg.button_play);
+			gtk_editable_set_text(GTK_EDITABLE(ircode_entry), ircfg.button_play);
 		else if (!strcmp(data, ir_control[1]))
-			gtk_entry_set_text(GTK_ENTRY(ircode_entry), ircfg.button_stop);
+			gtk_editable_set_text(GTK_EDITABLE(ircode_entry), ircfg.button_stop);
 		else if (!strcmp(data, ir_control[2]))
-			gtk_entry_set_text(GTK_ENTRY(ircode_entry), ircfg.button_pause);
+			gtk_editable_set_text(GTK_EDITABLE(ircode_entry), ircfg.button_pause);
 		else if (!strcmp(data, ir_control[3]))
-			gtk_entry_set_text(GTK_ENTRY(ircode_entry), ircfg.button_prev);
+			gtk_editable_set_text(GTK_EDITABLE(ircode_entry), ircfg.button_prev);
 		else if (!strcmp(data, ir_control[4]))
-			gtk_entry_set_text(GTK_ENTRY(ircode_entry), ircfg.button_next);
+			gtk_editable_set_text(GTK_EDITABLE(ircode_entry), ircfg.button_next);
 		else if (!strcmp(data, ir_control[5]))
-			gtk_entry_set_text(GTK_ENTRY(ircode_entry), ircfg.button_volup);
+			gtk_editable_set_text(GTK_EDITABLE(ircode_entry), ircfg.button_volup);
 		else if (!strcmp(data, ir_control[6]))
-			gtk_entry_set_text(GTK_ENTRY(ircode_entry), ircfg.button_seekb);
+			gtk_editable_set_text(GTK_EDITABLE(ircode_entry), ircfg.button_seekb);
 		else if (!strcmp(data, ir_control[7]))
-			gtk_entry_set_text(GTK_ENTRY(ircode_entry), ircfg.button_seekf);
+			gtk_editable_set_text(GTK_EDITABLE(ircode_entry), ircfg.button_seekf);
 		else if (!strcmp(data, ir_control[8]))
-			gtk_entry_set_text(GTK_ENTRY(ircode_entry), ircfg.button_voldown);
+			gtk_editable_set_text(GTK_EDITABLE(ircode_entry), ircfg.button_voldown);
 		else if (!strcmp(data, ir_control[9]))
-			gtk_entry_set_text(GTK_ENTRY(ircode_entry), ircfg.button_shuffle);
+			gtk_editable_set_text(GTK_EDITABLE(ircode_entry), ircfg.button_shuffle);
 		else if (!strcmp(data, ir_control[10]))
-			gtk_entry_set_text(GTK_ENTRY(ircode_entry), ircfg.button_repeat);
+			gtk_editable_set_text(GTK_EDITABLE(ircode_entry), ircfg.button_repeat);
 		else if (!strcmp(data, ir_control[11]))
-			gtk_entry_set_text(GTK_ENTRY(ircode_entry), ircfg.button_playlist);
+			gtk_editable_set_text(GTK_EDITABLE(ircode_entry), ircfg.button_playlist);
 		else if (!strcmp(data, ir_control[12]))
-			gtk_entry_set_text(GTK_ENTRY(ircode_entry), ircfg.button_plus100);
+			gtk_editable_set_text(GTK_EDITABLE(ircode_entry), ircfg.button_plus100);
 		else
 			for (i = 0; i < 10; i++)
 				if (!strcmp(data, ir_playlist[i]))
-					gtk_entry_set_text(GTK_ENTRY(ircode_entry), ircfg.button[i]);
-		gtk_widget_show(ircode_entry);
+					gtk_editable_set_text(GTK_EDITABLE(ircode_entry), ircfg.button[i]);
 
-		box = gtk_hbutton_box_new();
-		gtk_button_box_set_layout(GTK_BUTTON_BOX(box), GTK_BUTTONBOX_END);
-		gtk_button_box_set_spacing(GTK_BUTTON_BOX(box), 5);
-		gtk_box_pack_start(GTK_BOX(vbox), box, FALSE, FALSE, 0);
+		/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END becomes a
+		 * homogeneous box aligned to the end of the window. */
+		box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+		gtk_box_set_homogeneous(GTK_BOX(box), TRUE);
+		gtk_widget_set_halign(box, GTK_ALIGN_END);
+		gtk_box_append(GTK_BOX(vbox), box);
 
 		button = gtk_button_new_with_label(_("OK"));
-		gtk_signal_connect_object(GTK_OBJECT(button), "clicked", GTK_SIGNAL_FUNC(irconf_control_ok_cb), NULL);
-		GTK_WIDGET_SET_FLAGS(button, GTK_CAN_DEFAULT);
-		gtk_box_pack_start(GTK_BOX(box), button, TRUE, TRUE, 0);
-		gtk_widget_grab_default(button);
-		gtk_widget_show(button);
+		g_signal_connect(button, "clicked",
+				 G_CALLBACK(irconf_control_ok_cb), NULL);
+		gtk_box_append(GTK_BOX(box), button);
+		/* GTK2 flagged each button GTK_CAN_DEFAULT and grabbed
+		 * OK; GTK4 has one default widget per window. */
+		gtk_window_set_default_widget(GTK_WINDOW(irconf_controlwin), button);
 
 		button = gtk_button_new_with_label(_("Cancel"));
-		gtk_signal_connect_object(GTK_OBJECT(button), "clicked", GTK_SIGNAL_FUNC(irconf_control_cancel_cb), NULL);
-		GTK_WIDGET_SET_FLAGS(button, GTK_CAN_DEFAULT);
-		gtk_box_pack_start(GTK_BOX(box), button, TRUE, TRUE, 0);
-		gtk_widget_show(button);
+		g_signal_connect(button, "clicked",
+				 G_CALLBACK(irconf_control_cancel_cb), NULL);
+		gtk_box_append(GTK_BOX(box), button);
 
-		gtk_widget_show(box);
-		gtk_widget_show(table);
-		gtk_widget_show(frame);
-		gtk_widget_show(vbox);
-		gtk_widget_show(irconf_controlwin);
+		gtk_window_present(GTK_WINDOW(irconf_controlwin));
 
 		if ((ir_was_enabled = ir_get_portfd()))
 			ir_close_port();
-		irapp_init_port(g_strdup(gtk_entry_get_text(GTK_ENTRY(dev_entry))));
+		irapp_init_port(g_strdup(gtk_editable_get_text(GTK_EDITABLE(dev_entry))));
 		irconf_is_going = TRUE;
-		gtk_timeout_add(10, irconf_codeentry_routine, NULL);
+		g_timeout_add(10, irconf_codeentry_routine, NULL);
 	}
 }
 
 static void spin_change_cb(GtkWidget * widget, GtkSpinButton * spin)
 {
-	gtk_entry_set_text(GTK_ENTRY(playlist_entry), ircfg.playlist[gtk_spin_button_get_value_as_int(spin)]);
+	gtk_editable_set_text(GTK_EDITABLE(playlist_entry), ircfg.playlist[gtk_spin_button_get_value_as_int(spin)]);
 }
 
 static void pl_entry_change_cb(GtkWidget * widget, GtkSpinButton * spin)
 {
-	ircfg.playlist[gtk_spin_button_get_value_as_int(spin)] = g_strdup(gtk_entry_get_text(GTK_ENTRY(playlist_entry)));
+	ircfg.playlist[gtk_spin_button_get_value_as_int(spin)] = g_strdup(gtk_editable_get_text(GTK_EDITABLE(playlist_entry)));
 }
 
 void ir_configure(void)
@@ -250,143 +272,159 @@ void ir_configure(void)
 	if (!irconf_mainwin)
 	{
 
-		irconf_mainwin = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-		gtk_signal_connect(GTK_OBJECT(irconf_mainwin), "destroy", GTK_SIGNAL_FUNC(gtk_widget_destroyed), &irconf_mainwin);
+		irconf_mainwin = gtk_window_new();
+		g_signal_connect(irconf_mainwin, "destroy",
+				 G_CALLBACK(irconf_destroyed), &irconf_mainwin);
 		gtk_window_set_title(GTK_WINDOW(irconf_mainwin), _("XMMS IRman Configuration"));
-		gtk_window_set_policy(GTK_WINDOW(irconf_mainwin), FALSE, FALSE, FALSE);
-		gtk_window_set_position(GTK_WINDOW(irconf_mainwin), GTK_WIN_POS_MOUSE);
-		gtk_container_border_width(GTK_CONTAINER(irconf_mainwin), 10);
+		/* gtk_window_set_policy(FALSE, FALSE, FALSE) becomes
+		 * gtk_window_set_resizable(FALSE). */
+		gtk_window_set_resizable(GTK_WINDOW(irconf_mainwin), FALSE);
+		/* GTK_WIN_POS_MOUSE has no GTK4 equivalent: GTK4 removed
+		 * window positioning, so the window manager places this
+		 * dialog. */
+		/* gtk_container_border_width() has no GTK4 equivalent:
+		 * the margins live on the child. */
 
-		vbox = gtk_vbox_new(FALSE, 10);
-		gtk_container_add(GTK_CONTAINER(irconf_mainwin), vbox);
+		vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+		gtk_widget_set_margin_start(vbox, 10);
+		gtk_widget_set_margin_end(vbox, 10);
+		gtk_widget_set_margin_top(vbox, 10);
+		gtk_widget_set_margin_bottom(vbox, 10);
+		gtk_window_set_child(GTK_WINDOW(irconf_mainwin), vbox);
 
 		notebook = gtk_notebook_new();
-		gtk_box_pack_start(GTK_BOX(vbox), notebook, TRUE, TRUE, 0);
+		gtk_box_append(GTK_BOX(vbox), notebook);
+		gtk_widget_set_vexpand(notebook, TRUE);
 
-		box = gtk_vbox_new(FALSE, 5);
-		gtk_container_set_border_width(GTK_CONTAINER(box), 5);
+		box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
+		gtk_widget_set_margin_start(box, 5);
+		gtk_widget_set_margin_end(box, 5);
+		gtk_widget_set_margin_top(box, 5);
+		gtk_widget_set_margin_bottom(box, 5);
 
 		frame = gtk_frame_new(_("Device:"));
-		gtk_box_pack_start(GTK_BOX(box), frame, FALSE, FALSE, 0);
+		gtk_box_append(GTK_BOX(box), frame);
 
-		table = gtk_table_new(2, 1, FALSE);
-		gtk_container_set_border_width(GTK_CONTAINER(table), 5);
-		gtk_container_add(GTK_CONTAINER(frame), table);
-		gtk_table_set_row_spacings(GTK_TABLE(table), 5);
-		gtk_table_set_col_spacings(GTK_TABLE(table), 5);
+		/* gtk_table_new(2, 1, FALSE) + attach_defaults becomes a
+		 * grid. */
+		table = gtk_grid_new();
+		gtk_widget_set_margin_start(table, 5);
+		gtk_widget_set_margin_end(table, 5);
+		gtk_widget_set_margin_top(table, 5);
+		gtk_widget_set_margin_bottom(table, 5);
+		gtk_frame_set_child(GTK_FRAME(frame), table);
+		gtk_grid_set_row_spacing(GTK_GRID(table), 5);
+		gtk_grid_set_column_spacing(GTK_GRID(table), 5);
 
 		label = gtk_label_new(_("Device: "));
-		gtk_misc_set_alignment(GTK_MISC(label), 1.0, 0.5);
-		gtk_table_attach_defaults(GTK_TABLE(table), label, 0, 1, 0, 1);
-		gtk_widget_show(label);
+		/* gtk_misc_set_alignment() has no GTK4 equivalent on
+		 * non-label widgets; GtkLabel uses xalign/yalign. */
+		gtk_label_set_xalign(GTK_LABEL(label), 1.0);
+		gtk_grid_attach(GTK_GRID(table), label, 0, 0, 1, 1);
 
 		dev_entry = gtk_entry_new();
-		gtk_entry_set_text(GTK_ENTRY(dev_entry), ircfg.device);
-		gtk_table_attach_defaults(GTK_TABLE(table), dev_entry, 1, 2, 0, 1);
-		gtk_widget_show(dev_entry);
+		gtk_editable_set_text(GTK_EDITABLE(dev_entry), ircfg.device);
+		gtk_grid_attach(GTK_GRID(table), dev_entry, 1, 0, 1, 1);
 
                 label_codelen = gtk_label_new(_("IR code length: "));
-		gtk_misc_set_alignment(GTK_MISC(label_codelen), 1.0, 0.5);
-		gtk_table_attach_defaults(GTK_TABLE(table), label_codelen, 0, 1, 1, 2);
-		gtk_widget_show(label_codelen);
+		gtk_label_set_xalign(GTK_LABEL(label_codelen), 1.0);
+		gtk_grid_attach(GTK_GRID(table), label_codelen, 0, 1, 1, 1);
 
 		codelen_entry = gtk_entry_new();
-		gtk_entry_set_text(GTK_ENTRY(codelen_entry), g_strdup_printf("%d", ircfg.codelen));
-		gtk_table_attach_defaults(GTK_TABLE(table), codelen_entry, 1, 2, 1, 2);
-		gtk_widget_show(codelen_entry);
-
-		gtk_widget_show(table);
-		gtk_widget_show(frame);
+		gtk_editable_set_text(GTK_EDITABLE(codelen_entry), g_strdup_printf("%d", ircfg.codelen));
+		gtk_grid_attach(GTK_GRID(table), codelen_entry, 1, 1, 1, 1);
 
 		frame = gtk_frame_new(_("Controls:"));
-		gtk_box_pack_start(GTK_BOX(box), frame, FALSE, FALSE, 0);
+		gtk_box_append(GTK_BOX(box), frame);
 
-		vbox2 = gtk_vbox_new(FALSE, 0);
-		gtk_container_add(GTK_CONTAINER(frame), vbox2);
+		vbox2 = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+		gtk_frame_set_child(GTK_FRAME(frame), vbox2);
 
-		table = gtk_table_new(5, 3, TRUE);
-		gtk_container_set_border_width(GTK_CONTAINER(table), 5);
-		gtk_table_set_row_spacings(GTK_TABLE(table), 5);
-		gtk_table_set_col_spacings(GTK_TABLE(table), 5);
-		gtk_box_pack_start(GTK_BOX(vbox2), table, FALSE, FALSE, 0);
+		/* gtk_table_new(5, 3, TRUE) + attach_defaults becomes a
+		 * homogeneous grid. */
+		table = gtk_grid_new();
+		gtk_widget_set_margin_start(table, 5);
+		gtk_widget_set_margin_end(table, 5);
+		gtk_widget_set_margin_top(table, 5);
+		gtk_widget_set_margin_bottom(table, 5);
+		gtk_grid_set_row_spacing(GTK_GRID(table), 5);
+		gtk_grid_set_column_spacing(GTK_GRID(table), 5);
+		gtk_grid_set_row_homogeneous(GTK_GRID(table), TRUE);
+		gtk_grid_set_column_homogeneous(GTK_GRID(table), TRUE);
+		gtk_box_append(GTK_BOX(vbox2), table);
 
 		for (i = 0; i < 13; i++)
 		{
 			button = gtk_button_new_with_label(_(ir_control[i]));
-			gtk_signal_connect(GTK_OBJECT(button), "clicked", GTK_SIGNAL_FUNC(irconf_control_cb), ir_control[i]);
-			gtk_table_attach_defaults(GTK_TABLE(table), button, i % 3, (i % 3) + 1, i / 3, (i / 3) + 1);
-			gtk_widget_show(button);
+			g_signal_connect(button, "clicked",
+					 G_CALLBACK(irconf_control_cb), ir_control[i]);
+			gtk_grid_attach(GTK_GRID(table), button, i % 3, i / 3, 1, 1);
 		}
-		gtk_widget_show(table);
-		gtk_widget_show(frame);
 
-		table = gtk_table_new(2, 5, FALSE);
-		gtk_container_set_border_width(GTK_CONTAINER(table), 5);
-		gtk_table_set_row_spacings(GTK_TABLE(table), 0);
-		gtk_table_set_col_spacings(GTK_TABLE(table), 0);
-		gtk_box_pack_start(GTK_BOX(vbox2), table, FALSE, FALSE, 0);
+		table = gtk_grid_new();
+		gtk_widget_set_margin_start(table, 5);
+		gtk_widget_set_margin_end(table, 5);
+		gtk_widget_set_margin_top(table, 5);
+		gtk_widget_set_margin_bottom(table, 5);
+		gtk_grid_set_row_spacing(GTK_GRID(table), 0);
+		gtk_grid_set_column_spacing(GTK_GRID(table), 0);
+		gtk_box_append(GTK_BOX(vbox2), table);
 
 		for (i = 0; i < 10; i++)
 		{
 			button = gtk_button_new_with_label(_(ir_playlist[i]));
-			gtk_signal_connect(GTK_OBJECT(button), "clicked", GTK_SIGNAL_FUNC(irconf_control_cb), ir_playlist[i]);
-			gtk_table_attach_defaults(GTK_TABLE(table), button, i % 5, (i % 5) + 1, i / 5, (i / 5) + 1);
-			gtk_widget_show(button);
+			g_signal_connect(button, "clicked",
+					 G_CALLBACK(irconf_control_cb), ir_playlist[i]);
+			gtk_grid_attach(GTK_GRID(table), button, i % 5, i / 5, 1, 1);
 		}
-		gtk_widget_show(table);
-		gtk_widget_show(frame);
 
 		frame = gtk_frame_new(_("Playlists:"));
-		gtk_box_pack_start(GTK_BOX(box), frame, FALSE, FALSE, 0);
+		gtk_box_append(GTK_BOX(box), frame);
 
-		table = gtk_table_new(2, 1, FALSE);
-		gtk_container_set_border_width(GTK_CONTAINER(table), 5);
-		gtk_container_add(GTK_CONTAINER(frame), table);
-		gtk_table_set_row_spacings(GTK_TABLE(table), 5);
-		gtk_table_set_col_spacings(GTK_TABLE(table), 5);
+		table = gtk_grid_new();
+		gtk_widget_set_margin_start(table, 5);
+		gtk_widget_set_margin_end(table, 5);
+		gtk_widget_set_margin_top(table, 5);
+		gtk_widget_set_margin_bottom(table, 5);
+		gtk_frame_set_child(GTK_FRAME(frame), table);
+		gtk_grid_set_row_spacing(GTK_GRID(table), 5);
+		gtk_grid_set_column_spacing(GTK_GRID(table), 5);
 
 		adj = (GtkAdjustment *) gtk_adjustment_new(0, 0, 99, 1, 5, 0);
 		playlist_spin = gtk_spin_button_new(adj, 0, 0);
 		gtk_spin_button_set_numeric(GTK_SPIN_BUTTON(playlist_spin), TRUE);
 		gtk_spin_button_set_update_policy(GTK_SPIN_BUTTON(playlist_spin), GTK_UPDATE_IF_VALID);
 		gtk_spin_button_set_wrap(GTK_SPIN_BUTTON(playlist_spin), FALSE);
-		gtk_table_attach_defaults(GTK_TABLE(table), playlist_spin, 0, 1, 0, 1);
-		gtk_signal_connect(GTK_OBJECT(adj), "value_changed", GTK_SIGNAL_FUNC(spin_change_cb), (gpointer) playlist_spin);
-		gtk_widget_show(playlist_spin);
+		gtk_grid_attach(GTK_GRID(table), playlist_spin, 0, 0, 1, 1);
+		g_signal_connect(adj, "value_changed",
+				 G_CALLBACK(spin_change_cb), (gpointer) playlist_spin);
 
 		playlist_entry = gtk_entry_new();
-		gtk_entry_set_text(GTK_ENTRY(playlist_entry), ircfg.playlist[0]);
-		gtk_signal_connect(GTK_OBJECT(playlist_entry), "changed", GTK_SIGNAL_FUNC(pl_entry_change_cb), (gpointer) playlist_spin);
-		gtk_table_attach_defaults(GTK_TABLE(table), playlist_entry, 1, 2, 0, 1);
-		gtk_widget_show(playlist_entry);
-
-		gtk_widget_show(table);
-		gtk_widget_show(frame);
-		gtk_widget_show(vbox2);
-		gtk_widget_show(box);
+		gtk_editable_set_text(GTK_EDITABLE(playlist_entry), ircfg.playlist[0]);
+		g_signal_connect(playlist_entry, "changed",
+				 G_CALLBACK(pl_entry_change_cb), (gpointer) playlist_spin);
+		gtk_grid_attach(GTK_GRID(table), playlist_entry, 1, 0, 1, 1);
 
 		gtk_notebook_append_page(GTK_NOTEBOOK(notebook), box, gtk_label_new(_("General")));
-		gtk_widget_show(notebook);
 
-		box = gtk_hbutton_box_new();
-		gtk_button_box_set_layout(GTK_BUTTON_BOX(box), GTK_BUTTONBOX_END);
-		gtk_button_box_set_spacing(GTK_BUTTON_BOX(box), 5);
-		gtk_box_pack_start(GTK_BOX(vbox), box, FALSE, FALSE, 0);
+		/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END becomes a
+		 * homogeneous box aligned to the end of the window. */
+		box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+		gtk_box_set_homogeneous(GTK_BOX(box), TRUE);
+		gtk_widget_set_halign(box, GTK_ALIGN_END);
+		gtk_box_append(GTK_BOX(vbox), box);
 
 		button = gtk_button_new_with_label(_("OK"));
-		gtk_signal_connect(GTK_OBJECT(button), "clicked", GTK_SIGNAL_FUNC(irconf_ok_cb), NULL);
-		GTK_WIDGET_SET_FLAGS(button, GTK_CAN_DEFAULT);
-		gtk_box_pack_start(GTK_BOX(box), button, TRUE, TRUE, 0);
-		gtk_widget_grab_default(button);
-		gtk_widget_show(button);
+		g_signal_connect(button, "clicked", G_CALLBACK(irconf_ok_cb), NULL);
+		gtk_box_append(GTK_BOX(box), button);
+		/* GTK2 flagged each button GTK_CAN_DEFAULT and grabbed OK;
+		 * GTK4 has one default widget per window. */
+		gtk_window_set_default_widget(GTK_WINDOW(irconf_mainwin), button);
 
 		button = gtk_button_new_with_label(_("Cancel"));
-		gtk_signal_connect(GTK_OBJECT(button), "clicked", GTK_SIGNAL_FUNC(irconf_cancel_cb), NULL);
-		GTK_WIDGET_SET_FLAGS(button, GTK_CAN_DEFAULT);
-		gtk_box_pack_start(GTK_BOX(box), button, TRUE, TRUE, 0);
-		gtk_widget_show(button);
-		gtk_widget_show(box);
-		gtk_widget_show(vbox);
-		gtk_widget_show(irconf_mainwin);
+		g_signal_connect(button, "clicked", G_CALLBACK(irconf_cancel_cb), NULL);
+		gtk_box_append(GTK_BOX(box), button);
+
+		gtk_window_present(GTK_WINDOW(irconf_mainwin));
 	}
 }

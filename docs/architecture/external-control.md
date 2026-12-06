@@ -1,6 +1,6 @@
 # External control: libxmms, wmxmms, and General plugins
 
-XMMS GTK2 is not only the three skinned windows. A second process model sits
+XMMS GTK4 is not only the three skinned windows. A second process model sits
 beside the UI: **clients talk to a running `xmms` over a Unix-domain control
 socket**, using APIs in **`libxmms`**. Dock apps, scripts, IR remotes, and
 in-process General plugins all share that path.
@@ -187,7 +187,7 @@ way—the shipped ones use the remote API).
 flowchart TB
     subgraph GP["Enabled General plugin"]
         INIT["init: open device / add timeout"]
-        EVT[hardware event or gtk_timeout]
+        EVT[hardware event or g_timeout]
         REM["xmms_remote_* (session)"]
         CFG["own keys in ~/.xmms/config"]
         INIT --> EVT --> REM
@@ -197,7 +197,7 @@ flowchart TB
     REM --> SOCK["control socket → core"]
 ```
 
-**Song Change** is a good minimal template: `gtk_timeout_add` polls playlist
+**Song Change** is a good minimal template: `g_timeout_add` polls playlist
 position through `xmms_remote_get_playlist_pos` / title / time, then
 `fork`/`exec`s a configured command line. It never touches Input/Output
 vtables.

@@ -21,73 +21,94 @@
 GtkWidget *skinwin, *skinwin_list, *skinwin_close;
 GList *skinlist = NULL;
 
-gint skinwin_delete_event(GtkWidget * widget, GdkEvent * event, gpointer data)
+/* close-request replaces delete-event: hide the window instead of
+ * destroying it; the Close button just hides it too. */
+static gboolean skinwin_hide(GtkWidget * widget, gpointer data)
 {
 	gtk_widget_hide(skinwin);
-	return (TRUE);
+	return TRUE;
 }
 
-void change_skin_event(GtkWidget * widget, gint row, gint column, GdkEventButton * event)
+void change_skin_event(GtkListBox * list, GtkListBoxRow * row, gpointer data)
 {
-	if (row == 0)
+	gint index;
+
+	if (!row)
+		return;
+	index = gtk_list_box_row_get_index(row);
+	if (index == 0)
 		load_skin(NULL);
 	else
-		load_skin(((struct SkinNode *) g_list_nth(skinlist, row - 1)->data)->path);
+		load_skin(((struct SkinNode *) g_list_nth(skinlist, index - 1)->data)->path);
 
 }
 
 static void enable_random_skin_event(GtkWidget * widget, gpointer data)
 {
-	cfg.random_skin_on_play = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(widget));
+	cfg.random_skin_on_play = gtk_check_button_get_active(GTK_CHECK_BUTTON(widget));
 }
 
 void create_skin_window(void)
 {
-	char *titles[1];
 	GtkWidget *vbox, *hbox, *main_hbox, *separator, *scrolled_win, *checkbox;
+	GtkWidget *header;
 
-	skinwin = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+	skinwin = gtk_window_new();
 	gtk_window_set_title(GTK_WINDOW(skinwin), _("Skin selector"));
 	gtk_window_set_transient_for(GTK_WINDOW(skinwin), GTK_WINDOW(mainwin));
-	gtk_signal_connect(GTK_OBJECT(skinwin), "delete_event", GTK_SIGNAL_FUNC(skinwin_delete_event), NULL);
-	gtk_container_border_width(GTK_CONTAINER(skinwin), 10);
+	widget_connect_close(skinwin, skinwin_hide, NULL);
 
-	vbox = gtk_vbox_new(FALSE, 5);
-	gtk_container_add(GTK_CONTAINER(skinwin), vbox);
+	vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
+	gtk_widget_set_margin_start(vbox, 10);
+	gtk_widget_set_margin_end(vbox, 10);
+	gtk_widget_set_margin_top(vbox, 10);
+	gtk_widget_set_margin_bottom(vbox, 10);
+	gtk_window_set_child(GTK_WINDOW(skinwin), vbox);
 
-	titles[0] = _("Skins");
-	skinwin_list = gtk_clist_new_with_titles(1, titles);
-	gtk_clist_column_titles_passive(GTK_CLIST(skinwin_list));
-	gtk_clist_set_selection_mode(GTK_CLIST(skinwin_list), GTK_SELECTION_SINGLE);
-	gtk_signal_connect(GTK_OBJECT(skinwin_list), "select_row", GTK_SIGNAL_FUNC(change_skin_event), NULL);
-	gtk_widget_set_usize(skinwin_list, 250, 200);
-	scrolled_win = gtk_scrolled_window_new(NULL, NULL);
-	gtk_container_add(GTK_CONTAINER(scrolled_win), skinwin_list);
-	gtk_container_border_width(GTK_CONTAINER(scrolled_win), 5);
+	/* GtkCList's column title becomes a plain header label. */
+	header = gtk_label_new(_("Skins"));
+	gtk_widget_set_halign(header, GTK_ALIGN_START);
+	gtk_box_append(GTK_BOX(vbox), header);
+	skinwin_list = gtk_list_box_new();
+	gtk_list_box_set_selection_mode(GTK_LIST_BOX(skinwin_list), GTK_SELECTION_SINGLE);
+	g_signal_connect(skinwin_list, "row-selected",
+			 G_CALLBACK(change_skin_event), NULL);
+	scrolled_win = gtk_scrolled_window_new();
 	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scrolled_win), GTK_POLICY_AUTOMATIC, GTK_POLICY_ALWAYS);
-	gtk_box_pack_start(GTK_BOX(vbox), scrolled_win, TRUE, TRUE, 0);
+	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scrolled_win), skinwin_list);
+	gtk_widget_set_margin_start(scrolled_win, 5);
+	gtk_widget_set_margin_end(scrolled_win, 5);
+	gtk_widget_set_margin_top(scrolled_win, 5);
+	gtk_widget_set_margin_bottom(scrolled_win, 5);
+	gtk_widget_set_size_request(scrolled_win, 250, 200);
+	gtk_box_append(GTK_BOX(vbox), scrolled_win);
+	gtk_widget_set_vexpand(scrolled_win, TRUE);
 
-	separator = gtk_hseparator_new();
-	gtk_box_pack_start(GTK_BOX(vbox), separator, FALSE, TRUE, 0);
+	separator = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
+	gtk_box_append(GTK_BOX(vbox), separator);
 
-	main_hbox = gtk_hbox_new(FALSE,5);
-	gtk_box_set_spacing(GTK_BOX(main_hbox),5);
-	gtk_box_pack_start(GTK_BOX(vbox), main_hbox, FALSE, FALSE, 0);
+	main_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+	gtk_box_append(GTK_BOX(vbox), main_hbox);
 
 	checkbox = gtk_check_button_new_with_label(_("Select random skin on play"));
-	gtk_box_pack_start(GTK_BOX(main_hbox), checkbox, FALSE, FALSE, 0);
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(checkbox), cfg.random_skin_on_play);
-	gtk_signal_connect(GTK_OBJECT(checkbox), "toggled", GTK_SIGNAL_FUNC(enable_random_skin_event), NULL);
+	gtk_box_append(GTK_BOX(main_hbox), checkbox);
+	gtk_check_button_set_active(GTK_CHECK_BUTTON(checkbox), cfg.random_skin_on_play);
+	g_signal_connect(checkbox, "toggled", G_CALLBACK(enable_random_skin_event), NULL);
 
-	hbox = gtk_hbutton_box_new();
-	gtk_button_box_set_layout(GTK_BUTTON_BOX(hbox), GTK_BUTTONBOX_END);
-	gtk_button_box_set_spacing(GTK_BUTTON_BOX(hbox), 5);
-	gtk_box_pack_start(GTK_BOX(main_hbox), hbox, TRUE, TRUE, 0);
+	/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END becomes a
+	 * homogeneous box aligned to the end of the row. */
+	hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+	gtk_box_set_homogeneous(GTK_BOX(hbox), TRUE);
+	gtk_widget_set_halign(hbox, GTK_ALIGN_END);
+	gtk_widget_set_hexpand(hbox, TRUE);
+	gtk_box_append(GTK_BOX(main_hbox), hbox);
 	skinwin_close = gtk_button_new_with_label(_("Close"));
-	GTK_WIDGET_SET_FLAGS(skinwin_close, GTK_CAN_DEFAULT);
-	gtk_signal_connect(GTK_OBJECT(skinwin_close), "clicked", GTK_SIGNAL_FUNC(skinwin_delete_event), NULL);
-	gtk_box_pack_start(GTK_BOX(hbox), skinwin_close, FALSE, FALSE, 0);
-	gtk_widget_grab_default(skinwin_close);
+	g_signal_connect_swapped(skinwin_close, "clicked",
+				 G_CALLBACK(gtk_widget_hide), skinwin);
+	gtk_box_append(GTK_BOX(hbox), skinwin_close);
+	/* GTK2 flagged the button GTK_CAN_DEFAULT and grabbed it;
+	 * GTK4 has one default widget per window. */
+	gtk_window_set_default_widget(GTK_WINDOW(skinwin), skinwin_close);
 }
 
 static void add_skin(gchar * skin)
@@ -185,6 +206,18 @@ static void skin_free_func(gpointer data, gpointer user_data)
 	g_free(data);
 }
 
+/* One row of the skin list: a label carrying the skin name, as
+ * gtk_clist_append() had it. */
+static void skinwin_append_row(const gchar * name)
+{
+	GtkWidget *row = gtk_list_box_row_new();
+	GtkWidget *label = gtk_label_new(name);
+
+	gtk_label_set_xalign(GTK_LABEL(label), 0.0);
+	gtk_list_box_row_set_child(GTK_LIST_BOX_ROW(row), label);
+	gtk_list_box_append(GTK_LIST_BOX(skinwin_list), row);
+}
+
 void scan_skins(void)
 {
 	int i;
@@ -215,32 +248,41 @@ void scan_skins(void)
 			scan_skindir(list[i++]);
 	}
 
-	gtk_clist_freeze(GTK_CLIST(skinwin_list));
-	gtk_clist_clear(GTK_CLIST(skinwin_list));
-	gtk_clist_append(GTK_CLIST(skinwin_list), &none);
+	/* gtk_clist_freeze/clear/append/select/thaw: rebuild the rows,
+	 * then re-select the one matching the current skin. */
+	for (;;)
+	{
+		GtkListBoxRow *row = gtk_list_box_get_row_at_index(
+			GTK_LIST_BOX(skinwin_list), 0);
+
+		if (!row)
+			break;
+		gtk_list_box_remove(GTK_LIST_BOX(skinwin_list), GTK_WIDGET(row));
+	}
+	skinwin_append_row(none);
 	if (!skin->path)
-		gtk_clist_select_row(GTK_CLIST(skinwin_list), 0, 0);
+		gtk_list_box_select_row(GTK_LIST_BOX(skinwin_list),
+					gtk_list_box_get_row_at_index(GTK_LIST_BOX(skinwin_list), 0));
 
 	for (i = 0; i < g_list_length(skinlist); i++)
 	{
 		entry = g_list_nth(skinlist, i);
-		gtk_clist_append(GTK_CLIST(skinwin_list), (gchar **) & ((struct SkinNode *) entry->data)->name);
+		skinwin_append_row(((struct SkinNode *) entry->data)->name);
 		if (skin->path)
 			if (!strcmp(((struct SkinNode *) entry->data)->path, skin->path))
-				gtk_clist_select_row(GTK_CLIST(skinwin_list), i + 1, 0);
+				gtk_list_box_select_row(GTK_LIST_BOX(skinwin_list),
+							gtk_list_box_get_row_at_index(GTK_LIST_BOX(skinwin_list), i + 1));
 	}
-	gtk_clist_thaw(GTK_CLIST(skinwin_list));
 }
 
 void show_skin_window(void)
 {
 	scan_skins();
-	gtk_window_set_position(GTK_WINDOW(skinwin), GTK_WIN_POS_MOUSE);
-	gtk_widget_show_all(skinwin);
+	/* GTK_WIN_POS_MOUSE has no GTK4 equivalent: the window manager
+	 * places the dialog. The gtk_clist_moveto() that scrolled the
+	 * selected skin into view has no GTK4 equivalent either -
+	 * GtkListBox exposes no scroll-to-row - so the list opens at
+	 * the top. */
+	gtk_window_present(GTK_WINDOW(skinwin));
 	gtk_widget_grab_focus(skinwin_list);
-	if (GTK_CLIST(skinwin_list)->selection)
-	{
-		gtk_clist_moveto(GTK_CLIST(skinwin_list), GPOINTER_TO_INT(GTK_CLIST(skinwin_list)->selection->data), 0, 0.5, 0.0);
-		GTK_CLIST(skinwin_list)->focus_row = GPOINTER_TO_INT(GTK_CLIST(skinwin_list)->selection->data);
-	}
 }

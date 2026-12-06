@@ -42,6 +42,12 @@ static gboolean going;
 static gboolean audio_error;
 static pthread_t play_thread;
 
+/* gtk_widget_destroyed(): clear the static message pointer when it dies. */
+static void tone_about_destroyed(GtkWidget * widget, gpointer data)
+{
+	*(GtkWidget **) data = NULL;
+}
+
 static void tone_about(void)
 {
 	static GtkWidget *box;
@@ -53,8 +59,8 @@ static void tone_about(void)
 		  "To use it, add a URL: tone://frequency1;frequency2;frequency3;...\n"
 		  "e.g. tone://2000;2005 to play a 2000Hz tone and a 2005Hz tone"),
 		_("OK"), FALSE, NULL, NULL);
-	gtk_signal_connect(GTK_OBJECT(box), "destroy",
-			   GTK_SIGNAL_FUNC(gtk_widget_destroyed), &box);
+	g_signal_connect(box, "destroy",
+			 G_CALLBACK(tone_about_destroyed), &box);
 }
 
 static int tone_is_our_file(char *filename)

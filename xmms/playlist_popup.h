@@ -19,6 +19,7 @@
 #define PLAYLIST_POPUP_H
 
 void playlist_popup_destroy(void);
+gboolean playlist_popup_open(void);
 void playlist_popup(gint x, gint y, gint num_items, gint * nx, gint * ny, gint * sx, gint * sy,
 		    gint barx, gint bary, gint base, void (*handler) (gint item));
 

@@ -2,17 +2,36 @@ srcdir ?= .
 top_srcdir ?= ..
 top_builddir ?= $(top_srcdir)
 
+# Frozen gtk2-reference worktree used by test-golden-parity's self-check
+# (docs/adr/0001-gtk2-reference-frozen-as-tag.md). The reference is a
+# sibling of the main checkout, so from an implementer worktree
+# (.worktrees/<id>) it sits three levels above top_srcdir, not one:
+# probe both depths (plus one for checkouts under a subdirectory) and
+# fall back to the main-checkout path, which still SKIPs harmlessly
+# when no reference exists at all (CI). Override with
+# XMMS_REFERENCE=<path>, or at runtime with XMMS_REFERENCE_BINARY=<path>.
+XMMS_REFERENCE ?= $(or $(firstword $(wildcard \
+	$(top_srcdir)/../xmms-gtk2-reference/xmms/xmms \
+	$(top_srcdir)/../../xmms-gtk2-reference/xmms/xmms \
+	$(top_srcdir)/../../../xmms-gtk2-reference/xmms/xmms)), \
+	$(top_srcdir)/../xmms-gtk2-reference/xmms/xmms)
+
 CPPFLAGS += -I$(top_builddir) -I$(top_builddir)/xmms -I$(top_srcdir) -I$(top_srcdir)/libxmms -I$(top_srcdir)/xmms
-override CFLAGS += $(shell pkg-config --cflags gtk+-2.0)
-LDLIBS += $(shell pkg-config --libs gtk+-2.0)
+override CFLAGS += $(shell pkg-config --cflags gtk4)
+LDLIBS += $(shell pkg-config --libs gtk4)
 
 .PHONY: check clean test-c-lint test-intl-generated-sources test-package-recipes test-plugin-linkage test-release-tools
 
-check: test-xentry test-filebrowser test-font-load test-popup-position test-keyboard-shortcuts test-pluginenum test-outputplugin test-output-pacing test-alsa-pcm-state test-alsa-volume test-mpg123-file-duration test-mpg123-fileinfo test-mpg123-stream-position test-hidpi-scale test-hidpi-startup test-dock-resnap test-playlist-wheel test-app-icon test-charset-repair test-text-filter test-c-lint test-intl-generated-sources test-package-recipes test-plugin-linkage test-release-tools
+check: test-xentry test-util-header test-filebrowser test-font-load test-equalizer-presets test-bitmap-font test-playlist-font-scale test-popup-position test-menu-popup test-keyboard-shortcuts test-pluginenum test-outputplugin test-output-pacing test-alsa-pcm-state test-alsa-volume test-mpg123-file-duration test-mpg123-fileinfo test-mpg123-stream-position test-hidpi-scale test-hidpi-startup test-dock-resnap test-playlist-wheel test-app-icon test-golden-parity test-charset-repair test-text-filter test-c-lint test-intl-generated-sources test-package-recipes test-plugin-linkage test-release-tools
 	./test-xentry
+	./test-util-header
 	./test-filebrowser
 	./test-font-load
+	./test-equalizer-presets
+	./test-bitmap-font
+	./test-playlist-font-scale
 	./test-popup-position
+	./test-menu-popup
 	./test-keyboard-shortcuts
 	./test-pluginenum
 	./test-outputplugin
@@ -31,11 +50,19 @@ check: test-xentry test-filebrowser test-font-load test-popup-position test-keyb
 	./test-dock-resnap
 	./test-playlist-wheel
 	./test-app-icon
+	./test-golden-parity
 	./test-charset-repair
 	./test-text-filter
 
 test-xentry: $(srcdir)/test-xentry.c $(top_srcdir)/libxmms/xentry.c $(top_srcdir)/libxmms/xentry.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-xentry.c $(top_srcdir)/libxmms/xentry.c $(LDLIBS)
+
+# Header self-containment: xmms/util.h compiles as the first include
+# of an otherwise empty translation unit (xmms-gtk4-mnl, edj's
+# follow-up). A broken util.h fails this build, not just the tests
+# that include it after other headers.
+test-util-header: $(srcdir)/test-util-header.c $(top_srcdir)/xmms/util.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-util-header.c $(LDLIBS)
 
 test-filebrowser: override CFLAGS += -ffunction-sections -fdata-sections
 test-filebrowser: LDFLAGS += -Wl,--gc-sections
@@ -44,8 +71,26 @@ test-filebrowser: $(srcdir)/test-filebrowser.c $(top_srcdir)/xmms/util.c $(top_s
 
 test-font-load: override CFLAGS += -ffunction-sections -fdata-sections
 test-font-load: LDFLAGS += -Wl,--gc-sections
-test-font-load: $(srcdir)/test-font-load.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/util.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-font-load.c $(top_srcdir)/xmms/util.c $(LDLIBS) -lX11
+test-font-load: $(srcdir)/test-font-load.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/util.h $(top_srcdir)/xmms/bitmapfont.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-font-load.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/bitmapfont.c $(LDLIBS) -lX11 -lz -lm
+
+test-equalizer-presets: override CFLAGS += -ffunction-sections -fdata-sections
+test-equalizer-presets: LDFLAGS += -Wl,--gc-sections
+test-equalizer-presets: $(srcdir)/test-equalizer-presets.c $(top_srcdir)/xmms/equalizer.c $(top_srcdir)/xmms/equalizer.h $(top_srcdir)/xmms/eq_slider.c $(top_srcdir)/libxmms/configfile.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-equalizer-presets.c $(top_srcdir)/xmms/eq_slider.c $(top_srcdir)/libxmms/configfile.c $(LDLIBS) -lm -lX11
+
+test-bitmap-font: $(srcdir)/test-bitmap-font.c $(top_srcdir)/xmms/bitmapfont.c $(top_srcdir)/xmms/bitmapfont.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-bitmap-font.c $(top_srcdir)/xmms/bitmapfont.c $(LDLIBS) -lz -lm -lX11
+
+# Pins the playlist_list.c:553 scale ladder (xmms-gtk4-trq). Blocked on
+# the same shared headers as test-font-load until xmms-gtk4-nt4
+# lands: util.h's GtkItemFactory prototypes and main.h's GtkItemFactory.
+# util.h's GtkSignalFunc/GtkFileSelection and util.c's dialog code went
+# away with xmms-gtk4-s9m.
+test-playlist-font-scale: override CFLAGS += -ffunction-sections -fdata-sections
+test-playlist-font-scale: LDFLAGS += -Wl,--gc-sections
+test-playlist-font-scale: $(srcdir)/test-playlist-font-scale.c $(top_srcdir)/xmms/playlist_list.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/bitmapfont.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-playlist-font-scale.c $(top_srcdir)/xmms/playlist_list.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/bitmapfont.c $(LDLIBS) -lz -lm -lX11
 
 test-hidpi-scale: override CFLAGS += -ffunction-sections -fdata-sections
 test-hidpi-scale: LDFLAGS += -Wl,--gc-sections
@@ -68,6 +113,10 @@ test-app-icon: override CFLAGS += -DXMMS_BINARY=\"$(top_builddir)/xmms/xmms\"
 test-app-icon: $(srcdir)/test-app-icon.c $(top_builddir)/xmms/xmms
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-app-icon.c $(LDLIBS) -lX11
 
+test-golden-parity: override CFLAGS += -DXMMS_BINARY=\"$(top_builddir)/xmms/xmms\" -DXMMS_REFERENCE_BINARY=\"$(XMMS_REFERENCE)\" -DGOLDEN_BASELINE_DIR=\"$(srcdir)/baselines\"
+test-golden-parity: $(srcdir)/test-golden-parity.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-golden-parity.c $(LDLIBS) -lX11
+
 test-charset-repair: $(srcdir)/test-charset-repair.c $(top_srcdir)/libxmms/charset.c $(top_srcdir)/libxmms/charset.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-charset-repair.c $(top_srcdir)/libxmms/charset.c $(LDLIBS)
 
@@ -78,12 +127,23 @@ test-text-filter: $(srcdir)/test-text-filter.c $(top_srcdir)/xmms/util.c $(top_s
 
 test-popup-position: override CFLAGS += -ffunction-sections -fdata-sections
 test-popup-position: LDFLAGS += -Wl,--gc-sections
-test-popup-position: $(srcdir)/test-popup-position.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/util.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-popup-position.c $(top_srcdir)/xmms/util.c $(LDLIBS) -lX11
+# widget.c joins because util_menu_popup() calls
+# widget_surface_root_origin(); the placement probe itself goes
+# through Xlib directly.
+test-popup-position: $(srcdir)/test-popup-position.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/util.h $(top_srcdir)/xmms/widget.c $(top_srcdir)/xmms/widget.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-popup-position.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/widget.c $(LDLIBS) -lX11
+
+# Menu popups (xmms-gtk4-nt4): util_menu_popup() against a real X
+# server. Blocked on the same shared headers as test-filebrowser until
+# xmms-gtk4-s9m lands (util.h's GtkSignalFunc/GtkFileSelection).
+test-menu-popup: override CFLAGS += -ffunction-sections -fdata-sections
+test-menu-popup: LDFLAGS += -Wl,--gc-sections
+test-menu-popup: $(srcdir)/test-menu-popup.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/util.h $(top_srcdir)/xmms/widget.c $(top_srcdir)/xmms/widget.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-menu-popup.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/widget.c $(LDLIBS) -lX11
 
 test-keyboard-shortcuts: override CFLAGS += -DXMMS_BINARY=\"$(top_builddir)/xmms/xmms\"
 test-keyboard-shortcuts: $(srcdir)/test-keyboard-shortcuts.c $(top_builddir)/xmms/xmms
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-keyboard-shortcuts.c $(LDLIBS) -lX11
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-keyboard-shortcuts.c $(LDLIBS) -lX11 -lXtst
 
 test-pluginenum: override CFLAGS += -ffunction-sections -fdata-sections -DBUILD_PLUGIN_DIR=\"$(CURDIR)/test-plugins\" -DPLUGIN_DIR=\"/nonexistent\" -DPLUGINSUBS='"Output","Input"'
 test-pluginenum: LDFLAGS += -Wl,--gc-sections
@@ -125,8 +185,8 @@ test-mpg123-file-duration: $(srcdir)/test-mpg123-file-duration.c $(top_srcdir)/I
 
 test-mpg123-fileinfo: override CFLAGS += -ffunction-sections -fdata-sections
 test-mpg123-fileinfo: LDFLAGS += -Wl,--gc-sections
-test-mpg123-fileinfo: $(srcdir)/test-mpg123-fileinfo.c $(top_srcdir)/Input/mpg123/fileinfo.c $(top_srcdir)/Input/mpg123/id3v2-write.c $(top_srcdir)/Input/mpg123/id3v2-write.h $(top_srcdir)/Input/mpg123/mpg123.c $(top_srcdir)/Input/mpg123/mpg123.h $(top_srcdir)/Input/mpg123/id3.c $(top_srcdir)/Input/mpg123/id3.h $(top_srcdir)/Input/mpg123/id3_frame.c $(top_srcdir)/Input/mpg123/id3_frame_content.c $(top_srcdir)/Input/mpg123/id3_frame_text.c $(top_srcdir)/Input/mpg123/id3_frame_url.c $(top_srcdir)/Input/mpg123/id3_tag.c $(top_srcdir)/Input/mpg123/unicode.c $(top_srcdir)/libxmms/charset.c
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-mpg123-fileinfo.c $(top_srcdir)/Input/mpg123/id3v2-write.c $(top_srcdir)/Input/mpg123/mpg123.c $(top_srcdir)/Input/mpg123/id3.c $(top_srcdir)/Input/mpg123/id3_frame.c $(top_srcdir)/Input/mpg123/id3_frame_content.c $(top_srcdir)/Input/mpg123/id3_frame_text.c $(top_srcdir)/Input/mpg123/id3_frame_url.c $(top_srcdir)/Input/mpg123/id3_tag.c $(top_srcdir)/Input/mpg123/unicode.c $(top_srcdir)/libxmms/charset.c $(LDLIBS) -lz -lm -lpthread
+test-mpg123-fileinfo: $(srcdir)/test-mpg123-fileinfo.c $(top_srcdir)/Input/mpg123/fileinfo.c $(top_srcdir)/Input/mpg123/id3v2-write.c $(top_srcdir)/Input/mpg123/id3v2-write.h $(top_srcdir)/Input/mpg123/mpg123.c $(top_srcdir)/Input/mpg123/mpg123.h $(top_srcdir)/Input/mpg123/id3.c $(top_srcdir)/Input/mpg123/id3.h $(top_srcdir)/Input/mpg123/id3_frame.c $(top_srcdir)/Input/mpg123/id3_frame_content.c $(top_srcdir)/Input/mpg123/id3_frame_text.c $(top_srcdir)/Input/mpg123/id3_frame_url.c $(top_srcdir)/Input/mpg123/id3_tag.c $(top_srcdir)/Input/mpg123/unicode.c $(top_srcdir)/libxmms/charset.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/util.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-mpg123-fileinfo.c $(top_srcdir)/Input/mpg123/id3v2-write.c $(top_srcdir)/Input/mpg123/mpg123.c $(top_srcdir)/Input/mpg123/id3.c $(top_srcdir)/Input/mpg123/id3_frame.c $(top_srcdir)/Input/mpg123/id3_frame_content.c $(top_srcdir)/Input/mpg123/id3_frame_text.c $(top_srcdir)/Input/mpg123/id3_frame_url.c $(top_srcdir)/Input/mpg123/id3_tag.c $(top_srcdir)/Input/mpg123/unicode.c $(top_srcdir)/libxmms/charset.c $(top_srcdir)/xmms/util.c $(LDLIBS) -lz -lm -lpthread -lX11
 
 test-mpg123-stream-position: $(srcdir)/test-mpg123-stream-position.c $(top_srcdir)/Input/mpg123/stream-position.c $(top_srcdir)/Input/mpg123/stream-position.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-mpg123-stream-position.c $(top_srcdir)/Input/mpg123/stream-position.c $(LDLIBS)
@@ -147,4 +207,4 @@ test-release-tools:
 	$(srcdir)/test-release-tools.sh $(top_srcdir)
 
 clean:
-	rm -rf test-xentry test-filebrowser test-font-load test-popup-position test-keyboard-shortcuts test-pluginenum test-outputplugin test-output-pacing test-alsa-pcm-state test-alsa-volume test-mpg123-file-duration test-mpg123-fileinfo test-mpg123-stream-position test-hidpi-scale test-hidpi-startup test-dock-resnap test-playlist-wheel test-app-icon test-charset-repair test-text-filter test-plugins test-outputplugin-plugins
+	rm -rf test-xentry test-util-header test-filebrowser test-font-load test-equalizer-presets test-bitmap-font test-playlist-font-scale test-popup-position test-menu-popup test-keyboard-shortcuts test-pluginenum test-outputplugin test-output-pacing test-alsa-pcm-state test-alsa-volume test-mpg123-file-duration test-mpg123-fileinfo test-mpg123-stream-position test-hidpi-scale test-hidpi-startup test-dock-resnap test-playlist-wheel test-app-icon test-golden-parity test-charset-repair test-text-filter test-plugins test-outputplugin-plugins

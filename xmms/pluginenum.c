@@ -448,9 +448,7 @@ void cleanup_plugins(void)
 		if (ip->cleanup)
 		{
 			ip->cleanup();
-			GDK_THREADS_LEAVE();
 			while(g_main_iteration(FALSE));
-			GDK_THREADS_ENTER();
 		}
 		g_free(ip->filename);
 		close_dynamic_lib(ip->handle);
@@ -477,9 +475,7 @@ void cleanup_plugins(void)
 		if (ep->cleanup)
 		{
 			ep->cleanup();
-			GDK_THREADS_LEAVE();
 			while(g_main_iteration(FALSE));
-			GDK_THREADS_ENTER();
 		}
 		g_free(ep->filename);
 		close_dynamic_lib(ep->handle);
@@ -498,10 +494,8 @@ void cleanup_plugins(void)
 	}
 	g_list_free(gp_data->enabled_list);
 
-	GDK_THREADS_LEAVE();
 	while(g_main_iteration(FALSE));
-	GDK_THREADS_ENTER();
-	
+
 	node = gp_data->general_list;
 	while (node)
 	{
@@ -522,11 +516,9 @@ void cleanup_plugins(void)
 		node = next;
 	}
 	g_list_free(vp_data->enabled_list);
-	
-	GDK_THREADS_LEAVE();
+
 	while(g_main_iteration(FALSE));
-	GDK_THREADS_ENTER();
-	
+
 	node = vp_data->vis_list;
 	while (node)
 	{

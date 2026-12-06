@@ -1,12 +1,12 @@
-# Skin format requirements (WinAmp 2 / XMMS GTK2)
+# Skin format requirements (WinAmp 2 / XMMS GTK4)
 
 This is the **hard requirements** reference for building skins that work in
-XMMS GTK2. It is written for:
+XMMS GTK4. It is written for:
 
 - **Artists / designers** who want to draw a new skin  
 - **Developers** who need to know how the loader and UI sample those bitmaps  
 
-XMMS GTK2 implements the classic **WinAmp 2.x** skin layout. A skin that
+XMMS GTK4 implements the classic **WinAmp 2.x** skin layout. A skin that
 works in WinAmp 2 classic mode is expected to work here, with the file set and
 quirks documented below.
 
@@ -440,10 +440,11 @@ skin format extensions.
 
 The UI supports integer scales 1×–3× (`cfg.doublesize` holds the extra
 scale factor 0/1/2); the playlist window always follows the player's
-scale. At scale > 1 the windows allocate an n×-sized backing pixmap;
-every widget still draws at 1× and its rectangle is pixel-replicated
-(`create_scaled_image`), and window input handlers divide event
-coordinates by the scale. Shape masks are generated per scale (points
+scale. At scale > 1 each window keeps a 1× ARGB32 cairo surface; every
+widget still draws at 1×, and the window's `GtkDrawingArea` replicates
+the pixels at paint time by scaling that surface with `cairo_scale()`
+(nearest-neighbour). Window input handlers divide event coordinates by
+the scale. Shape masks are generated per scale (points
 from `region.txt` multiply by the scale). Playlist resize steps and
 geometry hints multiply by the scale as well (25·s / 29·s from a base
 of 275·s × 116·s). Authors still deliver 1× BMPs; hit testing never

@@ -72,12 +72,15 @@ Config;
 extern Config cfg;
 
 extern GtkWidget *mainwin;
-extern GdkGC *mainwin_gc;
 extern gboolean mainwin_moving;
 extern GList *disabled_iplugins;
 extern GtkWidget *equalizerwin;
 extern GtkWidget *playlistwin;
-extern GtkItemFactory *mainwin_vis_menu, *mainwin_general_menu, *mainwin_options_menu;
+/* The four main-window menus are GMenu models; their items are
+ * GSimpleActions in the "mw" group (xmms-gtk4-nt4). Other windows pop
+ * them through util_menu_popup() and keep their checkable items in
+ * sync through mainwin_menu_set_checked(). */
+extern GMenu *mainwin_vis_menu, *mainwin_general_menu, *mainwin_options_menu;
 extern GList *dock_window_list;
 extern gboolean pposition_broken;
 
@@ -92,7 +95,11 @@ void mainwin_play_pushed(void);
 void mainwin_stop_pushed(void);
 void mainwin_eject_pushed(void);
 
-void mainwin_set_back_pixmap(void);
+void mainwin_queue_redraw(void);
+/* Records cfg.player_x/y from the window's root position; called from
+ * the resize adapter and from the ConfigureNotify hook in mainwin_xevent
+ * (a plain WM move has no other notification under GTK4). */
+void mainwin_record_position(void);
 
 void mainwin_adjust_volume_motion(gint v);
 void mainwin_adjust_volume_release(void);
@@ -111,11 +118,19 @@ void mainwin_clear_song_info(void);
 void mainwin_set_always_on_top(gboolean always);
 void mainwin_set_volume_diff(gint diff);
 void mainwin_set_balance_diff(gint diff);
+/* The playlist and equalizer windows forward keys they do not handle
+ * here; the old path was gtk_widget_event(mainwin, ...). */
+gboolean mainwin_keypress(GtkWidget * w, WidgetEvent * event, gpointer data);
 
 void mainwin_show(gboolean);
 void mainwin_real_show(void);
 void mainwin_real_hide(void);
 void mainwin_move(gint x, gint y);
+/* Sets (or clears) the check mark of a main-window menu item by its
+ * action name, without running the item's callback - the GTK2 code did
+ * this with gtk_check_menu_item_set_active(), whose callback re-read
+ * the item it had just set. */
+void mainwin_menu_set_checked(const gchar * item, gboolean checked);
 void mainwin_shuffle_pushed(gboolean toggled);
 void mainwin_repeat_pushed(gboolean toggled);
 void mainwin_advance_pushed(gboolean toggled);

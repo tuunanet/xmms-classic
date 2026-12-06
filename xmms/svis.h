@@ -22,6 +22,9 @@
 typedef struct
 {
 	Widget vs_widget;
+	/* See Vis.vs_clear_cb: the strip composes over the player's
+	 * background surface, so clearing it means recomposing the rect. */
+	WidgetClearCb vs_clear_cb;
 	gint vs_data[75];
 	gint vs_refresh_delay;
 }
@@ -29,7 +32,7 @@ SVis;
 
 void svis_draw(Widget * w);
 void svis_timeout_func(SVis * svis, guchar * data);
-SVis *create_svis(GList ** wlist, GdkPixmap * parent, GdkGC * gc, gint x, gint y);
+SVis *create_svis(GList ** wlist, cairo_surface_t * parent, gint x, gint y);
 void svis_set_data(SVis * vis, guchar * data);
 void svis_clear_data(SVis * vis);
 void svis_clear(SVis * vis);

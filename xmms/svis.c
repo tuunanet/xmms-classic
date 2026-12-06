@@ -89,21 +89,18 @@ void svis_timeout_func(SVis * svis, guchar * data)
 void svis_draw(Widget * w)
 {
 	SVis *svis = (SVis *) w;
-	gint x, y, h, scale = cfg.doublesize + 1;
+	gint x, y, h, i, scale = cfg.doublesize + 1;
 	guchar svis_color[24][3];
 	guchar frame[SVIS_WIDTH * SVIS_HEIGHT], *ptr, c;
-	guchar scaled[SVIS_WIDTH * XMMS_SKIN_MAX_SCALE * SVIS_HEIGHT * XMMS_SKIN_MAX_SCALE];
-	guint32 colors[24];
-	GdkRgbCmap *cmap;
-
-	GDK_THREADS_ENTER();
+	guint32 colors[24], argb[SVIS_WIDTH * SVIS_HEIGHT];
+	cairo_surface_t *frame_surface;
+	cairo_t *cr;
 
 	get_skin_viscolor(svis_color);
 	for (y = 0; y < 24; y++)
 	{
 		colors[y] = svis_color[y][0] << 16 | svis_color[y][1] << 8 | svis_color[y][2];
 	}
-	cmap = gdk_rgb_cmap_new(colors, 24);
 
 	/* The frame is always computed at 1x. */
 	{
@@ -155,17 +152,26 @@ void svis_draw(Widget * w)
 				*ptr = svis_scope_colors[h];
 			}
 		}
-
-		if (scale > 1)
-		{
-			util_expand_indexed_frame(frame, SVIS_WIDTH, SVIS_HEIGHT, scaled, scale);
-			gdk_draw_indexed_image(mainwin->window, mainwin_gc, svis->vs_widget.x * scale, svis->vs_widget.y * scale, svis->vs_widget.width * scale, svis->vs_widget.height * scale, GDK_RGB_DITHER_NONE, (guchar *) scaled, SVIS_WIDTH * scale, cmap);
-		}
-		else
-			gdk_draw_indexed_image(mainwin->window, mainwin_gc, svis->vs_widget.x, svis->vs_widget.y, svis->vs_widget.width, svis->vs_widget.height, GDK_RGB_DITHER_NORMAL, (guchar *) frame, SVIS_WIDTH, cmap);
 	}
-	gdk_rgb_cmap_free(cmap);
-	GDK_THREADS_LEAVE();
+
+	/* The window's GtkDrawingArea applies the skin scale; SVIS_WIDTH
+	 * is the frame's hardcoded row stride. */
+	for (i = 0; i < SVIS_WIDTH * SVIS_HEIGHT; i++)
+		argb[i] = 0xff000000u | colors[frame[i]];
+
+	frame_surface = cairo_image_surface_create_for_data((guint8 *) argb,
+							    CAIRO_FORMAT_ARGB32,
+							    SVIS_WIDTH, SVIS_HEIGHT,
+							    SVIS_WIDTH * 4);
+	cr = cairo_create(svis->vs_widget.parent);
+	cairo_set_source_surface(cr, frame_surface, svis->vs_widget.x,
+				 svis->vs_widget.y);
+	cairo_rectangle(cr, svis->vs_widget.x, svis->vs_widget.y,
+			svis->vs_widget.width, svis->vs_widget.height);
+	cairo_clip(cr);
+	cairo_paint(cr);
+	cairo_destroy(cr);
+	cairo_surface_destroy(frame_surface);
 }
 
 void svis_clear_data(SVis * svis)
@@ -180,21 +186,19 @@ void svis_clear_data(SVis * svis)
 
 void svis_clear(SVis * svis)
 {
-	gint scale = cfg.doublesize + 1;
-
-	if (scale > 1)
-		gdk_window_clear_area(mainwin->window, svis->vs_widget.x * scale, svis->vs_widget.y * scale, svis->vs_widget.width * scale, svis->vs_widget.height * scale);
-	else
-		gdk_window_clear_area(mainwin->window, svis->vs_widget.x, svis->vs_widget.y, svis->vs_widget.width, svis->vs_widget.height);
+	/* The strip drew over the player's background surface, so ask the
+	 * window to recompose the rect it covered. */
+	if (svis->vs_clear_cb)
+		svis->vs_clear_cb(svis->vs_widget.x, svis->vs_widget.y,
+				  svis->vs_widget.width, svis->vs_widget.height);
 }
 
-SVis *create_svis(GList ** wlist, GdkPixmap * parent, GdkGC * gc, gint x, gint y)
+SVis *create_svis(GList ** wlist, cairo_surface_t * parent, gint x, gint y)
 {
 	SVis *svis;
 
 	svis = (SVis *) g_malloc0(sizeof (SVis));
 	svis->vs_widget.parent = parent;
-	svis->vs_widget.gc = gc;
 	svis->vs_widget.x = x;
 	svis->vs_widget.y = y;
 	svis->vs_widget.width = SVIS_WIDTH;

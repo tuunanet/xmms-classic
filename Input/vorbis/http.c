@@ -51,6 +51,7 @@ static guint64 buffer_read = 0;
 static gchar *buffer;
 static pthread_t thread;
 static GtkWidget *error_dialog = NULL;
+static gchar *error_pending = NULL;
 
 extern vorbis_config_t vorbis_cfg;
 extern InputPlugin vorbis_ip;
@@ -200,19 +201,48 @@ static void http_wait_for_data(gint bytes)
 		xmms_usleep(10000);
 }
 
+/* gtk_widget_destroyed(): clear the static dialog pointer when it dies. */
+static void error_dialog_destroyed(GtkWidget * widget, gpointer data)
+{
+	*(GtkWidget **) data = NULL;
+}
+
+static gboolean show_error_message_idle(gpointer data)
+{
+	gchar *error;
+
+	(void) data;
+	error = error_pending;
+	error_pending = NULL;
+	if (error)
+	{
+		if (!error_dialog)
+		{
+			error_dialog = xmms_show_message(_("Error"), error,
+							 _("OK"), FALSE,
+							 NULL, NULL);
+			g_signal_connect(error_dialog,
+					 "destroy",
+					 G_CALLBACK(error_dialog_destroyed),
+					 &error_dialog);
+		}
+		g_free(error);
+	}
+	return FALSE;
+}
+
 static void show_error_message(gchar *error)
 {
-	if(!error_dialog)
-	{
-		GDK_THREADS_ENTER();
-		error_dialog = xmms_show_message(_("Error"), error, _("OK"), FALSE,
-						 NULL, NULL);
-		gtk_signal_connect(GTK_OBJECT(error_dialog),
-				   "destroy",
-				   GTK_SIGNAL_FUNC(gtk_widget_destroyed),
-				   &error_dialog);
-		GDK_THREADS_LEAVE();
-	}
+	/* GDK_THREADS_ENTER/LEAVE are gone: GTK4 has no lock, and widget
+	 * creation belongs on the main thread, so hop there the way
+	 * playlistwin_queue_resize() does. The caller frees its string, so
+	 * the hop stashes a copy; the first error wins, as GTK2's
+	 * error_dialog check did. */
+	if (error_pending || error_dialog)
+		return;
+	error_pending = g_strdup(error);
+	g_idle_add_full(G_PRIORITY_HIGH_IDLE, show_error_message_idle,
+			NULL, NULL);
 }
 
 int vorbis_http_read(gpointer data, gint length)

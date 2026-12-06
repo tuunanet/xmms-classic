@@ -1,11 +1,11 @@
-# Developing XMMS GTK2
+# Developing XMMS GTK4
 
 > [!IMPORTANT]
 > This project is **not actively maintained** and is not currently accepting
 > contributions through its issue and pull-request workflow. Issues and pull
 > requests may not be reviewed.
 
-If you want to continue developing XMMS GTK2, fork this repository and maintain
+If you want to continue developing XMMS GTK4, fork this repository and maintain
 an independent open-source fork under the terms of the
 [GPL-2.0-or-later license](COPYING). This guide is retained as a technical
 reference for downstream maintainers.
@@ -21,7 +21,7 @@ compatibility, reliability, security, or maintainability on current systems.
 
 ## Build and test
 
-Install a C toolchain, `pkg-config`, GTK2/GLib2 development packages, and zlib.
+Install a C toolchain, `pkg-config`, GTK4/GLib2 development packages, and zlib.
 ALSA, OpenGL, Vorbis, and MikMod development packages enable their respective
 plugins. See the [README](README.md#requirements) for details.
 

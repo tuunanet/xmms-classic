@@ -20,9 +20,45 @@
 #include <X11/Xlib.h>
 #include <X11/Xmd.h>
 #include <X11/Xatom.h>
-#include <gdk/gdkx.h>
-#include <gdk/gdkprivate.h>
+/* GTK4 moved the X11 backend header one level down (the include that
+ * used to be <gdk/gdkx.h>); <gdk/gdkprivate.h> has no GTK4 counterpart
+ * and is gone. */
+#include <gdk/x11/gdkx.h>
 #include "xmms.h"
+
+/* --- X11 accessors ----------------------------------------------------
+ * The GDK2 macros these replace (GDK_DISPLAY(), GDK_WINDOW_XWINDOW(),
+ * GDK_ROOT_WINDOW(), gdk_atom_intern() + gdk_x11_atom_to_xatom()) were
+ * all deleted with GdkWindow; the WM-hint protocol code below is pure
+ * Xlib already, so it now talks to the display directly. */
+static Display *hint_display(void)
+{
+	return GDK_DISPLAY_XDISPLAY(gdk_display_get_default());
+}
+
+/* The toplevel's X window. */
+static Window hint_window_xid(GtkWidget *w)
+{
+	GdkSurface *surface;
+
+	if (!GTK_IS_NATIVE(w))
+		return None;
+	surface = gtk_native_get_surface(GTK_NATIVE(w));
+	if (!surface || !GDK_IS_X11_SURFACE(surface))
+		return None;
+	return GDK_SURFACE_XID(surface);
+}
+
+static Window hint_root_window(void)
+{
+	return gdk_x11_display_get_xrootwindow(gdk_display_get_default());
+}
+
+/* gdk_atom_intern() + gdk_x11_atom_to_xatom() net effect. */
+static Atom hint_atom(const char *name)
+{
+	return XInternAtom(hint_display(), name, FALSE);
+}
 
 /* flags for the window layer */
 typedef enum
@@ -105,10 +141,10 @@ void hint_move_resize(GtkWidget *window, int x, int y, gboolean move)
 static void gnome_wm_set_skip_taskbar(GtkWidget *widget)
 {
 	long data[1];
-	Atom xa_win_hints = gdk_x11_atom_to_xatom(gdk_atom_intern("_WIN_HINTS", FALSE));
+	Atom xa_win_hints = hint_atom("_WIN_HINTS");
 
 	data[0] = WIN_HINTS_SKIP_TASKBAR;
-	XChangeProperty(GDK_DISPLAY(), GDK_WINDOW_XWINDOW(widget->window),
+	XChangeProperty(hint_display(), hint_window_xid(widget),
 			xa_win_hints, XA_CARDINAL, 32,
 			PropModeReplace, (unsigned char *) data, 1);
 }
@@ -117,21 +153,21 @@ static void gnome_wm_set_window_always(GtkWidget * window, gboolean always)
 {
 	XEvent xev;
 	long layer = WIN_LAYER_ONTOP;
-	Atom xa_win_layer = gdk_x11_atom_to_xatom(gdk_atom_intern("_WIN_LAYER", FALSE));
+	Atom xa_win_layer = hint_atom("_WIN_LAYER");
 
 	if (always == FALSE)
 		layer = WIN_LAYER_NORMAL;
 
-	if (GTK_WIDGET_MAPPED(window))
+	if (gtk_widget_get_mapped(window))
 	{
 		xev.type = ClientMessage;
 		xev.xclient.type = ClientMessage;
-		xev.xclient.window = GDK_WINDOW_XWINDOW(window->window);
+		xev.xclient.window = hint_window_xid(window);
 		xev.xclient.message_type = xa_win_layer;
 		xev.xclient.format = 32;
 		xev.xclient.data.l[0] = layer;
 
-		XSendEvent(GDK_DISPLAY(), GDK_ROOT_WINDOW(), False,
+		XSendEvent(hint_display(), hint_root_window(), False,
 			   SubstructureNotifyMask, &xev);
 	}
 	else
@@ -139,8 +175,8 @@ static void gnome_wm_set_window_always(GtkWidget * window, gboolean always)
 		long data[1];
 
 		data[0] = layer;
-		XChangeProperty(GDK_DISPLAY(),
-				GDK_WINDOW_XWINDOW(window->window),
+		XChangeProperty(hint_display(),
+				hint_window_xid(window),
 				xa_win_layer, XA_CARDINAL, 32, PropModeReplace,
 				(unsigned char *) data,	1);
 	}
@@ -150,22 +186,22 @@ static void gnome_wm_set_window_sticky(GtkWidget * window, gboolean sticky)
 {
 	XEvent xev;
 	long state = 0;
-	Atom xa_win_state = gdk_x11_atom_to_xatom(gdk_atom_intern("_WIN_STATE", FALSE));
+	Atom xa_win_state = hint_atom("_WIN_STATE");
 
 	if (sticky)
 		state = WIN_STATE_STICKY;
 
-	if (GTK_WIDGET_MAPPED(window))
+	if (gtk_widget_get_mapped(window))
 	{
 		xev.type = ClientMessage;
 		xev.xclient.type = ClientMessage;
-		xev.xclient.window = GDK_WINDOW_XWINDOW(window->window);
+		xev.xclient.window = hint_window_xid(window);
 		xev.xclient.message_type = xa_win_state;
 		xev.xclient.format = 32;
 		xev.xclient.data.l[0] = WIN_STATE_STICKY;
 		xev.xclient.data.l[1] = state;
 
-		XSendEvent(GDK_DISPLAY(), GDK_ROOT_WINDOW(), False,
+		XSendEvent(hint_display(), hint_root_window(), False,
 			   SubstructureNotifyMask, &xev);
 	}
 	else
@@ -173,8 +209,8 @@ static void gnome_wm_set_window_sticky(GtkWidget * window, gboolean sticky)
 		long data[2];
 
 		data[0] = state;
-		XChangeProperty(GDK_DISPLAY(),
-				GDK_WINDOW_XWINDOW(window->window),
+		XChangeProperty(hint_display(),
+				hint_window_xid(window),
 				xa_win_state, XA_CARDINAL, 32, PropModeReplace,
 				(unsigned char *) data, 1);
 	}
@@ -188,11 +224,11 @@ static gboolean gnome_wm_found(void)
 	unsigned char *prop = NULL, *prop2 = NULL;
 	gboolean ret = FALSE;
 
-	gdk_error_trap_push();
+	gdk_x11_display_error_trap_push(gdk_display_get_default());
 
-	support_check = gdk_x11_atom_to_xatom(gdk_atom_intern("_WIN_SUPPORTING_WM_CHECK", FALSE));
+	support_check = hint_atom("_WIN_SUPPORTING_WM_CHECK");
 	
-	p = XGetWindowProperty(GDK_DISPLAY(), GDK_ROOT_WINDOW(), support_check,
+	p = XGetWindowProperty(hint_display(), hint_root_window(), support_check,
 			       0, 1, False, XA_CARDINAL, &r_type, &r_format,
 			       &count, &bytes_remain, &prop);
 
@@ -201,7 +237,7 @@ static gboolean gnome_wm_found(void)
 	{
 		Window n = *(long *) prop;
 
-		p = XGetWindowProperty(GDK_DISPLAY(), n, support_check, 0, 1,
+		p = XGetWindowProperty(hint_display(), n, support_check, 0, 1,
 				       False, XA_CARDINAL, &r_type, &r_format,
 				       &count, &bytes_remain, &prop2);
 
@@ -214,7 +250,7 @@ static gboolean gnome_wm_found(void)
 		XFree(prop);
 	if (prop2)
 		XFree(prop2);
-	if (gdk_error_trap_pop())
+	if (gdk_x11_display_error_trap_pop(gdk_display_get_default()))
 		return FALSE;
 	return ret;
 }
@@ -227,10 +263,10 @@ static gboolean net_wm_found(void)
 	unsigned char *prop = NULL, *prop2 = NULL;
 	gboolean ret = FALSE;
 
-	gdk_error_trap_push();
-	support_check = gdk_x11_atom_to_xatom(gdk_atom_intern("_NET_SUPPORTING_WM_CHECK", FALSE));
+	gdk_x11_display_error_trap_push(gdk_display_get_default());
+	support_check = hint_atom("_NET_SUPPORTING_WM_CHECK");
 
-	p = XGetWindowProperty(GDK_DISPLAY(), GDK_ROOT_WINDOW(), support_check,
+	p = XGetWindowProperty(hint_display(), hint_root_window(), support_check,
 			       0, 1, False, XA_WINDOW, &r_type, &r_format,
 			       &count, &bytes_remain, &prop);
 
@@ -239,7 +275,7 @@ static gboolean net_wm_found(void)
 	{
 		Window n = *(Window *) prop;
 
-		p = XGetWindowProperty(GDK_DISPLAY(), n, support_check, 0, 1,
+		p = XGetWindowProperty(hint_display(), n, support_check, 0, 1,
 				       False, XA_WINDOW, &r_type, &r_format,
 				       &count, &bytes_remain, &prop2);
 	
@@ -252,7 +288,7 @@ static gboolean net_wm_found(void)
 		XFree(prop);
 	if (prop2)
 		XFree(prop2);
-	if (gdk_error_trap_pop())
+	if (gdk_x11_display_error_trap_pop(gdk_display_get_default()))
 		return FALSE;
 	return ret;
 }
@@ -266,19 +302,19 @@ static void net_wm_set_property(GtkWidget * window, char *atom, gboolean state)
 	if (state == FALSE)
 		set = _NET_WM_STATE_REMOVE;
 
-	type = gdk_x11_atom_to_xatom(gdk_atom_intern("_NET_WM_STATE", FALSE));
-	property = gdk_x11_atom_to_xatom(gdk_atom_intern(atom, FALSE));
+	type = hint_atom("_NET_WM_STATE");
+	property = hint_atom(atom);
 
 	xev.type = ClientMessage;
 	xev.xclient.type = ClientMessage;
-	xev.xclient.window = GDK_WINDOW_XWINDOW(window->window);
+	xev.xclient.window = hint_window_xid(window);
 	xev.xclient.message_type = type;
 	xev.xclient.format = 32;
 	xev.xclient.data.l[0] = set;
 	xev.xclient.data.l[1] = property;
 	xev.xclient.data.l[2] = 0;
 	
-	XSendEvent(GDK_DISPLAY(), GDK_ROOT_WINDOW(), False,
+	XSendEvent(hint_display(), hint_root_window(), False,
 		   SubstructureNotifyMask, &xev);
 }
 
@@ -293,10 +329,10 @@ static void net_wm_set_desktop(GtkWidget * window, gboolean all)
 		unsigned long count, bytes_remain;
 		unsigned char* prop;
 		Atom r_type;
-		Atom current = gdk_x11_atom_to_xatom(gdk_atom_intern("_NET_WM_DESKTOP", FALSE));
+		Atom current = hint_atom("_NET_WM_DESKTOP");
 
-		p = XGetWindowProperty(GDK_DISPLAY(),
-				       GDK_WINDOW_XWINDOW(window->window), current,
+		p = XGetWindowProperty(hint_display(),
+				       hint_window_xid(window), current,
 				       0, 1, False, XA_CARDINAL, &r_type, &r_format,
 				       &count, &bytes_remain, &prop);
 
@@ -313,9 +349,9 @@ static void net_wm_set_desktop(GtkWidget * window, gboolean all)
 			 */
 			return;
 
-		current = gdk_x11_atom_to_xatom(gdk_atom_intern("_NET_CURRENT_DESKTOP", FALSE));
+		current = hint_atom("_NET_CURRENT_DESKTOP");
 
-		p = XGetWindowProperty(GDK_DISPLAY(), GDK_ROOT_WINDOW(), current,
+		p = XGetWindowProperty(hint_display(), hint_root_window(), current,
 				       0, 1, False, XA_CARDINAL, &r_type, &r_format,
 				       &count, &bytes_remain, &prop);
 
@@ -331,12 +367,12 @@ static void net_wm_set_desktop(GtkWidget * window, gboolean all)
 
 	xev.type = ClientMessage;
 	xev.xclient.type = ClientMessage;
-	xev.xclient.window = GDK_WINDOW_XWINDOW(window->window);
-	xev.xclient.message_type = gdk_x11_atom_to_xatom(gdk_atom_intern("_NET_WM_DESKTOP", FALSE));
+	xev.xclient.window = hint_window_xid(window);
+	xev.xclient.message_type = hint_atom("_NET_WM_DESKTOP");
 	xev.xclient.format = 32;
 	xev.xclient.data.l[0] = current_desktop;
 	
-	XSendEvent(GDK_DISPLAY(), GDK_ROOT_WINDOW(), False,
+	XSendEvent(hint_display(), hint_root_window(), False,
 		   SubstructureNotifyMask, &xev);
 }
 
@@ -366,13 +402,16 @@ static void net_wm_move_resize(GtkWidget *window, int x, int y, gboolean move)
 	else
 		dir = _NET_WM_MOVERESIZE_SIZE_BOTTOMRIGHT;
 
-	gdk_pointer_ungrab(GDK_CURRENT_TIME);
+	/* GTK2 released the pointer grab here (gdk_pointer_ungrab).
+	 * GTK4 has no public grab API and nothing was grabbed on this
+	 * path - the same conclusion mainwin_release reached - so there
+	 * is nothing to release before handing the drag to the WM. */
 
-	type = gdk_x11_atom_to_xatom(gdk_atom_intern("_NET_WM_MOVERESIZE", FALSE));
+	type = hint_atom("_NET_WM_MOVERESIZE");
 
 	xev.type = ClientMessage;
 	xev.xclient.type = ClientMessage;
-	xev.xclient.window = GDK_WINDOW_XWINDOW(window->window);
+	xev.xclient.window = hint_window_xid(window);
 	xev.xclient.message_type = type;
 	xev.xclient.format = 32;
 	xev.xclient.data.l[0] = x;
@@ -381,13 +420,13 @@ static void net_wm_move_resize(GtkWidget *window, int x, int y, gboolean move)
 	xev.xclient.data.l[3] = 1;    /* button */
 	
 	
-	XSendEvent(GDK_DISPLAY(), GDK_ROOT_WINDOW(), False,
+	XSendEvent(hint_display(), hint_root_window(), False,
 		   SubstructureNotifyMask, &xev);
 }
 			       
 static gboolean find_atom(Atom *atoms, int n, const char *name)
 {
-	Atom a = gdk_x11_atom_to_xatom(gdk_atom_intern(name, FALSE));
+	Atom a = hint_atom(name);
 	int i;
 
 	for (i = 0; i < n; i++)
@@ -398,16 +437,17 @@ static gboolean find_atom(Atom *atoms, int n, const char *name)
 
 static gboolean get_supported_atoms(Atom **atoms, unsigned long *natoms, const char *name)
 {
-	Atom supported = gdk_x11_atom_to_xatom(gdk_atom_intern(name, FALSE)), r_type;
+	Atom supported = hint_atom(name), r_type;
 	unsigned long bremain;
 	int r_format, p;
 
 	*atoms = NULL;
-	gdk_error_trap_push();
-	p = XGetWindowProperty(GDK_DISPLAY(), GDK_ROOT_WINDOW(), supported,
+	gdk_x11_display_error_trap_push(gdk_display_get_default());
+	p = XGetWindowProperty(hint_display(), hint_root_window(), supported,
 			       0, 1000, False, XA_ATOM, &r_type, &r_format,
 			       natoms, &bremain, (unsigned char **) atoms);
-	if (gdk_error_trap_pop() || p != Success || r_type != XA_ATOM ||
+	if (gdk_x11_display_error_trap_pop(gdk_display_get_default()) ||
+	    p != Success || r_type != XA_ATOM ||
 	    *natoms == 0 || *atoms == NULL)
 		return FALSE;
 

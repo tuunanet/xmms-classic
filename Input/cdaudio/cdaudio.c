@@ -263,7 +263,7 @@ static void timeout_remove_for_device(char *device)
 
 		if (!strcmp(t->device, device))
 		{
-			gtk_timeout_remove(t->id);
+			g_source_remove(t->id);
 			timeout_destroy(t);
 			return;
 		}
@@ -276,7 +276,7 @@ static void cleanup(void)
 	while (timeout_list)
 	{
 		struct timeout *t = timeout_list->data;
-		gtk_timeout_remove(t->id);
+		g_source_remove(t->id);
 		stop_timeout(t);
 	}
 	cddb_quit();
@@ -615,7 +615,7 @@ static void stop(void)
 	{
 		to_info = g_malloc(sizeof (*to_info));
 		to_info->device = g_strdup(cdda_playing.drive.device);
-		to_info->id = gtk_timeout_add(STOP_DELAY * 100, stop_timeout,
+		to_info->id = g_timeout_add(STOP_DELAY * 100, stop_timeout,
 					      to_info);
 		timeout_list = g_list_prepend(timeout_list, to_info);
 	}
@@ -1184,7 +1184,7 @@ static void set_volume(int l, int r)
 		drive_set_volume(l, r);
 }
 
-gboolean cdda_get_toc(cdda_disc_toc_t *info, char *device)
+gboolean cdda_get_toc(cdda_disc_toc_t *info, const char *device)
 {
 	gboolean retv = FALSE;
 	int fd;
