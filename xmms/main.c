@@ -268,15 +268,16 @@ static void mainwin_menu_radio_cb(GSimpleAction * action, GVariant * parameter,
 
 static GAction *mainwin_menu_action(const gchar * name)
 {
-	gchar *full;
 	GAction *action;
 
 	if (!mainwin_menu_actions)
 		return NULL;
-	full = g_strconcat("mw.", name, NULL);
+	/* The group holds plain names: util_menu_popup() inserts it with
+	 * the "mw" prefix, and the action muxer strips that prefix off
+	 * the items' "mw.*" ids before the lookup. Registering the full
+	 * id instead made every lookup - and every menu click - miss. */
 	action = g_action_map_lookup_action(G_ACTION_MAP(mainwin_menu_actions),
-					    full);
-	g_free(full);
+					    name);
 	return action;
 }
 
@@ -385,6 +386,12 @@ static void mainwin_menu_add(const gchar * name, guint menu, guint item,
 			     gint initial)
 {
 	GSimpleAction *action;
+
+	/* Call sites pass MW(...) ("mw.*"), but the group is inserted
+	 * with the "mw" prefix, so the muxer strips it off the item ids
+	 * and looks up the plain name - see mainwin_menu_action(). */
+	if (!strncmp(name, "mw.", 3))
+		name += 3;
 
 	if (state_type)
 	{
@@ -839,11 +846,15 @@ static gboolean mainwin_accelerator_cb(GtkWidget * widget, GVariant * args,
 				       gpointer data)
 {
 	const MainwinAccel *accel = data;
+	const gchar *name = accel->action;
 
 	if (!mainwin_menu_actions)
 		return TRUE;
+	/* The table carries MW(...) ids; the group holds plain names. */
+	if (!strncmp(name, "mw.", 3))
+		name += 3;
 	g_action_group_activate_action(G_ACTION_GROUP(mainwin_menu_actions),
-				       accel->action,
+				       name,
 				       accel->target >= 0 ?
 				       g_variant_new_int32(accel->target) :
 				       NULL);
