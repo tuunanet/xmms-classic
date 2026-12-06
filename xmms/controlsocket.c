@@ -56,8 +56,10 @@ static pthread_cond_t packet_drained_cond = PTHREAD_COND_INITIALIZER;
  * handle_cmd_line_options() - which talks to this very socket and blocks
  * waiting for its answers - before it registers idle_func, so until that
  * first call there is no main thread to drain anything and the socket
- * thread has to run deferred commands itself. Guarded by
- * packet_list_mutex. */
+ * thread has to run deferred commands itself. Checkable in main.c:
+ * start_ctrlsocket(), then handle_cmd_line_options(), then
+ * g_timeout_add(idle_func) - and idle_func is check_ctrlsocket()'s only
+ * caller. Guarded by packet_list_mutex. */
 static gboolean main_thread_dispatching = FALSE;
 
 gboolean setup_ctrlsocket(void)
@@ -493,10 +495,29 @@ void *ctrlsocket_func(void *arg)
 				packet_list = g_list_append(packet_list, pkt);
 				if (!main_thread_dispatching)
 				{
-					/* Nothing would drain this: run it here,
-					 * which is what this thread did before. The
-					 * main thread is not dispatching yet, so
-					 * there is nothing to race with. */
+					/* Nothing would drain this: run it
+					 * here, which is what this thread
+					 * did before. What makes that safe
+					 * is checkable, and it is not "no
+					 * widget exists yet" -
+					 * mainwin_create() has already run
+					 * by the time these commands
+					 * arrive: ctrlsocket_func waits on
+					 * start_cond until start_ctrlsocket()
+					 * (main.c, after the three toplevels
+					 * are created), so the socket
+					 * accepts nothing earlier;
+					 * handle_cmd_line_options() sends
+					 * these and then parks in the
+					 * blocking ack read, so the main
+					 * thread cannot race this; and
+					 * run_deferred_command()'s tree
+					 * reaches no gtk_/gdk_ call -
+					 * playlist.c, monostereo.c and
+					 * playstatus.c contain none, only
+					 * xmms-internal widget state under
+					 * its lock, painted later by the
+					 * main thread's draw cycle. */
 					packet_list = g_list_remove(packet_list,
 								 pkt);
 					run_deferred_command(pkt);
