@@ -19,6 +19,13 @@
 #include "OSS.h"
 #include "libxmms/util.h"
 
+/* gtk_widget_destroyed() is gone in GTK4: clear the static pointer
+ * when the dialog dies so About can open again. */
+static void oss_about_destroyed(GtkWidget * widget, gpointer data)
+{
+	*(GtkWidget **) data = NULL;
+}
+
 void oss_about(void)
 {
 	static GtkWidget *dialog;
@@ -43,7 +50,7 @@ void oss_about(void)
 		  "along with this program; if not, write to the Free Software\n"
 		  "Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307,\n"
 		  "USA."), _("OK"), FALSE, NULL, NULL);
-	gtk_signal_connect(GTK_OBJECT(dialog), "destroy",
-			   GTK_SIGNAL_FUNC(gtk_widget_destroyed),
-			   &dialog);
+	g_signal_connect(dialog, "destroy",
+			 G_CALLBACK(oss_about_destroyed),
+			 &dialog);
 }
