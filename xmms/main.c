@@ -5649,10 +5649,13 @@ int main(int argc, char **argv)
 
 	signal(SIGPIPE, SIG_IGN); /* for controlsocket.c */
 	signal(SIGSEGV, segfault_handler);
-	g_thread_init(NULL);
+	/* g_thread_init() has been a no-op since GLib 2.32 and
+	 * g_thread_supported() has been the constant 1 for as long, so
+	 * threads are already initialised on any GLib this GTK4 build can
+	 * ship against. The old "GLib does not support threads" abort
+	 * could never fire, and g_thread_init() is no longer exported by
+	 * libglib at all, which is why the call is gone. */
 	setlocale(LC_ALL, "");
-	if (!g_thread_supported())
-		g_error(_("GLib does not support threads."));
 
 	parse_cmd_line(argc, argv, &options);
 
