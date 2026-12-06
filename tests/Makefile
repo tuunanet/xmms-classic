@@ -3,9 +3,18 @@ top_srcdir ?= ..
 top_builddir ?= $(top_srcdir)
 
 # Frozen gtk2-reference worktree used by test-golden-parity's self-check
-# (docs/adr/0001-gtk2-reference-frozen-as-tag.md). Override with
+# (docs/adr/0001-gtk2-reference-frozen-as-tag.md). The reference is a
+# sibling of the main checkout, so from an implementer worktree
+# (.worktrees/<id>) it sits three levels above top_srcdir, not one:
+# probe both depths (plus one for checkouts under a subdirectory) and
+# fall back to the main-checkout path, which still SKIPs harmlessly
+# when no reference exists at all (CI). Override with
 # XMMS_REFERENCE=<path>, or at runtime with XMMS_REFERENCE_BINARY=<path>.
-XMMS_REFERENCE ?= $(top_srcdir)/../xmms-gtk2-reference/xmms/xmms
+XMMS_REFERENCE ?= $(or $(firstword $(wildcard \
+	$(top_srcdir)/../xmms-gtk2-reference/xmms/xmms \
+	$(top_srcdir)/../../xmms-gtk2-reference/xmms/xmms \
+	$(top_srcdir)/../../../xmms-gtk2-reference/xmms/xmms)), \
+	$(top_srcdir)/../xmms-gtk2-reference/xmms/xmms)
 
 CPPFLAGS += -I$(top_builddir) -I$(top_builddir)/xmms -I$(top_srcdir) -I$(top_srcdir)/libxmms -I$(top_srcdir)/xmms
 override CFLAGS += $(shell pkg-config --cflags gtk4)
@@ -60,7 +69,7 @@ test-font-load: $(srcdir)/test-font-load.c $(top_srcdir)/xmms/util.c $(top_srcdi
 test-equalizer-presets: override CFLAGS += -ffunction-sections -fdata-sections
 test-equalizer-presets: LDFLAGS += -Wl,--gc-sections
 test-equalizer-presets: $(srcdir)/test-equalizer-presets.c $(top_srcdir)/xmms/equalizer.c $(top_srcdir)/xmms/equalizer.h $(top_srcdir)/xmms/eq_slider.c $(top_srcdir)/libxmms/configfile.c
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-equalizer-presets.c $(top_srcdir)/xmms/eq_slider.c $(top_srcdir)/libxmms/configfile.c $(LDLIBS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-equalizer-presets.c $(top_srcdir)/xmms/eq_slider.c $(top_srcdir)/libxmms/configfile.c $(LDLIBS) -lm -lX11
 
 test-bitmap-font: $(srcdir)/test-bitmap-font.c $(top_srcdir)/xmms/bitmapfont.c $(top_srcdir)/xmms/bitmapfont.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-bitmap-font.c $(top_srcdir)/xmms/bitmapfont.c $(LDLIBS) -lz -lm -lX11
@@ -110,8 +119,11 @@ test-text-filter: $(srcdir)/test-text-filter.c $(top_srcdir)/xmms/util.c $(top_s
 
 test-popup-position: override CFLAGS += -ffunction-sections -fdata-sections
 test-popup-position: LDFLAGS += -Wl,--gc-sections
-test-popup-position: $(srcdir)/test-popup-position.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/util.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-popup-position.c $(top_srcdir)/xmms/util.c $(LDLIBS) -lX11
+# widget.c joins because util_menu_popup() calls
+# widget_surface_root_origin(); the placement probe itself goes
+# through Xlib directly.
+test-popup-position: $(srcdir)/test-popup-position.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/util.h $(top_srcdir)/xmms/widget.c $(top_srcdir)/xmms/widget.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-popup-position.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/widget.c $(LDLIBS) -lX11
 
 # Menu popups (xmms-gtk4-nt4): util_menu_popup() against a real X
 # server. Blocked on the same shared headers as test-filebrowser until

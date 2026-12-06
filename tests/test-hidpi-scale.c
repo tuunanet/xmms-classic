@@ -4,7 +4,12 @@
  * the QHD resolution baseline and DPI coefficients. */
 #include <glib.h>
 #include <gtk/gtk.h>
+/* widget.h uses X11's Atom and GDK's X11 backend types, exactly as
+ * xmms.h includes them before it; util.h needs WidgetEvent from it. */
+#include <gdk/x11/gdkx.h>
+#include <X11/Xlib.h>
 
+#include "../xmms/widget.h"
 #include "../xmms/util.h"
 
 static void test_parse_accepts_integer(void)
