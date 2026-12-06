@@ -698,26 +698,28 @@ gboolean equalizerwin_keypress(GtkWidget * w, WidgetEvent * event, gpointer data
 	return TRUE;
 }
 
+/* Records cfg.equalizer_x/y from the window's root position. The resize
+ * adapter and the ConfigureNotify hook in mainwin_xevent both call it;
+ * the hook is what a plain WM move reaches. */
+void equalizerwin_record_position(void)
+{
+	if (!gtk_widget_get_visible(equalizerwin))
+		return;
+	/* gdk_window_get_deskrelative_origin() is gone (the X11 workarea
+	 * offset it subtracted is zero on a viewport-less desktop, which
+	 * is every desktop since Xinerama), so the root origin - what it
+	 * returned there - is what the window records. */
+	widget_surface_root_origin(equalizerwin, &cfg.equalizer_x,
+				   &cfg.equalizer_y);
+}
+
 static gboolean equalizerwin_configure(GtkWidget * window, WidgetEvent *event, gpointer data)
 {
-	/* Fires on resize only: GTK4 has no move notification at all, so
-	 * saving the position after a plain WM move needs an X11
-	 * StructureNotify hook - xmms-gtk4-gh9. */
-	if (!gtk_widget_get_visible(window))
-		return FALSE;
-
-	if (cfg.show_wm_decorations)
-		widget_surface_root_origin(window, &cfg.equalizer_x,
-					   &cfg.equalizer_y);
-	else
-		/* gdk_window_get_deskrelative_origin() is gone (the X11
-		 * workarea offset it subtracted is zero on a viewport-less
-		 * desktop, which is every desktop since Xinerama), so the
-		 * root origin - what it returned there - is what the
-		 * undecorated window records, same as the decorated
-		 * branch. */
-		widget_surface_root_origin(window, &cfg.equalizer_x,
-					   &cfg.equalizer_y);
+	/* Fires on resize only: the move half of the old configure-event
+	 * arrives through the ConfigureNotify branch of mainwin_xevent,
+	 * the StructureNotify hook this comment used to ask for. Both
+	 * paths record through equalizerwin_record_position(). */
+	equalizerwin_record_position();
 	return FALSE;
 }
 
