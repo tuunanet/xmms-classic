@@ -54,8 +54,8 @@ Repository history falls into three periods:
 
 The 2026 maintenance work included:
 
-- Completing and hardening GTK2 compatibility while preserving classic UI
-  behavior
+- A compatibility and preservation pass on the **GTK2** code base,
+  completed before the port below
 - Porting the player from GTK2 to **GTK4**, verified pixel-for-pixel against
   a frozen GTK2 reference build
   ([ADR-0001](docs/adr/0001-gtk2-reference-frozen-as-tag.md))
