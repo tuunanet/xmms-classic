@@ -135,7 +135,7 @@ void util_read_menu_rc(void);
  * valid, and re-typedef'ing it in widget.h repeats the same type (C11
  * 6.7p3), which both include orders allow. */
 typedef struct _WidgetEvent WidgetEvent;
-void util_dialog_keypress_cb(GtkWidget *w, WidgetEvent *event, gpointer data);
+gboolean util_dialog_keypress_cb(GtkWidget *w, WidgetEvent *event, gpointer data);
 gint util_xft_dpi_parse(const gchar *value);
 gint util_xft_dpi_from_rdb(const gchar *rdb);
 gint util_get_xft_dpi(void);

@@ -2275,19 +2275,6 @@ void mainwin_jump_to_time_cb(GtkWidget * widget, GtkWidget * entry)
 	}
 }
 
-/* Escape closes a dialog. util_dialog_keypress_cb() has the plain
- * WidgetEventCb shape, while the key adapter wants a callback that
- * answers whether it consumed the key - so run it only for Escape and
- * claim that key, leaving every other one to the dialog's widgets. */
-static gboolean mainwin_dialog_keypress(GtkWidget * widget, WidgetEvent * event,
-					gpointer data)
-{
-	if (!event || event->keyval != GDK_KEY_Escape)
-		return FALSE;
-	util_dialog_keypress_cb(widget, event, data);
-	return TRUE;
-}
-
 static void mainwin_dialog_cancel_clicked(GtkWidget * button, gpointer data)
 {
 	gtk_window_destroy(GTK_WINDOW(data));
@@ -2311,7 +2298,7 @@ void mainwin_jump_to_time(void)
 	gtk_window_set_transient_for(GTK_WINDOW(mainwin_jtt), GTK_WINDOW(mainwin));
 	g_signal_connect(mainwin_jtt, "destroy",
 			 G_CALLBACK(mainwin_widget_destroyed), &mainwin_jtt);
-	widget_connect_key(mainwin_jtt, mainwin_dialog_keypress, NULL);
+	widget_connect_key(mainwin_jtt, util_dialog_keypress_cb, NULL);
 	gtk_widget_set_margin_start(mainwin_jtt, 10);
 	gtk_widget_set_margin_end(mainwin_jtt, 10);
 	gtk_widget_set_margin_top(mainwin_jtt, 10);
@@ -3602,7 +3589,7 @@ void mainwin_show_dirbrowser(void)
 		g_signal_connect(mainwin_dir_browser, "destroy",
 				 G_CALLBACK(mainwin_widget_destroyed),
 				 &mainwin_dir_browser);
-		widget_connect_key(mainwin_dir_browser, mainwin_dialog_keypress,
+		widget_connect_key(mainwin_dir_browser, util_dialog_keypress_cb,
 				   NULL);
 		gtk_window_set_transient_for(GTK_WINDOW(mainwin_dir_browser), GTK_WINDOW(mainwin));
 	}
@@ -3662,7 +3649,7 @@ void mainwin_show_add_url_window(void)
 	g_signal_connect(mainwin_url_window, "destroy",
 			 G_CALLBACK(mainwin_widget_destroyed),
 			 &mainwin_url_window);
-	widget_connect_key(mainwin_url_window, mainwin_dialog_keypress, NULL);
+	widget_connect_key(mainwin_url_window, util_dialog_keypress_cb, NULL);
 	gtk_widget_show(mainwin_url_window);
 }
 
@@ -3677,7 +3664,7 @@ void mainwin_eject_pushed(void)
 	filebrowser = util_create_filebrowser(TRUE);
 	g_signal_connect(filebrowser, "destroy",
 			 G_CALLBACK(mainwin_widget_destroyed), &filebrowser);
-	widget_connect_key(filebrowser, mainwin_dialog_keypress, NULL);
+	widget_connect_key(filebrowser, util_dialog_keypress_cb, NULL);
 }
 
 void mainwin_play_pushed(void)

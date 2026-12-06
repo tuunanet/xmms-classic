@@ -293,15 +293,6 @@ static void about_destroyed(GtkWidget * widget, gpointer data)
 	*(GtkWidget **) data = NULL;
 }
 
-/* util_dialog_keypress_cb() returns void; widget_connect_key() wants a
- * gboolean, so Escape closes through this wrapper. */
-static gboolean about_dialog_keypress(GtkWidget * widget, WidgetEvent * event,
-				      gpointer data)
-{
-	util_dialog_keypress_cb(widget, event, data);
-	return FALSE;
-}
-
 void show_about_window(void)
 {
 	static GtkWidget *about_window = NULL;
@@ -321,7 +312,7 @@ void show_about_window(void)
 	gtk_window_set_title(GTK_WINDOW(about_window), _("About XMMS"));
 	g_signal_connect(about_window, "destroy",
 			 G_CALLBACK(about_destroyed), &about_window);
-	widget_connect_key(about_window, about_dialog_keypress, NULL);
+	widget_connect_key(about_window, util_dialog_keypress_cb, NULL);
 
 	about_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
 	/* gtk_container_set_border_width() has no GTK4 equivalent: the

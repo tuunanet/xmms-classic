@@ -1330,10 +1330,20 @@ void util_read_menu_rc(void)
 	*/
 }
 
-void util_dialog_keypress_cb(GtkWidget *w, WidgetEvent *event, gpointer data)
+/* Escape closes a dialog: destroy the window and claim the key; every
+ * other key passes through to the dialog's own widgets. Shaped as a
+ * WidgetEventReturnCb, so widget_connect_key() takes it directly from
+ * the player and from the plugin dialogs that used to keep their own
+ * copies of this handler. */
+gboolean util_dialog_keypress_cb(GtkWidget *w, WidgetEvent *event, gpointer data)
 {
 	if (event && event->keyval == GDK_KEY_Escape)
+	{
 		gtk_window_destroy(GTK_WINDOW(w));
+		return TRUE;
+	}
+
+	return FALSE;
 }
 
 /* Strict Xft.dpi value parse: unusable values fall back to the default

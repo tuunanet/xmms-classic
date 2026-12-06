@@ -380,15 +380,6 @@ void input_get_song_info(gchar * filename, gchar ** title, gint * length)
 	}
 }
 
-/* util_dialog_keypress_cb() returns void; widget_connect_key() wants a
- * gboolean, so Escape closes through this wrapper. */
-static gboolean input_dialog_keypress(GtkWidget * widget, WidgetEvent * event,
-				      gpointer data)
-{
-	util_dialog_keypress_cb(widget, event, data);
-	return FALSE;
-}
-
 static void input_general_file_info_box(char *filename, InputPlugin *ip)
 {
 	GtkWidget *window, *vbox;
@@ -452,7 +443,7 @@ static void input_general_file_info_box(char *filename, InputPlugin *ip)
 	/* GTK2 flagged the button GTK_CAN_DEFAULT; GTK4 has one default
 	 * widget per window. */
 	gtk_window_set_default_widget(GTK_WINDOW(window), cancel);
-	widget_connect_key(window, input_dialog_keypress, NULL);
+	widget_connect_key(window, util_dialog_keypress_cb, NULL);
 
 	gtk_window_present(GTK_WINDOW(window));
 }

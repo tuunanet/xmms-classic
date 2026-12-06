@@ -44,6 +44,7 @@
  * gtk.h no longer drags in the Xlib types GTK2's did. */
 #include <X11/Xlib.h>
 #include "xmms/widget.h"
+#include "xmms/util.h"
 
 static struct vte_struct {
 	FILE *in;
@@ -51,11 +52,6 @@ static struct vte_struct {
 } vte;
 
 static void fail(gchar *error);
-
-/* gtk_box_pack_start()'s expand/fill/padding triplet becomes append plus
- * the expand flags and margins on the child. */
-static void vorbis_pack_start(GtkBox * box, GtkWidget * child,
-			      gboolean expand, gint padding);
 
 /* gtk_entry_new_with_max_length(): GTK4 kept the limit on GtkEntry. */
 static GtkWidget *vorbis_fileinfo_entry_new(gint max_length);
@@ -212,24 +208,6 @@ static void add_list(vorbis_comment *vc, char **comments)
 		vorbis_comment_add(vc, *comments++);
 }
 
-
-static void vorbis_pack_start(GtkBox * box, GtkWidget * child,
-			      gboolean expand, gint padding)
-{
-	gtk_box_append(box, child);
-	if (expand)
-	{
-		gtk_widget_set_hexpand(child, TRUE);
-		gtk_widget_set_vexpand(child, TRUE);
-	}
-	if (padding)
-	{
-		gtk_widget_set_margin_start(child, padding);
-		gtk_widget_set_margin_end(child, padding);
-		gtk_widget_set_margin_top(child, padding);
-		gtk_widget_set_margin_bottom(child, padding);
-	}
-}
 
 static GtkWidget *vorbis_fileinfo_entry_new(gint max_length)
 {
@@ -469,18 +447,6 @@ static void file_info_destroyed(GtkWidget * widget, gpointer data)
 	*(GtkWidget **) data = NULL;
 }
 
-/* GTK2's "key_press_event" handler: only Escape closes the window. */
-static gboolean keypress_cb(GtkWidget * w, WidgetEvent * event, gpointer data)
-{
-	if (event && event->keyval == GDK_KEY_Escape)
-	{
-		gtk_window_destroy(GTK_WINDOW(w));
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
 /***********************************************************************/
 
 void vorbis_file_info_box(char *fn)
@@ -514,7 +480,7 @@ void vorbis_file_info_box(char *fn)
 		gtk_window_set_resizable(GTK_WINDOW(window), FALSE);
 		g_signal_connect(window, "destroy",
 				 G_CALLBACK(file_info_destroyed), &window);
-		widget_connect_key(window, keypress_cb, NULL);
+		widget_connect_key(window, util_dialog_keypress_cb, NULL);
 
 		vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
 		/* gtk_container_border_width() has no GTK4 equivalent: the
@@ -526,22 +492,22 @@ void vorbis_file_info_box(char *fn)
 		gtk_window_set_child(GTK_WINDOW(window), vbox);
 
 		filename_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
-		vorbis_pack_start(GTK_BOX(vbox), filename_hbox, FALSE, 0);
+		xmms_box_pack_start(GTK_BOX(vbox), filename_hbox, FALSE, 0);
 		
 		label = gtk_label_new(_("Filename:"));
-		vorbis_pack_start(GTK_BOX(filename_hbox), label, FALSE, 0);
+		xmms_box_pack_start(GTK_BOX(filename_hbox), label, FALSE, 0);
 		filename_entry = gtk_entry_new();
 		gtk_editable_set_editable(GTK_EDITABLE(filename_entry), FALSE);
-		vorbis_pack_start(GTK_BOX(filename_hbox), filename_entry, TRUE, 0);
+		xmms_box_pack_start(GTK_BOX(filename_hbox), filename_entry, TRUE, 0);
 
 		hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
-		vorbis_pack_start(GTK_BOX(vbox), hbox, FALSE, 0);
+		xmms_box_pack_start(GTK_BOX(vbox), hbox, FALSE, 0);
 		
 		left_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
-		vorbis_pack_start(GTK_BOX(hbox), left_vbox, FALSE, 0);
+		xmms_box_pack_start(GTK_BOX(hbox), left_vbox, FALSE, 0);
 
 		tag_frame = gtk_frame_new(_("Ogg Vorbis Tag:"));
-		vorbis_pack_start(GTK_BOX(left_vbox), tag_frame, FALSE, 0);
+		xmms_box_pack_start(GTK_BOX(left_vbox), tag_frame, FALSE, 0);
 
 		table = gtk_grid_new();
 		gtk_widget_set_margin_start(table, 5);
@@ -884,25 +850,25 @@ void vorbis_file_info_box(char *fn)
 		bbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 		gtk_box_set_homogeneous(GTK_BOX(bbox), TRUE);
 		gtk_widget_set_halign(bbox, GTK_ALIGN_END);
-		vorbis_pack_start(GTK_BOX(left_vbox), bbox, FALSE, 0);
+		xmms_box_pack_start(GTK_BOX(left_vbox), bbox, FALSE, 0);
 		
 		save_button = gtk_button_new_with_label(_("Save"));
 		g_signal_connect(save_button, "clicked",
 				 G_CALLBACK(save_cb), NULL);
-		vorbis_pack_start(GTK_BOX(bbox), save_button, TRUE, 0);
+		xmms_box_pack_start(GTK_BOX(bbox), save_button, TRUE, 0);
 
 		remove_button = gtk_button_new_with_label(_("Remove Tag"));
 		g_signal_connect(remove_button, "clicked",
 				 G_CALLBACK(remove_cb), NULL);
-		vorbis_pack_start(GTK_BOX(bbox), remove_button, TRUE, 0);
+		xmms_box_pack_start(GTK_BOX(bbox), remove_button, TRUE, 0);
 
 		cancel_button = gtk_button_new_with_label(_("Cancel"));
 		g_signal_connect_swapped(cancel_button, "clicked",
 					 G_CALLBACK(gtk_window_destroy), window);
-		vorbis_pack_start(GTK_BOX(bbox), cancel_button, TRUE, 0);
+		xmms_box_pack_start(GTK_BOX(bbox), cancel_button, TRUE, 0);
 
 		info_frame = gtk_frame_new(_("Ogg Vorbis Info:"));
-		vorbis_pack_start(GTK_BOX(hbox), info_frame, FALSE, 0);
+		xmms_box_pack_start(GTK_BOX(hbox), info_frame, FALSE, 0);
 
 		info_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
 		gtk_frame_set_child(GTK_FRAME(info_frame), info_box);
@@ -917,69 +883,69 @@ void vorbis_file_info_box(char *fn)
 		gtk_label_set_yalign(GTK_LABEL(bitrate_label), 0);
 		gtk_label_set_justify(GTK_LABEL(bitrate_label),
 				      GTK_JUSTIFY_LEFT);
-		vorbis_pack_start(GTK_BOX(info_box), bitrate_label, FALSE, 0);
+		xmms_box_pack_start(GTK_BOX(info_box), bitrate_label, FALSE, 0);
 
 		avgbitrate_label = gtk_label_new("");
 		gtk_label_set_xalign(GTK_LABEL(avgbitrate_label), 0);
 		gtk_label_set_yalign(GTK_LABEL(avgbitrate_label), 0);
 		gtk_label_set_justify(GTK_LABEL(avgbitrate_label),
 				      GTK_JUSTIFY_LEFT);
-		vorbis_pack_start(GTK_BOX(info_box), avgbitrate_label, FALSE, 0);
+		xmms_box_pack_start(GTK_BOX(info_box), avgbitrate_label, FALSE, 0);
 		
 		rate_label = gtk_label_new("");
 		gtk_label_set_xalign(GTK_LABEL(rate_label), 0);
 		gtk_label_set_yalign(GTK_LABEL(rate_label), 0);
 		gtk_label_set_justify(GTK_LABEL(rate_label), GTK_JUSTIFY_LEFT);
-		vorbis_pack_start(GTK_BOX(info_box), rate_label, FALSE, 0);
+		xmms_box_pack_start(GTK_BOX(info_box), rate_label, FALSE, 0);
 
 		channel_label = gtk_label_new("");
 		gtk_label_set_xalign(GTK_LABEL(channel_label), 0);
 		gtk_label_set_yalign(GTK_LABEL(channel_label), 0);
 		gtk_label_set_justify(GTK_LABEL(channel_label),
 				      GTK_JUSTIFY_LEFT);
-		vorbis_pack_start(GTK_BOX(info_box), channel_label, FALSE, 0);
+		xmms_box_pack_start(GTK_BOX(info_box), channel_label, FALSE, 0);
 
 		length_label = gtk_label_new("");
 		gtk_label_set_xalign(GTK_LABEL(length_label), 0);
 		gtk_label_set_yalign(GTK_LABEL(length_label), 0);
 		gtk_label_set_justify(GTK_LABEL(length_label),
 				      GTK_JUSTIFY_LEFT);
-		vorbis_pack_start(GTK_BOX(info_box), length_label, FALSE, 0);
+		xmms_box_pack_start(GTK_BOX(info_box), length_label, FALSE, 0);
 
 		filesize_label = gtk_label_new("");
 		gtk_label_set_xalign(GTK_LABEL(filesize_label), 0);
 		gtk_label_set_yalign(GTK_LABEL(filesize_label), 0);
 		gtk_label_set_justify(GTK_LABEL(filesize_label),
 				      GTK_JUSTIFY_LEFT);
-		vorbis_pack_start(GTK_BOX(info_box), filesize_label, FALSE, 0);
+		xmms_box_pack_start(GTK_BOX(info_box), filesize_label, FALSE, 0);
 	
 		vendor_label = gtk_label_new("");
 		gtk_label_set_xalign(GTK_LABEL(vendor_label), 0);
 		gtk_label_set_yalign(GTK_LABEL(vendor_label), 0);
 		gtk_label_set_justify(GTK_LABEL(vendor_label),
 				      GTK_JUSTIFY_LEFT);
-		vorbis_pack_start(GTK_BOX(info_box), vendor_label, FALSE, 0);
+		xmms_box_pack_start(GTK_BOX(info_box), vendor_label, FALSE, 0);
 
 		replaygain_label = gtk_label_new("");
 		gtk_label_set_xalign(GTK_LABEL(replaygain_label), 0);
 		gtk_label_set_yalign(GTK_LABEL(replaygain_label), 0);
 		gtk_label_set_justify(GTK_LABEL(replaygain_label),
 				      GTK_JUSTIFY_LEFT);
-		vorbis_pack_start(GTK_BOX(info_box), replaygain_label, FALSE, 0);
+		xmms_box_pack_start(GTK_BOX(info_box), replaygain_label, FALSE, 0);
 
 		audiophilegain_label = gtk_label_new("");
 		gtk_label_set_xalign(GTK_LABEL(audiophilegain_label), 0);
 		gtk_label_set_yalign(GTK_LABEL(audiophilegain_label), 0);
 		gtk_label_set_justify(GTK_LABEL(audiophilegain_label),
 				      GTK_JUSTIFY_LEFT);
-		vorbis_pack_start(GTK_BOX(info_box), audiophilegain_label, FALSE, 0);
+		xmms_box_pack_start(GTK_BOX(info_box), audiophilegain_label, FALSE, 0);
 
 		peak_label = gtk_label_new("");
 		gtk_label_set_xalign(GTK_LABEL(peak_label), 0);
 		gtk_label_set_yalign(GTK_LABEL(peak_label), 0);
 		gtk_label_set_justify(GTK_LABEL(peak_label),
 				      GTK_JUSTIFY_LEFT);
-		vorbis_pack_start(GTK_BOX(info_box), peak_label, FALSE, 0);
+		xmms_box_pack_start(GTK_BOX(info_box), peak_label, FALSE, 0);
 		
 		/* GTK2 flagged Save GTK_CAN_DEFAULT and grabbed it; GTK4 has
 		 * one default widget per window. */
