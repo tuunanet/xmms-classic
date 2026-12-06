@@ -40,6 +40,10 @@
 
 #include "vorbis.h"
 #include "vcedit.h"
+/* X11 before xmms/widget.h: WidgetEvent carries an Atom, and GTK4's
+ * gtk.h no longer drags in the Xlib types GTK2's did. */
+#include <X11/Xlib.h>
+#include "xmms/widget.h"
 
 static struct vte_struct {
 	FILE *in;
@@ -47,6 +51,14 @@ static struct vte_struct {
 } vte;
 
 static void fail(gchar *error);
+
+/* gtk_box_pack_start()'s expand/fill/padding triplet becomes append plus
+ * the expand flags and margins on the child. */
+static void vorbis_pack_start(GtkBox * box, GtkWidget * child,
+			      gboolean expand, gint padding);
+
+/* gtk_entry_new_with_max_length(): GTK4 kept the limit on GtkEntry. */
+static GtkWidget *vorbis_fileinfo_entry_new(gint max_length);
 static void save_cb(GtkWidget * w, gpointer data);
 static void remove_cb(GtkWidget * w, gpointer data);
 static gint init_files(vcedit_state *state);
@@ -54,7 +66,6 @@ static gint close_files(vcedit_state *state);
 
 extern pthread_mutex_t vf_mutex;
 static GtkWidget *window = NULL;
-static GList *genre_list = NULL;
 
 static GtkWidget *title_entry, *album_entry, *performer_entry;
 static GtkWidget *tracknumber_entry, *date_entry;
@@ -202,6 +213,32 @@ static void add_list(vorbis_comment *vc, char **comments)
 }
 
 
+static void vorbis_pack_start(GtkBox * box, GtkWidget * child,
+			      gboolean expand, gint padding)
+{
+	gtk_box_append(box, child);
+	if (expand)
+	{
+		gtk_widget_set_hexpand(child, TRUE);
+		gtk_widget_set_vexpand(child, TRUE);
+	}
+	if (padding)
+	{
+		gtk_widget_set_margin_start(child, padding);
+		gtk_widget_set_margin_end(child, padding);
+		gtk_widget_set_margin_top(child, padding);
+		gtk_widget_set_margin_bottom(child, padding);
+	}
+}
+
+static GtkWidget *vorbis_fileinfo_entry_new(gint max_length)
+{
+	GtkWidget *entry = gtk_entry_new();
+
+	gtk_entry_set_max_length(GTK_ENTRY(entry), max_length);
+	return entry;
+}
+
 static void fail(char *error)
 {
 	char *errorstring;
@@ -245,25 +282,25 @@ static void save_cb(GtkWidget * w, gpointer data)
 	
 	vorbis_comment_clear(comment);
 	
-	track_name = gtk_entry_get_text(GTK_ENTRY(title_entry));
-	performer = gtk_entry_get_text(GTK_ENTRY(performer_entry));
-	album_name = gtk_entry_get_text(GTK_ENTRY(album_entry));
-	track_number = gtk_entry_get_text(GTK_ENTRY(tracknumber_entry));
-	genre = gtk_entry_get_text(GTK_ENTRY(GTK_COMBO(genre_combo)->entry));
-	date = gtk_entry_get_text(GTK_ENTRY(date_entry));
-	user_comment = gtk_entry_get_text(GTK_ENTRY(user_comment_entry));
+	track_name = gtk_editable_get_text(GTK_EDITABLE(title_entry));
+	performer = gtk_editable_get_text(GTK_EDITABLE(performer_entry));
+	album_name = gtk_editable_get_text(GTK_EDITABLE(album_entry));
+	track_number = gtk_editable_get_text(GTK_EDITABLE(tracknumber_entry));
+	genre = gtk_editable_get_text(GTK_EDITABLE(genre_combo));
+	date = gtk_editable_get_text(GTK_EDITABLE(date_entry));
+	user_comment = gtk_editable_get_text(GTK_EDITABLE(user_comment_entry));
 #ifdef ALL_VORBIS_TAGS
-	location = gtk_entry_get_text(GTK_ENTRY(location_entry));
-	description = gtk_entry_get_text(GTK_ENTRY(description_entry));
-	version = gtk_entry_get_text(GTK_ENTRY(version_entry));
-	isrc = gtk_entry_get_text(GTK_ENTRY(isrc_entry));
-	organization = gtk_entry_get_text(GTK_ENTRY(organization_entry));
-	copyright = gtk_entry_get_text(GTK_ENTRY(copyright_entry));
+	location = gtk_editable_get_text(GTK_EDITABLE(location_entry));
+	description = gtk_editable_get_text(GTK_EDITABLE(description_entry));
+	version = gtk_editable_get_text(GTK_EDITABLE(version_entry));
+	isrc = gtk_editable_get_text(GTK_EDITABLE(isrc_entry));
+	organization = gtk_editable_get_text(GTK_EDITABLE(organization_entry));
+	copyright = gtk_editable_get_text(GTK_EDITABLE(copyright_entry));
 #endif
-	rg_track_gain = gtk_entry_get_text(GTK_ENTRY(rg_track_entry));
-	rg_album_gain = gtk_entry_get_text(GTK_ENTRY(rg_album_entry));
-	rg_track_peak = gtk_entry_get_text(GTK_ENTRY(rg_track_peak_entry));
-	rg_album_peak = gtk_entry_get_text(GTK_ENTRY(rg_album_peak_entry));
+	rg_track_gain = gtk_editable_get_text(GTK_EDITABLE(rg_track_entry));
+	rg_album_gain = gtk_editable_get_text(GTK_EDITABLE(rg_album_entry));
+	rg_track_peak = gtk_editable_get_text(GTK_EDITABLE(rg_track_peak_entry));
+	rg_album_peak = gtk_editable_get_text(GTK_EDITABLE(rg_album_peak_entry));
 
 	comment_list = add_tag(comment_list, "title", track_name);
 	comment_list = add_tag(comment_list, "artist", performer);
@@ -295,7 +332,7 @@ static void save_cb(GtkWidget * w, gpointer data)
 close:
 	vcedit_clear(state);
 	pthread_mutex_unlock(&vf_mutex);
-	gtk_widget_destroy(window);
+	gtk_window_destroy(GTK_WINDOW(window));
 }
 
 static void remove_cb(GtkWidget * w, gpointer data)
@@ -325,12 +362,12 @@ static void remove_cb(GtkWidget * w, gpointer data)
 close:
 	vcedit_clear(state);
 	pthread_mutex_unlock(&vf_mutex);
-	gtk_widget_destroy(window);
+	gtk_window_destroy(GTK_WINDOW(window));
 }
 
 static void rg_show_cb(GtkWidget * w, gpointer data)
 {
-	if (gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(rg_show_button)))
+	if (gtk_check_button_get_active(GTK_CHECK_BUTTON(rg_show_button)))
 	{
 		gtk_widget_show(rg_track_label);
 		gtk_widget_show(rg_track_entry);
@@ -426,10 +463,22 @@ static void label_set_text(GtkWidget * label, char *str, ...)
 	g_free(tempstr);
 }
 
-static void keypress_cb(GtkWidget * w, GdkEventKey * event, gpointer data)
+/* gtk_widget_destroyed(): clear the static window pointer when it dies. */
+static void file_info_destroyed(GtkWidget * widget, gpointer data)
 {
-	if (event && event->keyval == GDK_Escape)
-		gtk_widget_destroy(w);
+	*(GtkWidget **) data = NULL;
+}
+
+/* GTK2's "key_press_event" handler: only Escape closes the window. */
+static gboolean keypress_cb(GtkWidget * w, WidgetEvent * event, gpointer data)
+{
+	if (event && event->keyval == GDK_KEY_Escape)
+	{
+		gtk_window_destroy(GTK_WINDOW(w));
+		return TRUE;
+	}
+
+	return FALSE;
 }
 
 /***********************************************************************/
@@ -461,344 +510,483 @@ void vorbis_file_info_box(char *fn)
 		GtkWidget *table, *bbox, *cancel_button;
 		GtkWidget *save_button, *remove_button;
 
-		window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-		gtk_window_set_policy(GTK_WINDOW(window), FALSE, FALSE, FALSE);
-		gtk_signal_connect(GTK_OBJECT(window), "destroy", 
-			GTK_SIGNAL_FUNC(gtk_widget_destroyed), &window);
-		gtk_signal_connect(GTK_OBJECT(window), "key_press_event",
-				   keypress_cb, NULL);
-		gtk_container_set_border_width(GTK_CONTAINER(window), 10);
+		window = gtk_window_new();
+		gtk_window_set_resizable(GTK_WINDOW(window), FALSE);
+		g_signal_connect(window, "destroy",
+				 G_CALLBACK(file_info_destroyed), &window);
+		widget_connect_key(window, keypress_cb, NULL);
 
-		vbox = gtk_vbox_new(FALSE, 10);
-		gtk_container_add(GTK_CONTAINER(window), vbox);
+		vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+		/* gtk_container_border_width() has no GTK4 equivalent: the
+		 * margins live on the child. */
+		gtk_widget_set_margin_start(vbox, 10);
+		gtk_widget_set_margin_end(vbox, 10);
+		gtk_widget_set_margin_top(vbox, 10);
+		gtk_widget_set_margin_bottom(vbox, 10);
+		gtk_window_set_child(GTK_WINDOW(window), vbox);
 
-		filename_hbox = gtk_hbox_new(FALSE, 5);
-		gtk_box_pack_start(GTK_BOX(vbox), filename_hbox, FALSE,
-				   TRUE, 0);
+		filename_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+		vorbis_pack_start(GTK_BOX(vbox), filename_hbox, FALSE, 0);
 		
 		label = gtk_label_new(_("Filename:"));
-		gtk_box_pack_start(GTK_BOX(filename_hbox), label, FALSE,
-				   TRUE, 0);
+		vorbis_pack_start(GTK_BOX(filename_hbox), label, FALSE, 0);
 		filename_entry = gtk_entry_new();
 		gtk_editable_set_editable(GTK_EDITABLE(filename_entry), FALSE);
-		gtk_box_pack_start(GTK_BOX(filename_hbox), filename_entry,
-				   TRUE, TRUE, 0);
+		vorbis_pack_start(GTK_BOX(filename_hbox), filename_entry, TRUE, 0);
 
-		hbox = gtk_hbox_new(FALSE, 10);
-		gtk_box_pack_start(GTK_BOX(vbox), hbox, FALSE, TRUE, 0);
+		hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+		vorbis_pack_start(GTK_BOX(vbox), hbox, FALSE, 0);
 		
-		left_vbox = gtk_vbox_new(FALSE, 10);
-		gtk_box_pack_start(GTK_BOX(hbox), left_vbox, FALSE, FALSE, 0);
+		left_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+		vorbis_pack_start(GTK_BOX(hbox), left_vbox, FALSE, 0);
 
 		tag_frame = gtk_frame_new(_("Ogg Vorbis Tag:"));
-		gtk_box_pack_start(GTK_BOX(left_vbox), tag_frame, FALSE,
-				   FALSE, 0);
+		vorbis_pack_start(GTK_BOX(left_vbox), tag_frame, FALSE, 0);
 
-		table = gtk_table_new(5, 5, FALSE);
-		gtk_container_set_border_width(GTK_CONTAINER(table), 5);
-		gtk_container_add(GTK_CONTAINER(tag_frame), table);
+		table = gtk_grid_new();
+		gtk_widget_set_margin_start(table, 5);
+		gtk_widget_set_margin_end(table, 5);
+		gtk_widget_set_margin_top(table, 5);
+		gtk_widget_set_margin_bottom(table, 5);
+		gtk_frame_set_child(GTK_FRAME(tag_frame), table);
 		
 		label = gtk_label_new(_("Title:"));
-		gtk_misc_set_alignment(GTK_MISC(label), 1, 0.5);
-		gtk_table_attach(GTK_TABLE(table), label, 0, 1, 0, 1,
-				 GTK_FILL, GTK_FILL, 5, 5);
+		gtk_label_set_xalign(GTK_LABEL(label), 1);
+		gtk_label_set_yalign(GTK_LABEL(label), 0.5);
+				gtk_widget_set_margin_start(label, 5);
+		gtk_widget_set_margin_end(label, 5);
+		gtk_widget_set_margin_top(label, 5);
+		gtk_widget_set_margin_bottom(label, 5);
+		gtk_grid_attach(GTK_GRID(table), label, 0, 0, 1, 1);
 		
 		title_entry = gtk_entry_new();
-		gtk_table_attach(GTK_TABLE(table), title_entry, 1, 4, 0, 1,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK, 0, 5);
+				gtk_widget_set_hexpand(title_entry, TRUE);
+		gtk_widget_set_vexpand(title_entry, TRUE);
+		gtk_widget_set_margin_start(title_entry, 0);
+		gtk_widget_set_margin_end(title_entry, 0);
+		gtk_widget_set_margin_top(title_entry, 5);
+		gtk_widget_set_margin_bottom(title_entry, 5);
+		gtk_grid_attach(GTK_GRID(table), title_entry, 1, 0, 3, 1);
 
 		label = gtk_label_new(_("Artist:"));
-		gtk_misc_set_alignment(GTK_MISC(label), 1, 0.5);
-		gtk_table_attach(GTK_TABLE(table), label, 0, 1, 1, 2,
-				 GTK_FILL, GTK_FILL, 5, 5);
+		gtk_label_set_xalign(GTK_LABEL(label), 1);
+		gtk_label_set_yalign(GTK_LABEL(label), 0.5);
+				gtk_widget_set_margin_start(label, 5);
+		gtk_widget_set_margin_end(label, 5);
+		gtk_widget_set_margin_top(label, 5);
+		gtk_widget_set_margin_bottom(label, 5);
+		gtk_grid_attach(GTK_GRID(table), label, 0, 1, 1, 1);
 		
 		performer_entry = gtk_entry_new();
-		gtk_table_attach(GTK_TABLE(table), performer_entry, 1, 4, 1, 2,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK, 0, 5);
+				gtk_widget_set_hexpand(performer_entry, TRUE);
+		gtk_widget_set_vexpand(performer_entry, TRUE);
+		gtk_widget_set_margin_start(performer_entry, 0);
+		gtk_widget_set_margin_end(performer_entry, 0);
+		gtk_widget_set_margin_top(performer_entry, 5);
+		gtk_widget_set_margin_bottom(performer_entry, 5);
+		gtk_grid_attach(GTK_GRID(table), performer_entry, 1, 1, 3, 1);
 
 		label = gtk_label_new(_("Album:"));
-		gtk_misc_set_alignment(GTK_MISC(label), 1, 0.5);
-		gtk_table_attach(GTK_TABLE(table), label, 0, 1, 2, 3,
-				 GTK_FILL, GTK_FILL, 5, 5);
+		gtk_label_set_xalign(GTK_LABEL(label), 1);
+		gtk_label_set_yalign(GTK_LABEL(label), 0.5);
+				gtk_widget_set_margin_start(label, 5);
+		gtk_widget_set_margin_end(label, 5);
+		gtk_widget_set_margin_top(label, 5);
+		gtk_widget_set_margin_bottom(label, 5);
+		gtk_grid_attach(GTK_GRID(table), label, 0, 2, 1, 1);
 		
 		album_entry = gtk_entry_new();
-		gtk_table_attach(GTK_TABLE(table), album_entry, 1, 4, 2, 3,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK, 0, 5);
+				gtk_widget_set_hexpand(album_entry, TRUE);
+		gtk_widget_set_vexpand(album_entry, TRUE);
+		gtk_widget_set_margin_start(album_entry, 0);
+		gtk_widget_set_margin_end(album_entry, 0);
+		gtk_widget_set_margin_top(album_entry, 5);
+		gtk_widget_set_margin_bottom(album_entry, 5);
+		gtk_grid_attach(GTK_GRID(table), album_entry, 1, 2, 3, 1);
 
 		label = gtk_label_new(_("Comment:"));
-		gtk_misc_set_alignment(GTK_MISC(label), 1, 0.5);
-		gtk_table_attach(GTK_TABLE(table), label, 0, 1, 3, 4,
-				 GTK_FILL, GTK_FILL, 5, 5);
+		gtk_label_set_xalign(GTK_LABEL(label), 1);
+		gtk_label_set_yalign(GTK_LABEL(label), 0.5);
+				gtk_widget_set_margin_start(label, 5);
+		gtk_widget_set_margin_end(label, 5);
+		gtk_widget_set_margin_top(label, 5);
+		gtk_widget_set_margin_bottom(label, 5);
+		gtk_grid_attach(GTK_GRID(table), label, 0, 3, 1, 1);
 
 		user_comment_entry = gtk_entry_new();
-		gtk_table_attach(GTK_TABLE(table), user_comment_entry, 1, 4, 3,
-				 4, GTK_FILL | GTK_EXPAND | GTK_SHRINK,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK, 0, 5);
+				gtk_widget_set_hexpand(user_comment_entry, TRUE);
+		gtk_widget_set_vexpand(user_comment_entry, TRUE);
+		gtk_widget_set_margin_start(user_comment_entry, 0);
+		gtk_widget_set_margin_end(user_comment_entry, 0);
+		gtk_widget_set_margin_top(user_comment_entry, 5);
+		gtk_widget_set_margin_bottom(user_comment_entry, 5);
+		gtk_grid_attach(GTK_GRID(table), user_comment_entry, 1, 3, 3, 1);
 
 		label = gtk_label_new(_("Date:"));
-		gtk_misc_set_alignment(GTK_MISC(label), 1, 0.5);
-		gtk_table_attach(GTK_TABLE(table), label, 0, 1, 4, 5,
-				 GTK_FILL, GTK_FILL, 5, 5);
+		gtk_label_set_xalign(GTK_LABEL(label), 1);
+		gtk_label_set_yalign(GTK_LABEL(label), 0.5);
+				gtk_widget_set_margin_start(label, 5);
+		gtk_widget_set_margin_end(label, 5);
+		gtk_widget_set_margin_top(label, 5);
+		gtk_widget_set_margin_bottom(label, 5);
+		gtk_grid_attach(GTK_GRID(table), label, 0, 4, 1, 1);
 
 		date_entry = gtk_entry_new();
-		gtk_widget_set_usize(date_entry, 60, -1);
-		gtk_table_attach(GTK_TABLE(table), date_entry, 1, 2, 4, 5,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK, 0, 5);
+		gtk_widget_set_size_request(date_entry, 60, -1);
+				gtk_widget_set_hexpand(date_entry, TRUE);
+		gtk_widget_set_vexpand(date_entry, TRUE);
+		gtk_widget_set_margin_start(date_entry, 0);
+		gtk_widget_set_margin_end(date_entry, 0);
+		gtk_widget_set_margin_top(date_entry, 5);
+		gtk_widget_set_margin_bottom(date_entry, 5);
+		gtk_grid_attach(GTK_GRID(table), date_entry, 1, 4, 1, 1);
 		
 		label = gtk_label_new(_("Track number:"));
-		gtk_misc_set_alignment(GTK_MISC(label), 1, 0.5);
-		gtk_table_attach(GTK_TABLE(table), label, 2, 3, 4, 5,
-				 GTK_FILL, GTK_FILL, 5, 5);
+		gtk_label_set_xalign(GTK_LABEL(label), 1);
+		gtk_label_set_yalign(GTK_LABEL(label), 0.5);
+				gtk_widget_set_margin_start(label, 5);
+		gtk_widget_set_margin_end(label, 5);
+		gtk_widget_set_margin_top(label, 5);
+		gtk_widget_set_margin_bottom(label, 5);
+		gtk_grid_attach(GTK_GRID(table), label, 2, 4, 1, 1);
 		
-		tracknumber_entry = gtk_entry_new_with_max_length(4);
-		gtk_widget_set_usize(tracknumber_entry, 20, -1);
-		gtk_table_attach(GTK_TABLE(table), tracknumber_entry, 3, 4, 4,
-				 5, GTK_FILL | GTK_EXPAND | GTK_SHRINK,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK, 0, 5);
+		tracknumber_entry = vorbis_fileinfo_entry_new(4);
+		gtk_widget_set_size_request(tracknumber_entry, 20, -1);
+				gtk_widget_set_hexpand(tracknumber_entry, TRUE);
+		gtk_widget_set_vexpand(tracknumber_entry, TRUE);
+		gtk_widget_set_margin_start(tracknumber_entry, 0);
+		gtk_widget_set_margin_end(tracknumber_entry, 0);
+		gtk_widget_set_margin_top(tracknumber_entry, 5);
+		gtk_widget_set_margin_bottom(tracknumber_entry, 5);
+		gtk_grid_attach(GTK_GRID(table), tracknumber_entry, 3, 4, 1, 1);
 
 		label = gtk_label_new(_("Genre:"));
-		gtk_misc_set_alignment(GTK_MISC(label), 1, 0.5);
-		gtk_table_attach(GTK_TABLE(table), label, 0, 1, 5, 6,
-				 GTK_FILL, GTK_FILL, 5, 5);
+		gtk_label_set_xalign(GTK_LABEL(label), 1);
+		gtk_label_set_yalign(GTK_LABEL(label), 0.5);
+				gtk_widget_set_margin_start(label, 5);
+		gtk_widget_set_margin_end(label, 5);
+		gtk_widget_set_margin_top(label, 5);
+		gtk_widget_set_margin_bottom(label, 5);
+		gtk_grid_attach(GTK_GRID(table), label, 0, 5, 1, 1);
 		
-		genre_combo = gtk_combo_new();
-		if (!genre_list)
-		{
-			for (i = 0; i < sizeof(vorbis_genres)/sizeof(*vorbis_genres) ; i++)
-				genre_list = g_list_prepend(genre_list, _(vorbis_genres[i]));
-			genre_list = g_list_sort(genre_list, (GCompareFunc)g_strcasecmp);
-		}
-		gtk_combo_set_popdown_strings(GTK_COMBO(genre_combo),
-					      genre_list);
-		gtk_table_attach(GTK_TABLE(table), genre_combo, 1, 4, 5, 6,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK, 0, 5);
+		/* gtk_combo_new(): GTK4 dropped GtkCombo and its entry
+		 * completion is stranded on the removed GtkTreeModel, so the
+		 * genre field is a plain entry - it was always editable, and
+		 * save_cb reads its text the same way. vorbis_genres[] below
+		 * still documents the standard genre set. */
+		genre_combo = gtk_entry_new();
+				gtk_widget_set_hexpand(genre_combo, TRUE);
+		gtk_widget_set_vexpand(genre_combo, TRUE);
+		gtk_widget_set_margin_start(genre_combo, 0);
+		gtk_widget_set_margin_end(genre_combo, 0);
+		gtk_widget_set_margin_top(genre_combo, 5);
+		gtk_widget_set_margin_bottom(genre_combo, 5);
+		gtk_grid_attach(GTK_GRID(table), genre_combo, 1, 5, 3, 1);
 
 #ifdef ALL_VORBIS_TAGS
 		label = gtk_label_new(_("Description:"));
-		gtk_misc_set_alignment(GTK_MISC(label), 1, 0.5);
-		gtk_table_attach(GTK_TABLE(table), label, 0, 1, 6, 7,
-				 GTK_FILL, GTK_FILL, 5, 5);
+		gtk_label_set_xalign(GTK_LABEL(label), 1);
+		gtk_label_set_yalign(GTK_LABEL(label), 0.5);
+				gtk_widget_set_margin_start(label, 5);
+		gtk_widget_set_margin_end(label, 5);
+		gtk_widget_set_margin_top(label, 5);
+		gtk_widget_set_margin_bottom(label, 5);
+		gtk_grid_attach(GTK_GRID(table), label, 0, 6, 1, 1);
 
 		description_entry = gtk_entry_new();
-		gtk_table_attach(GTK_TABLE(table), description_entry, 1, 4, 6,
-				 7, GTK_FILL | GTK_EXPAND | GTK_SHRINK,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK, 0, 5);
+				gtk_widget_set_hexpand(description_entry, TRUE);
+		gtk_widget_set_vexpand(description_entry, TRUE);
+		gtk_widget_set_margin_start(description_entry, 0);
+		gtk_widget_set_margin_end(description_entry, 0);
+		gtk_widget_set_margin_top(description_entry, 5);
+		gtk_widget_set_margin_bottom(description_entry, 5);
+		gtk_grid_attach(GTK_GRID(table), description_entry, 1, 6, 3, 1);
 
 		label = gtk_label_new(_("Location:"));
-		gtk_misc_set_alignment(GTK_MISC(label), 1, 0.5);
-		gtk_table_attach(GTK_TABLE(table), label, 0, 1, 7, 8,
-				 GTK_FILL, GTK_FILL, 5, 5);
+		gtk_label_set_xalign(GTK_LABEL(label), 1);
+		gtk_label_set_yalign(GTK_LABEL(label), 0.5);
+				gtk_widget_set_margin_start(label, 5);
+		gtk_widget_set_margin_end(label, 5);
+		gtk_widget_set_margin_top(label, 5);
+		gtk_widget_set_margin_bottom(label, 5);
+		gtk_grid_attach(GTK_GRID(table), label, 0, 7, 1, 1);
 
 		location_entry = gtk_entry_new();
-		gtk_table_attach(GTK_TABLE(table), location_entry, 1, 4, 7, 8,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK, 0, 5);
+				gtk_widget_set_hexpand(location_entry, TRUE);
+		gtk_widget_set_vexpand(location_entry, TRUE);
+		gtk_widget_set_margin_start(location_entry, 0);
+		gtk_widget_set_margin_end(location_entry, 0);
+		gtk_widget_set_margin_top(location_entry, 5);
+		gtk_widget_set_margin_bottom(location_entry, 5);
+		gtk_grid_attach(GTK_GRID(table), location_entry, 1, 7, 3, 1);
 
 		label = gtk_label_new(_("Version:"));
-		gtk_misc_set_alignment(GTK_MISC(label), 1, 0.5);
-		gtk_table_attach(GTK_TABLE(table), label, 0, 1, 8, 9,
-				 GTK_FILL, GTK_FILL, 5, 5);
+		gtk_label_set_xalign(GTK_LABEL(label), 1);
+		gtk_label_set_yalign(GTK_LABEL(label), 0.5);
+				gtk_widget_set_margin_start(label, 5);
+		gtk_widget_set_margin_end(label, 5);
+		gtk_widget_set_margin_top(label, 5);
+		gtk_widget_set_margin_bottom(label, 5);
+		gtk_grid_attach(GTK_GRID(table), label, 0, 8, 1, 1);
 
 		version_entry = gtk_entry_new();
-		gtk_widget_set_usize(version_entry, 60, -1);
-		gtk_table_attach(GTK_TABLE(table), version_entry, 1, 2, 8, 9,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK, 0, 5);
+		gtk_widget_set_size_request(version_entry, 60, -1);
+				gtk_widget_set_hexpand(version_entry, TRUE);
+		gtk_widget_set_vexpand(version_entry, TRUE);
+		gtk_widget_set_margin_start(version_entry, 0);
+		gtk_widget_set_margin_end(version_entry, 0);
+		gtk_widget_set_margin_top(version_entry, 5);
+		gtk_widget_set_margin_bottom(version_entry, 5);
+		gtk_grid_attach(GTK_GRID(table), version_entry, 1, 8, 1, 1);
 
 		label = gtk_label_new(_("ISRC number:"));
-		gtk_misc_set_alignment(GTK_MISC(label), 1, 0.5);
-		gtk_table_attach(GTK_TABLE(table), label, 2, 3, 8, 9,
-				 GTK_FILL, GTK_FILL, 5, 5);
+		gtk_label_set_xalign(GTK_LABEL(label), 1);
+		gtk_label_set_yalign(GTK_LABEL(label), 0.5);
+				gtk_widget_set_margin_start(label, 5);
+		gtk_widget_set_margin_end(label, 5);
+		gtk_widget_set_margin_top(label, 5);
+		gtk_widget_set_margin_bottom(label, 5);
+		gtk_grid_attach(GTK_GRID(table), label, 2, 8, 1, 1);
 
 		isrc_entry = gtk_entry_new();
-		gtk_widget_set_usize(isrc_entry, 20, -1);
-		gtk_table_attach(GTK_TABLE(table), isrc_entry, 3, 4, 8, 9,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK, 0, 5);
+		gtk_widget_set_size_request(isrc_entry, 20, -1);
+				gtk_widget_set_hexpand(isrc_entry, TRUE);
+		gtk_widget_set_vexpand(isrc_entry, TRUE);
+		gtk_widget_set_margin_start(isrc_entry, 0);
+		gtk_widget_set_margin_end(isrc_entry, 0);
+		gtk_widget_set_margin_top(isrc_entry, 5);
+		gtk_widget_set_margin_bottom(isrc_entry, 5);
+		gtk_grid_attach(GTK_GRID(table), isrc_entry, 3, 8, 1, 1);
 
 		label = gtk_label_new(_("Organization:"));
-		gtk_misc_set_alignment(GTK_MISC(label), 1, 0.5);
-		gtk_table_attach(GTK_TABLE(table), label, 0, 1, 9, 10,
-				 GTK_FILL, GTK_FILL, 5, 5);
+		gtk_label_set_xalign(GTK_LABEL(label), 1);
+		gtk_label_set_yalign(GTK_LABEL(label), 0.5);
+				gtk_widget_set_margin_start(label, 5);
+		gtk_widget_set_margin_end(label, 5);
+		gtk_widget_set_margin_top(label, 5);
+		gtk_widget_set_margin_bottom(label, 5);
+		gtk_grid_attach(GTK_GRID(table), label, 0, 9, 1, 1);
 
 		organization_entry = gtk_entry_new();
-		gtk_table_attach(GTK_TABLE(table), organization_entry, 1, 4, 9,
-				 10, GTK_FILL | GTK_EXPAND | GTK_SHRINK,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK, 0, 5);
+				gtk_widget_set_hexpand(organization_entry, TRUE);
+		gtk_widget_set_vexpand(organization_entry, TRUE);
+		gtk_widget_set_margin_start(organization_entry, 0);
+		gtk_widget_set_margin_end(organization_entry, 0);
+		gtk_widget_set_margin_top(organization_entry, 5);
+		gtk_widget_set_margin_bottom(organization_entry, 5);
+		gtk_grid_attach(GTK_GRID(table), organization_entry, 1, 9, 3, 1);
 
 		label = gtk_label_new(_("Copyright:"));
-		gtk_misc_set_alignment(GTK_MISC(label), 1, 0.5);
-		gtk_table_attach(GTK_TABLE(table), label, 0, 1, 10, 11,
-				 GTK_FILL, GTK_FILL, 5, 5);
+		gtk_label_set_xalign(GTK_LABEL(label), 1);
+		gtk_label_set_yalign(GTK_LABEL(label), 0.5);
+				gtk_widget_set_margin_start(label, 5);
+		gtk_widget_set_margin_end(label, 5);
+		gtk_widget_set_margin_top(label, 5);
+		gtk_widget_set_margin_bottom(label, 5);
+		gtk_grid_attach(GTK_GRID(table), label, 0, 10, 1, 1);
 
 		copyright_entry = gtk_entry_new();
-		gtk_table_attach(GTK_TABLE(table), copyright_entry, 1, 4, 10,
-				 11, GTK_FILL |	GTK_EXPAND | GTK_SHRINK,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK, 0, 5);
+				gtk_widget_set_hexpand(copyright_entry, TRUE);
+		gtk_widget_set_vexpand(copyright_entry, TRUE);
+		gtk_widget_set_margin_start(copyright_entry, 0);
+		gtk_widget_set_margin_end(copyright_entry, 0);
+		gtk_widget_set_margin_top(copyright_entry, 5);
+		gtk_widget_set_margin_bottom(copyright_entry, 5);
+		gtk_grid_attach(GTK_GRID(table), copyright_entry, 1, 10, 3, 1);
 #endif
 
 		rg_show_button = gtk_check_button_new_with_label(_("ReplayGain Settings:"));
-		gtk_signal_connect(GTK_OBJECT(rg_show_button), "toggled",
-				   GTK_SIGNAL_FUNC(rg_show_cb), NULL);
-		gtk_table_attach(GTK_TABLE(table), rg_show_button, 0, 2, 11, 12,
-				 GTK_FILL, GTK_FILL, 5, 5);
+		g_signal_connect(rg_show_button, "toggled",
+				   G_CALLBACK(rg_show_cb), NULL);
+				gtk_widget_set_margin_start(rg_show_button, 5);
+		gtk_widget_set_margin_end(rg_show_button, 5);
+		gtk_widget_set_margin_top(rg_show_button, 5);
+		gtk_widget_set_margin_bottom(rg_show_button, 5);
+		gtk_grid_attach(GTK_GRID(table), rg_show_button, 0, 11, 2, 1);
 
 
 		rg_track_label = gtk_label_new(_("Track gain:"));
-		gtk_misc_set_alignment(GTK_MISC(rg_track_label), 1, 0.5);
-		gtk_table_attach(GTK_TABLE(table), rg_track_label, 2, 3, 11, 12,
-				 GTK_FILL, GTK_FILL, 5, 5);
+		gtk_label_set_xalign(GTK_LABEL(rg_track_label), 1);
+		gtk_label_set_yalign(GTK_LABEL(rg_track_label), 0.5);
+				gtk_widget_set_margin_start(rg_track_label, 5);
+		gtk_widget_set_margin_end(rg_track_label, 5);
+		gtk_widget_set_margin_top(rg_track_label, 5);
+		gtk_widget_set_margin_bottom(rg_track_label, 5);
+		gtk_grid_attach(GTK_GRID(table), rg_track_label, 2, 11, 1, 1);
 
 		rg_track_entry = gtk_entry_new();
-		gtk_table_attach(GTK_TABLE(table), rg_track_entry, 3, 4, 11,
-				 12, GTK_FILL |	GTK_EXPAND | GTK_SHRINK,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK, 0, 5);
+				gtk_widget_set_hexpand(rg_track_entry, TRUE);
+		gtk_widget_set_vexpand(rg_track_entry, TRUE);
+		gtk_widget_set_margin_start(rg_track_entry, 0);
+		gtk_widget_set_margin_end(rg_track_entry, 0);
+		gtk_widget_set_margin_top(rg_track_entry, 5);
+		gtk_widget_set_margin_bottom(rg_track_entry, 5);
+		gtk_grid_attach(GTK_GRID(table), rg_track_entry, 3, 11, 1, 1);
 
 		rg_track_peak_label = gtk_label_new(_("Track peak:"));
-		gtk_misc_set_alignment(GTK_MISC(rg_track_peak_label), 1, 0.5);
-		gtk_table_attach(GTK_TABLE(table), rg_track_peak_label, 2, 3, 12, 13,
-				 GTK_FILL, GTK_FILL, 5, 5);
+		gtk_label_set_xalign(GTK_LABEL(rg_track_peak_label), 1);
+		gtk_label_set_yalign(GTK_LABEL(rg_track_peak_label), 0.5);
+				gtk_widget_set_margin_start(rg_track_peak_label, 5);
+		gtk_widget_set_margin_end(rg_track_peak_label, 5);
+		gtk_widget_set_margin_top(rg_track_peak_label, 5);
+		gtk_widget_set_margin_bottom(rg_track_peak_label, 5);
+		gtk_grid_attach(GTK_GRID(table), rg_track_peak_label, 2, 12, 1, 1);
 
 		rg_track_peak_entry = gtk_entry_new();
-		gtk_table_attach(GTK_TABLE(table), rg_track_peak_entry, 3, 4, 12,
-				 13, GTK_FILL |	GTK_EXPAND | GTK_SHRINK,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK, 0, 5);
+				gtk_widget_set_hexpand(rg_track_peak_entry, TRUE);
+		gtk_widget_set_vexpand(rg_track_peak_entry, TRUE);
+		gtk_widget_set_margin_start(rg_track_peak_entry, 0);
+		gtk_widget_set_margin_end(rg_track_peak_entry, 0);
+		gtk_widget_set_margin_top(rg_track_peak_entry, 5);
+		gtk_widget_set_margin_bottom(rg_track_peak_entry, 5);
+		gtk_grid_attach(GTK_GRID(table), rg_track_peak_entry, 3, 12, 1, 1);
 
 
 		rg_album_label = gtk_label_new(_("Album gain:"));
-		gtk_misc_set_alignment(GTK_MISC(rg_album_label), 1, 0.5);
-		gtk_table_attach(GTK_TABLE(table), rg_album_label, 2, 3, 13, 14,
-				 GTK_FILL, GTK_FILL, 5, 5);
+		gtk_label_set_xalign(GTK_LABEL(rg_album_label), 1);
+		gtk_label_set_yalign(GTK_LABEL(rg_album_label), 0.5);
+				gtk_widget_set_margin_start(rg_album_label, 5);
+		gtk_widget_set_margin_end(rg_album_label, 5);
+		gtk_widget_set_margin_top(rg_album_label, 5);
+		gtk_widget_set_margin_bottom(rg_album_label, 5);
+		gtk_grid_attach(GTK_GRID(table), rg_album_label, 2, 13, 1, 1);
 
 		rg_album_entry = gtk_entry_new();
-		gtk_table_attach(GTK_TABLE(table), rg_album_entry, 3, 4, 13,
-				 14, GTK_FILL |	GTK_EXPAND | GTK_SHRINK,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK, 0, 5);
+				gtk_widget_set_hexpand(rg_album_entry, TRUE);
+		gtk_widget_set_vexpand(rg_album_entry, TRUE);
+		gtk_widget_set_margin_start(rg_album_entry, 0);
+		gtk_widget_set_margin_end(rg_album_entry, 0);
+		gtk_widget_set_margin_top(rg_album_entry, 5);
+		gtk_widget_set_margin_bottom(rg_album_entry, 5);
+		gtk_grid_attach(GTK_GRID(table), rg_album_entry, 3, 13, 1, 1);
 
 		rg_album_peak_label = gtk_label_new(_("Album peak:"));
-		gtk_misc_set_alignment(GTK_MISC(rg_album_peak_label), 1, 0.5);
-		gtk_table_attach(GTK_TABLE(table), rg_album_peak_label, 2, 3, 14, 15,
-				 GTK_FILL, GTK_FILL, 5, 5);
+		gtk_label_set_xalign(GTK_LABEL(rg_album_peak_label), 1);
+		gtk_label_set_yalign(GTK_LABEL(rg_album_peak_label), 0.5);
+				gtk_widget_set_margin_start(rg_album_peak_label, 5);
+		gtk_widget_set_margin_end(rg_album_peak_label, 5);
+		gtk_widget_set_margin_top(rg_album_peak_label, 5);
+		gtk_widget_set_margin_bottom(rg_album_peak_label, 5);
+		gtk_grid_attach(GTK_GRID(table), rg_album_peak_label, 2, 14, 1, 1);
 
 		rg_album_peak_entry = gtk_entry_new();
-		gtk_table_attach(GTK_TABLE(table), rg_album_peak_entry, 3, 4, 14,
-				 15, GTK_FILL |	GTK_EXPAND | GTK_SHRINK,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK, 0, 5);
+				gtk_widget_set_hexpand(rg_album_peak_entry, TRUE);
+		gtk_widget_set_vexpand(rg_album_peak_entry, TRUE);
+		gtk_widget_set_margin_start(rg_album_peak_entry, 0);
+		gtk_widget_set_margin_end(rg_album_peak_entry, 0);
+		gtk_widget_set_margin_top(rg_album_peak_entry, 5);
+		gtk_widget_set_margin_bottom(rg_album_peak_entry, 5);
+		gtk_grid_attach(GTK_GRID(table), rg_album_peak_entry, 3, 14, 1, 1);
 
 
-		bbox = gtk_hbutton_box_new(); 
-		gtk_button_box_set_layout(GTK_BUTTON_BOX(bbox),
-					  GTK_BUTTONBOX_END);
-		gtk_button_box_set_spacing(GTK_BUTTON_BOX(bbox), 5);
-		gtk_box_pack_start(GTK_BOX(left_vbox), bbox, FALSE, FALSE, 0);
+		/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END becomes a
+		 * homogeneous box aligned to end of the frame. */
+		bbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+		gtk_box_set_homogeneous(GTK_BOX(bbox), TRUE);
+		gtk_widget_set_halign(bbox, GTK_ALIGN_END);
+		vorbis_pack_start(GTK_BOX(left_vbox), bbox, FALSE, 0);
 		
 		save_button = gtk_button_new_with_label(_("Save"));
-		gtk_signal_connect(GTK_OBJECT(save_button), "clicked", 
-				   GTK_SIGNAL_FUNC(save_cb), NULL);
-		GTK_WIDGET_SET_FLAGS(save_button, GTK_CAN_DEFAULT);
-		gtk_box_pack_start(GTK_BOX(bbox), save_button, TRUE, TRUE, 0);
-		gtk_widget_grab_default(save_button);
+		g_signal_connect(save_button, "clicked",
+				 G_CALLBACK(save_cb), NULL);
+		vorbis_pack_start(GTK_BOX(bbox), save_button, TRUE, 0);
 
 		remove_button = gtk_button_new_with_label(_("Remove Tag"));
-		gtk_signal_connect_object(GTK_OBJECT(remove_button),
-					  "clicked", 
-					  GTK_SIGNAL_FUNC(remove_cb), NULL);
-		GTK_WIDGET_SET_FLAGS(remove_button, GTK_CAN_DEFAULT);
-		gtk_box_pack_start(GTK_BOX(bbox),remove_button, TRUE, TRUE, 0);
+		g_signal_connect(remove_button, "clicked",
+				 G_CALLBACK(remove_cb), NULL);
+		vorbis_pack_start(GTK_BOX(bbox), remove_button, TRUE, 0);
 
 		cancel_button = gtk_button_new_with_label(_("Cancel"));
-		gtk_signal_connect_object(GTK_OBJECT(cancel_button),
-					  "clicked", 
-					  GTK_SIGNAL_FUNC(gtk_widget_destroy),
-					  GTK_OBJECT(window));
-		GTK_WIDGET_SET_FLAGS(cancel_button, GTK_CAN_DEFAULT);
-		gtk_box_pack_start(GTK_BOX(bbox),cancel_button, TRUE, TRUE, 0);
+		g_signal_connect_swapped(cancel_button, "clicked",
+					 G_CALLBACK(gtk_window_destroy), window);
+		vorbis_pack_start(GTK_BOX(bbox), cancel_button, TRUE, 0);
 
 		info_frame = gtk_frame_new(_("Ogg Vorbis Info:"));
-		gtk_box_pack_start(GTK_BOX(hbox), info_frame, FALSE, FALSE, 0);
+		vorbis_pack_start(GTK_BOX(hbox), info_frame, FALSE, 0);
 
-		info_box = gtk_vbox_new(FALSE, 5);
-		gtk_container_add(GTK_CONTAINER(info_frame), info_box);
-		gtk_container_set_border_width(GTK_CONTAINER(info_box), 10);
+		info_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
+		gtk_frame_set_child(GTK_FRAME(info_frame), info_box);
+		gtk_widget_set_margin_start(info_box, 10);
+		gtk_widget_set_margin_end(info_box, 10);
+		gtk_widget_set_margin_top(info_box, 10);
+		gtk_widget_set_margin_bottom(info_box, 10);
 		gtk_box_set_spacing(GTK_BOX(info_box), 0);
 
 		bitrate_label = gtk_label_new("");
-		gtk_misc_set_alignment(GTK_MISC(bitrate_label), 0, 0);
+		gtk_label_set_xalign(GTK_LABEL(bitrate_label), 0);
+		gtk_label_set_yalign(GTK_LABEL(bitrate_label), 0);
 		gtk_label_set_justify(GTK_LABEL(bitrate_label),
 				      GTK_JUSTIFY_LEFT);
-		gtk_box_pack_start(GTK_BOX(info_box), bitrate_label, FALSE,
-				   FALSE, 0);
+		vorbis_pack_start(GTK_BOX(info_box), bitrate_label, FALSE, 0);
 
 		avgbitrate_label = gtk_label_new("");
-		gtk_misc_set_alignment(GTK_MISC(avgbitrate_label), 0, 0);
+		gtk_label_set_xalign(GTK_LABEL(avgbitrate_label), 0);
+		gtk_label_set_yalign(GTK_LABEL(avgbitrate_label), 0);
 		gtk_label_set_justify(GTK_LABEL(avgbitrate_label),
 				      GTK_JUSTIFY_LEFT);
-		gtk_box_pack_start(GTK_BOX(info_box), avgbitrate_label, FALSE,
-				   FALSE, 0);
+		vorbis_pack_start(GTK_BOX(info_box), avgbitrate_label, FALSE, 0);
 		
 		rate_label = gtk_label_new("");
-		gtk_misc_set_alignment(GTK_MISC(rate_label), 0, 0);
+		gtk_label_set_xalign(GTK_LABEL(rate_label), 0);
+		gtk_label_set_yalign(GTK_LABEL(rate_label), 0);
 		gtk_label_set_justify(GTK_LABEL(rate_label), GTK_JUSTIFY_LEFT);
-		gtk_box_pack_start(GTK_BOX(info_box), rate_label, FALSE,
-				   FALSE, 0);
+		vorbis_pack_start(GTK_BOX(info_box), rate_label, FALSE, 0);
 
 		channel_label = gtk_label_new("");
-		gtk_misc_set_alignment(GTK_MISC(channel_label), 0, 0);
+		gtk_label_set_xalign(GTK_LABEL(channel_label), 0);
+		gtk_label_set_yalign(GTK_LABEL(channel_label), 0);
 		gtk_label_set_justify(GTK_LABEL(channel_label),
 				      GTK_JUSTIFY_LEFT);
-		gtk_box_pack_start(GTK_BOX(info_box), channel_label, FALSE,
-				   FALSE, 0);
+		vorbis_pack_start(GTK_BOX(info_box), channel_label, FALSE, 0);
 
 		length_label = gtk_label_new("");
-		gtk_misc_set_alignment(GTK_MISC(length_label), 0, 0);
+		gtk_label_set_xalign(GTK_LABEL(length_label), 0);
+		gtk_label_set_yalign(GTK_LABEL(length_label), 0);
 		gtk_label_set_justify(GTK_LABEL(length_label),
 				      GTK_JUSTIFY_LEFT);
-		gtk_box_pack_start(GTK_BOX(info_box), length_label, FALSE,
-				   FALSE, 0);
+		vorbis_pack_start(GTK_BOX(info_box), length_label, FALSE, 0);
 
 		filesize_label = gtk_label_new("");
-		gtk_misc_set_alignment(GTK_MISC(filesize_label), 0, 0);
+		gtk_label_set_xalign(GTK_LABEL(filesize_label), 0);
+		gtk_label_set_yalign(GTK_LABEL(filesize_label), 0);
 		gtk_label_set_justify(GTK_LABEL(filesize_label),
 				      GTK_JUSTIFY_LEFT);
-		gtk_box_pack_start(GTK_BOX(info_box), filesize_label, FALSE,
-				   FALSE, 0);
+		vorbis_pack_start(GTK_BOX(info_box), filesize_label, FALSE, 0);
 	
 		vendor_label = gtk_label_new("");
-		gtk_misc_set_alignment(GTK_MISC(vendor_label), 0, 0);
+		gtk_label_set_xalign(GTK_LABEL(vendor_label), 0);
+		gtk_label_set_yalign(GTK_LABEL(vendor_label), 0);
 		gtk_label_set_justify(GTK_LABEL(vendor_label),
 				      GTK_JUSTIFY_LEFT);
-		gtk_box_pack_start(GTK_BOX(info_box), vendor_label, FALSE,
-				   FALSE, 0);
+		vorbis_pack_start(GTK_BOX(info_box), vendor_label, FALSE, 0);
 
 		replaygain_label = gtk_label_new("");
-		gtk_misc_set_alignment(GTK_MISC(replaygain_label), 0, 0);
+		gtk_label_set_xalign(GTK_LABEL(replaygain_label), 0);
+		gtk_label_set_yalign(GTK_LABEL(replaygain_label), 0);
 		gtk_label_set_justify(GTK_LABEL(replaygain_label),
 				      GTK_JUSTIFY_LEFT);
-		gtk_box_pack_start(GTK_BOX(info_box), replaygain_label, FALSE,
-				   FALSE, 0);
+		vorbis_pack_start(GTK_BOX(info_box), replaygain_label, FALSE, 0);
 
 		audiophilegain_label = gtk_label_new("");
-		gtk_misc_set_alignment(GTK_MISC(audiophilegain_label), 0, 0);
+		gtk_label_set_xalign(GTK_LABEL(audiophilegain_label), 0);
+		gtk_label_set_yalign(GTK_LABEL(audiophilegain_label), 0);
 		gtk_label_set_justify(GTK_LABEL(audiophilegain_label),
 				      GTK_JUSTIFY_LEFT);
-		gtk_box_pack_start(GTK_BOX(info_box), audiophilegain_label, FALSE,
-				   FALSE, 0);
+		vorbis_pack_start(GTK_BOX(info_box), audiophilegain_label, FALSE, 0);
 
 		peak_label = gtk_label_new("");
-		gtk_misc_set_alignment(GTK_MISC(peak_label), 0, 0);
+		gtk_label_set_xalign(GTK_LABEL(peak_label), 0);
+		gtk_label_set_yalign(GTK_LABEL(peak_label), 0);
 		gtk_label_set_justify(GTK_LABEL(peak_label),
 				      GTK_JUSTIFY_LEFT);
-		gtk_box_pack_start(GTK_BOX(info_box), peak_label, FALSE,
-				   FALSE, 0);
+		vorbis_pack_start(GTK_BOX(info_box), peak_label, FALSE, 0);
 		
-		gtk_widget_show_all(window);
+		/* GTK2 flagged Save GTK_CAN_DEFAULT and grabbed it; GTK4 has
+		 * one default widget per window. */
+		gtk_window_set_default_widget(GTK_WINDOW(window), save_button);
+		gtk_window_present(GTK_WINDOW(window));
 	} else
-		gdk_window_raise(window->window);
+		gtk_window_present(GTK_WINDOW(window));
 
 	if (!g_strncasecmp(vte.filename, "http://", 7))
 		gtk_widget_set_sensitive(tag_frame, FALSE);
@@ -901,38 +1089,38 @@ void vorbis_file_info_box(char *fn)
 	pthread_mutex_unlock(&vf_mutex);
 
 	/* Fill it all in .. */
-	gtk_entry_set_text(GTK_ENTRY(title_entry), track_name);
-	gtk_entry_set_text(GTK_ENTRY(performer_entry), performer);
-	gtk_entry_set_text(GTK_ENTRY(album_entry), album_name);
-	gtk_entry_set_text(GTK_ENTRY(user_comment_entry), user_comment);
-	gtk_entry_set_text(GTK_ENTRY(GTK_COMBO(genre_combo)->entry), genre);
-	gtk_entry_set_text(GTK_ENTRY(tracknumber_entry), track_number);
-	gtk_entry_set_text(GTK_ENTRY(date_entry), date);
+	gtk_editable_set_text(GTK_EDITABLE(title_entry), track_name);
+	gtk_editable_set_text(GTK_EDITABLE(performer_entry), performer);
+	gtk_editable_set_text(GTK_EDITABLE(album_entry), album_name);
+	gtk_editable_set_text(GTK_EDITABLE(user_comment_entry), user_comment);
+	gtk_editable_set_text(GTK_EDITABLE(genre_combo), genre);
+	gtk_editable_set_text(GTK_EDITABLE(tracknumber_entry), track_number);
+	gtk_editable_set_text(GTK_EDITABLE(date_entry), date);
 #ifdef ALL_VORBIS_TAGS
-	gtk_entry_set_text(GTK_ENTRY(version_entry), version);
-	gtk_entry_set_text(GTK_ENTRY(description_entry), description);
-	gtk_entry_set_text(GTK_ENTRY(organization_entry), organization);
-	gtk_entry_set_text(GTK_ENTRY(copyright_entry), copyright);
-	gtk_entry_set_text(GTK_ENTRY(isrc_entry), isrc);
-	gtk_entry_set_text(GTK_ENTRY(location_entry), location);
+	gtk_editable_set_text(GTK_EDITABLE(version_entry), version);
+	gtk_editable_set_text(GTK_EDITABLE(description_entry), description);
+	gtk_editable_set_text(GTK_EDITABLE(organization_entry), organization);
+	gtk_editable_set_text(GTK_EDITABLE(copyright_entry), copyright);
+	gtk_editable_set_text(GTK_EDITABLE(isrc_entry), isrc);
+	gtk_editable_set_text(GTK_EDITABLE(location_entry), location);
 #endif
-	gtk_entry_set_text(GTK_ENTRY(filename_entry), vte.filename);
+	gtk_editable_set_text(GTK_EDITABLE(filename_entry), vte.filename);
 	gtk_editable_set_position(GTK_EDITABLE(filename_entry), -1);
 
-	gtk_entry_set_text(GTK_ENTRY(rg_track_entry), rg_track_gain);
-	gtk_entry_set_text(GTK_ENTRY(rg_album_entry), rg_album_gain);
-	gtk_entry_set_text(GTK_ENTRY(rg_track_peak_entry), rg_track_peak);
+	gtk_editable_set_text(GTK_EDITABLE(rg_track_entry), rg_track_gain);
+	gtk_editable_set_text(GTK_EDITABLE(rg_album_entry), rg_album_gain);
+	gtk_editable_set_text(GTK_EDITABLE(rg_track_peak_entry), rg_track_peak);
 	gtk_editable_set_position(GTK_EDITABLE(rg_track_peak_entry), -1);
-	gtk_entry_set_text(GTK_ENTRY(rg_album_peak_entry), rg_album_peak);
+	gtk_editable_set_text(GTK_EDITABLE(rg_album_peak_entry), rg_album_peak);
 	gtk_editable_set_position(GTK_EDITABLE(rg_album_peak_entry), -1);
 
 	if (*rg_track_gain == '\0' && *rg_album_gain == '\0' && *rg_track_peak == '\0' && *rg_album_peak == '\0')
 	{
-		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(rg_show_button), FALSE);
+		gtk_check_button_set_active(GTK_CHECK_BUTTON(rg_show_button), FALSE);
 		rg_show_cb(rg_show_button, NULL);
 	}
 	else
-		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(rg_show_button), TRUE);
+		gtk_check_button_set_active(GTK_CHECK_BUTTON(rg_show_button), TRUE);
 
 	tmp = g_strdup_printf(_("File Info - %s"), g_basename(vte.filename));
 	gtk_window_set_title(GTK_WINDOW(window), tmp);
