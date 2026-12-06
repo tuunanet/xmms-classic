@@ -1633,11 +1633,20 @@ static GtkWidget *equalizerwin_create_list_window(GList * preset_list,
 
 	listbox = gtk_list_box_new();
 	gtk_list_box_set_selection_mode(GTK_LIST_BOX(listbox), sel_mode);
+	/* The reference's select_row handler got the GdkEventButton and
+	 * load/save fired only on GDK_2BUTTON_PRESS: first click selects,
+	 * second click activates. row-activated is that activate half, but
+	 * GtkListBox activates on a single click by default, so pin it to
+	 * the double click the GTK2 code saw. */
+	gtk_list_box_set_activate_on_single_click(GTK_LIST_BOX(listbox), FALSE);
 	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scrolled_window),
 				      listbox);
 	equalizerwin_list_fill(GTK_LIST_BOX(listbox), preset_list);
+	/* GtkCList's select_row becomes the list-level
+	 * selected-rows-changed (GtkListBox has no selection-changed);
+	 * the save callbacks only act when a row got selected. */
 	if (select_func)
-		g_signal_connect(listbox, "selection-changed", select_func, NULL);
+		g_signal_connect(listbox, "selected-rows-changed", select_func, NULL);
 	if (activate_func)
 		g_signal_connect(listbox, "row-activated", activate_func, listbox);
 
@@ -1663,8 +1672,12 @@ static GtkWidget *equalizerwin_create_list_window(GList * preset_list,
 	gtk_box_append(GTK_BOX(bbox), btn2);
 
 	/* GTK2 flagged both buttons GTK_CAN_DEFAULT and grabbed btn1;
-	 * GTK4 has a single default widget per window. */
+	 * GTK4 has a single default widget per window. It is focused
+	 * before the window maps: otherwise GTK4 focuses the first row,
+	 * which selects it, and the reference dialogs opened with
+	 * nothing selected (and an empty save entry). */
 	gtk_window_set_default_widget(GTK_WINDOW(*window), btn1);
+	gtk_widget_grab_focus(btn1);
 	gtk_window_present(GTK_WINDOW(*window));
 	return *window;
 }

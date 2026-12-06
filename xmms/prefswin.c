@@ -852,7 +852,13 @@ void create_prefs_window(void)
 	gtk_box_append(GTK_BOX(prefswin_audio_ivbox), header);
 	prefswin_audio_ilist = gtk_list_box_new();
 	gtk_list_box_set_selection_mode(GTK_LIST_BOX(prefswin_audio_ilist), GTK_SELECTION_SINGLE);
-	g_signal_connect(prefswin_audio_ilist, "selection-changed",
+	/* GTK2 wired select_row AND unselect_row to this handler, so the
+	 * list-level selected-rows-changed carries both (a GtkListBox has
+	 * no selection-changed). Configure-on-double-click stays on
+	 * row-activated below, pinned to the second click like the
+	 * reference's GDK_2BUTTON_PRESS branch. */
+	gtk_list_box_set_activate_on_single_click(GTK_LIST_BOX(prefswin_audio_ilist), FALSE);
+	g_signal_connect(prefswin_audio_ilist, "selected-rows-changed",
 			 G_CALLBACK(prefswin_ilist_clicked), NULL);
 	g_signal_connect(prefswin_audio_ilist, "row-activated",
 			 G_CALLBACK(prefswin_ilist_activated), NULL);
@@ -930,7 +936,8 @@ void create_prefs_window(void)
 	gtk_box_append(GTK_BOX(prefswin_eplugins_vbox), header);
 	prefswin_eplugins_list = gtk_list_box_new();
 	gtk_list_box_set_selection_mode(GTK_LIST_BOX(prefswin_eplugins_list), GTK_SELECTION_SINGLE);
-	g_signal_connect(prefswin_eplugins_list, "selection-changed",
+	gtk_list_box_set_activate_on_single_click(GTK_LIST_BOX(prefswin_eplugins_list), FALSE);
+	g_signal_connect(prefswin_eplugins_list, "selected-rows-changed",
 			 G_CALLBACK(prefswin_elist_clicked), NULL);
 	g_signal_connect(prefswin_eplugins_list, "row-activated",
 			 G_CALLBACK(prefswin_elist_activated), NULL);
@@ -977,7 +984,8 @@ void create_prefs_window(void)
 	gtk_box_append(GTK_BOX(prefswin_gplugins_vbox), header);
 	prefswin_gplugins_list = gtk_list_box_new();
 	gtk_list_box_set_selection_mode(GTK_LIST_BOX(prefswin_gplugins_list), GTK_SELECTION_SINGLE);
-	g_signal_connect(prefswin_gplugins_list, "selection-changed",
+	gtk_list_box_set_activate_on_single_click(GTK_LIST_BOX(prefswin_gplugins_list), FALSE);
+	g_signal_connect(prefswin_gplugins_list, "selected-rows-changed",
 			 G_CALLBACK(prefswin_glist_clicked), NULL);
 	g_signal_connect(prefswin_gplugins_list, "row-activated",
 			 G_CALLBACK(prefswin_glist_activated), NULL);
@@ -1027,7 +1035,8 @@ void create_prefs_window(void)
 	gtk_box_append(GTK_BOX(prefswin_vplugins_vbox), header);
 	prefswin_vplugins_list = gtk_list_box_new();
 	gtk_list_box_set_selection_mode(GTK_LIST_BOX(prefswin_vplugins_list), GTK_SELECTION_SINGLE);
-	g_signal_connect(prefswin_vplugins_list, "selection-changed",
+	gtk_list_box_set_activate_on_single_click(GTK_LIST_BOX(prefswin_vplugins_list), FALSE);
+	g_signal_connect(prefswin_vplugins_list, "selected-rows-changed",
 			 G_CALLBACK(prefswin_vlist_clicked), NULL);
 	g_signal_connect(prefswin_vplugins_list, "row-activated",
 			 G_CALLBACK(prefswin_vlist_activated), NULL);
