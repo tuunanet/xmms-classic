@@ -86,6 +86,45 @@ builds (item 6 subflows on the reference, item 10 resize and preamp
 restore), or the one GTK4-only app bug already reported (button3 never
 reaching the handlers, item 6 on the GTK4 build).
 
+### Re-run — code-review fix round, 2026-12-06
+
+All twelve items re-executed against both builds with driver v5
+(`/tmp/opencode/smoke_run_v5.py`; evidence in
+`/tmp/opencode/smoke-gtk4kcn4/` and `/tmp/opencode/smoke-refkcn/`),
+now that the zig button3 fix has landed. Three automation defects in
+the v2 driver were found and fixed first, because each had been
+mistaken for an app defect: submenu snapshots were taken *after* the
+row click (and GTK4 submenus open in place, so no new window ever
+appears - v2's new-window detection could not see them at all); the
+presets button was clicked 2 skin px past its right edge (x261 vs the
+button's 217-260 in `equalizer.c`), so the presets menu never opened
+on either build; and the queue step parsed the title with a
+quote-anchored pattern that cannot match the real
+`"XMMS - 1. track-a.wav"` format. One app defect was also found and
+fixed: `mainwin_menu_add()` registered actions *with* the `mw.` prefix
+inside a group inserted *with* prefix `mw`, so the action muxer
+stripped the prefix, found nothing, and every mainwin menu item was
+dead on click (About, Options -> Skin Browser, Exit ...); accelerators
+bypass the muxer and kept working, which is why nothing caught it.
+
+Item 8 now runs the real switch with a constructed second skin
+(`/tmp/opencode/kcn-skins/KcnRed/`: the shipped `xmms/defskin` set
+converted to the `.bmp` form the skin loader reads, dark areas
+recoloured `#FF0000`), listed through `SKINSDIR`:
+
+| # | GTK4 build | GTK2 reference | Notes |
+|---|---|---|---|
+| 6 Playlist add/remove/sort/queue | PASS | PASS | Same flow on both builds: chooser opens and closes, -FILE removes, right-click Sort -> Sort List -> By Title reorders the list, the queued row gets its queue mark (pixel-verified) and the queued entry plays before the natural next track. The button3 path is now verified end to end on GTK4; the reference was never affected. |
+| 7 EQ on/off and bands | PASS | PASS | All first-run checks plus the preset save flow: Save -> Preset opens the name dialog, typing + Return closes it (dialog-gone verified), and the Load submenu lists. The first run's failure was the 2 px driver miss, not a drag-blocking behaviour; tone still not audible headless. |
+| 8 Skin switch | PASS | PASS | Skin Browser opens from Options -> Skins on both builds (GTK4 row 83, GTK2 row 44), KcnRed is listed and selecting it restyles all three windows to red (red share 0.0000 -> 0.061 full screen), selecting `(none)` restores the default, and a restart comes back on the default (no `skin` key written). Demo at the display's 2x scale; pixel parity stays with golden-parity 18/18. |
+| 10 Drag/resize/persistence | FAIL | FAIL | Unchanged and parity-identical: drag/position pass, playlist corner resize still shrinks 1100 -> 1050 under XTEST on both builds, the preamp knob still restores slightly off on both, volume still resets headless (ENV). EQ bands+graph persisted on GTK4 but not on the reference - the same inversion the first record observed. Items 1-5, 9, 11, 12 re-ran PASS on both builds. |
+
+**Parity outcome of the re-run: identical pass/fail on all 12 items**
+(11 PASS, item 10 FAIL on both, for the environment/automation reasons
+above). Every first-run FAIL either now passes on both builds with the
+same flow (6, 7, 8) or remains parity-identical (10); no GTK4-only
+failure remains in the record.
+
 A failure in either run that the golden gate does not catch is a
 behavioural-parity bug: record it verbatim, do not adjust this
 checklist or a baseline to make it pass.
