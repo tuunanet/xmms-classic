@@ -4772,9 +4772,6 @@ static void mainwin_create_gtk(void)
 	gtk_window_set_title(GTK_WINDOW(mainwin), "XMMS");
 	if (!cfg.show_wm_decorations)
 		gtk_window_set_decorated(GTK_WINDOW(mainwin), FALSE);
-	/* gtk_window_set_wmclass() is gone; GTK4 derives WM_CLASS from
-	 * the program name. Setting it back through XSetWMProperties is
-	 * xmms-gtk4-gh9's X11 layer if the smoke test asks for it. */
 
 	/* GTK4 has no event masks: controllers receive their events
 	 * regardless, so gtk_widget_set_events() is gone. */
@@ -4789,6 +4786,23 @@ static void mainwin_create_gtk(void)
 	gtk_window_set_child(GTK_WINDOW(mainwin), mainwin_area);
 
 	gtk_widget_realize(mainwin);
+
+	/* gtk_window_set_wmclass() is gone in GTK4, which derives
+	 * WM_CLASS from the program name; the reference set it through
+	 * gtk_window_set_wmclass(mainwin, "XMMS_Player", "xmms"), so the
+	 * realized window gets the class hint as direct Xlib here. The
+	 * launcher's StartupWMClass=xmms matches on it. */
+	{
+		GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(mainwin));
+
+		if (surface)
+		{
+			XClassHint class_hint = { "XMMS_Player", "xmms" };
+
+			XSetClassHint(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()),
+				      GDK_SURFACE_XID(surface), &class_hint);
+		}
+	}
 
 	mainwin_set_icon(mainwin);
 	util_set_cursor(mainwin);

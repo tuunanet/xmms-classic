@@ -935,8 +935,6 @@ static void equalizerwin_create_gtk(void)
 	 * for the first two; window placement is dock.c's (xmms-gtk4-gh9). */
 	gtk_window_set_resizable(GTK_WINDOW(equalizerwin), FALSE);
 	gtk_window_set_title(GTK_WINDOW(equalizerwin), _("XMMS Equalizer"));
-	/* gtk_window_set_wmclass() is gone: GTK4 derives WM_CLASS from the
-	 * program name, and setting it is X11 work (xmms-gtk4-gh9). */
 	gtk_window_set_transient_for(GTK_WINDOW(equalizerwin), GTK_WINDOW(mainwin));
 	if (cfg.equalizer_x != -1 && cfg.save_window_position)
 		dock_set_uposition(equalizerwin, cfg.equalizer_x, cfg.equalizer_y);
@@ -946,6 +944,22 @@ static void equalizerwin_create_gtk(void)
 	/* GTK4 has no event masks: controllers receive their events
 	 * regardless, so gtk_widget_set_events() is gone. */
 	gtk_widget_realize(equalizerwin);
+	/* gtk_window_set_wmclass() is gone in GTK4, which derives
+	 * WM_CLASS from the program name; the reference set it through
+	 * gtk_window_set_wmclass(equalizerwin, "XMMS_Equalizer", "xmms"),
+	 * so the realized window gets the class hint as direct Xlib. */
+	{
+		GdkSurface *surface =
+			gtk_native_get_surface(GTK_NATIVE(equalizerwin));
+
+		if (surface)
+		{
+			XClassHint class_hint = { "XMMS_Equalizer", "xmms" };
+
+			XSetClassHint(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()),
+				      GDK_SURFACE_XID(surface), &class_hint);
+		}
+	}
 	hint_set_skip_winlist(equalizerwin);
 	util_set_cursor(equalizerwin);
 	if (!cfg.show_wm_decorations)
