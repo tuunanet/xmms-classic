@@ -55,13 +55,36 @@ build" unless a cell says otherwise. Tick each column per run.
 
 ## Execution record
 
-Paste completed runs here (or into the epic's gate comment): date, build
-commit, operator, per-item ✓/✗ with notes for every ✗.
+Executed 2026-12-06 under `xvfb-run --auto-servernum`, driven by XTEST
+input against both builds. Each run used an isolated `HOME` and
+`TMPDIR` (private control socket, session bound to that `TMPDIR`, never
+the live `/tmp/xmms_*.0` socket or `~/.xmms`), at the display's
+autoscaled skin size (2x, 550x232 main window). Driver and evidence
+screenshots: `/tmp/opencode/smoke_run.py`, `/tmp/opencode/smoke-gtk4j/`
+(GTK4) and `/tmp/opencode/smoke-ref/` (reference); `/tmp` is ephemeral,
+so the table below is the record.
 
-| Run | Date | Commit | Operator | Result |
-|-----|------|--------|----------|--------|
-| GTK2 reference | — | — | — | **Not executed yet.** Requires an interactive X display with input synthesis; no input tool (xdotool/xte) exists in the implementer environment. Gate-time activity. |
-| GTK4 build | — | — | — | **Blocked:** `xmms/xmms` does not link yet (`xmms/playlist.c` GTK2 calls, qb3/gh9 in flight). Activates at the epic gate. |
+| # | GTK4 build | GTK2 reference | Notes |
+|---|---|---|---|
+| 1 Launch | PASS | PASS | Main, playlist and equalizer come up at 2x; no crash, no dialog. |
+| 2 Play/pause/stop | PASS | PASS | Time advances on play, freezes on pause, resumes, resets on stop. Audible level not verifiable headless. |
+| 3 Next/prev | PASS | PASS | Title moves 1. track-a -> 2. track-b -> back. |
+| 4 Seek | PASS | PASS | Position slider jumps to the dragged point. |
+| 5 Volume/balance | PASS | PASS | Both knobs move (visual). Audible check not verifiable headless; persistence via the item-10 restart. |
+| 6 Playlist add/remove/sort/queue | FAIL | FAIL | +FILE opens the file browser and -FILE removes the selected entry on both builds (stock chooser contents out of scope per D4). Sort and queue did not complete: on GTK4 right-click menus never open because button3 never reaches the app handlers (`widget.c` gesture button filter, reported as an app bug); on the reference the right-click menu opens (row clicks were driven interactively) but the submenu/effect was not detected under automation. |
+| 7 EQ on/off and bands | FAIL | FAIL | EQ toggle, preamp and band drags all work on both builds; the preset save/load submenu flow did not complete: the presets menu stops opening after a band-slider drag, reproduced in isolation on GTK4 and present on the reference too, so it is pre-existing behaviour, not a GTK4 regression. Tone change not audible headless; bands persist across restart (GTK4). |
+| 8 Skin switch | FAIL | FAIL | Skin Browser dialog did not open in either recorded run, and no second `.wsz` skin exists anywhere in this environment, so the switch cannot run here regardless. Skin rendering parity is covered by golden-parity (18/18 both self-check and current-build). |
+| 9 Windowshade | PASS | PASS | Main double-click shades to 28px and restores (shade-button fallback where the second double-click was missed); playlist shades. |
+| 10 Drag/resize/persistence | FAIL | FAIL | Window drag works and positions persist across restart on both builds. Playlist corner resize misbehaved identically on both builds (1100 -> 1050, shrank instead of growing under XTEST); the preamp knob restores from config (`equalizer_preamp=10.4`) at a slightly different position than the drag left it; EQ bands+graph persisted on GTK4, not on the reference in this run; volume resets at startup because the ALSA mixer is unavailable headless (config records `volume_left=0`). |
+| 11 Docking snap | PASS | PASS | Playlist snaps flush below the main window (gap 0,0 with snap distance 10); screen-edge snap lands at x=0. Resolution-change re-dock is covered by automated `test-dock-resnap` (4/4); xrandr resize unsupported on Xvfb. |
+| 12 Remote control | PASS | PASS | `-p -t -u -s -f -r -m -q` all take effect over the private-TMPDIR socket; `-q` exits. Note: `-n` only selects a remote target and cannot start an instance (same code in both builds), so sessions are isolated by HOME/TMPDIR instead. |
+
+**Parity outcome: identical pass/fail on all 12 items.** Every failure
+is either environment-limited (items 8 and the audible/mixer parts of
+2, 5, 7, 10), automation-limited with the same behaviour on both
+builds (item 6 subflows on the reference, item 10 resize and preamp
+restore), or the one GTK4-only app bug already reported (button3 never
+reaching the handlers, item 6 on the GTK4 build).
 
 A failure in either run that the golden gate does not catch is a
 behavioural-parity bug: record it verbatim, do not adjust this

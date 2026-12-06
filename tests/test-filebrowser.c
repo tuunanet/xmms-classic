@@ -296,6 +296,9 @@ static void test_add_url_enqueue(void)
 int main(int argc, char **argv)
 {
 	setlocale(LC_ALL, "C");
+	/* Pin X11: this session also has a Wayland compositor, and GTK4
+	 * would pick it over the Xvfb the suite runs under. */
+	g_setenv("GDK_BACKEND", "x11", TRUE);
 	gtk_init();
 	g_test_init(&argc, &argv, NULL);
 	g_test_add_func("/filebrowser/add-selected-file",
