@@ -44,7 +44,7 @@
 #define SCREEN_GEOMETRY "1920x1440x24"
 #define WINDOW_WAIT_ATTEMPTS 150
 #define WINDOW_WAIT_DELAY_US 20000
-#define SETTLE_ATTEMPTS 50
+#define SETTLE_ATTEMPTS 100
 #define SETTLE_DELAY_US 50000
 /* Window-shade height in 1x skin pixels, for all three windows. */
 #define SHADED_HEIGHT 14
@@ -342,15 +342,67 @@ static gboolean wait_for_geometry(Display *display, Window window,
 	return FALSE;
 }
 
-/* Reads the window until two consecutive reads agree, so a window
- * that is still painting or animating is never captured. */
+/* Settle policy for the capture loop, extracted so the decision can be
+ * tested without X (see /golden-parity/settle-policy). A frame is
+ * accepted only once SETTLE_MIN_RUN consecutive identical reads have
+ * accumulated whose run spans at least SETTLE_MIN_STABLE_US: two reads
+ * 50 ms apart proved too short under distcheck load, where a window
+ * still painting its first frame sat "stable" in the blank state and
+ * the capture raced the paint (main-2x-normal, 115952/127600 pixels). */
+#define SETTLE_MIN_RUN 4
+#define SETTLE_MIN_STABLE_US (650 * 1000)
+
+typedef struct
+{
+	guint run;           /* consecutive identical frames incl. current */
+	gint64 run_start_us; /* monotonic time of the run's first frame */
+}
+GoldenSettle;
+
+typedef enum
+{
+	GOLDEN_SETTLE_HOLD,
+	GOLDEN_SETTLE_ACCEPT
+}
+GoldenSettleDecision;
+
+static void golden_settle_reset(GoldenSettle *settle)
+{
+	settle->run = 0;
+	settle->run_start_us = 0;
+}
+
+/* Feeds the next observed frame to the policy: changed=TRUE for a
+ * frame that differs from the previous one (which restarts the run),
+ * FALSE for a repeat. */
+static GoldenSettleDecision golden_settle_step(GoldenSettle *settle,
+					       gboolean changed,
+					       gint64 now_us)
+{
+	if (changed || settle->run == 0)
+	{
+		settle->run = 1;
+		settle->run_start_us = now_us;
+		return GOLDEN_SETTLE_HOLD;
+	}
+	settle->run++;
+	if (settle->run >= SETTLE_MIN_RUN &&
+	    now_us - settle->run_start_us >= SETTLE_MIN_STABLE_US)
+		return GOLDEN_SETTLE_ACCEPT;
+	return GOLDEN_SETTLE_HOLD;
+}
+
+/* Reads the window until the settle policy accepts a frame, so a
+ * window that is still painting or animating is never captured. */
 static XImage *capture_settled_image(Display *display, Window window,
 				     guint width, guint height,
 				     GError **error)
 {
-	XImage *previous = NULL;
+	GoldenSettle settle;
+	XImage *held = NULL;
 	guint attempt;
 
+	golden_settle_reset(&settle);
 	for (attempt = 0; attempt < SETTLE_ATTEMPTS; attempt++)
 	{
 		XImage *current = XGetImage(display, window, 0, 0, width,
@@ -358,32 +410,49 @@ static XImage *capture_settled_image(Display *display, Window window,
 
 		if (!current)
 		{
-			if (previous)
-				XDestroyImage(previous);
+			if (held)
+				XDestroyImage(held);
 			g_set_error(error, golden_error_quark(), 0,
 				    "XGetImage failed for %ux%u window",
 				    width, height);
 			return NULL;
 		}
-		if (previous)
+		if (held)
 		{
-			gboolean same =
-				current->width == previous->width &&
-				current->height == previous->height &&
-				current->bytes_per_line ==
-				previous->bytes_per_line &&
-				memcmp(current->data, previous->data,
-				       current->bytes_per_line *
-				       current->height) == 0;
+			gboolean changed =
+				current->width != held->width ||
+				current->height != held->height ||
+				current->bytes_per_line !=
+				held->bytes_per_line ||
+				memcmp(current->data, held->data,
+				       held->bytes_per_line *
+				       held->height) != 0;
 
-			XDestroyImage(previous);
-			if (same)
-				return current;
+			if (golden_settle_step(&settle, changed,
+					       g_get_monotonic_time()) ==
+			    GOLDEN_SETTLE_ACCEPT)
+			{
+				XDestroyImage(current);
+				return held;
+			}
+			if (changed)
+			{
+				XDestroyImage(held);
+				held = current;
+			}
+			else
+				XDestroyImage(current);
 		}
-		previous = current;
+		else
+		{
+			golden_settle_step(&settle, TRUE,
+					   g_get_monotonic_time());
+			held = current;
+		}
 		g_usleep(SETTLE_DELAY_US);
 	}
-	XDestroyImage(previous);
+	if (held)
+		XDestroyImage(held);
 	g_set_error(error, golden_error_quark(), 0,
 		    "window content never settled");
 	return NULL;
@@ -752,6 +821,54 @@ static void free_capture(GoldenCapture *capture)
 
 /* ---------- build-side gate ---------------------------------------- */
 
+/* The settle policy away from X: a scripted frame sequence replays the
+ * distcheck capture race - a window whose first paint lands after two
+ * identical blank reads 50 ms apart - and the policy must keep holding
+ * until the painted content has itself been stable for the required
+ * span. With the pre-hardening policy (accept on the second identical
+ * read) this fails: the stale blank frame is accepted. The step calls
+ * sit in locals so the asserts only ever compare values (cppcheck's
+ * assertWithSideEffect). */
+static void run_settle_policy_test(void)
+{
+	GoldenSettle settle;
+	GoldenSettleDecision decision;
+	gint64 t = 1000000; /* arbitrary monotonic origin, 1x 50 ms step */
+	guint i;
+
+	golden_settle_reset(&settle);
+	/* First frame (whatever it shows) starts the run. */
+	decision = golden_settle_step(&settle, TRUE, t);
+	g_assert_cmpint(decision, ==, GOLDEN_SETTLE_HOLD);
+	/* The race: identical blank reads 50 ms apart must not settle. */
+	decision = golden_settle_step(&settle, FALSE, t + 50 * 1000);
+	g_assert_cmpint(decision, ==, GOLDEN_SETTLE_HOLD);
+	/* Keep holding while the blank run is younger than the stable
+	 * span, however many identical reads it has produced. */
+	for (i = 2; i <= 8; i++)
+	{
+		decision = golden_settle_step(&settle, FALSE,
+					      t + i * 50 * 1000);
+		g_assert_cmpint(decision, ==, GOLDEN_SETTLE_HOLD);
+	}
+	/* The paint lands: a change restarts the run no matter how long
+	 * the previous one was. */
+	t += 9 * 50 * 1000;
+	decision = golden_settle_step(&settle, TRUE, t);
+	g_assert_cmpint(decision, ==, GOLDEN_SETTLE_HOLD);
+	/* Painted content must survive the full stable span before it
+	 * is accepted: hold for every step shorter than 650 ms. */
+	for (i = 1; i <= 12; i++)
+	{
+		decision = golden_settle_step(&settle, FALSE,
+					      t + i * 50 * 1000);
+		g_assert_cmpint(decision, ==, GOLDEN_SETTLE_HOLD);
+	}
+	/* 13 steps x 50 ms = 650 ms: accept now. */
+	decision = golden_settle_step(&settle, FALSE, t + 13 * 50 * 1000);
+	g_assert_cmpint(decision, ==, GOLDEN_SETTLE_ACCEPT);
+}
+
 static gboolean buffer_contains(const guchar *data, gsize length,
 				const gchar *needle)
 {
@@ -1027,6 +1144,8 @@ static void register_tests(void)
 {
 	guint source;
 
+	g_test_add_func("/golden-parity/settle-policy",
+			run_settle_policy_test);
 	for (source = 0; source < SOURCE_COUNT; source++)
 		g_test_add_data_func(source_test_paths[source],
 				     GUINT_TO_POINTER(source),
