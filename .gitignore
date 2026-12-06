@@ -54,6 +54,7 @@
 /tests/test-hidpi-scale
 /tests/test-hidpi-startup
 /tests/test-dock-resnap
+/tests/test-util-header
 /tests/test-playlist-wheel
 /tests/test-keyboard-shortcuts
 /tests/test-mpg123-file-duration

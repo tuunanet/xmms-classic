@@ -27,6 +27,10 @@
 #include <gdk/gdkkeysyms.h>
 #include "mpg123.h"
 #include "id3v2-write.h"
+/* X11 before xmms/widget.h: WidgetEvent carries an Atom, and GTK4's
+ * gtk.h no longer drags in the Xlib types GTK2's did. */
+#include <X11/Xlib.h>
+#include "xmms/widget.h"
 
 static GtkWidget *window = NULL;
 static GtkWidget *filename_entry, *id3_frame;
@@ -55,13 +59,13 @@ G_GNUC_PRINTF(2, 3);
 static void set_entry_tag(GtkEntry * entry, char * tag, int length)
 {
 	char *text = g_strchomp(g_strndup(tag, length));
-	gtk_entry_set_text(entry, text);
+	gtk_editable_set_text(GTK_EDITABLE(entry), text);
 	g_free(text);
 }
 
 static void get_entry_tag(GtkEntry * entry, char * tag, int length)
 {
-	strncpy(tag, gtk_entry_get_text(entry), length);
+	strncpy(tag, gtk_editable_get_text(GTK_EDITABLE(entry)), length);
 }
 
 static gboolean mpg123_file_info_text_fits_id3v1(const char *text, size_t length)
@@ -94,7 +98,7 @@ static char *mpg123_file_info_get_id3v2_title(FILE *file)
 
 static gboolean mpg123_file_info_handles_keypress(guint keyval)
 {
-	return keyval == GDK_Escape;
+	return keyval == GDK_KEY_Escape;
 }
 
 static int genre_find_index(GList *genre_list, int id)
@@ -129,27 +133,27 @@ static void save_cb(GtkWidget * w, gpointer data)
 
 	if (!mpg123_cfg.disable_id3v2 &&
 	    !mpg123_id3v2_write_title(current_filename,
-		gtk_entry_get_text(GTK_ENTRY(title_entry)), &id3v2_found, &msg) &&
+		gtk_editable_get_text(GTK_EDITABLE(title_entry)), &id3v2_found, &msg) &&
 	    !msg)
 		msg = g_strdup(_("Couldn't write tag!"));
 
 	if (!msg && !id3v2_found)
 	{
-		tracknum = atoi(gtk_entry_get_text(GTK_ENTRY(tracknum_entry)));
+		tracknum = atoi(gtk_editable_get_text(GTK_EDITABLE(tracknum_entry)));
 		if (!mpg123_file_info_text_fits_id3v1(
-			gtk_entry_get_text(GTK_ENTRY(title_entry)),
+			gtk_editable_get_text(GTK_EDITABLE(title_entry)),
 			sizeof (tag.title)) ||
 		    !mpg123_file_info_text_fits_id3v1(
-			gtk_entry_get_text(GTK_ENTRY(artist_entry)),
+			gtk_editable_get_text(GTK_EDITABLE(artist_entry)),
 			sizeof (tag.artist)) ||
 		    !mpg123_file_info_text_fits_id3v1(
-			gtk_entry_get_text(GTK_ENTRY(album_entry)),
+			gtk_editable_get_text(GTK_EDITABLE(album_entry)),
 			sizeof (tag.album)) ||
 		    !mpg123_file_info_text_fits_id3v1(
-			gtk_entry_get_text(GTK_ENTRY(year_entry)),
+			gtk_editable_get_text(GTK_EDITABLE(year_entry)),
 			sizeof (tag.year)) ||
 		    !mpg123_file_info_text_fits_id3v1(
-			gtk_entry_get_text(GTK_ENTRY(comment_entry)),
+			gtk_editable_get_text(GTK_EDITABLE(comment_entry)),
 			tracknum > 0 ? sizeof (tag.u.v1_1.comment) :
 			sizeof (tag.u.v1_0.comment)))
 			msg = g_strdup_printf(_("%s\nOne or more fields are too long for an ID3v1 tag."),
@@ -201,7 +205,7 @@ static void save_cb(GtkWidget * w, gpointer data)
 		g_free(msg);
 	}
 	else
-		gtk_widget_destroy(window);
+		gtk_window_destroy(GTK_WINDOW(window));
 }
 
 static void label_set_text(GtkWidget * label, char *str, ...)
@@ -256,7 +260,7 @@ static void remove_id3_cb(GtkWidget * w, gpointer data)
 		g_free(msg);
 	}
 	else
-		gtk_widget_destroy(window);
+		gtk_window_destroy(GTK_WINDOW(window));
 }
 
 static void set_mpeg_level_label(gboolean mpeg25, int lsf, int layer)
@@ -293,43 +297,101 @@ static void file_info_http(char *filename)
 	}
 }
 
-static void genre_selected(GtkList *list, GtkWidget *w, gpointer data)
+/* GtkComboBox's "select-child" becomes notify::selected on the GtkDropDown;
+ * the genre id still comes from the row index into the sorted genre_list. */
+static void genre_set_current_from_index(guint index)
 {
-	void * p;
-	p = gtk_object_get_data(GTK_OBJECT(w), "genre_id");
-	if (p != NULL)
-		current_genre = GPOINTER_TO_INT(p);
-	else
-		current_genre = 0;
+	struct genre_item *item = g_list_nth_data(genre_list, index);
+
+	current_genre = item ? item->id : 0;
+}
+
+static void genre_selected(GtkDropDown * dropdown, GParamSpec * pspec,
+			   gpointer data)
+{
+	genre_set_current_from_index(gtk_drop_down_get_selected(dropdown));
+}
+
+static void genre_select_index(guint index)
+{
+	gtk_drop_down_set_selected(GTK_DROP_DOWN(genre_combo), index);
+	/* notify::selected stays quiet when the index does not change, so
+	 * update explicitly the way GTK2's select-child did. */
+	genre_set_current_from_index(index);
 }
 
 static void genre_set_popdown(GtkWidget *combo, GList *genres)
 {
-	struct genre_item *item;
-	GtkWidget *w;
+	GtkStringList *strings = gtk_string_list_new(NULL);
 
 	while (genres)
 	{
-		item = genres->data;
-		w = gtk_list_item_new_with_label(item->name);
-		gtk_object_set_data(GTK_OBJECT(w), "genre_id",
-				    GINT_TO_POINTER(item->id));
-		gtk_widget_show(w);
-		gtk_container_add(GTK_CONTAINER(GTK_COMBO(combo)->list), w);
+		struct genre_item *item = genres->data;
+
+		gtk_string_list_append(strings, item->name);
 		genres = genres->next;
 	}
+	gtk_drop_down_set_model(GTK_DROP_DOWN(combo), G_LIST_MODEL(strings));
+	g_object_unref(strings);
 }
 
-static gboolean file_info_box_keypress_cb(GtkWidget *w, GdkEventKey *event,
+static gboolean file_info_box_keypress_cb(GtkWidget *w, WidgetEvent *event,
 					  gpointer data)
 {
 	if (event && mpg123_file_info_handles_keypress(event->keyval))
 	{
-		gtk_widget_destroy(w);
+		gtk_window_destroy(GTK_WINDOW(w));
 		return TRUE;
 	}
 
 	return FALSE;
+}
+
+/* gtk_widget_destroyed(): clear the static window pointer when it dies. */
+static void file_info_destroyed(GtkWidget * widget, gpointer data)
+{
+	*(GtkWidget **) data = NULL;
+}
+
+/* gtk_box_pack_start()'s expand/fill/padding triplet becomes append plus
+ * the expand flags and margins on the child. */
+static void file_info_pack_start(GtkBox * box, GtkWidget * child,
+				 gboolean expand, gint padding)
+{
+	gtk_box_append(box, child);
+	if (expand)
+	{
+		gtk_widget_set_hexpand(child, TRUE);
+		gtk_widget_set_vexpand(child, TRUE);
+	}
+	if (padding)
+	{
+		gtk_widget_set_margin_start(child, padding);
+		gtk_widget_set_margin_end(child, padding);
+		gtk_widget_set_margin_top(child, padding);
+		gtk_widget_set_margin_bottom(child, padding);
+	}
+}
+
+/* gtk_entry_new_with_max_length(): GTK4 kept the limit on GtkEntry. */
+static GtkWidget *file_info_entry_new(gint max_length)
+{
+	GtkWidget *entry = gtk_entry_new();
+
+	gtk_entry_set_max_length(GTK_ENTRY(entry), max_length);
+	return entry;
+}
+
+/* gtk_table_attach()'s xpad/ypad become margins on the grid child. */
+static void file_info_grid_attach(GtkGrid * grid, GtkWidget * child,
+				  guint column, guint row, guint colspan,
+				  gint xpad, gint ypad)
+{
+	gtk_widget_set_margin_start(child, xpad);
+	gtk_widget_set_margin_end(child, xpad);
+	gtk_widget_set_margin_top(child, ypad);
+	gtk_widget_set_margin_bottom(child, ypad);
+	gtk_grid_attach(grid, child, column, row, colspan, 1);
 }
 
 void mpg123_file_info_box(char *filename)
@@ -354,114 +416,113 @@ void mpg123_file_info_box(char *filename)
 		GtkWidget *mpeg_frame, *mpeg_box;
 		GtkWidget *label, *filename_hbox;
 		GtkWidget *bbox, *save, *remove_id3, *cancel;
-		
-		window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-		gtk_window_set_policy(GTK_WINDOW(window), FALSE, FALSE, FALSE);
-		gtk_signal_connect(GTK_OBJECT(window), "destroy",
-				   GTK_SIGNAL_FUNC(gtk_widget_destroyed), &window);
-		gtk_signal_connect(GTK_OBJECT(window), "key_press_event",
-				   GTK_SIGNAL_FUNC(file_info_box_keypress_cb), NULL);
-		gtk_container_set_border_width(GTK_CONTAINER(window), 10);
 
-		vbox = gtk_vbox_new(FALSE, 10);
-		gtk_container_add(GTK_CONTAINER(window), vbox);
+		window = gtk_window_new();
+		gtk_window_set_resizable(GTK_WINDOW(window), FALSE);
+		g_signal_connect(window, "destroy",
+				 G_CALLBACK(file_info_destroyed), &window);
+		widget_connect_key(window, file_info_box_keypress_cb, NULL);
 
-		filename_hbox = gtk_hbox_new(FALSE, 5);
-		gtk_box_pack_start(GTK_BOX(vbox), filename_hbox,
-				   FALSE, TRUE, 0);
+		vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+		/* gtk_container_set_border_width() has no GTK4 equivalent:
+		 * the margins live on the child. */
+		gtk_widget_set_margin_start(vbox, 10);
+		gtk_widget_set_margin_end(vbox, 10);
+		gtk_widget_set_margin_top(vbox, 10);
+		gtk_widget_set_margin_bottom(vbox, 10);
+		gtk_window_set_child(GTK_WINDOW(window), vbox);
+
+		filename_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+		file_info_pack_start(GTK_BOX(vbox), filename_hbox, FALSE, 0);
 
 		label = gtk_label_new(_("Filename:"));
-		gtk_box_pack_start(GTK_BOX(filename_hbox), label,
-				   FALSE, TRUE, 0);
+		file_info_pack_start(GTK_BOX(filename_hbox), label, FALSE, 0);
 		filename_entry = xmms_entry_new();
 		gtk_editable_set_editable(GTK_EDITABLE(filename_entry), FALSE);
-		gtk_box_pack_start(GTK_BOX(filename_hbox),
-				   filename_entry, TRUE, TRUE, 0);
-		
-		hbox = gtk_hbox_new(FALSE, 10);
-		gtk_box_pack_start(GTK_BOX(vbox), hbox, FALSE, TRUE, 0);
-		
-		left_vbox = gtk_vbox_new(FALSE, 10);
-		gtk_box_pack_start(GTK_BOX(hbox), left_vbox, FALSE, FALSE, 0);
+		file_info_pack_start(GTK_BOX(filename_hbox), filename_entry,
+				     TRUE, 0);
+
+		hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+		file_info_pack_start(GTK_BOX(vbox), hbox, FALSE, 0);
+
+		left_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+		file_info_pack_start(GTK_BOX(hbox), left_vbox, FALSE, 0);
 
 		id3_frame = gtk_frame_new(_("ID3 Tag:"));
-		gtk_box_pack_start(GTK_BOX(left_vbox), id3_frame,
-				   FALSE, FALSE, 0);
+		file_info_pack_start(GTK_BOX(left_vbox), id3_frame, FALSE, 0);
 
-		table = gtk_table_new(5, 5, FALSE);
-		gtk_container_set_border_width(GTK_CONTAINER(table), 5);
-		gtk_container_add(GTK_CONTAINER(id3_frame), table);
+		/* gtk_table_new()/gtk_table_attach() become a GtkGrid: the
+		 * label keeps column 0, the fields span the rest. */
+		table = gtk_grid_new();
+		gtk_widget_set_margin_start(table, 5);
+		gtk_widget_set_margin_end(table, 5);
+		gtk_widget_set_margin_top(table, 5);
+		gtk_widget_set_margin_bottom(table, 5);
+		gtk_frame_set_child(GTK_FRAME(id3_frame), table);
 
 		label = gtk_label_new(_("Title:"));
-		gtk_misc_set_alignment(GTK_MISC(label), 1, 0.5);
-		gtk_table_attach(GTK_TABLE(table), label, 0, 1, 0, 1,
-				 GTK_FILL, GTK_FILL, 5, 5);
+		gtk_label_set_xalign(GTK_LABEL(label), 1.0);
+		file_info_grid_attach(GTK_GRID(table), label, 0, 0, 1, 5, 5);
 
 		title_entry = gtk_entry_new();
-		gtk_table_attach(GTK_TABLE(table), title_entry, 1, 4, 0, 1,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK, 0, 5);
+		gtk_widget_set_hexpand(title_entry, TRUE);
+		gtk_widget_set_vexpand(title_entry, TRUE);
+		file_info_grid_attach(GTK_GRID(table), title_entry, 1, 0, 3, 0, 5);
 
 		label = gtk_label_new(_("Artist:"));
-		gtk_misc_set_alignment(GTK_MISC(label), 1, 0.5);
-		gtk_table_attach(GTK_TABLE(table), label, 0, 1, 1, 2,
-				 GTK_FILL, GTK_FILL, 5, 5);
+		gtk_label_set_xalign(GTK_LABEL(label), 1.0);
+		file_info_grid_attach(GTK_GRID(table), label, 0, 1, 1, 5, 5);
 
-		artist_entry = gtk_entry_new_with_max_length(30);
-		gtk_table_attach(GTK_TABLE(table), artist_entry, 1, 4, 1, 2,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK, 0, 5);
+		artist_entry = file_info_entry_new(30);
+		gtk_widget_set_hexpand(artist_entry, TRUE);
+		gtk_widget_set_vexpand(artist_entry, TRUE);
+		file_info_grid_attach(GTK_GRID(table), artist_entry, 1, 1, 3, 0, 5);
 
 		label = gtk_label_new(_("Album:"));
-		gtk_misc_set_alignment(GTK_MISC(label), 1, 0.5);
-		gtk_table_attach(GTK_TABLE(table), label, 0, 1, 2, 3,
-				 GTK_FILL, GTK_FILL, 5, 5);
+		gtk_label_set_xalign(GTK_LABEL(label), 1.0);
+		file_info_grid_attach(GTK_GRID(table), label, 0, 2, 1, 5, 5);
 
-		album_entry = gtk_entry_new_with_max_length(30);
-		gtk_table_attach(GTK_TABLE(table), album_entry, 1, 4, 2, 3,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK, 0, 5);
+		album_entry = file_info_entry_new(30);
+		gtk_widget_set_hexpand(album_entry, TRUE);
+		gtk_widget_set_vexpand(album_entry, TRUE);
+		file_info_grid_attach(GTK_GRID(table), album_entry, 1, 2, 3, 0, 5);
 
 		label = gtk_label_new(_("Comment:"));
-		gtk_misc_set_alignment(GTK_MISC(label), 1, 0.5);
-		gtk_table_attach(GTK_TABLE(table), label, 0, 1, 3, 4,
-				 GTK_FILL, GTK_FILL, 5, 5);
+		gtk_label_set_xalign(GTK_LABEL(label), 1.0);
+		file_info_grid_attach(GTK_GRID(table), label, 0, 3, 1, 5, 5);
 
-		comment_entry = gtk_entry_new_with_max_length(30);
-		gtk_table_attach(GTK_TABLE(table), comment_entry, 1, 4, 3, 4,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK, 0, 5);
+		comment_entry = file_info_entry_new(30);
+		gtk_widget_set_hexpand(comment_entry, TRUE);
+		gtk_widget_set_vexpand(comment_entry, TRUE);
+		file_info_grid_attach(GTK_GRID(table), comment_entry, 1, 3, 3, 0, 5);
 
 		label = gtk_label_new(_("Year:"));
-		gtk_misc_set_alignment(GTK_MISC(label), 1, 0.5);
-		gtk_table_attach(GTK_TABLE(table), label, 0, 1, 4, 5,
-				 GTK_FILL, GTK_FILL, 5, 5);
+		gtk_label_set_xalign(GTK_LABEL(label), 1.0);
+		file_info_grid_attach(GTK_GRID(table), label, 0, 4, 1, 5, 5);
 
-		year_entry = gtk_entry_new_with_max_length(4);
-		gtk_widget_set_usize(year_entry, 40, -1);
-		gtk_table_attach(GTK_TABLE(table), year_entry, 1, 2, 4, 5,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK, 0, 5);
+		year_entry = file_info_entry_new(4);
+		gtk_widget_set_size_request(year_entry, 40, -1);
+		gtk_widget_set_hexpand(year_entry, TRUE);
+		gtk_widget_set_vexpand(year_entry, TRUE);
+		file_info_grid_attach(GTK_GRID(table), year_entry, 1, 4, 1, 0, 5);
 
 		label = gtk_label_new(_("Track number:"));
-		gtk_misc_set_alignment(GTK_MISC(label), 1, 0.5);
-		gtk_table_attach(GTK_TABLE(table), label, 2, 3, 4, 5,
-				 GTK_FILL, GTK_FILL, 5, 5);
+		gtk_label_set_xalign(GTK_LABEL(label), 1.0);
+		file_info_grid_attach(GTK_GRID(table), label, 2, 4, 1, 5, 5);
 
-		tracknum_entry = gtk_entry_new_with_max_length(3);
-		gtk_widget_set_usize(tracknum_entry, 40, -1);
-		gtk_table_attach(GTK_TABLE(table), tracknum_entry, 3, 4, 4, 5,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK, 0, 5);
+		tracknum_entry = file_info_entry_new(3);
+		gtk_widget_set_size_request(tracknum_entry, 40, -1);
+		gtk_widget_set_hexpand(tracknum_entry, TRUE);
+		gtk_widget_set_vexpand(tracknum_entry, TRUE);
+		file_info_grid_attach(GTK_GRID(table), tracknum_entry, 3, 4, 1, 0, 5);
 
 		label = gtk_label_new(_("Genre:"));
-		gtk_misc_set_alignment(GTK_MISC(label), 1, 0.5);
-		gtk_table_attach(GTK_TABLE(table), label, 0, 1, 5, 6,
-				 GTK_FILL, GTK_FILL, 5, 5);
+		gtk_label_set_xalign(GTK_LABEL(label), 1.0);
+		file_info_grid_attach(GTK_GRID(table), label, 0, 5, 1, 5, 5);
 
-		genre_combo = gtk_combo_new();
-		gtk_entry_set_editable(GTK_ENTRY(GTK_COMBO(genre_combo)->entry),
-				       FALSE);
+		/* gtk_combo_new() becomes a GtkDropDown over a GtkStringList;
+		 * the sorted genre_list still supplies the row order. */
+		genre_combo = gtk_drop_down_new(NULL, NULL);
 		if (!genre_list)
 		{
 			struct genre_item *item;
@@ -480,76 +541,79 @@ void mpg123_file_info_box(char *filename)
 			genre_list = g_list_sort(genre_list, genre_comp_func);
 		}
 		genre_set_popdown(genre_combo, genre_list);
-		gtk_signal_connect(GTK_OBJECT(GTK_COMBO(genre_combo)->list),
-				   "select-child", GTK_SIGNAL_FUNC(genre_selected), NULL);
+		g_signal_connect(genre_combo, "notify::selected",
+				 G_CALLBACK(genre_selected), NULL);
+		gtk_widget_set_hexpand(genre_combo, TRUE);
+		file_info_grid_attach(GTK_GRID(table), genre_combo, 1, 5, 3, 0, 5);
 
-		gtk_table_attach(GTK_TABLE(table), genre_combo, 1, 4, 5, 6,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK,
-				 GTK_FILL | GTK_EXPAND | GTK_SHRINK, 0, 5);
-
-		bbox = gtk_hbutton_box_new();
-		gtk_button_box_set_layout(GTK_BUTTON_BOX(bbox),
-					  GTK_BUTTONBOX_END);
-		gtk_button_box_set_spacing(GTK_BUTTON_BOX(bbox), 5);
-		gtk_box_pack_start(GTK_BOX(left_vbox), bbox, FALSE, FALSE, 0);
+		/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END becomes a
+		 * homogeneous box aligned to the end of the frame. */
+		bbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+		gtk_box_set_homogeneous(GTK_BOX(bbox), TRUE);
+		gtk_widget_set_halign(bbox, GTK_ALIGN_END);
+		file_info_pack_start(GTK_BOX(left_vbox), bbox, FALSE, 0);
 
 		save = gtk_button_new_with_label(_("Save"));
-		gtk_signal_connect(GTK_OBJECT(save), "clicked", GTK_SIGNAL_FUNC(save_cb), NULL);
-		GTK_WIDGET_SET_FLAGS(save, GTK_CAN_DEFAULT);
-		gtk_box_pack_start(GTK_BOX(bbox), save, TRUE, TRUE, 0);
-		gtk_widget_grab_default(save);
+		g_signal_connect(save, "clicked", G_CALLBACK(save_cb), NULL);
+		file_info_pack_start(GTK_BOX(bbox), save, TRUE, 0);
 
 		remove_id3 = gtk_button_new_with_label(_("Remove ID3"));
-		gtk_signal_connect(GTK_OBJECT(remove_id3), "clicked",
-				   GTK_SIGNAL_FUNC(remove_id3_cb), NULL);
-		GTK_WIDGET_SET_FLAGS(remove_id3, GTK_CAN_DEFAULT);
-		gtk_box_pack_start(GTK_BOX(bbox), remove_id3, TRUE, TRUE, 0);
+		g_signal_connect(remove_id3, "clicked",
+				 G_CALLBACK(remove_id3_cb), NULL);
+		file_info_pack_start(GTK_BOX(bbox), remove_id3, TRUE, 0);
 
 		cancel = gtk_button_new_with_label(_("Cancel"));
-		gtk_signal_connect_object(GTK_OBJECT(cancel), "clicked",
-					  GTK_SIGNAL_FUNC(gtk_widget_destroy), GTK_OBJECT(window));
-		GTK_WIDGET_SET_FLAGS(cancel, GTK_CAN_DEFAULT);
-		gtk_box_pack_start(GTK_BOX(bbox), cancel, TRUE, TRUE, 0);
+		g_signal_connect_swapped(cancel, "clicked",
+					 G_CALLBACK(gtk_window_destroy), window);
+		file_info_pack_start(GTK_BOX(bbox), cancel, TRUE, 0);
+		/* GTK2 flagged the buttons GTK_CAN_DEFAULT and grabbed Save;
+		 * GTK4 has one default widget per window. */
+		gtk_window_set_default_widget(GTK_WINDOW(window), save);
 
 		mpeg_frame = gtk_frame_new(_("MPEG Info:"));
-		gtk_box_pack_start(GTK_BOX(hbox), mpeg_frame, FALSE, FALSE, 0);
+		file_info_pack_start(GTK_BOX(hbox), mpeg_frame, FALSE, 0);
 
-		mpeg_box = gtk_vbox_new(FALSE, 5);
-		gtk_container_add(GTK_CONTAINER(mpeg_frame), mpeg_box);
-		gtk_container_set_border_width(GTK_CONTAINER(mpeg_box), 10);
+		mpeg_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
+		gtk_widget_set_margin_start(mpeg_box, 10);
+		gtk_widget_set_margin_end(mpeg_box, 10);
+		gtk_widget_set_margin_top(mpeg_box, 10);
+		gtk_widget_set_margin_bottom(mpeg_box, 10);
+		gtk_frame_set_child(GTK_FRAME(mpeg_frame), mpeg_box);
 		gtk_box_set_spacing(GTK_BOX(mpeg_box), 0);
 
 		mpeg_level = gtk_label_new("");
-		gtk_widget_set_usize(mpeg_level, 120, -2);
-		gtk_misc_set_alignment(GTK_MISC(mpeg_level), 0, 0);
-		gtk_box_pack_start(GTK_BOX(mpeg_box), mpeg_level, FALSE, FALSE, 0);
+		gtk_widget_set_size_request(mpeg_level, 120, -1);
+		gtk_label_set_xalign(GTK_LABEL(mpeg_level), 0.0);
+		gtk_label_set_yalign(GTK_LABEL(mpeg_level), 0.0);
+		file_info_pack_start(GTK_BOX(mpeg_box), mpeg_level, FALSE, 0);
 
 		mpeg_bitrate = gtk_label_new("");
-		gtk_misc_set_alignment(GTK_MISC(mpeg_bitrate), 0, 0);
+		gtk_label_set_xalign(GTK_LABEL(mpeg_bitrate), 0.0);
+		gtk_label_set_yalign(GTK_LABEL(mpeg_bitrate), 0.0);
 		gtk_label_set_justify(GTK_LABEL(mpeg_bitrate),
 				      GTK_JUSTIFY_LEFT);
-		gtk_box_pack_start(GTK_BOX(mpeg_box),
-				   mpeg_bitrate, FALSE, FALSE, 0);
+		file_info_pack_start(GTK_BOX(mpeg_box), mpeg_bitrate, FALSE, 0);
 
 		mpeg_samplerate = gtk_label_new("");
-		gtk_misc_set_alignment(GTK_MISC(mpeg_samplerate), 0, 0);
-		gtk_box_pack_start(GTK_BOX(mpeg_box), mpeg_samplerate,
-				   FALSE, FALSE, 0);
+		gtk_label_set_xalign(GTK_LABEL(mpeg_samplerate), 0.0);
+		gtk_label_set_yalign(GTK_LABEL(mpeg_samplerate), 0.0);
+		file_info_pack_start(GTK_BOX(mpeg_box), mpeg_samplerate,
+				     FALSE, 0);
 
 		mpeg_flags = gtk_label_new("");
-		gtk_misc_set_alignment(GTK_MISC(mpeg_flags), 0, 0);
+		gtk_label_set_xalign(GTK_LABEL(mpeg_flags), 0.0);
+		gtk_label_set_yalign(GTK_LABEL(mpeg_flags), 0.0);
 		gtk_label_set_justify(GTK_LABEL(mpeg_flags), GTK_JUSTIFY_LEFT);
-		gtk_box_pack_start(GTK_BOX(mpeg_box), mpeg_flags,
-				   FALSE, FALSE, 0);
+		file_info_pack_start(GTK_BOX(mpeg_box), mpeg_flags, FALSE, 0);
 
 		mpeg_fileinfo = gtk_label_new("");
-		gtk_misc_set_alignment(GTK_MISC(mpeg_fileinfo), 0, 0);
+		gtk_label_set_xalign(GTK_LABEL(mpeg_fileinfo), 0.0);
+		gtk_label_set_yalign(GTK_LABEL(mpeg_fileinfo), 0.0);
 		gtk_label_set_justify(GTK_LABEL(mpeg_fileinfo),
 				      GTK_JUSTIFY_LEFT);
-		gtk_box_pack_start(GTK_BOX(mpeg_box), mpeg_fileinfo,
-				   FALSE, FALSE, 0);
+		file_info_pack_start(GTK_BOX(mpeg_box), mpeg_fileinfo, FALSE, 0);
 
-		gtk_widget_show_all(window);
+		gtk_window_present(GTK_WINDOW(window));
 	}
 
 	if (current_filename)
@@ -560,22 +624,21 @@ void mpg123_file_info_box(char *filename)
 	gtk_window_set_title(GTK_WINDOW(window), title);
 	g_free(title);
 
-	gtk_entry_set_text(GTK_ENTRY(filename_entry), filename);
+	gtk_editable_set_text(GTK_EDITABLE(filename_entry), filename);
 	gtk_editable_set_position(GTK_EDITABLE(filename_entry), -1);
 
 	title = g_strdup(g_basename(filename));
 	if ((tmp = strrchr(title, '.')) != NULL)
 		*tmp = '\0';
-	gtk_entry_set_text(GTK_ENTRY(title_entry), title);
+	gtk_editable_set_text(GTK_EDITABLE(title_entry), title);
 	g_free(title);
 
-	gtk_entry_set_text(GTK_ENTRY(artist_entry), "");
-	gtk_entry_set_text(GTK_ENTRY(album_entry), "");
-	gtk_entry_set_text(GTK_ENTRY(year_entry), "");
-	gtk_entry_set_text(GTK_ENTRY(tracknum_entry), "");
-	gtk_entry_set_text(GTK_ENTRY(comment_entry), "");
-	gtk_list_select_item(GTK_LIST(GTK_COMBO(genre_combo)->list),
-			     genre_find_index(genre_list, 0xff));
+	gtk_editable_set_text(GTK_EDITABLE(artist_entry), "");
+	gtk_editable_set_text(GTK_EDITABLE(album_entry), "");
+	gtk_editable_set_text(GTK_EDITABLE(year_entry), "");
+	gtk_editable_set_text(GTK_EDITABLE(tracknum_entry), "");
+	gtk_editable_set_text(GTK_EDITABLE(comment_entry), "");
+	genre_select_index(genre_find_index(genre_list, 0xff));
 	gtk_label_set_text(GTK_LABEL(mpeg_level), "MPEG ?, layer ?");
 	gtk_label_set_text(GTK_LABEL(mpeg_bitrate), "");
 	gtk_label_set_text(GTK_LABEL(mpeg_samplerate), "");
@@ -606,7 +669,7 @@ void mpg123_file_info_box(char *filename)
 			tmp = mpg123_file_info_get_id3v2_title(fh);
 			if (tmp)
 			{
-				gtk_entry_set_text(GTK_ENTRY(title_entry), tmp);
+				gtk_editable_set_text(GTK_EDITABLE(title_entry), tmp);
 				g_free(tmp);
 				id3v2_title_found = TRUE;
 			}
@@ -633,17 +696,17 @@ void mpg123_file_info_box(char *filename)
 					char *temp = g_strdup_printf("%d", tag.u.v1_1.track_number);
 					set_entry_tag(GTK_ENTRY(comment_entry),
 						      tag.u.v1_1.comment, 28);
-					gtk_entry_set_text(GTK_ENTRY(tracknum_entry), temp);
+					gtk_editable_set_text(GTK_EDITABLE(tracknum_entry), temp);
 					g_free(temp);
 				}
 				else
 				{
 					set_entry_tag(GTK_ENTRY(comment_entry),
 						      tag.u.v1_0.comment, 30);
-					gtk_entry_set_text(GTK_ENTRY(tracknum_entry), "");
+					gtk_editable_set_text(GTK_EDITABLE(tracknum_entry), "");
 				}
 				
-				gtk_list_select_item(GTK_LIST(GTK_COMBO(genre_combo)->list), genre_find_index(genre_list, tag.genre));
+				genre_select_index(genre_find_index(genre_list, tag.genre));
 			}
 		}
 		rewind(fh);

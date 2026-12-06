@@ -1277,21 +1277,28 @@ static int get_time(void)
 	return output_time;
 }
 
+/* gtk_widget_destroyed() is gone; GtkWidget::destroy survives, so this
+ * is its body: clear a static widget pointer when the widget dies. */
+static void aboutbox_destroyed(GtkWidget * widget, gpointer data)
+{
+	*(GtkWidget **) data = NULL;
+}
+
 static void aboutbox(void)
 {
 	static GtkWidget *aboutbox;
 
 	if (aboutbox != NULL)
 		return;
-	
+
 	aboutbox = xmms_show_message(
 		_("About MPEG Layer 1/2/3 plugin"),
 		_("mpg123 decoding engine by Michael Hipp <mh@mpg123.de>\n"
 		  "Plugin by The XMMS team"),
 		_("OK"), FALSE, NULL, NULL);
 
-	gtk_signal_connect(GTK_OBJECT(aboutbox), "destroy",
-			   GTK_SIGNAL_FUNC(gtk_widget_destroyed), &aboutbox);
+	g_signal_connect(aboutbox, "destroy",
+			 G_CALLBACK(aboutbox_destroyed), &aboutbox);
 }
 
 InputPlugin mpg123_ip =

@@ -316,14 +316,14 @@ static void test_id3v1_text_limits_are_byte_based(void)
 
 static void test_only_escape_is_handled(void)
 {
-	GdkEventKey event;
+	WidgetEvent event;
 
 	memset(&event, 0, sizeof (event));
-	event.keyval = GDK_Left;
+	event.keyval = GDK_KEY_Left;
 	g_assert_false(file_info_box_keypress_cb(NULL, &event, NULL));
-	event.keyval = GDK_Right;
+	event.keyval = GDK_KEY_Right;
 	g_assert_false(file_info_box_keypress_cb(NULL, &event, NULL));
-	g_assert_true(mpg123_file_info_handles_keypress(GDK_Escape));
+	g_assert_true(mpg123_file_info_handles_keypress(GDK_KEY_Escape));
 }
 
 int main(int argc, char **argv)
