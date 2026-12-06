@@ -698,26 +698,28 @@ gboolean equalizerwin_keypress(GtkWidget * w, WidgetEvent * event, gpointer data
 	return TRUE;
 }
 
+/* Records cfg.equalizer_x/y from the window's root position. The resize
+ * adapter and the ConfigureNotify hook in mainwin_xevent both call it;
+ * the hook is what a plain WM move reaches. */
+void equalizerwin_record_position(void)
+{
+	if (!gtk_widget_get_visible(equalizerwin))
+		return;
+	/* gdk_window_get_deskrelative_origin() is gone (the X11 workarea
+	 * offset it subtracted is zero on a viewport-less desktop, which
+	 * is every desktop since Xinerama), so the root origin - what it
+	 * returned there - is what the window records. */
+	widget_surface_root_origin(equalizerwin, &cfg.equalizer_x,
+				   &cfg.equalizer_y);
+}
+
 static gboolean equalizerwin_configure(GtkWidget * window, WidgetEvent *event, gpointer data)
 {
-	/* Fires on resize only: GTK4 has no move notification at all, so
-	 * saving the position after a plain WM move needs an X11
-	 * StructureNotify hook - xmms-gtk4-gh9. */
-	if (!gtk_widget_get_visible(window))
-		return FALSE;
-
-	if (cfg.show_wm_decorations)
-		widget_surface_root_origin(window, &cfg.equalizer_x,
-					   &cfg.equalizer_y);
-	else
-		/* gdk_window_get_deskrelative_origin() is gone (the X11
-		 * workarea offset it subtracted is zero on a viewport-less
-		 * desktop, which is every desktop since Xinerama), so the
-		 * root origin - what it returned there - is what the
-		 * undecorated window records, same as the decorated
-		 * branch. */
-		widget_surface_root_origin(window, &cfg.equalizer_x,
-					   &cfg.equalizer_y);
+	/* Fires on resize only: the move half of the old configure-event
+	 * arrives through the ConfigureNotify branch of mainwin_xevent,
+	 * the StructureNotify hook this comment used to ask for. Both
+	 * paths record through equalizerwin_record_position(). */
+	equalizerwin_record_position();
 	return FALSE;
 }
 
@@ -933,8 +935,6 @@ static void equalizerwin_create_gtk(void)
 	 * for the first two; window placement is dock.c's (xmms-gtk4-gh9). */
 	gtk_window_set_resizable(GTK_WINDOW(equalizerwin), FALSE);
 	gtk_window_set_title(GTK_WINDOW(equalizerwin), _("XMMS Equalizer"));
-	/* gtk_window_set_wmclass() is gone: GTK4 derives WM_CLASS from the
-	 * program name, and setting it is X11 work (xmms-gtk4-gh9). */
 	gtk_window_set_transient_for(GTK_WINDOW(equalizerwin), GTK_WINDOW(mainwin));
 	if (cfg.equalizer_x != -1 && cfg.save_window_position)
 		dock_set_uposition(equalizerwin, cfg.equalizer_x, cfg.equalizer_y);
@@ -944,6 +944,22 @@ static void equalizerwin_create_gtk(void)
 	/* GTK4 has no event masks: controllers receive their events
 	 * regardless, so gtk_widget_set_events() is gone. */
 	gtk_widget_realize(equalizerwin);
+	/* gtk_window_set_wmclass() is gone in GTK4, which derives
+	 * WM_CLASS from the program name; the reference set it through
+	 * gtk_window_set_wmclass(equalizerwin, "XMMS_Equalizer", "xmms"),
+	 * so the realized window gets the class hint as direct Xlib. */
+	{
+		GdkSurface *surface =
+			gtk_native_get_surface(GTK_NATIVE(equalizerwin));
+
+		if (surface)
+		{
+			XClassHint class_hint = { "XMMS_Equalizer", "xmms" };
+
+			XSetClassHint(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()),
+				      GDK_SURFACE_XID(surface), &class_hint);
+		}
+	}
 	hint_set_skip_winlist(equalizerwin);
 	util_set_cursor(equalizerwin);
 	if (!cfg.show_wm_decorations)

@@ -12,12 +12,19 @@ static GtkWidget *vbox, *options_frame, *options_vbox;
 static GtkWidget *options_3dfx_fullscreen;
 static GtkWidget *bbox, *ok, *cancel;
 
+/* gtk_widget_destroyed(): clear the static pointer when the window
+ * dies. */
+static void configure_destroyed(GtkWidget * widget, gpointer data)
+{
+	*(GtkWidget **) data = NULL;
+}
+
 static void configure_ok(GtkWidget *w, gpointer data)
 {
 	ConfigFile *cfg;	
 	gchar *filename;
 	
-	oglspectrum_cfg.tdfx_mode = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(options_3dfx_fullscreen));
+	oglspectrum_cfg.tdfx_mode = gtk_check_button_get_active(GTK_CHECK_BUTTON(options_3dfx_fullscreen));
 
 	filename = g_strconcat(g_get_home_dir(), "/.xmms/config", NULL);
 	cfg = xmms_cfg_open_file(filename);
@@ -28,7 +35,7 @@ static void configure_ok(GtkWidget *w, gpointer data)
 	xmms_cfg_free(cfg);
 	g_free(filename);
 	
-	gtk_widget_destroy(configure_win);
+	gtk_window_destroy(GTK_WINDOW(configure_win));
 }
 
 void oglspectrum_configure (void)
@@ -38,55 +45,66 @@ void oglspectrum_configure (void)
 
 	oglspectrum_read_config();
 
-	configure_win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-	gtk_container_set_border_width(GTK_CONTAINER(configure_win), 10);
+	configure_win = gtk_window_new();
+	/* gtk_container_set_border_width() has no GTK4 equivalent: the
+	 * margins live on the child. */
 	gtk_window_set_title(GTK_WINDOW(configure_win), _("OpenGL Spectrum configuration"));
-	gtk_window_set_policy(GTK_WINDOW(configure_win), FALSE, FALSE, FALSE);
-	gtk_window_set_position(GTK_WINDOW(configure_win), GTK_WIN_POS_MOUSE);
-	gtk_signal_connect(GTK_OBJECT(configure_win), "destroy", GTK_SIGNAL_FUNC(gtk_widget_destroyed),
-			   &configure_win);
+	/* gtk_window_set_policy(FALSE, FALSE, FALSE) becomes
+	 * gtk_window_set_resizable(FALSE). */
+	gtk_window_set_resizable(GTK_WINDOW(configure_win), FALSE);
+	/* GTK_WIN_POS_MOUSE has no GTK4 equivalent: GTK4 removed window
+	 * positioning, so the window manager places this dialog. */
+	g_signal_connect(configure_win, "destroy",
+			 G_CALLBACK(configure_destroyed), &configure_win);
 
-	vbox = gtk_vbox_new(FALSE, 5);
+	vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
+	gtk_widget_set_margin_start(vbox, 10);
+	gtk_widget_set_margin_end(vbox, 10);
+	gtk_widget_set_margin_top(vbox, 10);
+	gtk_widget_set_margin_bottom(vbox, 10);
 
 	options_frame = gtk_frame_new(_("Options:"));
-	gtk_container_set_border_width(GTK_CONTAINER(options_frame), 5);
+	gtk_widget_set_margin_start(options_frame, 5);
+	gtk_widget_set_margin_end(options_frame, 5);
+	gtk_widget_set_margin_top(options_frame, 5);
+	gtk_widget_set_margin_bottom(options_frame, 5);
 
-	options_vbox = gtk_vbox_new(FALSE, 5);
-	gtk_container_set_border_width(GTK_CONTAINER(options_vbox), 5);
+	options_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
+	gtk_widget_set_margin_start(options_vbox, 5);
+	gtk_widget_set_margin_end(options_vbox, 5);
+	gtk_widget_set_margin_top(options_vbox, 5);
+	gtk_widget_set_margin_bottom(options_vbox, 5);
 
 	options_3dfx_fullscreen = gtk_check_button_new_with_label(_("3DFX Fullscreen mode"));
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(options_3dfx_fullscreen), oglspectrum_cfg.tdfx_mode);
-	gtk_box_pack_start(GTK_BOX(options_vbox), options_3dfx_fullscreen, FALSE, FALSE, 0);
-	gtk_widget_show(options_3dfx_fullscreen);
+	/* GtkCheckButton no longer derives from GtkToggleButton in GTK4:
+	 * the state accessors are gtk_check_button_*(). */
+	gtk_check_button_set_active(GTK_CHECK_BUTTON(options_3dfx_fullscreen), oglspectrum_cfg.tdfx_mode);
+	gtk_box_append(GTK_BOX(options_vbox), options_3dfx_fullscreen);
 
-	gtk_container_add(GTK_CONTAINER(options_frame), options_vbox);
-	gtk_widget_show(options_vbox);
+	gtk_frame_set_child(GTK_FRAME(options_frame), options_vbox);
 
-	gtk_box_pack_start(GTK_BOX(vbox), options_frame, TRUE, TRUE, 0);
-	gtk_widget_show(options_frame);
+	gtk_box_append(GTK_BOX(vbox), options_frame);
 
-	bbox = gtk_hbutton_box_new();
-	gtk_button_box_set_layout(GTK_BUTTON_BOX(bbox), GTK_BUTTONBOX_END);
-	gtk_button_box_set_spacing(GTK_BUTTON_BOX(bbox), 5);
-	gtk_box_pack_start(GTK_BOX(vbox), bbox, FALSE, FALSE, 0);
+	/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END becomes a
+	 * homogeneous box aligned to the end of the window. */
+	bbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+	gtk_box_set_homogeneous(GTK_BOX(bbox), TRUE);
+	gtk_widget_set_halign(bbox, GTK_ALIGN_END);
+	gtk_box_append(GTK_BOX(vbox), bbox);
 
 	ok = gtk_button_new_with_label(_("OK"));
-	gtk_signal_connect(GTK_OBJECT(ok), "clicked", GTK_SIGNAL_FUNC(configure_ok), NULL);
-	GTK_WIDGET_SET_FLAGS(ok, GTK_CAN_DEFAULT);
-	gtk_box_pack_start(GTK_BOX(bbox), ok, TRUE, TRUE, 0);
-	gtk_widget_show(ok);
+	g_signal_connect(ok, "clicked", G_CALLBACK(configure_ok), NULL);
+	gtk_box_append(GTK_BOX(bbox), ok);
 	
 
 	cancel = gtk_button_new_with_label(_("Cancel"));
-	gtk_signal_connect_object(GTK_OBJECT(cancel), "clicked", GTK_SIGNAL_FUNC(gtk_widget_destroy),
-				  GTK_OBJECT(configure_win));
-	GTK_WIDGET_SET_FLAGS(cancel, GTK_CAN_DEFAULT);
-	gtk_box_pack_start(GTK_BOX(bbox), cancel, TRUE, TRUE, 0);
-	gtk_widget_show(cancel);
-	gtk_widget_show(bbox);
+	g_signal_connect_swapped(cancel, "clicked",
+				 G_CALLBACK(gtk_window_destroy), configure_win);
+	gtk_box_append(GTK_BOX(bbox), cancel);
 	
-	gtk_container_add(GTK_CONTAINER(configure_win), vbox);
-	gtk_widget_show(vbox);
-	gtk_widget_show(configure_win);
-	gtk_widget_grab_default(ok);
+	gtk_window_set_child(GTK_WINDOW(configure_win), vbox);
+	/* GTK2 flagged the button GTK_CAN_DEFAULT and grabbed it;
+	 * GTK4 has one default widget per window. */
+	gtk_window_set_default_widget(GTK_WINDOW(configure_win), ok);
+	gtk_window_present(GTK_WINDOW(configure_win));
 }

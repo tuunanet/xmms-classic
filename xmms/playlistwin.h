@@ -42,6 +42,10 @@ void playlistwin_show(gboolean show);
 void playlistwin_real_show(void);
 void playlistwin_real_hide(void);
 void playlistwin_queue_redraw(void);
+/* Records cfg.playlist_x/y from the window's root position; called from
+ * the resize adapter and from the ConfigureNotify hook in mainwin_xevent
+ * (a plain WM move has no other notification under GTK4). */
+void playlistwin_record_position(void);
 void playlistwin_scroll(int num);
 void playlistwin_vis_disable(void);
 void playlistwin_vis_enable(void);

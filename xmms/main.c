@@ -387,8 +387,28 @@ static void mainwin_menu_add(const gchar * name, guint menu, guint item,
 	GSimpleAction *action;
 
 	if (state_type)
-		action = g_simple_action_new_stateful(name, state_type,
-						      g_variant_new_int32(initial));
+	{
+		/* g_simple_action_new_stateful() takes (name,
+		 * parameter_type, state): the state seed defines the
+		 * state's type, and an int32 seed on a boolean action
+		 * poisons every later set_state() - GLib keeps the int32
+		 * and get_checked() reads FALSE forever, which made the
+		 * startup sync dispatch DoubleSize with FALSE and undo the
+		 * autoscaled start. Check items activate with no parameter;
+		 * radios take the selected item's enum as theirs. */
+		GVariant *seed;
+		const GVariantType *parameter_type = NULL;
+
+		if (g_variant_type_equal(state_type, G_VARIANT_TYPE_BOOLEAN))
+			seed = g_variant_new_boolean(initial != 0);
+		else
+		{
+			parameter_type = G_VARIANT_TYPE_INT32;
+			seed = g_variant_new_int32(initial);
+		}
+		action = g_simple_action_new_stateful(name, parameter_type,
+						      seed);
+	}
 	else
 		action = g_simple_action_new(name, NULL);
 	g_signal_connect(action, "activate", activate,
@@ -3361,26 +3381,28 @@ void mainwin_queue_manager(void)
 	gtk_widget_grab_focus(edit);
 }
 
+/* Records the player's root position. The resize adapter and the
+ * ConfigureNotify branch of mainwin_xevent both call it; the hook is what
+ * a plain WM move reaches, since GTK4 has no move notification of its
+ * own. */
+void mainwin_record_position(void)
+{
+	if (!gtk_widget_get_visible(mainwin))
+		return;
+	/* gdk_window_get_deskrelative_origin() is gone: it subtracted the
+	 * screen viewport offset, which is zero on a viewport-less
+	 * desktop, so the root origin is what it returned there - the
+	 * call the decorated and undecorated branches both make. */
+	widget_surface_root_origin(mainwin, &cfg.player_x, &cfg.player_y);
+}
+
 static gboolean mainwin_configure(GtkWidget * window, WidgetEvent *event, gpointer data)
 {
-	/* Fires on resize only: GTK4 has no move notification at all, so
-	 * saving the position after a plain WM move needs an X11
-	 * StructureNotify hook - xmms-gtk4-gh9. The size half of the old
-	 * configure-event now arrives through GtkDrawingArea::resize. */
-	if (!gtk_widget_get_visible(window))
-		return FALSE;
-
-	if (cfg.show_wm_decorations)
-		widget_surface_root_origin(window, &cfg.player_x,
-					   &cfg.player_y);
-	else
-		/* gdk_window_get_deskrelative_origin() is gone: it
-		 * subtracted the screen viewport offset, which is zero on
-		 * a viewport-less desktop, so the root origin is what it
-		 * returned there - the same call the decorated branch
-		 * makes. */
-		widget_surface_root_origin(window, &cfg.player_x,
-					   &cfg.player_y);
+	/* Fires on resize only: the move half of the old configure-event
+	 * arrives through the ConfigureNotify branch of mainwin_xevent,
+	 * the StructureNotify hook this comment used to ask for. Both
+	 * paths record through mainwin_record_position(). */
+	mainwin_record_position();
 	return FALSE;
 }
 
@@ -3460,11 +3482,46 @@ gint mainwin_client_event(GtkWidget *w,WidgetEvent *event, gpointer data)
 extern gint playlistwin_client_event(GtkWidget *w, WidgetEvent *event, gpointer data);
 extern gint equalizerwin_client_event(GtkWidget *w, WidgetEvent *event, gpointer data);
 
+/* The toplevel's X window, or None while it has no surface. */
+static Window toplevel_xid(GtkWidget *w)
+{
+	GdkSurface *surface;
+
+	if (!GTK_IS_NATIVE(w))
+		return None;
+	surface = gtk_native_get_surface(GTK_NATIVE(w));
+	if (!surface || !GDK_IS_X11_SURFACE(surface))
+		return None;
+	return GDK_SURFACE_XID(surface);
+}
+
 static gboolean mainwin_xevent(GdkDisplay *display, gpointer xevent_data, gpointer data)
 {
 	XEvent *xevent = xevent_data;
 	static Atom atom_rcfiles = None;
 	WidgetEvent event;
+
+	if (xevent->type == ConfigureNotify)
+	{
+		Window moved = xevent->xconfigure.window;
+
+		/* GTK4 has no move notification: the configure adapters fire
+		 * on resize only (GtkDrawingArea::resize), so a plain WM move
+		 * never reached the handlers that record cfg.*_x/y. This is
+		 * the StructureNotify hook those comments asked for, at the
+		 * same point in the pipeline where GTK2's window filter ran.
+		 * The event is only the trigger: the position comes from
+		 * widget_surface_root_origin(), the parent-independent root
+		 * translation the resize path uses as well, because x/y in
+		 * the event are parent-relative under a reparenting WM. */
+		if (mainwin && toplevel_xid(mainwin) == moved)
+			mainwin_record_position();
+		else if (playlistwin && toplevel_xid(playlistwin) == moved)
+			playlistwin_record_position();
+		else if (equalizerwin && toplevel_xid(equalizerwin) == moved)
+			equalizerwin_record_position();
+		return FALSE;
+	}
 
 	if (xevent->type != ClientMessage)
 		return FALSE;
@@ -4410,10 +4467,6 @@ void create_popups(void)
 /* The window icon in increasing sizes, published as _NET_WM_ICON so that
  * panels pick a size-matched rendition instead of upscaling the 16x16
  * pixmap the legacy WM hints carry. Created once, smallest first. */
-/* TODO(xmms-gtk4-gh9): the window-icon code below still speaks GDK2
- * (GdkPixmap, gdk_property_change, gdk_window_set_icon_list); 96c's
- * handoff gives it to the X11 ticket, which replaces it with the
- * _NET_WM_ICON / KWM_WIN_ICON property writes. */
 
 static GList *mainwin_icon_pixbufs (void)
 {
@@ -4739,9 +4792,6 @@ static void mainwin_create_gtk(void)
 	gtk_window_set_title(GTK_WINDOW(mainwin), "XMMS");
 	if (!cfg.show_wm_decorations)
 		gtk_window_set_decorated(GTK_WINDOW(mainwin), FALSE);
-	/* gtk_window_set_wmclass() is gone; GTK4 derives WM_CLASS from
-	 * the program name. Setting it back through XSetWMProperties is
-	 * xmms-gtk4-gh9's X11 layer if the smoke test asks for it. */
 
 	/* GTK4 has no event masks: controllers receive their events
 	 * regardless, so gtk_widget_set_events() is gone. */
@@ -4756,6 +4806,23 @@ static void mainwin_create_gtk(void)
 	gtk_window_set_child(GTK_WINDOW(mainwin), mainwin_area);
 
 	gtk_widget_realize(mainwin);
+
+	/* gtk_window_set_wmclass() is gone in GTK4, which derives
+	 * WM_CLASS from the program name; the reference set it through
+	 * gtk_window_set_wmclass(mainwin, "XMMS_Player", "xmms"), so the
+	 * realized window gets the class hint as direct Xlib here. The
+	 * launcher's StartupWMClass=xmms matches on it. */
+	{
+		GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(mainwin));
+
+		if (surface)
+		{
+			XClassHint class_hint = { "XMMS_Player", "xmms" };
+
+			XSetClassHint(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()),
+				      GDK_SURFACE_XID(surface), &class_hint);
+		}
+	}
 
 	mainwin_set_icon(mainwin);
 	util_set_cursor(mainwin);
@@ -5616,10 +5683,13 @@ int main(int argc, char **argv)
 
 	signal(SIGPIPE, SIG_IGN); /* for controlsocket.c */
 	signal(SIGSEGV, segfault_handler);
-	g_thread_init(NULL);
+	/* g_thread_init() has been a no-op since GLib 2.32 and
+	 * g_thread_supported() has been the constant 1 for as long, so
+	 * threads are already initialised on any GLib this GTK4 build can
+	 * ship against. The old "GLib does not support threads" abort
+	 * could never fire, and g_thread_init() is no longer exported by
+	 * libglib at all, which is why the call is gone. */
 	setlocale(LC_ALL, "");
-	if (!g_thread_supported())
-		g_error(_("GLib does not support threads."));
 
 	parse_cmd_line(argc, argv, &options);
 

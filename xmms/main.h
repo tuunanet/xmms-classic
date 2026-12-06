@@ -96,6 +96,10 @@ void mainwin_stop_pushed(void);
 void mainwin_eject_pushed(void);
 
 void mainwin_queue_redraw(void);
+/* Records cfg.player_x/y from the window's root position; called from
+ * the resize adapter and from the ConfigureNotify hook in mainwin_xevent
+ * (a plain WM move has no other notification under GTK4). */
+void mainwin_record_position(void);
 
 void mainwin_adjust_volume_motion(gint v);
 void mainwin_adjust_volume_release(void);
