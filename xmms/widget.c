@@ -289,6 +289,12 @@ void widget_connect_click(GtkWidget * widget, WidgetEventCb press,
 	adapter->data = data;
 
 	gesture = gtk_gesture_click_new();
+	/* GTK4's default filter delivers only button 1; the GTK2 handlers
+	 * this adapter replaces received every button and branched on
+	 * event->button (mainwin_press, playlistwin_press and
+	 * equalizerwin_press all act on button 3, playlist_popup_release
+	 * ignores the button entirely). 0 = no filter = all buttons. */
+	gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(gesture), 0);
 	g_object_set_data_full(G_OBJECT(gesture), "xmms-widget-adapter",
 			       adapter, g_free);
 	if (press)
