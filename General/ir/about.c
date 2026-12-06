@@ -1,4 +1,4 @@
-/*  IRman plugin for xmms by Charles Sielski (stray@teklabs.net) ..
+ /*  IRman plugin for xmms by Charles Sielski (stray@teklabs.net) ..
  *  XMMS is Copyright (C) 1998-2000  Peter Alm, Mikael Alm, Olle Hallnas, Thomas Nilsson and 4Front Technologies
  *  
  *  This program is free software; you can redistribute it and/or modify
@@ -16,49 +16,70 @@
 
 static GtkWidget *ir_about_win;
 
+/* gtk_widget_destroyed(): clear the static pointer when the window
+ * dies. */
+static void ir_about_destroyed(GtkWidget * widget, gpointer data)
+{
+	*(GtkWidget **) data = NULL;
+}
+
 void ir_about(void)
 {
 	GtkWidget *vbox, *frame, *label, *box, *button, *textbox;
 
 	if (ir_about_win)
 		return;
-	ir_about_win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-	gtk_signal_connect(GTK_OBJECT(ir_about_win), "destroy", GTK_SIGNAL_FUNC(gtk_widget_destroyed), &ir_about_win);
+	ir_about_win = gtk_window_new();
+	g_signal_connect(ir_about_win, "destroy",
+			 G_CALLBACK(ir_about_destroyed), &ir_about_win);
 	gtk_window_set_title(GTK_WINDOW(ir_about_win), _("About"));
-	gtk_window_set_policy(GTK_WINDOW(ir_about_win), FALSE, FALSE, FALSE);
-	gtk_window_set_position(GTK_WINDOW(ir_about_win), GTK_WIN_POS_MOUSE);
-	gtk_container_border_width(GTK_CONTAINER(ir_about_win), 10);
+	/* gtk_window_set_policy(FALSE, FALSE, FALSE) becomes
+	 * gtk_window_set_resizable(FALSE). */
+	gtk_window_set_resizable(GTK_WINDOW(ir_about_win), FALSE);
+	/* GTK_WIN_POS_MOUSE has no GTK4 equivalent: GTK4 removed window
+	 * positioning, so the window manager places this dialog. */
+	/* gtk_container_border_width() has no GTK4 equivalent: the
+	 * margins live on the child. */
 
-	vbox = gtk_vbox_new(FALSE, 10);
-	gtk_container_add(GTK_CONTAINER(ir_about_win), vbox);
+	vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+	gtk_widget_set_margin_start(vbox, 10);
+	gtk_widget_set_margin_end(vbox, 10);
+	gtk_widget_set_margin_top(vbox, 10);
+	gtk_widget_set_margin_bottom(vbox, 10);
+	gtk_window_set_child(GTK_WINDOW(ir_about_win), vbox);
 
 	frame = gtk_frame_new(_("XMMS IRman Plugin:"));
-	gtk_box_pack_start(GTK_BOX(vbox), frame, FALSE, FALSE, 0);
-	textbox = gtk_vbox_new(FALSE, 10);	
-	gtk_container_border_width(GTK_CONTAINER(textbox), 10);
-	gtk_container_add(GTK_CONTAINER(frame), textbox);
+	gtk_box_append(GTK_BOX(vbox), frame);
+	textbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+	gtk_widget_set_margin_start(textbox, 10);
+	gtk_widget_set_margin_end(textbox, 10);
+	gtk_widget_set_margin_top(textbox, 10);
+	gtk_widget_set_margin_bottom(textbox, 10);
+	gtk_frame_set_child(GTK_FRAME(frame), textbox);
 
 	label = gtk_label_new(_("Created by Charles Sielski <stray@teklabs.net>\n"
 				"Control XMMS with your TV / VCR / Stereo remote \n"
 				"IRman page - http://www.evation.com/irman/"));
 
-	gtk_box_pack_start_defaults(GTK_BOX(textbox), label);
+	/* gtk_box_pack_start_defaults() becomes an append plus expand. */
+	gtk_box_append(GTK_BOX(textbox), label);
+	gtk_widget_set_vexpand(label, TRUE);
+	gtk_widget_set_hexpand(label, TRUE);
 
-	box = gtk_hbutton_box_new();
-	gtk_button_box_set_spacing(GTK_BUTTON_BOX(box), 5);
-	gtk_box_pack_start(GTK_BOX(vbox), box, FALSE, FALSE, 0);
+	/* gtk_hbutton_box_new() + spacing becomes a homogeneous box
+	 * aligned to the end of the window. */
+	box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+	gtk_box_set_homogeneous(GTK_BOX(box), TRUE);
+	gtk_widget_set_halign(box, GTK_ALIGN_END);
+	gtk_box_append(GTK_BOX(vbox), box);
 
 	button = gtk_button_new_with_label(_("OK"));
-	gtk_signal_connect_object(GTK_OBJECT(button), "clicked", GTK_SIGNAL_FUNC(gtk_widget_destroy), GTK_OBJECT(ir_about_win));
-	GTK_WIDGET_SET_FLAGS(button, GTK_CAN_DEFAULT);
-	gtk_box_pack_start(GTK_BOX(box), button, TRUE, TRUE, 0);
-	gtk_widget_grab_default(button);
+	g_signal_connect_swapped(button, "clicked",
+				 G_CALLBACK(gtk_window_destroy), ir_about_win);
+	gtk_box_append(GTK_BOX(box), button);
+	/* GTK2 flagged the button GTK_CAN_DEFAULT and grabbed it;
+	 * GTK4 has one default widget per window. */
+	gtk_window_set_default_widget(GTK_WINDOW(ir_about_win), button);
 
-	gtk_widget_show(button);
-	gtk_widget_show(box);
-	gtk_widget_show(frame);
-	gtk_widget_show(textbox);
-	gtk_widget_show(label);
-	gtk_widget_show(vbox);
-	gtk_widget_show(ir_about_win);
+	gtk_window_present(GTK_WINDOW(ir_about_win));
 }

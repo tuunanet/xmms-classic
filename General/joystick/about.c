@@ -17,6 +17,13 @@
 #include "libxmms/util.h"
 #include "joy.h"
 
+/* gtk_widget_destroyed(): clear the static pointer when the window
+ * dies. */
+static void joy_about_destroyed(GtkWidget * widget, gpointer data)
+{
+	*(GtkWidget **) data = NULL;
+}
+
 void joy_about(void)
 {
 	static GtkWidget *aboutbox;
@@ -34,6 +41,6 @@ void joy_about(void)
 		  "Control XMMS with one or two joysticks.\n"),
 		_("OK"), FALSE, NULL, NULL);
 
-	gtk_signal_connect(GTK_OBJECT(aboutbox), "destroy",
-			   GTK_SIGNAL_FUNC(gtk_widget_destroyed), &aboutbox);
+	g_signal_connect(aboutbox, "destroy",
+			   G_CALLBACK(joy_about_destroyed), &aboutbox);
 }

@@ -334,7 +334,14 @@ static gint disk_get_output_time(void)
 
 static void path_dirbrowser_cb(gchar * dir)
 {
-	gtk_entry_set_text(GTK_ENTRY(path_entry), dir);
+	gtk_editable_set_text(GTK_EDITABLE(path_entry), dir);
+}
+
+/* gtk_widget_destroyed() is gone in GTK4: clear the static pointer
+ * when the browser dies. */
+static void path_dirbrowser_destroyed(GtkWidget * widget, gpointer data)
+{
+	*(GtkWidget **) data = NULL;
 }
 
 static void path_browse_cb(GtkWidget * w, gpointer data)
@@ -342,9 +349,11 @@ static void path_browse_cb(GtkWidget * w, gpointer data)
 	if (!path_dirbrowser)
 	{
 		path_dirbrowser = xmms_create_dir_browser(_("Select the directory where you want to store the output files:"), file_path, GTK_SELECTION_SINGLE, path_dirbrowser_cb);
-		gtk_signal_connect(GTK_OBJECT(path_dirbrowser), "destroy", GTK_SIGNAL_FUNC(gtk_widget_destroyed), &path_dirbrowser);
+		g_signal_connect(path_dirbrowser, "destroy",
+				 G_CALLBACK(path_dirbrowser_destroyed),
+				 &path_dirbrowser);
 		gtk_window_set_transient_for(GTK_WINDOW(path_dirbrowser), GTK_WINDOW(configure_win));
-		gtk_widget_show(path_dirbrowser);
+		gtk_window_present(GTK_WINDOW(path_dirbrowser));
 	}
 }
 
@@ -354,10 +363,10 @@ static void configure_ok_cb(gpointer data)
 
 	if (file_path)
 		g_free(file_path);
-	file_path = g_strdup(gtk_entry_get_text(GTK_ENTRY(path_entry)));
+	file_path = g_strdup(gtk_editable_get_text(GTK_EDITABLE(path_entry)));
 
 	use_suffix =
-		gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(use_suffix_toggle));
+		gtk_check_button_get_active(GTK_CHECK_BUTTON(use_suffix_toggle));
 
 	cfgfile = xmms_cfg_open_default_file();
 	if (!cfgfile)
@@ -368,87 +377,103 @@ static void configure_ok_cb(gpointer data)
 	xmms_cfg_write_default_file(cfgfile);
 	xmms_cfg_free(cfgfile);
 
-	gtk_widget_destroy(configure_win);
+	gtk_window_destroy(GTK_WINDOW(configure_win));
 	if (path_dirbrowser)
-		gtk_widget_destroy(path_dirbrowser);
+		gtk_window_destroy(GTK_WINDOW(path_dirbrowser));
 }
 
-static void configure_destroy(void)
+static void configure_destroy(GtkWidget * widget, gpointer data)
 {
 	if (path_dirbrowser)
-		gtk_widget_destroy(path_dirbrowser);
+		gtk_window_destroy(GTK_WINDOW(path_dirbrowser));
+}
+
+/* See above: GTK4 has no gtk_widget_destroyed(). */
+static void configure_destroyed(GtkWidget * widget, gpointer data)
+{
+	*(GtkWidget **) data = NULL;
 }
 
 static void disk_configure(void)
 {
-	GtkTooltips *use_suffix_tooltips;
-
 	if (!configure_win)
 	{
-		configure_win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+		configure_win = gtk_window_new();
 
-		gtk_signal_connect(GTK_OBJECT(configure_win), "destroy", GTK_SIGNAL_FUNC(configure_destroy), NULL);
-		gtk_signal_connect(GTK_OBJECT(configure_win), "destroy", GTK_SIGNAL_FUNC(gtk_widget_destroyed), &configure_win);
+		g_signal_connect(configure_win, "destroy",
+				 G_CALLBACK(configure_destroy), NULL);
+		/* gtk_widget_destroyed() is gone in GTK4: clear the
+		 * static pointer when the window dies. */
+		g_signal_connect(configure_win, "destroy",
+				 G_CALLBACK(configure_destroyed),
+				 &configure_win);
 		gtk_window_set_title(GTK_WINDOW(configure_win), _("Disk Writer Configuration"));
-		gtk_window_set_position(GTK_WINDOW(configure_win), GTK_WIN_POS_MOUSE);
+		/* gtk_window_set_position(GTK_WIN_POS_MOUSE) is gone:
+		 * GTK4 leaves placement to the window manager. */
 
-		gtk_container_set_border_width(GTK_CONTAINER(configure_win), 10);
+		/* The window's container border width moves onto its
+		 * child. */
+		configure_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+		gtk_widget_set_margin_start(configure_vbox, 10);
+		gtk_widget_set_margin_end(configure_vbox, 10);
+		gtk_widget_set_margin_top(configure_vbox, 10);
+		gtk_widget_set_margin_bottom(configure_vbox, 10);
+		gtk_window_set_child(GTK_WINDOW(configure_win), configure_vbox);
 
-		configure_vbox = gtk_vbox_new(FALSE, 10);
-		gtk_container_add(GTK_CONTAINER(configure_win), configure_vbox);
-
-		path_hbox = gtk_hbox_new(FALSE, 5);
-		gtk_box_pack_start(GTK_BOX(configure_vbox), path_hbox, FALSE, FALSE, 0);
+		path_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+		gtk_box_append(GTK_BOX(configure_vbox), path_hbox);
 
 		path_label = gtk_label_new(_("Path:"));
-		gtk_box_pack_start(GTK_BOX(path_hbox), path_label, FALSE, FALSE, 0);
-		gtk_widget_show(path_label);
+		gtk_box_append(GTK_BOX(path_hbox), path_label);
 
 		path_entry = gtk_entry_new();
 		if (file_path)
-			gtk_entry_set_text(GTK_ENTRY(path_entry), file_path);
-		gtk_widget_set_usize(path_entry, 200, -1);
-		gtk_box_pack_start(GTK_BOX(path_hbox), path_entry, TRUE, TRUE, 0);
-		gtk_widget_show(path_entry);
+			gtk_editable_set_text(GTK_EDITABLE(path_entry), file_path);
+		/* gtk_widget_set_usize() becomes set_size_request(). */
+		gtk_widget_set_size_request(path_entry, 200, -1);
+		gtk_box_append(GTK_BOX(path_hbox), path_entry);
+		gtk_widget_set_hexpand(path_entry, TRUE);
+		gtk_widget_set_vexpand(path_entry, TRUE);
 
 		path_browse = gtk_button_new_with_label(_("Browse"));
-		gtk_signal_connect(GTK_OBJECT(path_browse), "clicked", GTK_SIGNAL_FUNC(path_browse_cb), NULL);
-		gtk_box_pack_start(GTK_BOX(path_hbox), path_browse, FALSE, FALSE, 0);
-		gtk_widget_show(path_browse);
-
-		gtk_widget_show(path_hbox);
+		g_signal_connect(path_browse, "clicked",
+				 G_CALLBACK(path_browse_cb), NULL);
+		gtk_box_append(GTK_BOX(path_hbox), path_browse);
 
 		use_suffix_toggle = gtk_check_button_new_with_label(_("Don't strip file name extension"));
-		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(use_suffix_toggle), use_suffix);
-		gtk_box_pack_start(GTK_BOX(configure_vbox), use_suffix_toggle, FALSE, FALSE, 0);
-		use_suffix_tooltips = gtk_tooltips_new();
-		gtk_tooltips_set_tip(use_suffix_tooltips, use_suffix_toggle, "If enabled, the extension from the original filename will not be stripped before adding the .wav extension to the end.", NULL);
-		gtk_tooltips_enable(use_suffix_tooltips);
-		gtk_widget_show(use_suffix_toggle);
+		gtk_check_button_set_active(GTK_CHECK_BUTTON(use_suffix_toggle), use_suffix);
+		gtk_box_append(GTK_BOX(configure_vbox), use_suffix_toggle);
+		/* gtk_tooltips_set_tip() + enable() becomes the
+		 * widget's own tooltip-text. */
+		gtk_widget_set_tooltip_text(use_suffix_toggle, "If enabled, the extension from the original filename will not be stripped before adding the .wav extension to the end.");
 
-		configure_separator = gtk_hseparator_new();
-		gtk_box_pack_start(GTK_BOX(configure_vbox), configure_separator, FALSE, FALSE, 0);
-		gtk_widget_show(configure_separator);
+		configure_separator = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
+		gtk_box_append(GTK_BOX(configure_vbox), configure_separator);
 
-		configure_bbox = gtk_hbutton_box_new();
-		gtk_button_box_set_layout(GTK_BUTTON_BOX(configure_bbox), GTK_BUTTONBOX_END);
-		gtk_button_box_set_spacing(GTK_BUTTON_BOX(configure_bbox), 5);
-		gtk_box_pack_start(GTK_BOX(configure_vbox), configure_bbox, FALSE, FALSE, 0);
+		/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END becomes a
+		 * homogeneous box aligned to the end of the window. */
+		configure_bbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+		gtk_box_set_homogeneous(GTK_BOX(configure_bbox), TRUE);
+		gtk_widget_set_halign(configure_bbox, GTK_ALIGN_END);
+		gtk_box_append(GTK_BOX(configure_vbox), configure_bbox);
 
 		configure_ok = gtk_button_new_with_label(_("OK"));
-		gtk_signal_connect(GTK_OBJECT(configure_ok), "clicked", GTK_SIGNAL_FUNC(configure_ok_cb), NULL);
-		GTK_WIDGET_SET_FLAGS(configure_ok, GTK_CAN_DEFAULT);
-		gtk_box_pack_start(GTK_BOX(configure_bbox), configure_ok, TRUE, TRUE, 0);
-		gtk_widget_show(configure_ok);
-		gtk_widget_grab_default(configure_ok);
+		g_signal_connect(configure_ok, "clicked",
+				 G_CALLBACK(configure_ok_cb), NULL);
+		gtk_box_append(GTK_BOX(configure_bbox), configure_ok);
+		/* GTK2 flagged the buttons GTK_CAN_DEFAULT and grabbed
+		 * one; GTK4 has one default widget per window. */
+		gtk_window_set_default_widget(GTK_WINDOW(configure_win),
+					      configure_ok);
 
 		configure_cancel = gtk_button_new_with_label(_("Cancel"));
-		gtk_signal_connect_object(GTK_OBJECT(configure_cancel), "clicked", GTK_SIGNAL_FUNC(gtk_widget_destroy), GTK_OBJECT(configure_win));
-		GTK_WIDGET_SET_FLAGS(configure_cancel, GTK_CAN_DEFAULT);
-		gtk_box_pack_start(GTK_BOX(configure_bbox), configure_cancel, TRUE, TRUE, 0);
-		gtk_widget_show(configure_cancel);
-		gtk_widget_show(configure_bbox);
-		gtk_widget_show(configure_vbox);
-		gtk_widget_show(configure_win);
+		g_signal_connect_swapped(configure_cancel, "clicked",
+					 G_CALLBACK(gtk_window_destroy),
+					 configure_win);
+		gtk_box_append(GTK_BOX(configure_bbox), configure_cancel);
+
+		/* Children are visible by default in GTK4; present()
+		 * replaces the gtk_widget_show() run. */
+		gtk_window_present(GTK_WINDOW(configure_win));
 	}
 }
