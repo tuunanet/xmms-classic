@@ -22,6 +22,7 @@
 
 #include "i18n.h"
 #include "bitmapfont.h"
+#include <gtk/gtk.h>
 
 #define XMMS_LEGACY_PLAYLIST_FONT "-adobe-helvetica-bold-r-*-*-10-*"
 #define XMMS_LEGACY_MAINWIN_FONT "-adobe-helvetica-medium-r-*-*-8-*"
@@ -127,6 +128,13 @@ gchar *util_filter_text(const gchar *text);
 void util_set_cursor(GtkWidget *window);
 void util_dump_menu_rc(void);
 void util_read_menu_rc(void);
+/* WidgetEvent is defined in widget.h, whose Atom field needs the X11
+ * headers; forward-declare it instead of including so this header compiles
+ * standalone without pulling X11 (and cairo, pthread) into every includer.
+ * struct _WidgetEvent is a tagged struct, so the forward declaration is
+ * valid, and re-typedef'ing it in widget.h repeats the same type (C11
+ * 6.7p3), which both include orders allow. */
+typedef struct _WidgetEvent WidgetEvent;
 void util_dialog_keypress_cb(GtkWidget *w, WidgetEvent *event, gpointer data);
 gint util_xft_dpi_parse(const gchar *value);
 gint util_xft_dpi_from_rdb(const gchar *rdb);
