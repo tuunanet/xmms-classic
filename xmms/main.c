@@ -4663,26 +4663,54 @@ static void mainwin_set_legacy_icons(Display *dpy, Window xwin)
 	}
 }
 
-static void mainwin_set_icon (GtkWidget *win)
+/* The window icon used to be four GTK2 calls: a GdkPixmap+mask from
+ * xmms_mini_xpm written as KWM_WIN_ICON, gdk_window_set_icon() (the
+ * WM_HINTS icon), gdk_window_set_icon_list() (_NET_WM_ICON) and
+ * gdk_window_set_icon_name(). GTK4 kept only the name, so the rest is
+ * X property work on the native surface. */
+
+/* Writes the explicit icon properties on the native surface; FALSE when
+ * the window has no X11 surface. */
+static gboolean mainwin_write_icons(GtkWidget *win)
 {
-	/* The window icon used to be four GTK2 calls: a GdkPixmap+mask
-	 * from xmms_mini_xpm written as KWM_WIN_ICON, gdk_window_set_icon()
-	 * (the WM_HINTS icon), gdk_window_set_icon_list() (_NET_WM_ICON)
-	 * and gdk_window_set_icon_name(). GTK4 kept only the name, so the
-	 * rest is X property work on the native surface. */
 	GdkSurface *surface;
 	Display *dpy;
 	Window xwin;
 
 	surface = gtk_native_get_surface(GTK_NATIVE(win));
 	if (!surface || !GDK_IS_X11_SURFACE(surface))
-		return;
+		return FALSE;
 	dpy = GDK_DISPLAY_XDISPLAY(gdk_surface_get_display(surface));
 	xwin = GDK_SURFACE_XID(surface);
 
 	mainwin_set_net_wm_icon(dpy, xwin);
 	mainwin_set_legacy_icons(dpy, xwin);
+	return TRUE;
+}
+
+/* Last writer wins: GTK4 rewrites WM_HINTS as part of mapping - with
+ * the icon-name renditions when an icon name is set, clearing the icon
+ * hints otherwise (verified against GTK 4.22.4: the map signal handlers
+ * already see GTK4's write) - so the app re-applies its icons after
+ * every map. _NET_WM_ICON comes back too: GTK4 does not republish it at
+ * map, but re-applying keeps both properties in the app's hands. */
+static void mainwin_map_icons(GtkWidget *win, gpointer data)
+{
+	(void) data;
+	mainwin_write_icons(win);
+}
+
+static void mainwin_set_icon (GtkWidget *win)
+{
+	/* gtk_window_set_icon_name() publishes GTK4's own 12-rendition
+	 * _NET_WM_ICON synchronously from the setter (not at map time,
+	 * and it does not republish at map/hide/show), so it runs first
+	 * and the explicit 5-icon property written next is the last
+	 * writer before the map (tests/test-app-icon). The map handler
+	 * re-applies both after GTK4's map-time WM_HINTS write. */
 	gtk_window_set_icon_name(GTK_WINDOW(win), PACKAGE);
+	mainwin_write_icons(win);
+	g_signal_connect(win, "map", G_CALLBACK(mainwin_map_icons), NULL);
 }
 
 static void mainwin_create_widgets(void)
