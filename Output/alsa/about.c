@@ -17,7 +17,19 @@
  */
 
 #include "alsa.h"
+/* <xmms/util.h> declares util_dialog_keypress_cb() with WidgetEvent,
+ * so the header that defines it has to come first - the way xmms.h
+ * orders widget.h before util.h (widget.h's Atom field needs Xlib). */
+#include <X11/Xlib.h>
+#include <xmms/widget.h>
 #include <xmms/util.h>
+
+/* gtk_widget_destroyed() is gone in GTK4: clear the static pointer
+ * when the dialog dies so About can open again. */
+static void alsa_about_destroyed(GtkWidget * widget, gpointer data)
+{
+	*(GtkWidget **) data = NULL;
+}
 
 void alsa_about(void)
 {
@@ -44,7 +56,7 @@ void alsa_about(void)
 		  "Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307,\n"
 		  "USA.\n"
 		  "Author: Matthieu Sozeau (mattam@altern.org)"), _("OK"), FALSE, NULL, NULL);
-	gtk_signal_connect(GTK_OBJECT(dialog), "destroy",
-			   GTK_SIGNAL_FUNC(gtk_widget_destroyed),
-			   &dialog);
+	g_signal_connect(dialog, "destroy",
+			 G_CALLBACK(alsa_about_destroyed),
+			 &dialog);
 }

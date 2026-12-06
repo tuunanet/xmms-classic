@@ -53,10 +53,10 @@ allocaCalled:Output/alsa/audio.c:829 # legacy warning
 leakReturnValNotUsed:Output/alsa/init.c:66 # legacy error
 invalidFunctionArg:Output/solaris/audio.c:765 # legacy warning
 selfAssignment:Output/sun/audio.c:197 # legacy warning (Cppcheck 2.13)
-uninitvar:Output/sun/configure.c:149 # legacy error
-sprintfOverlappingData:Output/sun/configure.c:425 # legacy error
-sprintfOverlappingData:Output/sun/configure.c:509 # legacy error
+uninitvar:Output/sun/configure.c:179 # legacy error
 sprintfOverlappingData:Output/sun/configure.c:512 # legacy error
+sprintfOverlappingData:Output/sun/configure.c:599 # legacy error
+sprintfOverlappingData:Output/sun/configure.c:602 # legacy error
 uninitvar:Output/sun/mixer.c:51 # legacy error
 ctunullpointer:libxmms/charset.c:118 # legacy error
 nullPointer:libxmms/charset.c:118 # legacy warning

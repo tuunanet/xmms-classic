@@ -469,8 +469,8 @@ static GList* playlist_dir_find_files(char *path, gboolean background, GHashTabl
 		else
 			g_free(filename);
 
-		while (background && gtk_events_pending())
-			gtk_main_iteration();
+		while (background && g_main_context_pending(NULL))
+			g_main_context_iteration(NULL, FALSE);
 	}
 	closedir(dir);
 	g_free(temp);
