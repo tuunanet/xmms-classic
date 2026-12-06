@@ -38,26 +38,6 @@ static void vorbis_widget_destroyed(GtkWidget * widget, gpointer data)
 	*(GtkWidget **) data = NULL;
 }
 
-/* gtk_box_pack_start()'s expand/fill/padding triplet becomes append plus
- * the expand flags and margins on the child. */
-static void vorbis_pack_start(GtkBox * box, GtkWidget * child,
-			      gboolean expand, gint padding)
-{
-	gtk_box_append(box, child);
-	if (expand)
-	{
-		gtk_widget_set_hexpand(child, TRUE);
-		gtk_widget_set_vexpand(child, TRUE);
-	}
-	if (padding)
-	{
-		gtk_widget_set_margin_start(child, padding);
-		gtk_widget_set_margin_end(child, padding);
-		gtk_widget_set_margin_top(child, padding);
-		gtk_widget_set_margin_bottom(child, padding);
-	}
-}
-
 static void vorbis_configurewin_ok(GtkWidget * widget, gpointer data)
 {
 	ConfigFile *cfg;
@@ -264,12 +244,12 @@ void vorbis_configure(void)
 	gtk_window_set_child(GTK_WINDOW(vorbis_configurewin), vbox);
 
 	notebook = gtk_notebook_new();
-	vorbis_pack_start(GTK_BOX(vbox), notebook, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(vbox), notebook, TRUE, 0);
 
 	streaming_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 
 	streaming_buf_frame = gtk_frame_new(_("Buffering:"));
-	vorbis_pack_start(GTK_BOX(streaming_vbox), streaming_buf_frame, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(streaming_vbox), streaming_buf_frame, FALSE, 0);
 
 	streaming_buf_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 	gtk_box_set_homogeneous(GTK_BOX(streaming_buf_hbox), TRUE);
@@ -281,28 +261,28 @@ void vorbis_configure(void)
 	gtk_frame_set_child(GTK_FRAME(streaming_buf_frame), streaming_buf_hbox);
 
 	streaming_size_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
-	vorbis_pack_start(GTK_BOX(streaming_buf_hbox), streaming_size_box, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(streaming_buf_hbox), streaming_size_box, TRUE, 0);
 	streaming_size_label = gtk_label_new(_("Buffer size (kb):"));
-	vorbis_pack_start(GTK_BOX(streaming_size_box), streaming_size_label, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(streaming_size_box), streaming_size_label, FALSE, 0);
 	streaming_size_adj = gtk_adjustment_new(vorbis_cfg.http_buffer_size, 4, 4096, 4, 4, 4);
 	streaming_size_spin = gtk_spin_button_new(GTK_ADJUSTMENT(streaming_size_adj), 8, 0);
 	gtk_widget_set_size_request(streaming_size_spin, 60, -1);
-	vorbis_pack_start(GTK_BOX(streaming_size_box), streaming_size_spin, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(streaming_size_box), streaming_size_spin, FALSE, 0);
 
 	streaming_pre_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
-	vorbis_pack_start(GTK_BOX(streaming_buf_hbox), streaming_pre_box, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(streaming_buf_hbox), streaming_pre_box, TRUE, 0);
 	streaming_pre_label = gtk_label_new(_("Pre-buffer (percent):"));
-	vorbis_pack_start(GTK_BOX(streaming_pre_box), streaming_pre_label, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(streaming_pre_box), streaming_pre_label, FALSE, 0);
 	streaming_pre_adj = gtk_adjustment_new(vorbis_cfg.http_prebuffer, 0, 90, 1, 1, 1);
 	streaming_pre_spin = gtk_spin_button_new(GTK_ADJUSTMENT(streaming_pre_adj), 1, 0);
 	gtk_widget_set_size_request(streaming_pre_spin, 60, -1);
-	vorbis_pack_start(GTK_BOX(streaming_pre_box), streaming_pre_spin, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(streaming_pre_box), streaming_pre_spin, FALSE, 0);
 
  	/*
  	 * Proxy config.
  	 */
 	streaming_proxy_frame = gtk_frame_new(_("Proxy:"));
-	vorbis_pack_start(GTK_BOX(streaming_vbox), streaming_proxy_frame, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(streaming_vbox), streaming_proxy_frame, FALSE, 0);
 
 	streaming_proxy_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
 	/* 5 from the frame's border + 5 from the box's own border. */
@@ -315,62 +295,62 @@ void vorbis_configure(void)
 	streaming_proxy_use = gtk_check_button_new_with_label(_("Use proxy"));
 	gtk_check_button_set_active(GTK_CHECK_BUTTON(streaming_proxy_use), vorbis_cfg.use_proxy);
 	g_signal_connect(streaming_proxy_use, "toggled", G_CALLBACK(proxy_use_cb), NULL);
-	vorbis_pack_start(GTK_BOX(streaming_proxy_vbox), streaming_proxy_use, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(streaming_proxy_vbox), streaming_proxy_use, FALSE, 0);
 
 	streaming_proxy_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 	gtk_widget_set_sensitive(streaming_proxy_hbox, vorbis_cfg.use_proxy);
-	vorbis_pack_start(GTK_BOX(streaming_proxy_vbox), streaming_proxy_hbox, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(streaming_proxy_vbox), streaming_proxy_hbox, FALSE, 0);
 
 	streaming_proxy_host_label = gtk_label_new(_("Host:"));
-	vorbis_pack_start(GTK_BOX(streaming_proxy_hbox), streaming_proxy_host_label, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(streaming_proxy_hbox), streaming_proxy_host_label, FALSE, 0);
 
 	streaming_proxy_host_entry = gtk_entry_new();
 	gtk_editable_set_text(GTK_EDITABLE(streaming_proxy_host_entry), vorbis_cfg.proxy_host);
-	vorbis_pack_start(GTK_BOX(streaming_proxy_hbox), streaming_proxy_host_entry, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(streaming_proxy_hbox), streaming_proxy_host_entry, TRUE, 0);
 
 	streaming_proxy_port_label = gtk_label_new(_("Port:"));
-	vorbis_pack_start(GTK_BOX(streaming_proxy_hbox), streaming_proxy_port_label, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(streaming_proxy_hbox), streaming_proxy_port_label, FALSE, 0);
 
 	streaming_proxy_port_entry = gtk_entry_new();
 	gtk_widget_set_size_request(streaming_proxy_port_entry, 50, -1);
 	temp = g_strdup_printf("%d", vorbis_cfg.proxy_port);
 	gtk_editable_set_text(GTK_EDITABLE(streaming_proxy_port_entry), temp);
 	g_free(temp);
-	vorbis_pack_start(GTK_BOX(streaming_proxy_hbox), streaming_proxy_port_entry, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(streaming_proxy_hbox), streaming_proxy_port_entry, FALSE, 0);
 	
 	streaming_proxy_auth_use = gtk_check_button_new_with_label(_("Use authentication"));
 	gtk_widget_set_sensitive(streaming_proxy_auth_use, vorbis_cfg.use_proxy);
 	gtk_check_button_set_active(GTK_CHECK_BUTTON(streaming_proxy_auth_use), vorbis_cfg.proxy_use_auth);
 	g_signal_connect(streaming_proxy_auth_use, "toggled", G_CALLBACK(proxy_auth_use_cb), NULL);
-	vorbis_pack_start(GTK_BOX(streaming_proxy_vbox), streaming_proxy_auth_use, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(streaming_proxy_vbox), streaming_proxy_auth_use, FALSE, 0);
 
 	streaming_proxy_auth_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 	gtk_widget_set_sensitive(streaming_proxy_auth_hbox, vorbis_cfg.use_proxy && vorbis_cfg.proxy_use_auth);
-	vorbis_pack_start(GTK_BOX(streaming_proxy_vbox), streaming_proxy_auth_hbox, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(streaming_proxy_vbox), streaming_proxy_auth_hbox, FALSE, 0);
 	
 	streaming_proxy_auth_user_label = gtk_label_new(_("Username:"));
-	vorbis_pack_start(GTK_BOX(streaming_proxy_auth_hbox), streaming_proxy_auth_user_label, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(streaming_proxy_auth_hbox), streaming_proxy_auth_user_label, FALSE, 0);
 
 	streaming_proxy_auth_user_entry = gtk_entry_new();
 	if(vorbis_cfg.proxy_user)
 		gtk_editable_set_text(GTK_EDITABLE(streaming_proxy_auth_user_entry), vorbis_cfg.proxy_user);
-	vorbis_pack_start(GTK_BOX(streaming_proxy_auth_hbox), streaming_proxy_auth_user_entry, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(streaming_proxy_auth_hbox), streaming_proxy_auth_user_entry, TRUE, 0);
 
 	streaming_proxy_auth_pass_label = gtk_label_new(_("Password:"));
-	vorbis_pack_start(GTK_BOX(streaming_proxy_auth_hbox), streaming_proxy_auth_pass_label, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(streaming_proxy_auth_hbox), streaming_proxy_auth_pass_label, FALSE, 0);
 
 	streaming_proxy_auth_pass_entry = gtk_entry_new();
 	if(vorbis_cfg.proxy_pass)
 		gtk_editable_set_text(GTK_EDITABLE(streaming_proxy_auth_pass_entry), vorbis_cfg.proxy_pass);
 	gtk_entry_set_visibility(GTK_ENTRY(streaming_proxy_auth_pass_entry), FALSE);
-	vorbis_pack_start(GTK_BOX(streaming_proxy_auth_hbox), streaming_proxy_auth_pass_entry, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(streaming_proxy_auth_hbox), streaming_proxy_auth_pass_entry, TRUE, 0);
 
 
 	/*
 	 * Save to disk config.
 	 */
 	streaming_save_frame = gtk_frame_new(_("Save stream to disk:"));
-	vorbis_pack_start(GTK_BOX(streaming_vbox), streaming_save_frame, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(streaming_vbox), streaming_save_frame, FALSE, 0);
 
 	streaming_save_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
 	/* 5 from the frame's border + 5 from the box's own border. */
@@ -383,22 +363,22 @@ void vorbis_configure(void)
 	streaming_save_use = gtk_check_button_new_with_label(_("Save stream to disk"));
 	gtk_check_button_set_active(GTK_CHECK_BUTTON(streaming_save_use), vorbis_cfg.save_http_stream);
 	g_signal_connect(streaming_save_use, "toggled", G_CALLBACK(streaming_save_use_cb), NULL);
-	vorbis_pack_start(GTK_BOX(streaming_save_vbox), streaming_save_use, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(streaming_save_vbox), streaming_save_use, FALSE, 0);
 
 	streaming_save_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 	gtk_widget_set_sensitive(streaming_save_hbox, vorbis_cfg.save_http_stream);
-	vorbis_pack_start(GTK_BOX(streaming_save_vbox), streaming_save_hbox, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(streaming_save_vbox), streaming_save_hbox, FALSE, 0);
 
 	streaming_save_label = gtk_label_new(_("Path:"));
-	vorbis_pack_start(GTK_BOX(streaming_save_hbox), streaming_save_label, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(streaming_save_hbox), streaming_save_label, FALSE, 0);
 
 	streaming_save_entry = gtk_entry_new();
 	gtk_editable_set_text(GTK_EDITABLE(streaming_save_entry), vorbis_cfg.save_http_path);
-	vorbis_pack_start(GTK_BOX(streaming_save_hbox), streaming_save_entry, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(streaming_save_hbox), streaming_save_entry, TRUE, 0);
 
 	streaming_save_browse = gtk_button_new_with_label(_("Browse"));
 	g_signal_connect(streaming_save_browse, "clicked", G_CALLBACK(streaming_save_browse_cb), NULL);
-	vorbis_pack_start(GTK_BOX(streaming_save_hbox), streaming_save_browse, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(streaming_save_hbox), streaming_save_browse, FALSE, 0);
 
 	gtk_notebook_append_page(GTK_NOTEBOOK(notebook), streaming_vbox, gtk_label_new(_("Streaming")));
 
@@ -418,22 +398,22 @@ void vorbis_configure(void)
 	gtk_check_button_set_active(GTK_CHECK_BUTTON(title_tag_override), vorbis_cfg.tag_override);
 	g_signal_connect(title_tag_override, "toggled",
 			 G_CALLBACK(title_tag_override_cb), NULL);
-	vorbis_pack_start(GTK_BOX(title_tag_vbox), title_tag_override, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(title_tag_vbox), title_tag_override, FALSE, 0);
 
         title_tag_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 	gtk_widget_set_sensitive(title_tag_box, vorbis_cfg.tag_override);
-	vorbis_pack_start(GTK_BOX(title_tag_vbox), title_tag_box, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(title_tag_vbox), title_tag_box, FALSE, 0);
 	
 	title_tag_label = gtk_label_new(_("Title format:"));
-	vorbis_pack_start(GTK_BOX(title_tag_box), title_tag_label, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(title_tag_box), title_tag_label, FALSE, 0);
 	
 	title_tag_entry = gtk_entry_new();
 	gtk_editable_set_text(GTK_EDITABLE(title_tag_entry), vorbis_cfg.tag_format);
-	vorbis_pack_start(GTK_BOX(title_tag_box), title_tag_entry, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(title_tag_box), title_tag_entry, TRUE, 0);
 
 	title_desc = xmms_titlestring_descriptions("pafFetndgc", 2);
 	gtk_widget_set_sensitive(title_desc, vorbis_cfg.tag_override);
-	vorbis_pack_start(GTK_BOX(title_tag_vbox), title_desc, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(title_tag_vbox), title_desc, FALSE, 0);
 
 	gtk_notebook_append_page(GTK_NOTEBOOK(notebook), title_frame, gtk_label_new(_("Title")));
 
@@ -451,14 +431,14 @@ void vorbis_configure(void)
 	
 	rg_clip_switch = gtk_check_button_new_with_label(_("Enable Clipping Prevention"));
 	gtk_check_button_set_active(GTK_CHECK_BUTTON(rg_clip_switch), vorbis_cfg.use_anticlip);
-	vorbis_pack_start(GTK_BOX(rg_vbox), rg_clip_switch, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(rg_vbox), rg_clip_switch, FALSE, 0);
 
 	rg_switch = gtk_check_button_new_with_label(_("Enable ReplayGain"));
 	gtk_check_button_set_active(GTK_CHECK_BUTTON(rg_switch), vorbis_cfg.use_replaygain);
-	vorbis_pack_start(GTK_BOX(rg_vbox), rg_switch, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(rg_vbox), rg_switch, FALSE, 0);
 	
 	rg_type_frame = gtk_frame_new(_("ReplayGain Type:"));
-	vorbis_pack_start(GTK_BOX(rg_vbox), rg_type_frame, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(rg_vbox), rg_type_frame, FALSE, 0);
 
 	g_signal_connect(rg_switch, "toggled",
 			 G_CALLBACK(rg_switch_cb), rg_type_frame);
@@ -475,7 +455,7 @@ void vorbis_configure(void)
 		gtk_check_button_set_active(GTK_CHECK_BUTTON(rg_track_gain), TRUE);
 	else
 		gtk_check_button_set_active(GTK_CHECK_BUTTON(rg_track_gain), FALSE);
-	vorbis_pack_start(GTK_BOX(rg_type_vbox), rg_track_gain, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(rg_type_vbox), rg_track_gain, FALSE, 0);
 
 	rg_album_gain = gtk_check_button_new_with_label(_("use Album Gain/Peak"));
 	gtk_check_button_set_group(GTK_CHECK_BUTTON(rg_album_gain),
@@ -484,14 +464,14 @@ void vorbis_configure(void)
 		gtk_check_button_set_active(GTK_CHECK_BUTTON(rg_album_gain), TRUE);
 	else
 		gtk_check_button_set_active(GTK_CHECK_BUTTON(rg_album_gain), FALSE);
-	vorbis_pack_start(GTK_BOX(rg_type_vbox), rg_album_gain, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(rg_type_vbox), rg_album_gain, FALSE, 0);
 
 	if (!vorbis_cfg.use_replaygain)
 		gtk_widget_set_sensitive(rg_type_frame, FALSE);
 
 	rg_booster_switch = gtk_check_button_new_with_label(_("Enable 6dB Boost + Hard Limiting"));
 	gtk_check_button_set_active(GTK_CHECK_BUTTON(rg_booster_switch), vorbis_cfg.use_booster);
-	vorbis_pack_start(GTK_BOX(rg_vbox), rg_booster_switch, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(rg_vbox), rg_booster_switch, FALSE, 0);
 
 	gtk_notebook_append_page(GTK_NOTEBOOK(notebook), rg_frame, gtk_label_new(_("ReplayGain")));
 
@@ -502,16 +482,16 @@ void vorbis_configure(void)
 	bbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 	gtk_box_set_homogeneous(GTK_BOX(bbox), TRUE);
 	gtk_widget_set_halign(bbox, GTK_ALIGN_END);
-	vorbis_pack_start(GTK_BOX(vbox), bbox, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(vbox), bbox, FALSE, 0);
 
 	ok = gtk_button_new_with_label(_("OK"));
 	g_signal_connect(ok, "clicked", G_CALLBACK(vorbis_configurewin_ok), NULL);
-	vorbis_pack_start(GTK_BOX(bbox), ok, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(bbox), ok, TRUE, 0);
 
 	cancel = gtk_button_new_with_label(_("Cancel"));
 	g_signal_connect_swapped(cancel, "clicked",
 				 G_CALLBACK(gtk_window_destroy), vorbis_configurewin);
-	vorbis_pack_start(GTK_BOX(bbox), cancel, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(bbox), cancel, TRUE, 0);
 
 	/* GTK2 flagged the buttons GTK_CAN_DEFAULT and grabbed OK; GTK4
 	 * has one default widget per window. */

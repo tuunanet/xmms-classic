@@ -47,11 +47,6 @@ static void config_ok(GtkWidget * widget, gpointer data);
 /* gtk_widget_destroyed(): clear a static widget pointer when it dies. */
 static void mikmod_widget_destroyed(GtkWidget * widget, gpointer data);
 
-/* gtk_box_pack_start()'s expand/fill/padding triplet becomes append
- * plus the expand flags and margins on the child. */
-static void mikmod_pack_start(GtkBox * box, GtkWidget * child,
-			      gboolean expand, gint padding);
-
 static pthread_t decode_thread;
 
 MIKMODConfig mikmod_cfg;
@@ -82,11 +77,6 @@ static void config_ok(GtkWidget * widget, gpointer data);
 
 /* gtk_widget_destroyed(): clear a static widget pointer when it dies. */
 static void mikmod_widget_destroyed(GtkWidget * widget, gpointer data);
-
-/* gtk_box_pack_start()'s expand/fill/padding triplet becomes append
- * plus the expand flags and margins on the child. */
-static void mikmod_pack_start(GtkBox * box, GtkWidget * child,
-			      gboolean expand, gint padding);
 
 
 static void aboutbox()
@@ -462,7 +452,7 @@ static void configure()
 		gtk_window_set_child(GTK_WINDOW(mikmod_conf_window), vbox);
 
 		notebook1 = gtk_notebook_new();
-		mikmod_pack_start(GTK_BOX(vbox), notebook1, TRUE, 0);
+		xmms_box_pack_start(GTK_BOX(vbox), notebook1, TRUE, 0);
 		gtk_widget_set_margin_start(notebook1, 3);
 		gtk_widget_set_margin_end(notebook1, 3);
 		gtk_widget_set_margin_top(notebook1, 3);
@@ -471,10 +461,10 @@ static void configure()
 		vbox1 = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 
 		hbox1 = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
-		mikmod_pack_start(GTK_BOX(vbox1), hbox1, TRUE, 0);
+		xmms_box_pack_start(GTK_BOX(vbox1), hbox1, TRUE, 0);
 
 		Resolution_Frame = gtk_frame_new(_("Resolution:"));
-		mikmod_pack_start(GTK_BOX(hbox1), Resolution_Frame, TRUE, 0);
+		xmms_box_pack_start(GTK_BOX(hbox1), Resolution_Frame, TRUE, 0);
 
 		vbox4 = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 		/* the frame's border lives on its child in GTK4 */
@@ -485,19 +475,19 @@ static void configure()
 		gtk_frame_set_child(GTK_FRAME(Resolution_Frame), vbox4);
 
 		Res_16 = gtk_check_button_new_with_label(_("16 bit"));
-		mikmod_pack_start(GTK_BOX(vbox4), Res_16, TRUE, 0);
+		xmms_box_pack_start(GTK_BOX(vbox4), Res_16, TRUE, 0);
 		if (mikmod_cfg.force8bit == 0)
 			gtk_check_button_set_active(GTK_CHECK_BUTTON(Res_16), TRUE);
 
 		Res_8 = gtk_check_button_new_with_label(_("8 bit"));
 		gtk_check_button_set_group(GTK_CHECK_BUTTON(Res_8),
 				   GTK_CHECK_BUTTON(Res_16));
-		mikmod_pack_start(GTK_BOX(vbox4), Res_8, TRUE, 0);
+		xmms_box_pack_start(GTK_BOX(vbox4), Res_8, TRUE, 0);
 		if (mikmod_cfg.force8bit == 1)
 			gtk_check_button_set_active(GTK_CHECK_BUTTON(Res_8), TRUE);
 
 		Channels_Frame = gtk_frame_new(_("Channels:"));
-		mikmod_pack_start(GTK_BOX(hbox1), Channels_Frame, TRUE, 0);
+		xmms_box_pack_start(GTK_BOX(hbox1), Channels_Frame, TRUE, 0);
 
 		vbox5 = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 		/* the frame's border lives on its child in GTK4 */
@@ -508,19 +498,19 @@ static void configure()
 		gtk_frame_set_child(GTK_FRAME(Channels_Frame), vbox5);
 
 		Chan_ST = gtk_check_button_new_with_label(_("Stereo"));
-		mikmod_pack_start(GTK_BOX(vbox5), Chan_ST, TRUE, 0);
+		xmms_box_pack_start(GTK_BOX(vbox5), Chan_ST, TRUE, 0);
 		if (mikmod_cfg.force_mono == 0)
 			gtk_check_button_set_active(GTK_CHECK_BUTTON(Chan_ST), TRUE);
 
 		Chan_MO = gtk_check_button_new_with_label(_("Mono"));
 		gtk_check_button_set_group(GTK_CHECK_BUTTON(Chan_MO),
 				   GTK_CHECK_BUTTON(Chan_ST));
-		mikmod_pack_start(GTK_BOX(vbox5), Chan_MO, TRUE, 0);
+		xmms_box_pack_start(GTK_BOX(vbox5), Chan_MO, TRUE, 0);
 		if (mikmod_cfg.force_mono == 1)
 			gtk_check_button_set_active(GTK_CHECK_BUTTON(Chan_MO), TRUE);
 
 		Downsample_Frame = gtk_frame_new(_("Downsample:"));
-		mikmod_pack_start(GTK_BOX(vbox1), Downsample_Frame, TRUE, 0);
+		xmms_box_pack_start(GTK_BOX(vbox1), Downsample_Frame, TRUE, 0);
 
 		vbox3 = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 		/* the frame's border lives on its child in GTK4 */
@@ -531,7 +521,7 @@ static void configure()
 		gtk_frame_set_child(GTK_FRAME(Downsample_Frame), vbox3);
 
 		Sample_44 = gtk_check_button_new_with_label(_("1:1 (44 kHz)"));
-		mikmod_pack_start(GTK_BOX(vbox3), Sample_44, TRUE, 0);
+		xmms_box_pack_start(GTK_BOX(vbox3), Sample_44, TRUE, 0);
 
 		if (mikmod_cfg.mixing_freq == SAMPLE_FREQ_44)
 			gtk_check_button_set_active(GTK_CHECK_BUTTON(Sample_44), TRUE);
@@ -539,46 +529,46 @@ static void configure()
 		Sample_22 = gtk_check_button_new_with_label(_("1:2 (22 kHz)"));
 		gtk_check_button_set_group(GTK_CHECK_BUTTON(Sample_22),
 				   GTK_CHECK_BUTTON(Sample_44));
-		mikmod_pack_start(GTK_BOX(vbox3), Sample_22, TRUE, 0);
+		xmms_box_pack_start(GTK_BOX(vbox3), Sample_22, TRUE, 0);
 		if (mikmod_cfg.mixing_freq == SAMPLE_FREQ_22)
 			gtk_check_button_set_active(GTK_CHECK_BUTTON(Sample_22), TRUE);
 
 		Sample_11 = gtk_check_button_new_with_label(_("1:4 (11 kHz)"));
 		gtk_check_button_set_group(GTK_CHECK_BUTTON(Sample_11),
 				   GTK_CHECK_BUTTON(Sample_44));
-		mikmod_pack_start(GTK_BOX(vbox3), Sample_11, TRUE, 0);
+		xmms_box_pack_start(GTK_BOX(vbox3), Sample_11, TRUE, 0);
 		if (mikmod_cfg.mixing_freq == SAMPLE_FREQ_11)
 			gtk_check_button_set_active(GTK_CHECK_BUTTON(Sample_11), TRUE);
 
 		vbox6 = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 
 		Curious_Check = gtk_check_button_new_with_label(_("Look for hidden patterns in modules "));
-		mikmod_pack_start(GTK_BOX(vbox6), Curious_Check, TRUE, 0);
+		xmms_box_pack_start(GTK_BOX(vbox6), Curious_Check, TRUE, 0);
 		if (mikmod_cfg.hidden_patterns == 1)
 			gtk_check_button_set_active(GTK_CHECK_BUTTON(Curious_Check), TRUE);
 
 		Surrond_Check = gtk_check_button_new_with_label(_("Use surround mixing"));
-		mikmod_pack_start(GTK_BOX(vbox6), Surrond_Check, TRUE, 0);
+		xmms_box_pack_start(GTK_BOX(vbox6), Surrond_Check, TRUE, 0);
 		if (mikmod_cfg.surround == 1)
 			gtk_check_button_set_active(GTK_CHECK_BUTTON(Surrond_Check), TRUE);
 
 		Fadeout_Check = gtk_check_button_new_with_label(_("Force volume fade at the end of the module"));
-		mikmod_pack_start(GTK_BOX(vbox6), Fadeout_Check, TRUE, 0);
+		xmms_box_pack_start(GTK_BOX(vbox6), Fadeout_Check, TRUE, 0);
 		if (mikmod_cfg.volumefadeout == 1)
 			gtk_check_button_set_active(GTK_CHECK_BUTTON(Fadeout_Check), TRUE);
 
 		Interp_Check = gtk_check_button_new_with_label(_("Use interpolation"));
-		mikmod_pack_start(GTK_BOX(vbox6), Interp_Check, TRUE, 0);
+		xmms_box_pack_start(GTK_BOX(vbox6), Interp_Check, TRUE, 0);
 		if (mikmod_cfg.interpolation == 1)
 			gtk_check_button_set_active(GTK_CHECK_BUTTON(Interp_Check), TRUE);
 
 		Titles_Check = gtk_check_button_new_with_label(_("Always use filename as title"));
-		mikmod_pack_start(GTK_BOX(vbox6), Titles_Check, TRUE, 0);
+		xmms_box_pack_start(GTK_BOX(vbox6), Titles_Check, TRUE, 0);
 		if (mikmod_cfg.filename_titles == 1)
 			gtk_check_button_set_active(GTK_CHECK_BUTTON(Titles_Check), TRUE);
 		
 		pansep_label = gtk_label_new(_("Default panning separation"));
-		mikmod_pack_start(GTK_BOX(vbox6), pansep_label, TRUE, 0);
+		xmms_box_pack_start(GTK_BOX(vbox6), pansep_label, TRUE, 0);
 
 		pansep_adj = gtk_adjustment_new(mikmod_cfg.def_pansep, 0.0, 129.0, 1.0, 8.0, 1.0);
 		pansep_hscale = gtk_scale_new(GTK_ORIENTATION_HORIZONTAL,
@@ -586,7 +576,7 @@ static void configure()
 		gtk_scale_set_digits(GTK_SCALE(pansep_hscale), 0);
 		gtk_scale_set_draw_value(GTK_SCALE(pansep_hscale), TRUE);
 		gtk_scale_set_value_pos(GTK_SCALE(pansep_hscale), GTK_POS_BOTTOM);
-		mikmod_pack_start(GTK_BOX(vbox6), pansep_hscale, TRUE, 0);
+		xmms_box_pack_start(GTK_BOX(vbox6), pansep_hscale, TRUE, 0);
 
 		Quality_Label = gtk_label_new(_("Quality"));
 		gtk_notebook_append_page(GTK_NOTEBOOK(notebook1), vbox1, Quality_Label);
@@ -599,17 +589,17 @@ static void configure()
 		bbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 		gtk_box_set_homogeneous(GTK_BOX(bbox), TRUE);
 		gtk_widget_set_halign(bbox, GTK_ALIGN_END);
-		mikmod_pack_start(GTK_BOX(vbox), bbox, FALSE, 0);
+		xmms_box_pack_start(GTK_BOX(vbox), bbox, FALSE, 0);
 
 		ok = gtk_button_new_with_label(_("OK"));
 		g_signal_connect(ok, "clicked", G_CALLBACK(config_ok), NULL);
-		mikmod_pack_start(GTK_BOX(bbox), ok, TRUE, 0);
+		xmms_box_pack_start(GTK_BOX(bbox), ok, TRUE, 0);
 
 		cancel = gtk_button_new_with_label(_("Cancel"));
 		g_signal_connect_swapped(cancel, "clicked",
 					 G_CALLBACK(gtk_window_destroy),
 					 mikmod_conf_window);
-		mikmod_pack_start(GTK_BOX(bbox), cancel, TRUE, 0);
+		xmms_box_pack_start(GTK_BOX(bbox), cancel, TRUE, 0);
 		/* GTK2 flagged the buttons GTK_CAN_DEFAULT and grabbed OK;
 		 * GTK4 has one default widget per window. */
 		gtk_window_set_default_widget(GTK_WINDOW(mikmod_conf_window), ok);
@@ -627,24 +617,6 @@ static void configure()
 static void mikmod_widget_destroyed(GtkWidget * widget, gpointer data)
 {
 	*(GtkWidget **) data = NULL;
-}
-
-static void mikmod_pack_start(GtkBox * box, GtkWidget * child,
-			      gboolean expand, gint padding)
-{
-	gtk_box_append(box, child);
-	if (expand)
-	{
-		gtk_widget_set_hexpand(child, TRUE);
-		gtk_widget_set_vexpand(child, TRUE);
-	}
-	if (padding)
-	{
-		gtk_widget_set_margin_start(child, padding);
-		gtk_widget_set_margin_end(child, padding);
-		gtk_widget_set_margin_top(child, padding);
-		gtk_widget_set_margin_bottom(child, padding);
-	}
 }
 
 static void config_ok(GtkWidget * widget, gpointer data)

@@ -24,6 +24,7 @@
 #include <string.h>
 #include <errno.h>
 #include <libxmms/xentry.h>
+#include <libxmms/util.h>
 #include <gdk/gdkkeysyms.h>
 #include "mpg123.h"
 #include "id3v2-write.h"
@@ -31,6 +32,7 @@
  * gtk.h no longer drags in the Xlib types GTK2's did. */
 #include <X11/Xlib.h>
 #include "xmms/widget.h"
+#include "xmms/util.h"
 
 static GtkWidget *window = NULL;
 static GtkWidget *filename_entry, *id3_frame;
@@ -94,11 +96,6 @@ static char *mpg123_file_info_get_id3v2_title(FILE *file)
 	id3_close(id3);
 
 	return title;
-}
-
-static gboolean mpg123_file_info_handles_keypress(guint keyval)
-{
-	return keyval == GDK_KEY_Escape;
 }
 
 static int genre_find_index(GList *genre_list, int id)
@@ -335,42 +332,10 @@ static void genre_set_popdown(GtkWidget *combo, GList *genres)
 	g_object_unref(strings);
 }
 
-static gboolean file_info_box_keypress_cb(GtkWidget *w, WidgetEvent *event,
-					  gpointer data)
-{
-	if (event && mpg123_file_info_handles_keypress(event->keyval))
-	{
-		gtk_window_destroy(GTK_WINDOW(w));
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
 /* gtk_widget_destroyed(): clear the static window pointer when it dies. */
 static void file_info_destroyed(GtkWidget * widget, gpointer data)
 {
 	*(GtkWidget **) data = NULL;
-}
-
-/* gtk_box_pack_start()'s expand/fill/padding triplet becomes append plus
- * the expand flags and margins on the child. */
-static void file_info_pack_start(GtkBox * box, GtkWidget * child,
-				 gboolean expand, gint padding)
-{
-	gtk_box_append(box, child);
-	if (expand)
-	{
-		gtk_widget_set_hexpand(child, TRUE);
-		gtk_widget_set_vexpand(child, TRUE);
-	}
-	if (padding)
-	{
-		gtk_widget_set_margin_start(child, padding);
-		gtk_widget_set_margin_end(child, padding);
-		gtk_widget_set_margin_top(child, padding);
-		gtk_widget_set_margin_bottom(child, padding);
-	}
 }
 
 /* gtk_entry_new_with_max_length(): GTK4 kept the limit on GtkEntry. */
@@ -421,7 +386,7 @@ void mpg123_file_info_box(char *filename)
 		gtk_window_set_resizable(GTK_WINDOW(window), FALSE);
 		g_signal_connect(window, "destroy",
 				 G_CALLBACK(file_info_destroyed), &window);
-		widget_connect_key(window, file_info_box_keypress_cb, NULL);
+		widget_connect_key(window, util_dialog_keypress_cb, NULL);
 
 		vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
 		/* gtk_container_set_border_width() has no GTK4 equivalent:
@@ -433,23 +398,23 @@ void mpg123_file_info_box(char *filename)
 		gtk_window_set_child(GTK_WINDOW(window), vbox);
 
 		filename_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
-		file_info_pack_start(GTK_BOX(vbox), filename_hbox, FALSE, 0);
+		xmms_box_pack_start(GTK_BOX(vbox), filename_hbox, FALSE, 0);
 
 		label = gtk_label_new(_("Filename:"));
-		file_info_pack_start(GTK_BOX(filename_hbox), label, FALSE, 0);
+		xmms_box_pack_start(GTK_BOX(filename_hbox), label, FALSE, 0);
 		filename_entry = xmms_entry_new();
 		gtk_editable_set_editable(GTK_EDITABLE(filename_entry), FALSE);
-		file_info_pack_start(GTK_BOX(filename_hbox), filename_entry,
+		xmms_box_pack_start(GTK_BOX(filename_hbox), filename_entry,
 				     TRUE, 0);
 
 		hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
-		file_info_pack_start(GTK_BOX(vbox), hbox, FALSE, 0);
+		xmms_box_pack_start(GTK_BOX(vbox), hbox, FALSE, 0);
 
 		left_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
-		file_info_pack_start(GTK_BOX(hbox), left_vbox, FALSE, 0);
+		xmms_box_pack_start(GTK_BOX(hbox), left_vbox, FALSE, 0);
 
 		id3_frame = gtk_frame_new(_("ID3 Tag:"));
-		file_info_pack_start(GTK_BOX(left_vbox), id3_frame, FALSE, 0);
+		xmms_box_pack_start(GTK_BOX(left_vbox), id3_frame, FALSE, 0);
 
 		/* gtk_table_new()/gtk_table_attach() become a GtkGrid: the
 		 * label keeps column 0, the fields span the rest. */
@@ -551,27 +516,27 @@ void mpg123_file_info_box(char *filename)
 		bbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 		gtk_box_set_homogeneous(GTK_BOX(bbox), TRUE);
 		gtk_widget_set_halign(bbox, GTK_ALIGN_END);
-		file_info_pack_start(GTK_BOX(left_vbox), bbox, FALSE, 0);
+		xmms_box_pack_start(GTK_BOX(left_vbox), bbox, FALSE, 0);
 
 		save = gtk_button_new_with_label(_("Save"));
 		g_signal_connect(save, "clicked", G_CALLBACK(save_cb), NULL);
-		file_info_pack_start(GTK_BOX(bbox), save, TRUE, 0);
+		xmms_box_pack_start(GTK_BOX(bbox), save, TRUE, 0);
 
 		remove_id3 = gtk_button_new_with_label(_("Remove ID3"));
 		g_signal_connect(remove_id3, "clicked",
 				 G_CALLBACK(remove_id3_cb), NULL);
-		file_info_pack_start(GTK_BOX(bbox), remove_id3, TRUE, 0);
+		xmms_box_pack_start(GTK_BOX(bbox), remove_id3, TRUE, 0);
 
 		cancel = gtk_button_new_with_label(_("Cancel"));
 		g_signal_connect_swapped(cancel, "clicked",
 					 G_CALLBACK(gtk_window_destroy), window);
-		file_info_pack_start(GTK_BOX(bbox), cancel, TRUE, 0);
+		xmms_box_pack_start(GTK_BOX(bbox), cancel, TRUE, 0);
 		/* GTK2 flagged the buttons GTK_CAN_DEFAULT and grabbed Save;
 		 * GTK4 has one default widget per window. */
 		gtk_window_set_default_widget(GTK_WINDOW(window), save);
 
 		mpeg_frame = gtk_frame_new(_("MPEG Info:"));
-		file_info_pack_start(GTK_BOX(hbox), mpeg_frame, FALSE, 0);
+		xmms_box_pack_start(GTK_BOX(hbox), mpeg_frame, FALSE, 0);
 
 		mpeg_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
 		gtk_widget_set_margin_start(mpeg_box, 10);
@@ -585,33 +550,33 @@ void mpg123_file_info_box(char *filename)
 		gtk_widget_set_size_request(mpeg_level, 120, -1);
 		gtk_label_set_xalign(GTK_LABEL(mpeg_level), 0.0);
 		gtk_label_set_yalign(GTK_LABEL(mpeg_level), 0.0);
-		file_info_pack_start(GTK_BOX(mpeg_box), mpeg_level, FALSE, 0);
+		xmms_box_pack_start(GTK_BOX(mpeg_box), mpeg_level, FALSE, 0);
 
 		mpeg_bitrate = gtk_label_new("");
 		gtk_label_set_xalign(GTK_LABEL(mpeg_bitrate), 0.0);
 		gtk_label_set_yalign(GTK_LABEL(mpeg_bitrate), 0.0);
 		gtk_label_set_justify(GTK_LABEL(mpeg_bitrate),
 				      GTK_JUSTIFY_LEFT);
-		file_info_pack_start(GTK_BOX(mpeg_box), mpeg_bitrate, FALSE, 0);
+		xmms_box_pack_start(GTK_BOX(mpeg_box), mpeg_bitrate, FALSE, 0);
 
 		mpeg_samplerate = gtk_label_new("");
 		gtk_label_set_xalign(GTK_LABEL(mpeg_samplerate), 0.0);
 		gtk_label_set_yalign(GTK_LABEL(mpeg_samplerate), 0.0);
-		file_info_pack_start(GTK_BOX(mpeg_box), mpeg_samplerate,
+		xmms_box_pack_start(GTK_BOX(mpeg_box), mpeg_samplerate,
 				     FALSE, 0);
 
 		mpeg_flags = gtk_label_new("");
 		gtk_label_set_xalign(GTK_LABEL(mpeg_flags), 0.0);
 		gtk_label_set_yalign(GTK_LABEL(mpeg_flags), 0.0);
 		gtk_label_set_justify(GTK_LABEL(mpeg_flags), GTK_JUSTIFY_LEFT);
-		file_info_pack_start(GTK_BOX(mpeg_box), mpeg_flags, FALSE, 0);
+		xmms_box_pack_start(GTK_BOX(mpeg_box), mpeg_flags, FALSE, 0);
 
 		mpeg_fileinfo = gtk_label_new("");
 		gtk_label_set_xalign(GTK_LABEL(mpeg_fileinfo), 0.0);
 		gtk_label_set_yalign(GTK_LABEL(mpeg_fileinfo), 0.0);
 		gtk_label_set_justify(GTK_LABEL(mpeg_fileinfo),
 				      GTK_JUSTIFY_LEFT);
-		file_info_pack_start(GTK_BOX(mpeg_box), mpeg_fileinfo, FALSE, 0);
+		xmms_box_pack_start(GTK_BOX(mpeg_box), mpeg_fileinfo, FALSE, 0);
 
 		gtk_window_present(GTK_WINDOW(window));
 	}

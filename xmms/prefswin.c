@@ -748,26 +748,6 @@ static void prefswin_options_write_data(void)
 	}
 }
 
-/* gtk_box_pack_start()'s expand/fill/padding triplet becomes append
- * plus the expand flags and margins on the child. */
-static void prefswin_pack_start(GtkBox * box, GtkWidget * child,
-				gboolean expand, gint padding)
-{
-	gtk_box_append(box, child);
-	if (expand)
-	{
-		gtk_widget_set_hexpand(child, TRUE);
-		gtk_widget_set_vexpand(child, TRUE);
-	}
-	if (padding)
-	{
-		gtk_widget_set_margin_start(child, padding);
-		gtk_widget_set_margin_end(child, padding);
-		gtk_widget_set_margin_top(child, padding);
-		gtk_widget_set_margin_bottom(child, padding);
-	}
-}
-
 /* gtk_container_border_width() becomes margins on the container's
  * child. */
 static void prefswin_margins(GtkWidget * widget, gint space)
@@ -827,7 +807,7 @@ void create_prefs_window(void)
 	prefswin_margins(prefswin_vbox, 10);
 	gtk_window_set_child(GTK_WINDOW(prefswin), prefswin_vbox);
 	prefswin_notebook = gtk_notebook_new();
-	prefswin_pack_start(GTK_BOX(prefswin_vbox), prefswin_notebook, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_vbox), prefswin_notebook, TRUE, 0);
 
 	/*
 	 * Audio I/O Page
@@ -840,7 +820,7 @@ void create_prefs_window(void)
 	 */
 
 	prefswin_audio_iframe = gtk_frame_new(_("Input Plugins"));
-	prefswin_pack_start(GTK_BOX(prefswin_audio_vbox), prefswin_audio_iframe, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_audio_vbox), prefswin_audio_iframe, TRUE, 0);
 
 	prefswin_audio_ivbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
 	prefswin_margins(prefswin_audio_ivbox, 5);
@@ -867,35 +847,35 @@ void create_prefs_window(void)
 	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scrolled_win), prefswin_audio_ilist);
 	prefswin_margins(scrolled_win, 5);
 	gtk_widget_set_size_request(scrolled_win, -1, 80);
-	prefswin_pack_start(GTK_BOX(prefswin_audio_ivbox), scrolled_win, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_audio_ivbox), scrolled_win, TRUE, 0);
 
 	prefswin_audio_ihbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
-	prefswin_pack_start(GTK_BOX(prefswin_audio_ivbox), prefswin_audio_ihbox, FALSE, 5);
+	xmms_box_pack_start(GTK_BOX(prefswin_audio_ivbox), prefswin_audio_ihbox, FALSE, 5);
 
 	/* gtk_hbutton_box_new() + GTK_BUTTONBOX_START becomes a
 	 * homogeneous box aligned to the start. */
 	prefswin_audio_ihbbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
 	gtk_box_set_homogeneous(GTK_BOX(prefswin_audio_ihbbox), TRUE);
 	gtk_widget_set_halign(prefswin_audio_ihbbox, GTK_ALIGN_START);
-	prefswin_pack_start(GTK_BOX(prefswin_audio_ihbox), prefswin_audio_ihbbox, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_audio_ihbox), prefswin_audio_ihbbox, TRUE, 0);
 
 	prefswin_audio_iconfig = gtk_button_new_with_label(_("Configure"));
 	g_signal_connect(prefswin_audio_iconfig, "clicked", G_CALLBACK(prefswin_iconfigure), prefswin_audio_ilist);
-	prefswin_pack_start(GTK_BOX(prefswin_audio_ihbbox), prefswin_audio_iconfig, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_audio_ihbbox), prefswin_audio_iconfig, TRUE, 0);
 	prefswin_audio_iabout = gtk_button_new_with_label(_("About"));
 	g_signal_connect(prefswin_audio_iabout, "clicked", G_CALLBACK(prefswin_iabout), prefswin_audio_ilist);
-	prefswin_pack_start(GTK_BOX(prefswin_audio_ihbbox), prefswin_audio_iabout, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_audio_ihbbox), prefswin_audio_iabout, TRUE, 0);
 
 	prefswin_audio_ie_cbox = gtk_check_button_new_with_label(_("Enable plugin"));
 	g_signal_connect(prefswin_audio_ie_cbox, "toggled", G_CALLBACK(prefswin_ip_toggled), prefswin_audio_ilist);
-	prefswin_pack_start(GTK_BOX(prefswin_audio_ihbox), prefswin_audio_ie_cbox, FALSE, 10);
+	xmms_box_pack_start(GTK_BOX(prefswin_audio_ihbox), prefswin_audio_ie_cbox, FALSE, 10);
 
 	/*
 	 * Output plugin
 	 */
 
 	prefswin_audio_oframe = gtk_frame_new(_("Output Plugin"));
-	prefswin_pack_start(GTK_BOX(prefswin_audio_vbox), prefswin_audio_oframe, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_audio_vbox), prefswin_audio_oframe, FALSE, 0);
 
 	prefswin_audio_ovbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
 	prefswin_margins(prefswin_audio_ovbox, 5);
@@ -904,20 +884,20 @@ void create_prefs_window(void)
 	/* GtkOptionMenu becomes a GtkDropDown; add_output_plugins()
 	 * fills its model. */
 	prefswin_audio_olist = gtk_drop_down_new(NULL, NULL);
-	prefswin_pack_start(GTK_BOX(prefswin_audio_ovbox), prefswin_audio_olist, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_audio_ovbox), prefswin_audio_olist, TRUE, 0);
 
 	prefswin_audio_ohbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
 	gtk_box_set_homogeneous(GTK_BOX(prefswin_audio_ohbox), TRUE);
 	gtk_widget_set_halign(prefswin_audio_ohbox, GTK_ALIGN_START);
-	prefswin_pack_start(GTK_BOX(prefswin_audio_ovbox), prefswin_audio_ohbox, FALSE, 6);
+	xmms_box_pack_start(GTK_BOX(prefswin_audio_ovbox), prefswin_audio_ohbox, FALSE, 6);
 
 	prefswin_audio_oconfig = gtk_button_new_with_label(_("Configure"));
 	g_signal_connect(prefswin_audio_oconfig, "clicked", G_CALLBACK(prefswin_oconfigure), NULL);
-	prefswin_pack_start(GTK_BOX(prefswin_audio_ohbox), prefswin_audio_oconfig, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_audio_ohbox), prefswin_audio_oconfig, TRUE, 0);
 
 	prefswin_audio_oabout = gtk_button_new_with_label(_("About"));
 	g_signal_connect(prefswin_audio_oabout, "clicked", G_CALLBACK(prefswin_oabout), NULL);
-	prefswin_pack_start(GTK_BOX(prefswin_audio_ohbox), prefswin_audio_oabout, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_audio_ohbox), prefswin_audio_oabout, TRUE, 0);
 
 	gtk_notebook_append_page(GTK_NOTEBOOK(prefswin_notebook), prefswin_audio_vbox, gtk_label_new(_("Audio I/O Plugins")));
 
@@ -945,27 +925,27 @@ void create_prefs_window(void)
 	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scrolled_win), GTK_POLICY_AUTOMATIC, GTK_POLICY_ALWAYS);
 	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scrolled_win), prefswin_eplugins_list);
 	prefswin_margins(scrolled_win, 5);
-	prefswin_pack_start(GTK_BOX(prefswin_eplugins_vbox), scrolled_win, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_eplugins_vbox), scrolled_win, TRUE, 0);
 
 	prefswin_eplugins_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
-	prefswin_pack_start(GTK_BOX(prefswin_eplugins_vbox), prefswin_eplugins_hbox, FALSE, 5);
+	xmms_box_pack_start(GTK_BOX(prefswin_eplugins_vbox), prefswin_eplugins_hbox, FALSE, 5);
 
 	prefswin_eplugins_hbbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
 	gtk_box_set_homogeneous(GTK_BOX(prefswin_eplugins_hbbox), TRUE);
 	gtk_widget_set_halign(prefswin_eplugins_hbbox, GTK_ALIGN_START);
-	prefswin_pack_start(GTK_BOX(prefswin_eplugins_hbox), prefswin_eplugins_hbbox, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_eplugins_hbox), prefswin_eplugins_hbbox, TRUE, 0);
 
 	prefswin_eplugins_config = gtk_button_new_with_label(_("Configure"));
 	g_signal_connect(prefswin_eplugins_config, "clicked", G_CALLBACK(prefswin_econfigure), prefswin_eplugins_list);
-	prefswin_pack_start(GTK_BOX(prefswin_eplugins_hbbox), prefswin_eplugins_config, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_eplugins_hbbox), prefswin_eplugins_config, TRUE, 0);
 
 	prefswin_eplugins_about = gtk_button_new_with_label(_("About"));
 	g_signal_connect(prefswin_eplugins_about, "clicked", G_CALLBACK(prefswin_eabout), prefswin_eplugins_list);
-	prefswin_pack_start(GTK_BOX(prefswin_eplugins_hbbox), prefswin_eplugins_about, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_eplugins_hbbox), prefswin_eplugins_about, TRUE, 0);
 
 	prefswin_eplugins_use_cbox = gtk_check_button_new_with_label(_("Enable plugin"));
 	g_signal_connect(prefswin_eplugins_use_cbox, "toggled", G_CALLBACK(prefswin_eplugins_use_cb), prefswin_eplugins_list);
-	prefswin_pack_start(GTK_BOX(prefswin_eplugins_hbox), prefswin_eplugins_use_cbox, FALSE, 10);
+	xmms_box_pack_start(GTK_BOX(prefswin_eplugins_hbox), prefswin_eplugins_use_cbox, FALSE, 10);
 
 	gtk_notebook_append_page(GTK_NOTEBOOK(prefswin_notebook), prefswin_eplugins_frame, gtk_label_new(_("Effects Plugins")));
 
@@ -993,27 +973,27 @@ void create_prefs_window(void)
 	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scrolled_win), GTK_POLICY_AUTOMATIC, GTK_POLICY_ALWAYS);
 	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scrolled_win), prefswin_gplugins_list);
 	prefswin_margins(scrolled_win, 5);
-	prefswin_pack_start(GTK_BOX(prefswin_gplugins_vbox), scrolled_win, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_gplugins_vbox), scrolled_win, TRUE, 0);
 
 	prefswin_gplugins_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
-	prefswin_pack_start(GTK_BOX(prefswin_gplugins_vbox), prefswin_gplugins_hbox, FALSE, 5);
+	xmms_box_pack_start(GTK_BOX(prefswin_gplugins_vbox), prefswin_gplugins_hbox, FALSE, 5);
 
 	prefswin_gplugins_hbbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
 	gtk_box_set_homogeneous(GTK_BOX(prefswin_gplugins_hbbox), TRUE);
 	gtk_widget_set_halign(prefswin_gplugins_hbbox, GTK_ALIGN_START);
-	prefswin_pack_start(GTK_BOX(prefswin_gplugins_hbox), prefswin_gplugins_hbbox, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_gplugins_hbox), prefswin_gplugins_hbbox, TRUE, 0);
 
 	prefswin_gplugins_config = gtk_button_new_with_label(_("Configure"));
 	g_signal_connect(prefswin_gplugins_config, "clicked", G_CALLBACK(prefswin_gconfigure), prefswin_gplugins_list);
-	prefswin_pack_start(GTK_BOX(prefswin_gplugins_hbbox), prefswin_gplugins_config, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_gplugins_hbbox), prefswin_gplugins_config, TRUE, 0);
 
 	prefswin_gplugins_about = gtk_button_new_with_label(_("About"));
 	g_signal_connect(prefswin_gplugins_about, "clicked", G_CALLBACK(prefswin_gabout), prefswin_gplugins_list);
-	prefswin_pack_start(GTK_BOX(prefswin_gplugins_hbbox), prefswin_gplugins_about, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_gplugins_hbbox), prefswin_gplugins_about, TRUE, 0);
 
 	prefswin_gplugins_use_cbox = gtk_check_button_new_with_label(_("Enable plugin"));
 	g_signal_connect(prefswin_gplugins_use_cbox, "toggled", G_CALLBACK(prefswin_gplugins_use_cb), prefswin_gplugins_list);
-	prefswin_pack_start(GTK_BOX(prefswin_gplugins_hbox), prefswin_gplugins_use_cbox, FALSE, 10);
+	xmms_box_pack_start(GTK_BOX(prefswin_gplugins_hbox), prefswin_gplugins_use_cbox, FALSE, 10);
 
 	gtk_notebook_append_page(GTK_NOTEBOOK(prefswin_notebook), prefswin_gplugins_frame, gtk_label_new(_("General Plugins")));
 
@@ -1024,7 +1004,7 @@ void create_prefs_window(void)
 	prefswin_vplugins_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 
 	prefswin_vplugins_frame = gtk_frame_new(_("Visualization Plugins"));
-	prefswin_pack_start(GTK_BOX(prefswin_vplugins_box), prefswin_vplugins_frame, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_vplugins_box), prefswin_vplugins_frame, TRUE, 0);
 
 	prefswin_vplugins_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
 	prefswin_margins(prefswin_vplugins_vbox, 5);
@@ -1045,27 +1025,27 @@ void create_prefs_window(void)
 	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scrolled_win), GTK_POLICY_AUTOMATIC, GTK_POLICY_ALWAYS);
 	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scrolled_win), prefswin_vplugins_list);
 	prefswin_margins(scrolled_win, 5);
-	prefswin_pack_start(GTK_BOX(prefswin_vplugins_vbox), scrolled_win, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_vplugins_vbox), scrolled_win, TRUE, 0);
 
 	prefswin_vplugins_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
-	prefswin_pack_start(GTK_BOX(prefswin_vplugins_vbox), prefswin_vplugins_hbox, FALSE, 5);
+	xmms_box_pack_start(GTK_BOX(prefswin_vplugins_vbox), prefswin_vplugins_hbox, FALSE, 5);
 
 	prefswin_vplugins_hbbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
 	gtk_box_set_homogeneous(GTK_BOX(prefswin_vplugins_hbbox), TRUE);
 	gtk_widget_set_halign(prefswin_vplugins_hbbox, GTK_ALIGN_START);
-	prefswin_pack_start(GTK_BOX(prefswin_vplugins_hbox), prefswin_vplugins_hbbox, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_vplugins_hbox), prefswin_vplugins_hbbox, TRUE, 0);
 
 	prefswin_vplugins_config = gtk_button_new_with_label(_("Configure"));
 	g_signal_connect(prefswin_vplugins_config, "clicked", G_CALLBACK(prefswin_vconfigure), prefswin_vplugins_list);
-	prefswin_pack_start(GTK_BOX(prefswin_vplugins_hbbox), prefswin_vplugins_config, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_vplugins_hbbox), prefswin_vplugins_config, TRUE, 0);
 
 	prefswin_vplugins_about = gtk_button_new_with_label(_("About"));
 	g_signal_connect(prefswin_vplugins_about, "clicked", G_CALLBACK(prefswin_vabout), prefswin_vplugins_list);
-	prefswin_pack_start(GTK_BOX(prefswin_vplugins_hbbox), prefswin_vplugins_about, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_vplugins_hbbox), prefswin_vplugins_about, TRUE, 0);
 
 	prefswin_vplugins_use_cbox = gtk_check_button_new_with_label(_("Enable plugin"));
 	g_signal_connect(prefswin_vplugins_use_cbox, "toggled", G_CALLBACK(prefswin_vplugins_use_cb), prefswin_vplugins_list);
-	prefswin_pack_start(GTK_BOX(prefswin_vplugins_hbox), prefswin_vplugins_use_cbox, FALSE, 10);
+	xmms_box_pack_start(GTK_BOX(prefswin_vplugins_hbox), prefswin_vplugins_use_cbox, FALSE, 10);
 
 	gtk_notebook_append_page(GTK_NOTEBOOK(prefswin_notebook), prefswin_vplugins_box, gtk_label_new(_("Visualization Plugins")));
 
@@ -1075,7 +1055,7 @@ void create_prefs_window(void)
 
 	prefswin_options_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 	prefswin_options_frame = gtk_frame_new(_("Options"));
-	prefswin_pack_start(GTK_BOX(prefswin_options_vbox), prefswin_options_frame, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_options_vbox), prefswin_options_frame, FALSE, 0);
 
 	/* gtk_table_new(10, 2, FALSE) + attach_defaults becomes a grid
 	 * with the same column/row coordinates. */
@@ -1185,45 +1165,45 @@ void create_prefs_window(void)
 
 	prefswin_fonts_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 	prefswin_fonts_options_frame = gtk_frame_new(_("Options"));
-	prefswin_pack_start(GTK_BOX(prefswin_fonts_vbox), prefswin_fonts_options_frame, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_fonts_vbox), prefswin_fonts_options_frame, FALSE, 0);
 	prefswin_fonts_options_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 	prefswin_margins(prefswin_fonts_options_vbox, 5);
 	gtk_frame_set_child(GTK_FRAME(prefswin_fonts_options_frame), prefswin_fonts_options_vbox);
 	prefswin_options_fontset = prefswin_option_new_with_label(&cfg.use_fontsets, _("Use fontsets (Enable for multi-byte charset support)"));
-	prefswin_pack_start(GTK_BOX(prefswin_fonts_options_vbox), prefswin_options_fontset, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_fonts_options_vbox), prefswin_options_fontset, TRUE, 0);
 
 	prefswin_fonts_playlist_frame = gtk_frame_new(_("Playlist"));
-	prefswin_pack_start(GTK_BOX(prefswin_fonts_vbox), prefswin_fonts_playlist_frame, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_fonts_vbox), prefswin_fonts_playlist_frame, FALSE, 0);
 	options_font_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
 	prefswin_margins(options_font_vbox, 5);
 	gtk_frame_set_child(GTK_FRAME(prefswin_fonts_playlist_frame), options_font_vbox);
 	options_font_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
-	prefswin_pack_start(GTK_BOX(options_font_vbox), options_font_hbox, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(options_font_vbox), options_font_hbox, TRUE, 0);
 	prefswin_options_font_entry = gtk_entry_new();
-	prefswin_pack_start(GTK_BOX(options_font_hbox), prefswin_options_font_entry, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(options_font_hbox), prefswin_options_font_entry, TRUE, 0);
 	prefswin_options_font_browse = gtk_button_new_with_label(_("Browse"));
 	g_signal_connect(prefswin_options_font_browse, "clicked", G_CALLBACK(prefswin_font_browse_cb), NULL);
 	gtk_widget_set_size_request(prefswin_options_font_browse, 85, 17);
-	prefswin_pack_start(GTK_BOX(options_font_hbox), prefswin_options_font_browse, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(options_font_hbox), prefswin_options_font_browse, FALSE, 0);
 
 
 	prefswin_mainwin_frame = gtk_frame_new(_("Main Window"));
-	prefswin_pack_start(GTK_BOX(prefswin_fonts_vbox), prefswin_mainwin_frame, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_fonts_vbox), prefswin_mainwin_frame, FALSE, 0);
 	prefswin_mainwin_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
 	prefswin_margins(prefswin_mainwin_vbox, 5);
 	gtk_frame_set_child(GTK_FRAME(prefswin_mainwin_frame), prefswin_mainwin_vbox);
 
 	prefswin_mainwin_xfont = prefswin_option_new_with_label(&cfg.mainwin_use_xfont, _("Use X font"));
-	prefswin_pack_start(GTK_BOX(prefswin_mainwin_vbox), prefswin_mainwin_xfont, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_mainwin_vbox), prefswin_mainwin_xfont, TRUE, 0);
 
 	prefswin_mainwin_font_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
-	prefswin_pack_start(GTK_BOX(prefswin_mainwin_vbox), prefswin_mainwin_font_hbox, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_mainwin_vbox), prefswin_mainwin_font_hbox, TRUE, 0);
 	prefswin_mainwin_font_entry = gtk_entry_new();
-	prefswin_pack_start(GTK_BOX(prefswin_mainwin_font_hbox), prefswin_mainwin_font_entry, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_mainwin_font_hbox), prefswin_mainwin_font_entry, TRUE, 0);
 	prefswin_mainwin_font_browse = gtk_button_new_with_label(_("Browse"));
 	g_signal_connect(prefswin_mainwin_font_browse, "clicked", G_CALLBACK(prefswin_mainwin_font_browse_cb), NULL);
 	gtk_widget_set_size_request(prefswin_mainwin_font_browse, 85, 17);
-	prefswin_pack_start(GTK_BOX(prefswin_mainwin_font_hbox), prefswin_mainwin_font_browse, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_mainwin_font_hbox), prefswin_mainwin_font_browse, FALSE, 0);
 
 	gtk_notebook_append_page(GTK_NOTEBOOK(prefswin_notebook), prefswin_fonts_vbox, gtk_label_new(_("Fonts")));
 
@@ -1232,24 +1212,24 @@ void create_prefs_window(void)
 	 */
 	prefswin_title_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 	prefswin_title_frame = gtk_frame_new(_("Title"));
-	prefswin_pack_start(GTK_BOX(prefswin_title_vbox), prefswin_title_frame, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_title_vbox), prefswin_title_frame, FALSE, 0);
 	prefswin_title_vbox2 = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
 	prefswin_margins(prefswin_title_vbox2, 5);
 	gtk_frame_set_child(GTK_FRAME(prefswin_title_frame), prefswin_title_vbox2);
 
 	prefswin_title_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
-	prefswin_pack_start(GTK_BOX(prefswin_title_vbox2), prefswin_title_hbox, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_title_vbox2), prefswin_title_hbox, FALSE, 0);
 	prefswin_title_label = gtk_label_new(_("Title format:"));
 	gtk_box_append(GTK_BOX(prefswin_title_hbox), prefswin_title_label);
 	prefswin_title_entry = gtk_entry_new();
-	prefswin_pack_start(GTK_BOX(prefswin_title_hbox), prefswin_title_entry, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_title_hbox), prefswin_title_entry, TRUE, 0);
 
 	prefswin_title_desc = xmms_titlestring_descriptions("pagfFetndyc", 2);
-	prefswin_pack_start(GTK_BOX(prefswin_title_vbox2), prefswin_title_desc, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_title_vbox2), prefswin_title_desc, FALSE, 0);
 
 
 	prefswin_title_frame = gtk_frame_new(_("Advanced Title Options"));
-	prefswin_pack_start(GTK_BOX(prefswin_title_vbox), prefswin_title_frame, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_title_vbox), prefswin_title_frame, FALSE, 0);
 	prefswin_title_vbox2 = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
 	prefswin_margins(prefswin_title_vbox2, 5);
 	gtk_frame_set_child(GTK_FRAME(prefswin_title_frame), prefswin_title_vbox2);
@@ -1260,7 +1240,7 @@ void create_prefs_window(void)
 	"For more details, please read the included README or "
 	"http://www.xmms.org/docs/readme.php"));
 
-	prefswin_pack_start(GTK_BOX(prefswin_title_vbox2), prefswin_moreinfo_label, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_title_vbox2), prefswin_moreinfo_label, FALSE, 0);
 	gtk_label_set_justify (GTK_LABEL(prefswin_moreinfo_label), GTK_JUSTIFY_LEFT);
 	gtk_label_set_xalign(GTK_LABEL(prefswin_moreinfo_label), 0.0);
 
@@ -1276,17 +1256,17 @@ void create_prefs_window(void)
 	prefswin_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 	gtk_box_set_homogeneous(GTK_BOX(prefswin_hbox), TRUE);
 	gtk_widget_set_halign(prefswin_hbox, GTK_ALIGN_END);
-	prefswin_pack_start(GTK_BOX(prefswin_vbox), prefswin_hbox, FALSE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_vbox), prefswin_hbox, FALSE, 0);
 
 	prefswin_ok = gtk_button_new_with_label(_("OK"));
 	g_signal_connect(prefswin_ok, "clicked", G_CALLBACK(prefswin_ok_cb), NULL);
-	prefswin_pack_start(GTK_BOX(prefswin_hbox), prefswin_ok, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_hbox), prefswin_ok, TRUE, 0);
 	prefswin_cancel = gtk_button_new_with_label(_("Cancel"));
 	g_signal_connect(prefswin_cancel, "clicked", G_CALLBACK(prefswin_cancel_cb), NULL);
-	prefswin_pack_start(GTK_BOX(prefswin_hbox), prefswin_cancel, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_hbox), prefswin_cancel, TRUE, 0);
 	prefswin_apply = gtk_button_new_with_label(_("Apply"));
 	g_signal_connect(prefswin_apply, "clicked", G_CALLBACK(prefswin_apply_cb), NULL);
-	prefswin_pack_start(GTK_BOX(prefswin_hbox), prefswin_apply, TRUE, 0);
+	xmms_box_pack_start(GTK_BOX(prefswin_hbox), prefswin_apply, TRUE, 0);
 
 	/* GTK2 flagged the buttons GTK_CAN_DEFAULT and grabbed ok;
 	 * GTK4 has one default widget per window. */
