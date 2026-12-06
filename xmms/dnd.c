@@ -17,19 +17,18 @@
  */
 #include "xmms.h"
 
-static const GType xmms_drop_types[XMMS_DROP_N_GTYPES] =
-{
-	GDK_TYPE_FILE_LIST,
-	G_TYPE_STRING
-};
-
 void xmms_drop_dest_set(GtkWidget *widget, GCallback drop_cb)
 {
 	GtkDropTarget *target;
+	/* GDK_TYPE_FILE_LIST expands to gdk_file_list_get_type() under
+	 * GTK4, so the type list cannot be a file-scope constant; as an
+	 * automatic it is initialised at runtime. */
+	GType drop_types[XMMS_DROP_N_GTYPES] = { GDK_TYPE_FILE_LIST,
+						G_TYPE_STRING };
 
 	target = gtk_drop_target_new(G_TYPE_INVALID,
 				     GDK_ACTION_COPY | GDK_ACTION_MOVE);
-	gtk_drop_target_set_gtypes(target, xmms_drop_types,
+	gtk_drop_target_set_gtypes(target, drop_types,
 				   XMMS_DROP_N_GTYPES);
 	g_signal_connect(target, "drop", drop_cb, NULL);
 	gtk_widget_add_controller(widget, GTK_EVENT_CONTROLLER(target));
