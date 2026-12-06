@@ -28,8 +28,14 @@
 #include "xmms/i18n.h"
 
 static GtkWidget *window = NULL,*area;
-static GdkPixmap *bg_pixmap = NULL;
+static cairo_surface_t *bg_surface = NULL;
 static gboolean config_read = FALSE;
+/* TRUE while the scope should paint the logo background instead of the
+ * waveform: the initial state and the state after playback_stop(). */
+static gboolean bscope_stopped = TRUE;
+/* The waveform as RGB24 pixels, rebuilt from rgb_buf on every frame;
+ * the old code drew rgb_buf straight through a GdkRgbCmap. */
+static cairo_surface_t *frame_surface = NULL;
 
 static void bscope_init(void);
 static void bscope_cleanup(void);
@@ -69,7 +75,9 @@ VisPlugin *get_vplugin_info(void)
 #define BPL	((WIDTH + 2))
 
 static guchar rgb_buf[(WIDTH + 2) * (HEIGHT + 2)];
-static GdkRgbCmap *cmap = NULL; 
+/* The colour ramp the old GdkRgbCmap held: 0 is black, 255 is
+ * bscope_cfg.color. Each entry is already an RGB24 pixel value. */
+static guint32 ramp[256];
 	
 static void inline draw_pixel_8(guchar *buffer,gint x, gint y, guchar c)
 {
@@ -123,7 +131,7 @@ extern void bscope_blur_8(guchar *ptr,gint w, gint h, gint bpl);
 
 void generate_cmap(void)
 {
-	guint32 colors[256],i,red,blue,green;
+	guint32 i,red,blue,green;
 	if(window)
 	{
 		red = (guint32)(bscope_cfg.color / 0x10000);
@@ -131,14 +139,103 @@ void generate_cmap(void)
 		blue = (guint32)(bscope_cfg.color % 0x100);
 		for(i = 255; i > 0; i--)
 		{
-			colors[i] = (((guint32)(i*red/256) << 16) | ((guint32)(i*green/256) << 8) | ((guint32)(i*blue/256)));
+			ramp[i] = (((guint32)(i*red/256) << 16) | ((guint32)(i*green/256) << 8) | ((guint32)(i*blue/256)));
 		}
-		colors[0]=0;
-		if(cmap)
+		ramp[0]=0;
+	}
+}
+
+/* Expand rgb_buf (8-bit ramp indices, one pixel border, BPL stride)
+ * into the RGB24 frame the draw callback paints. */
+static void bscope_update_frame(void)
+{
+	guchar *data;
+	guint32 x, y;
+	int stride;
+
+	if(!frame_surface)
+		return;
+
+	data = cairo_image_surface_get_data(frame_surface);
+	stride = cairo_image_surface_get_stride(frame_surface);
+	for(y = 0; y < HEIGHT; y++)
+	{
+		guint32 *dst = (guint32 *) (data + (y * stride));
+		guchar *src = rgb_buf + ((y + 1) * BPL) + 1;
+
+		for(x = 0; x < WIDTH; x++)
+			dst[x] = ramp[src[x]];
+	}
+	cairo_surface_mark_dirty(frame_surface);
+}
+
+/* The XMMS logo as a cairo surface, painted where the old code set the
+ * window's background pixmap. gdk_pixbuf_new_from_xpm_data() is the
+ * only in-memory XPM reader GTK4 has (xmms/about.c uses it too); the
+ * pixels are copied out by hand because gdk_cairo_set_source_pixbuf()
+ * is deprecated as of GTK 4.20. The XPM mask is binary, so premultiplied
+ * ARGB32 needs no scaling. */
+static cairo_surface_t *bscope_logo_surface(void)
+{
+	GdkPixbuf *pixbuf;
+	cairo_surface_t *surface;
+	guchar *src, *dst;
+	int width, height, rowstride, nchannels, stride, x, y;
+
+	pixbuf = gdk_pixbuf_new_from_xpm_data((const char **) bscope_xmms_logo_xpm);
+	width = gdk_pixbuf_get_width(pixbuf);
+	height = gdk_pixbuf_get_height(pixbuf);
+	nchannels = gdk_pixbuf_get_n_channels(pixbuf);
+	rowstride = gdk_pixbuf_get_rowstride(pixbuf);
+	src = gdk_pixbuf_get_pixels(pixbuf);
+
+	surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, width, height);
+	cairo_surface_flush(surface);
+	stride = cairo_image_surface_get_stride(surface);
+	dst = cairo_image_surface_get_data(surface);
+	for(y = 0; y < height; y++)
+	{
+		guint32 *d = (guint32 *) (dst + (y * stride));
+		guchar *s = src + (y * rowstride);
+
+		for(x = 0; x < width; x++)
 		{
-			gdk_rgb_cmap_free(cmap);
+			guchar a = (nchannels == 4) ? s[(x * nchannels) + 3] : 0xff;
+
+			if(a)
+				d[x] = 0xff000000u | ((guint32) s[x * nchannels] << 16) |
+				       ((guint32) s[(x * nchannels) + 1] << 8) |
+				       (guint32) s[(x * nchannels) + 2];
+			else
+				d[x] = 0;
 		}
-		cmap = gdk_rgb_cmap_new(colors,256);
+	}
+	cairo_surface_mark_dirty(surface);
+	g_object_unref(pixbuf);
+
+	return surface;
+}
+
+static void bscope_draw(GtkDrawingArea *drawing_area, cairo_t *cr,
+			gint width, gint height, gpointer data)
+{
+	if(bscope_stopped)
+	{
+		/* playback_stop() cleared the window to the XMMS logo. */
+		if(bg_surface)
+		{
+			cairo_set_source_surface(cr, bg_surface, 0, 0);
+			cairo_paint(cr);
+		}
+		return;
+	}
+
+	cairo_set_source_rgb(cr, 0.0, 0.0, 0.0);
+	cairo_paint(cr);
+	if(frame_surface)
+	{
+		cairo_set_source_surface(cr, frame_surface, 0, 0);
+		cairo_paint(cr);
 	}
 }
 
@@ -147,55 +244,66 @@ static void bscope_destroy_cb(GtkWidget *w,gpointer data)
 	bscope_vp.disable_plugin(&bscope_vp);
 }
 
+/* gtk_widget_destroyed(): clear the static pointer when the window
+ * dies. */
+static void bscope_destroyed(GtkWidget *w, gpointer data)
+{
+	*(GtkWidget **) data = NULL;
+}
+
 static void bscope_init(void)
 {
 	if(window)
 		return;
 	bscope_read_config();
 
-	window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+	window = gtk_window_new();
 	gtk_window_set_title(GTK_WINDOW(window),_("Blur scope"));
-	gtk_window_set_policy(GTK_WINDOW(window), FALSE, FALSE, FALSE);
-	gtk_widget_realize(window);
-	bg_pixmap = gdk_pixmap_create_from_xpm_d(window->window,NULL,NULL,bscope_xmms_logo_xpm);
-	gdk_window_set_back_pixmap(window->window,bg_pixmap,0);
-	gtk_signal_connect(GTK_OBJECT(window),"destroy",GTK_SIGNAL_FUNC(bscope_destroy_cb),NULL);
-	gtk_signal_connect(GTK_OBJECT(window), "destroy", GTK_SIGNAL_FUNC(gtk_widget_destroyed), &window);
-	gtk_widget_set_usize(window, WIDTH, HEIGHT);
-	
+	/* gtk_window_set_policy(FALSE, FALSE, FALSE) becomes
+	 * gtk_window_set_resizable(FALSE). */
+	gtk_window_set_resizable(GTK_WINDOW(window), FALSE);
+	gtk_window_set_default_size(GTK_WINDOW(window), WIDTH, HEIGHT);
+	g_signal_connect(window,"destroy",G_CALLBACK(bscope_destroy_cb),NULL);
+	g_signal_connect(window, "destroy", G_CALLBACK(bscope_destroyed), &window);
+
+	if(!bg_surface)
+		bg_surface = bscope_logo_surface();
+
+	frame_surface = cairo_image_surface_create(CAIRO_FORMAT_RGB24, WIDTH, HEIGHT);
+
 	area = gtk_drawing_area_new();
-	gtk_container_add(GTK_CONTAINER(window),area);
-	gtk_widget_realize(area);
-	gdk_window_set_back_pixmap(area->window,bg_pixmap,0);
+	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(area), bscope_draw,
+				       NULL, NULL);
+	gtk_window_set_child(GTK_WINDOW(window),area);
+
 	generate_cmap();
 	memset(rgb_buf,0,(WIDTH + 2) * (HEIGHT + 2));
 		
-	gtk_widget_show(area);
-	gtk_widget_show(window);
-	gdk_window_clear(window->window);
-	gdk_window_clear(area->window);
+	gtk_window_present(GTK_WINDOW(window));
 }
 
 static void bscope_cleanup(void)
 {
 	if(window)
-		gtk_widget_destroy(window);
-	if(bg_pixmap)
+		gtk_window_destroy(GTK_WINDOW(window));
+	if(frame_surface)
 	{
-		gdk_pixmap_unref(bg_pixmap);
-		bg_pixmap = NULL;
+		cairo_surface_destroy(frame_surface);
+		frame_surface = NULL;
 	}
-	if(cmap)
+	if(bg_surface)
 	{
-		gdk_rgb_cmap_free(cmap);
-		cmap = NULL;
+		cairo_surface_destroy(bg_surface);
+		bg_surface = NULL;
 	}
 }
 
 static void bscope_playback_stop(void)
 {
-	if(GTK_WIDGET_REALIZED(area))
-		gdk_window_clear(area->window);
+	if(!window)
+		return;
+	bscope_stopped = TRUE;
+	gtk_widget_queue_draw(area);
 }
 
 static inline void draw_vert_line(guchar *buffer, gint x, gint y1, gint y2)
@@ -234,8 +342,11 @@ static void bscope_render_pcm(gint16 data[2][512])
 		prev_y = y;
 	}
 				
-	GDK_THREADS_ENTER();
-	gdk_draw_indexed_image(area->window,area->style->white_gc,0,0,WIDTH,HEIGHT,GDK_RGB_DITHER_NONE,rgb_buf + BPL + 1,(WIDTH + 2),cmap);
-	GDK_THREADS_LEAVE();
+	/* GDK_THREADS_ENTER/LEAVE are gone: GTK4 has no GTK lock; the
+	 * render runs in the main loop (main.c's timeout calls
+	 * input_update_vis()), so the redraw can be queued directly. */
+	bscope_update_frame();
+	bscope_stopped = FALSE;
+	gtk_widget_queue_draw(area);
 	return;			
 }
