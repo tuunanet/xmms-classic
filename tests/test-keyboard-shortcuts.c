@@ -1,5 +1,6 @@
 #include <X11/Xlib.h>
 #include <X11/keysym.h>
+#include <X11/extensions/XTest.h>
 #include <glib.h>
 #include <glib/gstdio.h>
 #include <signal.h>
@@ -78,26 +79,22 @@ static Window wait_for_window(Display *display, const gchar *title)
 static void send_key(Display *display, Window window, KeySym keysym,
 		     guint modifiers)
 {
-	XKeyEvent event;
+	KeyCode key, modifier = 0;
 
-	memset(&event, 0, sizeof(event));
-	event.display = display;
-	event.window = window;
-	event.root = DefaultRootWindow(display);
-	event.time = CurrentTime;
-	event.x = 1;
-	event.y = 1;
-	event.x_root = 1;
-	event.y_root = 1;
-	event.same_screen = True;
-	event.keycode = XKeysymToKeycode(display, keysym);
-	event.state = modifiers;
-
+	/* XSendEvent'ed key events never reach GDK in GTK4, so no accel
+	 * or menu shortcut ever sees them - the same reason
+	 * test-dock-resnap's send_ctrl_d() fakes keys through XTEST.
+	 * Only ControlMask is used by this test's callers. */
+	key = XKeysymToKeycode(display, keysym);
+	if (modifiers & ControlMask)
+		modifier = XKeysymToKeycode(display, XK_Control_L);
 	XSetInputFocus(display, window, RevertToParent, CurrentTime);
-	event.type = KeyPress;
-	XSendEvent(display, window, True, KeyPressMask, (XEvent *) &event);
-	event.type = KeyRelease;
-	XSendEvent(display, window, True, KeyReleaseMask, (XEvent *) &event);
+	if (modifier)
+		XTestFakeKeyEvent(display, modifier, True, CurrentTime);
+	XTestFakeKeyEvent(display, key, True, CurrentTime);
+	XTestFakeKeyEvent(display, key, False, CurrentTime);
+	if (modifier)
+		XTestFakeKeyEvent(display, modifier, False, CurrentTime);
 	XSync(display, False);
 }
 
