@@ -5,7 +5,7 @@
 > This is the original XMMS manual, preserved and converted to Markdown for
 > reference. The original `http://www.xmms.org` website and its bug tracker are
 > no longer online, so some links below are unavailable; where possible they
-> have been annotated. Build instructions specific to this GTK2 fork live in the
+> have been annotated. Build instructions specific to this GTK4 fork live in the
 > main [`README.md`](../README.md).
 
 ---
@@ -81,7 +81,7 @@ XMMS is NOT a port of windows95's WinAmp. We just borrowed the GUI! :)
 ## 2. Installation
 
 > **Note:** The dependency list below reflects the original GTK1-era XMMS. This
-> GTK2 fork requires **GTK+ ≥ 2.0** and **GLib ≥ 2.0** instead of the GTK1
+> GTK4 fork requires **GTK 4 ≥ 4.10** and **GLib ≥ 2.0** instead of the GTK1
 > libraries mentioned here. See the [Building from source](../README.md#building-from-source)
 > section of the main `README.md` for current build instructions. The historical
 > text is preserved for reference.
@@ -563,10 +563,11 @@ Here you can change the fonts XMMS uses.
   scale**, clamped to 25–400 (default `100`, which matches the scaled
   skin: at DoubleSize the list text renders doubled, like the rest of
   the skinned UI). `200` doubles it again. Non-100 values rewrite the
-  font's X name and let the X server bitmap-scale it: `90` is one
-  visible step smaller and still clean, but other values can look
-  soft, because bitmap fonts render best at integer multiples of their
-  native size. It only applies to fonts whose full X font name
+  font's XLFD name and the in-process bitmap-font loader scales the
+  glyphs to match ([ADR-0002](adr/0002-playlist-text-own-bitmap-font.md)):
+  `90` is one visible step smaller and still clean, but other values can
+  look soft, because bitmap fonts render best at integer multiples of
+  their native size. It only applies to fonts whose full X font name
   specifies a size, and takes effect at startup, after applying the
   Preferences dialog, and when the skin scale changes.
 - **Use X font** — Makes XMMS use a font for the scrolling title in the main

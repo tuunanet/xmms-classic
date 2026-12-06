@@ -9,11 +9,20 @@ publishing tagged releases.
 
 The detailed upstream history (1997–2007) is preserved under
 [`docs/history/`](docs/history/README.md). This file is the canonical changelog
-for XMMS GTK2.
+for XMMS GTK4.
 
 ---
 
 ## [Unreleased]
+
+### Changed
+- Ported the entire tree from GTK2 to **GTK4**: the three skinned windows,
+  stock dialogs, libxmms widgets, plugin dialogs, wmxmms, and the test suite.
+  Rendering now uses Cairo surfaces painted through `GtkDrawingArea`, input
+  uses GTK4 gestures/controllers, and playlist text is drawn by an in-process
+  bitmap-font loader ([ADR-0002](docs/adr/0002-playlist-text-own-bitmap-font.md)).
+  Pixel parity against the frozen GTK2 reference is gated by
+  `tests/test-golden-parity` ([ADR-0001](docs/adr/0001-gtk2-reference-frozen-as-tag.md)).
 
 ## [1.2.17] - 2026-11-29
 

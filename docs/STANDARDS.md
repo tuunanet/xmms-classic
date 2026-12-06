@@ -8,7 +8,7 @@
 - Never commit directly to `main`.
 - Never force-push, rewrite shared history, delete release tags, or alter published releases.
 - Never break plugin vtable ABI, exported symbols, socket framing, configuration paths, or skin compatibility.
-- Never replace GTK2, Autotools, or historical modules without approved scope.
+- Never replace the UI toolkit, Autotools, or historical modules without approved scope.
 - Never perform GTK work from background threads.
 - Never hold playlist locks across slow I/O.
 - Never ignore reproducible build, lint, test, CI, or distribution-gate failures.
