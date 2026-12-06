@@ -3361,26 +3361,28 @@ void mainwin_queue_manager(void)
 	gtk_widget_grab_focus(edit);
 }
 
+/* Records the player's root position. The resize adapter and the
+ * ConfigureNotify branch of mainwin_xevent both call it; the hook is what
+ * a plain WM move reaches, since GTK4 has no move notification of its
+ * own. */
+void mainwin_record_position(void)
+{
+	if (!gtk_widget_get_visible(mainwin))
+		return;
+	/* gdk_window_get_deskrelative_origin() is gone: it subtracted the
+	 * screen viewport offset, which is zero on a viewport-less
+	 * desktop, so the root origin is what it returned there - the
+	 * call the decorated and undecorated branches both make. */
+	widget_surface_root_origin(mainwin, &cfg.player_x, &cfg.player_y);
+}
+
 static gboolean mainwin_configure(GtkWidget * window, WidgetEvent *event, gpointer data)
 {
-	/* Fires on resize only: GTK4 has no move notification at all, so
-	 * saving the position after a plain WM move needs an X11
-	 * StructureNotify hook - xmms-gtk4-gh9. The size half of the old
-	 * configure-event now arrives through GtkDrawingArea::resize. */
-	if (!gtk_widget_get_visible(window))
-		return FALSE;
-
-	if (cfg.show_wm_decorations)
-		widget_surface_root_origin(window, &cfg.player_x,
-					   &cfg.player_y);
-	else
-		/* gdk_window_get_deskrelative_origin() is gone: it
-		 * subtracted the screen viewport offset, which is zero on
-		 * a viewport-less desktop, so the root origin is what it
-		 * returned there - the same call the decorated branch
-		 * makes. */
-		widget_surface_root_origin(window, &cfg.player_x,
-					   &cfg.player_y);
+	/* Fires on resize only: the move half of the old configure-event
+	 * arrives through the ConfigureNotify branch of mainwin_xevent,
+	 * the StructureNotify hook this comment used to ask for. Both
+	 * paths record through mainwin_record_position(). */
+	mainwin_record_position();
 	return FALSE;
 }
 
@@ -3460,11 +3462,46 @@ gint mainwin_client_event(GtkWidget *w,WidgetEvent *event, gpointer data)
 extern gint playlistwin_client_event(GtkWidget *w, WidgetEvent *event, gpointer data);
 extern gint equalizerwin_client_event(GtkWidget *w, WidgetEvent *event, gpointer data);
 
+/* The toplevel's X window, or None while it has no surface. */
+static Window toplevel_xid(GtkWidget *w)
+{
+	GdkSurface *surface;
+
+	if (!GTK_IS_NATIVE(w))
+		return None;
+	surface = gtk_native_get_surface(GTK_NATIVE(w));
+	if (!surface || !GDK_IS_X11_SURFACE(surface))
+		return None;
+	return GDK_SURFACE_XID(surface);
+}
+
 static gboolean mainwin_xevent(GdkDisplay *display, gpointer xevent_data, gpointer data)
 {
 	XEvent *xevent = xevent_data;
 	static Atom atom_rcfiles = None;
 	WidgetEvent event;
+
+	if (xevent->type == ConfigureNotify)
+	{
+		Window moved = xevent->xconfigure.window;
+
+		/* GTK4 has no move notification: the configure adapters fire
+		 * on resize only (GtkDrawingArea::resize), so a plain WM move
+		 * never reached the handlers that record cfg.*_x/y. This is
+		 * the StructureNotify hook those comments asked for, at the
+		 * same point in the pipeline where GTK2's window filter ran.
+		 * The event is only the trigger: the position comes from
+		 * widget_surface_root_origin(), the parent-independent root
+		 * translation the resize path uses as well, because x/y in
+		 * the event are parent-relative under a reparenting WM. */
+		if (mainwin && toplevel_xid(mainwin) == moved)
+			mainwin_record_position();
+		else if (playlistwin && toplevel_xid(playlistwin) == moved)
+			playlistwin_record_position();
+		else if (equalizerwin && toplevel_xid(equalizerwin) == moved)
+			equalizerwin_record_position();
+		return FALSE;
+	}
 
 	if (xevent->type != ClientMessage)
 		return FALSE;
@@ -4410,10 +4447,6 @@ void create_popups(void)
 /* The window icon in increasing sizes, published as _NET_WM_ICON so that
  * panels pick a size-matched rendition instead of upscaling the 16x16
  * pixmap the legacy WM hints carry. Created once, smallest first. */
-/* TODO(xmms-gtk4-gh9): the window-icon code below still speaks GDK2
- * (GdkPixmap, gdk_property_change, gdk_window_set_icon_list); 96c's
- * handoff gives it to the X11 ticket, which replaces it with the
- * _NET_WM_ICON / KWM_WIN_ICON property writes. */
 
 static GList *mainwin_icon_pixbufs (void)
 {
