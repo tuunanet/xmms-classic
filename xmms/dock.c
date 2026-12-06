@@ -64,14 +64,17 @@ void dock_get_widget_pos(GtkWidget *w, gint *x,gint *y)
 	Window child;
 	int tx, ty;
 
-	/* The window's current root position replaces the stored copy the
-	 * GTK2 configure-event kept fresh: GTK4 has no move notification,
-	 * so the X server is asked directly (the same XTranslateCoordinates
-	 * widget_surface_root_origin() uses). A WM move is picked up
-	 * without any event, which is what dock snapping needs. The stored
-	 * values remain the fallback for a window that has no surface yet,
-	 * exactly as before it was realized. */
-	if (xwin != None &&
+	/* Once the window is mapped, the X server's current root position
+	 * replaces the stored copy the GTK2 configure-event kept fresh:
+	 * GTK4 has no move notification, so the server is asked directly
+	 * (the same XTranslateCoordinates widget_surface_root_origin()
+	 * uses) and a WM move is picked up without any event. Until the
+	 * window is mapped the answer stays stored: a position set before
+	 * realize is applied by the map hook, so the X window still
+	 * carries its create-time (0,0) and a live read would clobber the
+	 * deferred position. GTK2's configure-based tracking likewise only
+	 * ever ran while the window was mapped. */
+	if (xwin != None && gtk_widget_get_mapped(w) &&
 	    XTranslateCoordinates(dock_display(), xwin,
 				  gdk_x11_display_get_xrootwindow(gdk_display_get_default()),
 				  0, 0, &tx, &ty, &child))
@@ -749,10 +752,10 @@ static void dock_move_on_map(GtkWidget *w, gpointer data)
 	gint x, y;
 
 	g_signal_handlers_disconnect_by_func(w, dock_move_on_map, NULL);
-	if (xwin == None)
-		return;
 	x = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(w), "window_x"));
 	y = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(w), "window_y"));
+	if (xwin == None)
+		return;
 	XMoveWindow(dock_display(), xwin, x, y);
 }
 	
