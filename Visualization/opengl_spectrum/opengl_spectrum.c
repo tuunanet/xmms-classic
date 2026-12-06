@@ -312,10 +312,11 @@ void *draw_thread_func(void *arg)
 				{
 				case XK_Escape:
 					
-					/* Ugly hack to get the disable_plugin call in the main thread. */
-					GDK_THREADS_ENTER();
-					gtk_idle_add(disable_func, NULL);
-					GDK_THREADS_LEAVE();
+					/* Ugly hack to get the disable_plugin call in the main thread.
+					 * GDK_THREADS_ENTER/LEAVE are gone (GTK4 has no GTK lock)
+					 * and gtk_idle_add() is g_idle_add(); GLib idle sources
+					 * may be added from any thread. */
+					g_idle_add(disable_func, NULL);
 					break;
 				case XK_z:
 					xmms_remote_playlist_prev(oglspectrum_vp.xmms_session);
@@ -377,9 +378,9 @@ void *draw_thread_func(void *arg)
 			case ClientMessage:
 				if ((Atom)event.xclient.data.l[0] == wm_delete_window_atom)
 				{
-					GDK_THREADS_ENTER();
-					gtk_idle_add(disable_func, NULL);
-					GDK_THREADS_LEAVE();
+					/* Same as XK_Escape above: g_idle_add() is
+					 * thread-safe, no GTK lock to take. */
+					g_idle_add(disable_func, NULL);
 				}
 				break;
 			}

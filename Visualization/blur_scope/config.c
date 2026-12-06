@@ -8,121 +8,136 @@
 
 static GtkWidget *configure_win = NULL;
 static GtkWidget *vbox, *options_frame, *options_vbox;
+/* GtkColorSelection is gone; the colour is picked in a
+ * GtkColorDialogButton (GTK 4.10). */
 static GtkWidget *options_colorpicker;
 static GtkWidget *bbox, *ok, *cancel;
+
+/* gtk_widget_destroyed(): clear the static pointer when the window
+ * dies. */
+static void configure_destroyed(GtkWidget * widget, gpointer data)
+{
+	*(GtkWidget **) data = NULL;
+}
+
+static void color_changed(GtkWidget *w, gpointer data)
+{
+	const GdkRGBA *color;
+
+	color = gtk_color_dialog_button_get_rgba(GTK_COLOR_DIALOG_BUTTON(options_colorpicker));
+	bscope_cfg.color = ((guint32)(255.0*color->red)<<16) |
+		              ((guint32)(255.0*color->green)<<8) |
+		              ((guint32)(255.0*color->blue));
+	generate_cmap();
+}
 
 static void configure_ok(GtkWidget *w, gpointer data)
 {
 	ConfigFile *cfg;	
 	gchar *filename;
-	gdouble color[3]; 
-	
 	
 	
 	filename = g_strconcat(g_get_home_dir(), "/.xmms/config", NULL);
 	cfg = xmms_cfg_open_file(filename);
 	if (!cfg)
 		cfg = xmms_cfg_new();
-	gtk_color_selection_get_color(GTK_COLOR_SELECTION(options_colorpicker), color);
-	bscope_cfg.color = ((guint32)(255.0*color[0])<<16) |
-		              ((guint32)(255.0*color[1])<<8) |
-		              ((guint32)(255.0*color[2])); 
+	color_changed(NULL, NULL);
 	xmms_cfg_write_int(cfg, "BlurScope", "color", bscope_cfg.color);
 	xmms_cfg_write_file(cfg, filename);
 	xmms_cfg_free(cfg);
 	g_free(filename);
-	generate_cmap();
-	gtk_widget_destroy(configure_win);
+	gtk_window_destroy(GTK_WINDOW(configure_win));
 }
 
 static void configure_cancel(GtkWidget *w, gpointer data)
 {
 	bscope_cfg.color = GPOINTER_TO_UINT(data);
 	generate_cmap();
-	gtk_widget_destroy(configure_win);
-}
-
-static void color_changed(GtkWidget *w, gpointer data)
-{
-	gdouble color[3]; 
-	gtk_color_selection_get_color(GTK_COLOR_SELECTION(options_colorpicker), color);
-	bscope_cfg.color = ((guint32)(255.0*color[0])<<16) |
-		              ((guint32)(255.0*color[1])<<8) |
-		              ((guint32)(255.0*color[2]));
-	generate_cmap();
+	gtk_window_destroy(GTK_WINDOW(configure_win));
 }
 
 void bscope_configure (void)
 {
-	gdouble color[3];
+	GdkRGBA color;
+	GtkColorDialog *color_dialog;
 	if(configure_win)
 		return;
 
 	bscope_read_config();
-	color[0]=((gdouble)(bscope_cfg.color /0x10000))/256;
-	color[1]=((gdouble)((bscope_cfg.color %0x10000)/0x100))/256;
-	color[2]=((gdouble)(bscope_cfg.color %0x100))/256;
-	
-	configure_win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-	gtk_container_set_border_width(GTK_CONTAINER(configure_win), 10);
-	gtk_window_set_title(GTK_WINDOW(configure_win), _("Color Entry"));
-	gtk_window_set_policy(GTK_WINDOW(configure_win), FALSE, FALSE, FALSE);
-	gtk_window_set_position(GTK_WINDOW(configure_win), GTK_WIN_POS_MOUSE);
-	gtk_signal_connect(GTK_OBJECT(configure_win), "destroy", GTK_SIGNAL_FUNC(gtk_widget_destroyed),
-			   &configure_win);
+	color.red=((gdouble)(bscope_cfg.color /0x10000))/256;
+	color.green=((gdouble)((bscope_cfg.color %0x10000)/0x100))/256;
+	color.blue=((gdouble)((bscope_cfg.color %0x100))/256);
+	color.alpha = 1.0;
 
-	vbox = gtk_vbox_new(FALSE, 5);
+	configure_win = gtk_window_new();
+	/* gtk_container_set_border_width() has no GTK4 equivalent: the
+	 * margins live on the child. */
+	gtk_window_set_title(GTK_WINDOW(configure_win), _("Color Entry"));
+	/* gtk_window_set_policy(FALSE, FALSE, FALSE) becomes
+	 * gtk_window_set_resizable(FALSE). */
+	gtk_window_set_resizable(GTK_WINDOW(configure_win), FALSE);
+	/* GTK_WIN_POS_MOUSE has no GTK4 equivalent: GTK4 removed window
+	 * positioning, so the window manager places this dialog. */
+	g_signal_connect(configure_win, "destroy",
+			 G_CALLBACK(configure_destroyed), &configure_win);
+
+	vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
+	gtk_widget_set_margin_start(vbox, 10);
+	gtk_widget_set_margin_end(vbox, 10);
+	gtk_widget_set_margin_top(vbox, 10);
+	gtk_widget_set_margin_bottom(vbox, 10);
 
 	options_frame = gtk_frame_new(_("Options:"));
-	gtk_container_set_border_width(GTK_CONTAINER(options_frame), 5);
+	gtk_widget_set_margin_start(options_frame, 5);
+	gtk_widget_set_margin_end(options_frame, 5);
+	gtk_widget_set_margin_top(options_frame, 5);
+	gtk_widget_set_margin_bottom(options_frame, 5);
 
-	options_vbox = gtk_vbox_new(FALSE, 5);
-	gtk_container_set_border_width(GTK_CONTAINER(options_vbox), 5);
+	options_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
+	gtk_widget_set_margin_start(options_vbox, 5);
+	gtk_widget_set_margin_end(options_vbox, 5);
+	gtk_widget_set_margin_top(options_vbox, 5);
+	gtk_widget_set_margin_bottom(options_vbox, 5);
 
-	options_colorpicker = gtk_color_selection_new();
-	gtk_color_selection_set_color(GTK_COLOR_SELECTION(options_colorpicker), color);
-	gtk_signal_connect(GTK_OBJECT(options_colorpicker), "color_changed", GTK_SIGNAL_FUNC(color_changed), NULL);
+	color_dialog = gtk_color_dialog_new();
+	/* gtk_color_dialog_button_new() takes the caller's reference to
+	 * the dialog: it is released when the button is disposed. */
+	options_colorpicker = gtk_color_dialog_button_new(color_dialog);
+	gtk_color_dialog_button_set_rgba(GTK_COLOR_DIALOG_BUTTON(options_colorpicker), &color);
+	/* Connected after the initial value is set, exactly as GTK2
+	 * connected "color_changed" after gtk_color_selection_set_color(),
+	 * so opening the dialog does not rewrite bscope_cfg.color. */
+	g_signal_connect(options_colorpicker, "notify::rgba",
+			 G_CALLBACK(color_changed), NULL);
 
-	gtk_box_pack_start(GTK_BOX(options_vbox), options_colorpicker, FALSE, FALSE, 0);
-        gtk_widget_show(options_colorpicker);
-	
-	
-	gtk_container_add(GTK_CONTAINER(options_frame), options_vbox);
-	gtk_widget_show(options_vbox);
+	gtk_box_append(GTK_BOX(options_vbox), options_colorpicker);
 
-	gtk_box_pack_start(GTK_BOX(vbox), options_frame, TRUE, TRUE, 0);
-	gtk_widget_show(options_frame);
+	gtk_frame_set_child(GTK_FRAME(options_frame), options_vbox);
 
-	bbox = gtk_hbutton_box_new();
-	gtk_button_box_set_layout(GTK_BUTTON_BOX(bbox), GTK_BUTTONBOX_END);
-	gtk_button_box_set_spacing(GTK_BUTTON_BOX(bbox), 5);
-	gtk_box_pack_start(GTK_BOX(vbox), bbox, FALSE, FALSE, 0);
+	gtk_box_append(GTK_BOX(vbox), options_frame);
+
+	/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END becomes a
+	 * homogeneous box aligned to the end of the window. */
+	bbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+	gtk_box_set_homogeneous(GTK_BOX(bbox), TRUE);
+	gtk_widget_set_halign(bbox, GTK_ALIGN_END);
+	gtk_box_append(GTK_BOX(vbox), bbox);
 
 	ok = gtk_button_new_with_label(_("OK"));
-	gtk_signal_connect(GTK_OBJECT(ok), "clicked",
-			   GTK_SIGNAL_FUNC(configure_ok), NULL);
-	GTK_WIDGET_SET_FLAGS(ok, GTK_CAN_DEFAULT);
-	gtk_box_pack_start(GTK_BOX(bbox), ok, TRUE, TRUE, 0);
-	gtk_widget_show(ok);
+	g_signal_connect(ok, "clicked",
+			   G_CALLBACK(configure_ok), NULL);
+	gtk_box_append(GTK_BOX(bbox), ok);
+	/* GTK2 flagged each button GTK_CAN_DEFAULT and grabbed OK;
+	 * GTK4 has one default widget per window. */
+	gtk_window_set_default_widget(GTK_WINDOW(configure_win), ok);
 	
 
 	cancel = gtk_button_new_with_label(_("Cancel"));
-	gtk_signal_connect(GTK_OBJECT(cancel), "clicked",
-			   GTK_SIGNAL_FUNC(configure_cancel),
+	g_signal_connect(cancel, "clicked",
+			   G_CALLBACK(configure_cancel),
 			   GUINT_TO_POINTER(bscope_cfg.color));
-	GTK_WIDGET_SET_FLAGS(cancel, GTK_CAN_DEFAULT);
-	gtk_box_pack_start(GTK_BOX(bbox), cancel, TRUE, TRUE, 0);
-	gtk_widget_show(cancel);
-	gtk_widget_show(bbox);
+	gtk_box_append(GTK_BOX(bbox), cancel);
 	
-	gtk_container_add(GTK_CONTAINER(configure_win), vbox);
-	gtk_widget_show(vbox);
-	gtk_widget_show(configure_win);
-	gtk_widget_grab_default(ok);
+	gtk_window_set_child(GTK_WINDOW(configure_win), vbox);
+	gtk_window_present(GTK_WINDOW(configure_win));
 }
-
-
-
-
-
-

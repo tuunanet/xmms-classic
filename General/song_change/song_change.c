@@ -80,13 +80,14 @@ static void init(void)
 	read_config();
 
 	previous_song = -1;
-	timeout_tag = gtk_timeout_add(100, timeout_func, NULL);
+	/* gtk_timeout_add() is g_timeout_add(). */
+	timeout_tag = g_timeout_add(100, timeout_func, NULL);
 }
 
 static void cleanup(void)
 {
 	if (timeout_tag)
-		gtk_timeout_remove(timeout_tag);
+		g_source_remove(timeout_tag);
 	timeout_tag = 0;
 
 	g_free(cmd_line);
@@ -98,14 +99,21 @@ static void cleanup(void)
 	signal(SIGCHLD, SIG_DFL);
 }
 
+/* gtk_widget_destroyed(): clear the static pointer when the window
+ * dies. */
+static void configure_destroyed(GtkWidget * widget, gpointer data)
+{
+	*(GtkWidget **) data = NULL;
+}
+
 static void save_and_close(GtkWidget *w, gpointer data)
 {
 	char *cmd, *cmd_after, *cmd_end;
 	ConfigFile *cfgfile = xmms_cfg_open_default_file();
 
-	cmd = gtk_entry_get_text(GTK_ENTRY(cmd_entry));
-	cmd_after = gtk_entry_get_text(GTK_ENTRY(cmd_after_entry));
-	cmd_end = gtk_entry_get_text(GTK_ENTRY(cmd_end_entry));
+	cmd = (char *) gtk_editable_get_text(GTK_EDITABLE(cmd_entry));
+	cmd_after = (char *) gtk_editable_get_text(GTK_EDITABLE(cmd_after_entry));
+	cmd_end = (char *) gtk_editable_get_text(GTK_EDITABLE(cmd_end_entry));
 
 	xmms_cfg_write_string(cfgfile, "song_change", "cmd_line", cmd);
 	xmms_cfg_write_string(cfgfile, "song_change", "cmd_line_after", cmd_after);
@@ -122,7 +130,7 @@ static void save_and_close(GtkWidget *w, gpointer data)
 		g_free(cmd_line_end);
 		cmd_line_end = g_strdup(cmd_end);
 	}
-	gtk_widget_destroy(configure_win);
+	gtk_window_destroy(GTK_WINDOW(configure_win));
 }
 
 static void warn_user(void)
@@ -130,49 +138,56 @@ static void warn_user(void)
 	GtkWidget *warn_win, *warn_vbox, *warn_desc;
 	GtkWidget *warn_bbox, *warn_yes, *warn_no;
 
-	warn_win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+	warn_win = gtk_window_new();
 	gtk_window_set_title(GTK_WINDOW(warn_win), _("Warning"));
 	gtk_window_set_transient_for(GTK_WINDOW(warn_win),
 				     GTK_WINDOW(configure_win));
 	gtk_window_set_modal(GTK_WINDOW(warn_win), TRUE);
 
-	gtk_container_set_border_width(GTK_CONTAINER(warn_win), 10);
+	/* gtk_container_set_border_width() has no GTK4 equivalent: the
+	 * margins live on the child. */
 
-	warn_vbox = gtk_vbox_new(FALSE, 10);
-	gtk_container_add(GTK_CONTAINER(warn_win), warn_vbox);
+	warn_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+	gtk_widget_set_margin_start(warn_vbox, 10);
+	gtk_widget_set_margin_end(warn_vbox, 10);
+	gtk_widget_set_margin_top(warn_vbox, 10);
+	gtk_widget_set_margin_bottom(warn_vbox, 10);
+	gtk_window_set_child(GTK_WINDOW(warn_win), warn_vbox);
 
 	warn_desc = gtk_label_new(_(
 		"Filename and song title tags should be inside "
 		"double quotes (\").  Not doing so might be a "
 		"security risk.  Continue anyway?"));
 	gtk_label_set_justify(GTK_LABEL(warn_desc), GTK_JUSTIFY_LEFT);
-	gtk_misc_set_alignment(GTK_MISC(warn_desc), 0, 0.5);
-	gtk_box_pack_start(GTK_BOX(warn_vbox), warn_desc, FALSE, FALSE, 0);
-	gtk_label_set_line_wrap(GTK_LABEL(warn_desc), TRUE);
+	/* gtk_misc_set_alignment() has no GTK4 equivalent on non-label
+	 * widgets; GtkLabel uses xalign/yalign. */
+	gtk_label_set_xalign(GTK_LABEL(warn_desc), 0.0);
+	gtk_box_append(GTK_BOX(warn_vbox), warn_desc);
+	gtk_label_set_wrap(GTK_LABEL(warn_desc), TRUE);
 
-	warn_bbox = gtk_hbutton_box_new();
-	gtk_button_box_set_layout(GTK_BUTTON_BOX(warn_bbox), GTK_BUTTONBOX_END);
-	gtk_button_box_set_spacing(GTK_BUTTON_BOX(warn_bbox), 5);
-	gtk_box_pack_start(GTK_BOX(warn_vbox), warn_bbox, FALSE, FALSE, 0);
+	/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END becomes a
+	 * homogeneous box aligned to the end of the window. */
+	warn_bbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+	gtk_box_set_homogeneous(GTK_BOX(warn_bbox), TRUE);
+	gtk_widget_set_halign(warn_bbox, GTK_ALIGN_END);
+	gtk_box_append(GTK_BOX(warn_vbox), warn_bbox);
 
 	warn_yes = gtk_button_new_with_label(_("Yes"));
-	gtk_signal_connect(GTK_OBJECT(warn_yes), "clicked",
-			   GTK_SIGNAL_FUNC(save_and_close), NULL);
-	gtk_signal_connect_object(GTK_OBJECT(warn_yes), "clicked",
-				  GTK_SIGNAL_FUNC(gtk_widget_destroy),
-				  GTK_OBJECT(warn_win));
-	GTK_WIDGET_SET_FLAGS(warn_yes, GTK_CAN_DEFAULT);
-	gtk_box_pack_start(GTK_BOX(warn_bbox), warn_yes, TRUE, TRUE, 0);
-	gtk_widget_grab_default(warn_yes);
+	g_signal_connect(warn_yes, "clicked",
+			 G_CALLBACK(save_and_close), NULL);
+	g_signal_connect_swapped(warn_yes, "clicked",
+				 G_CALLBACK(gtk_window_destroy), warn_win);
+	gtk_box_append(GTK_BOX(warn_bbox), warn_yes);
+	/* GTK2 flagged the button GTK_CAN_DEFAULT and grabbed it;
+	 * GTK4 has one default widget per window. */
+	gtk_window_set_default_widget(GTK_WINDOW(warn_win), warn_yes);
 
 	warn_no = gtk_button_new_with_label(_("No"));
-	gtk_signal_connect_object(GTK_OBJECT(warn_no), "clicked",
-				  GTK_SIGNAL_FUNC(gtk_widget_destroy),
-				  GTK_OBJECT(warn_win));
-	GTK_WIDGET_SET_FLAGS(warn_no, GTK_CAN_DEFAULT);
-	gtk_box_pack_start(GTK_BOX(warn_bbox), warn_no, TRUE, TRUE, 0);
+	g_signal_connect_swapped(warn_no, "clicked",
+				 G_CALLBACK(gtk_window_destroy), warn_win);
+	gtk_box_append(GTK_BOX(warn_bbox), warn_no);
 
-	gtk_widget_show_all(warn_win);
+	gtk_window_present(GTK_WINDOW(warn_win));
 }
 
 static int check_command(char *command)
@@ -195,9 +210,9 @@ static void configure_ok_cb(GtkWidget *w, gpointer data)
 {
 	char *cmd, *cmd_after, *cmd_end;
 
-	cmd = gtk_entry_get_text(GTK_ENTRY(cmd_entry));
-	cmd_after = gtk_entry_get_text(GTK_ENTRY(cmd_after_entry));
-	cmd_end = gtk_entry_get_text(GTK_ENTRY(cmd_end_entry));
+	cmd = (char *) gtk_editable_get_text(GTK_EDITABLE(cmd_entry));
+	cmd_after = (char *) gtk_editable_get_text(GTK_EDITABLE(cmd_after_entry));
+	cmd_end = (char *) gtk_editable_get_text(GTK_EDITABLE(cmd_end_entry));
 
 	if (check_command(cmd) < 0 || check_command(cmd_after) < 0
 	                           || check_command(cmd_end) < 0)
@@ -223,90 +238,108 @@ static void configure(void)
 
 	read_config();
 
-	configure_win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-	gtk_signal_connect(GTK_OBJECT(configure_win), "destroy",
-			   GTK_SIGNAL_FUNC(gtk_widget_destroyed),
-			   &configure_win);
+	configure_win = gtk_window_new();
+	/* gtk_widget_destroyed(): clear the static pointer when the
+	 * window dies. */
+	g_signal_connect(configure_win, "destroy",
+			 G_CALLBACK(configure_destroyed), &configure_win);
 	gtk_window_set_title(GTK_WINDOW(configure_win),
 			     _("Song Change Configuration"));
 	
-	gtk_container_set_border_width(GTK_CONTAINER(configure_win), 10);
+	/* gtk_container_set_border_width() has no GTK4 equivalent: the
+	 * margins live on the child. */
 
-	configure_vbox = gtk_vbox_new(FALSE, 10);
-	gtk_container_add(GTK_CONTAINER(configure_win), configure_vbox);
+	configure_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+	gtk_widget_set_margin_start(configure_vbox, 10);
+	gtk_widget_set_margin_end(configure_vbox, 10);
+	gtk_widget_set_margin_top(configure_vbox, 10);
+	gtk_widget_set_margin_bottom(configure_vbox, 10);
+	gtk_window_set_child(GTK_WINDOW(configure_win), configure_vbox);
 
 	song_frame = gtk_frame_new(_("Commands"));
-	gtk_box_pack_start(GTK_BOX(configure_vbox), song_frame, FALSE, FALSE, 0);
-	song_vbox = gtk_vbox_new(FALSE, 10);
-	gtk_container_set_border_width(GTK_CONTAINER(song_vbox), 5);
-	gtk_container_add(GTK_CONTAINER(song_frame), song_vbox);
+	gtk_box_append(GTK_BOX(configure_vbox), song_frame);
+	song_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+	gtk_widget_set_margin_start(song_vbox, 5);
+	gtk_widget_set_margin_end(song_vbox, 5);
+	gtk_widget_set_margin_top(song_vbox, 5);
+	gtk_widget_set_margin_bottom(song_vbox, 5);
+	gtk_frame_set_child(GTK_FRAME(song_frame), song_vbox);
 	
 	cmd_desc = gtk_label_new(_(
 		   "Shell-command to run when xmms starts a new song."));
 	gtk_label_set_justify(GTK_LABEL(cmd_desc), GTK_JUSTIFY_LEFT);
-	gtk_misc_set_alignment(GTK_MISC(cmd_desc), 0, 0.5);
-	gtk_box_pack_start(GTK_BOX(song_vbox), cmd_desc, FALSE, FALSE, 0);
-	gtk_label_set_line_wrap(GTK_LABEL(cmd_desc), TRUE);
+	/* gtk_misc_set_alignment() has no GTK4 equivalent on non-label
+	 * widgets; GtkLabel uses xalign/yalign. */
+	gtk_label_set_xalign(GTK_LABEL(cmd_desc), 0.0);
+	gtk_box_append(GTK_BOX(song_vbox), cmd_desc);
+	gtk_label_set_wrap(GTK_LABEL(cmd_desc), TRUE);
 
-	cmd_hbox = gtk_hbox_new(FALSE, 5);
-	gtk_box_pack_start(GTK_BOX(song_vbox), cmd_hbox, FALSE, FALSE, 0);
+	cmd_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+	gtk_box_append(GTK_BOX(song_vbox), cmd_hbox);
 
 	cmd_label = gtk_label_new(_("Command:"));
-	gtk_box_pack_start(GTK_BOX(cmd_hbox), cmd_label, FALSE, FALSE, 0);
+	gtk_box_append(GTK_BOX(cmd_hbox), cmd_label);
 
 	cmd_entry = gtk_entry_new();
 	if (cmd_line)
-		gtk_entry_set_text(GTK_ENTRY(cmd_entry), cmd_line);
-	gtk_widget_set_usize(cmd_entry, 200, -1);
-	gtk_box_pack_start(GTK_BOX(cmd_hbox), cmd_entry, TRUE, TRUE, 0);
+		gtk_editable_set_text(GTK_EDITABLE(cmd_entry), cmd_line);
+	gtk_widget_set_size_request(cmd_entry, 200, -1);
+	gtk_box_append(GTK_BOX(cmd_hbox), cmd_entry);
+	gtk_widget_set_hexpand(cmd_entry, TRUE);
 
-	sep1 = gtk_hseparator_new();
-	gtk_box_pack_start(GTK_BOX(song_vbox), sep1, TRUE, TRUE, 0);
+	/* gtk_hseparator_new() is gtk_separator_new(). */
+	sep1 = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
+	gtk_box_append(GTK_BOX(song_vbox), sep1);
+	gtk_widget_set_vexpand(sep1, TRUE);
 
 
 	cmd_after_desc = gtk_label_new(_(
 		   "Shell-command to run toward the end of a song."));
 	gtk_label_set_justify(GTK_LABEL(cmd_after_desc), GTK_JUSTIFY_LEFT);
-	gtk_misc_set_alignment(GTK_MISC(cmd_after_desc), 0, 0.5);
-	gtk_box_pack_start(GTK_BOX(song_vbox), cmd_after_desc, FALSE, FALSE, 0);
-	gtk_label_set_line_wrap(GTK_LABEL(cmd_after_desc), TRUE);
+	gtk_label_set_xalign(GTK_LABEL(cmd_after_desc), 0.0);
+	gtk_box_append(GTK_BOX(song_vbox), cmd_after_desc);
+	gtk_label_set_wrap(GTK_LABEL(cmd_after_desc), TRUE);
 
-	cmd_after_hbox = gtk_hbox_new(FALSE, 5);
-	gtk_box_pack_start(GTK_BOX(song_vbox), cmd_after_hbox, FALSE, FALSE, 0);
+	cmd_after_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+	gtk_box_append(GTK_BOX(song_vbox), cmd_after_hbox);
 
 	cmd_after_label = gtk_label_new(_("Command:"));
-	gtk_box_pack_start(GTK_BOX(cmd_after_hbox), cmd_after_label, FALSE, FALSE, 0);
+	gtk_box_append(GTK_BOX(cmd_after_hbox), cmd_after_label);
 
 	cmd_after_entry = gtk_entry_new();
 	if (cmd_line_after)
-		gtk_entry_set_text(GTK_ENTRY(cmd_after_entry), cmd_line_after);
-	gtk_widget_set_usize(cmd_after_entry, 200, -1);
-	gtk_box_pack_start(GTK_BOX(cmd_after_hbox), cmd_after_entry, TRUE, TRUE, 0);
-	sep2 = gtk_hseparator_new();
-	gtk_box_pack_start(GTK_BOX(song_vbox), sep2, TRUE, TRUE, 0);
+		gtk_editable_set_text(GTK_EDITABLE(cmd_after_entry), cmd_line_after);
+	gtk_widget_set_size_request(cmd_after_entry, 200, -1);
+	gtk_box_append(GTK_BOX(cmd_after_hbox), cmd_after_entry);
+	gtk_widget_set_hexpand(cmd_after_entry, TRUE);
+	sep2 = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
+	gtk_box_append(GTK_BOX(song_vbox), sep2);
+	gtk_widget_set_vexpand(sep2, TRUE);
 
 
 	cmd_end_desc = gtk_label_new(_(
 		"Shell-command to run when xmms reaches the end "
 		"of the playlist."));
 	gtk_label_set_justify(GTK_LABEL(cmd_end_desc), GTK_JUSTIFY_LEFT);
-	gtk_misc_set_alignment(GTK_MISC(cmd_end_desc), 0, 0.5);
-	gtk_box_pack_start(GTK_BOX(song_vbox), cmd_end_desc, FALSE, FALSE, 0);
-	gtk_label_set_line_wrap(GTK_LABEL(cmd_end_desc), TRUE);
+	gtk_label_set_xalign(GTK_LABEL(cmd_end_desc), 0.0);
+	gtk_box_append(GTK_BOX(song_vbox), cmd_end_desc);
+	gtk_label_set_wrap(GTK_LABEL(cmd_end_desc), TRUE);
 
-	cmd_end_hbox = gtk_hbox_new(FALSE, 5);
-	gtk_box_pack_start(GTK_BOX(song_vbox), cmd_end_hbox, FALSE, FALSE, 0);
+	cmd_end_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+	gtk_box_append(GTK_BOX(song_vbox), cmd_end_hbox);
 
 	cmd_end_label = gtk_label_new(_("Command:"));
-	gtk_box_pack_start(GTK_BOX(cmd_end_hbox), cmd_end_label, FALSE, FALSE, 0);
+	gtk_box_append(GTK_BOX(cmd_end_hbox), cmd_end_label);
 
 	cmd_end_entry = gtk_entry_new();
 	if (cmd_line_end)
-		gtk_entry_set_text(GTK_ENTRY(cmd_end_entry), cmd_line_end);
-	gtk_widget_set_usize(cmd_end_entry, 200, -1);
-	gtk_box_pack_start(GTK_BOX(cmd_end_hbox), cmd_end_entry, TRUE, TRUE, 0);
-	sep3 = gtk_hseparator_new();
-	gtk_box_pack_start(GTK_BOX(song_vbox), sep3, TRUE, TRUE, 0);
+		gtk_editable_set_text(GTK_EDITABLE(cmd_end_entry), cmd_line_end);
+	gtk_widget_set_size_request(cmd_end_entry, 200, -1);
+	gtk_box_append(GTK_BOX(cmd_end_hbox), cmd_end_entry);
+	gtk_widget_set_hexpand(cmd_end_entry, TRUE);
+	sep3 = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
+	gtk_box_append(GTK_BOX(song_vbox), sep3);
+	gtk_widget_set_vexpand(sep3, TRUE);
 
 
 	temp = g_strdup_printf(
@@ -325,30 +358,33 @@ static void configure(void)
 	g_free(temp);
 
 	gtk_label_set_justify(GTK_LABEL(f_desc), GTK_JUSTIFY_LEFT);
-	gtk_misc_set_alignment(GTK_MISC(f_desc), 0, 0.5);
-	gtk_box_pack_start(GTK_BOX(song_vbox), f_desc, FALSE, FALSE, 0);
-	gtk_label_set_line_wrap(GTK_LABEL(f_desc), TRUE);
+	gtk_label_set_xalign(GTK_LABEL(f_desc), 0.0);
+	gtk_box_append(GTK_BOX(song_vbox), f_desc);
+	gtk_label_set_wrap(GTK_LABEL(f_desc), TRUE);
 
 
 
 
-	configure_bbox = gtk_hbutton_box_new();
-	gtk_button_box_set_layout(GTK_BUTTON_BOX(configure_bbox), GTK_BUTTONBOX_END);
-	gtk_button_box_set_spacing(GTK_BUTTON_BOX(configure_bbox), 5);
-	gtk_box_pack_start(GTK_BOX(configure_vbox), configure_bbox, FALSE, FALSE, 0);
+	/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END becomes a
+	 * homogeneous box aligned to the end of the window. */
+	configure_bbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+	gtk_box_set_homogeneous(GTK_BOX(configure_bbox), TRUE);
+	gtk_widget_set_halign(configure_bbox, GTK_ALIGN_END);
+	gtk_box_append(GTK_BOX(configure_vbox), configure_bbox);
 
 	configure_ok = gtk_button_new_with_label(_("OK"));
-	gtk_signal_connect(GTK_OBJECT(configure_ok), "clicked", GTK_SIGNAL_FUNC(configure_ok_cb), NULL);
-	GTK_WIDGET_SET_FLAGS(configure_ok, GTK_CAN_DEFAULT);
-	gtk_box_pack_start(GTK_BOX(configure_bbox), configure_ok, TRUE, TRUE, 0);
-	gtk_widget_grab_default(configure_ok);
+	g_signal_connect(configure_ok, "clicked", G_CALLBACK(configure_ok_cb), NULL);
+	gtk_box_append(GTK_BOX(configure_bbox), configure_ok);
+	/* GTK2 flagged each button GTK_CAN_DEFAULT and grabbed OK;
+	 * GTK4 has one default widget per window. */
+	gtk_window_set_default_widget(GTK_WINDOW(configure_win), configure_ok);
 
 	configure_cancel = gtk_button_new_with_label(_("Cancel"));
-	gtk_signal_connect_object(GTK_OBJECT(configure_cancel), "clicked", GTK_SIGNAL_FUNC(gtk_widget_destroy), GTK_OBJECT(configure_win));
-	GTK_WIDGET_SET_FLAGS(configure_cancel, GTK_CAN_DEFAULT);
-	gtk_box_pack_start(GTK_BOX(configure_bbox), configure_cancel, TRUE, TRUE, 0);
+	g_signal_connect_swapped(configure_cancel, "clicked",
+				 G_CALLBACK(gtk_window_destroy), configure_win);
+	gtk_box_append(GTK_BOX(configure_bbox), configure_cancel);
 
-	gtk_widget_show_all(configure_win);
+	gtk_window_present(GTK_WINDOW(configure_win));
 }
 
 static void bury_child(int signal)
@@ -497,7 +533,9 @@ static int timeout_func(gpointer data)
 	static gboolean cmd_after_already_run = FALSE;
 	char *current_file;
 
-	GDK_THREADS_ENTER();
+	/* GDK_THREADS_ENTER/LEAVE are gone: GTK4 has no GTK lock. This
+	 * runs in the main loop (g_timeout_add), so it already holds
+	 * the GTK thread. */
 
 	playing = xmms_remote_is_playing(sc_gp.xmms_session);
 	pos = xmms_remote_get_playlist_pos(sc_gp.xmms_session);
@@ -543,8 +581,6 @@ static int timeout_func(gpointer data)
 
 	g_free(current_file);
 	current_file = NULL;
-
-	GDK_THREADS_LEAVE();
 
 	return TRUE;
 }
