@@ -387,8 +387,28 @@ static void mainwin_menu_add(const gchar * name, guint menu, guint item,
 	GSimpleAction *action;
 
 	if (state_type)
-		action = g_simple_action_new_stateful(name, state_type,
-						      g_variant_new_int32(initial));
+	{
+		/* g_simple_action_new_stateful() takes (name,
+		 * parameter_type, state): the state seed defines the
+		 * state's type, and an int32 seed on a boolean action
+		 * poisons every later set_state() - GLib keeps the int32
+		 * and get_checked() reads FALSE forever, which made the
+		 * startup sync dispatch DoubleSize with FALSE and undo the
+		 * autoscaled start. Check items activate with no parameter;
+		 * radios take the selected item's enum as theirs. */
+		GVariant *seed;
+		const GVariantType *parameter_type = NULL;
+
+		if (g_variant_type_equal(state_type, G_VARIANT_TYPE_BOOLEAN))
+			seed = g_variant_new_boolean(initial != 0);
+		else
+		{
+			parameter_type = G_VARIANT_TYPE_INT32;
+			seed = g_variant_new_int32(initial);
+		}
+		action = g_simple_action_new_stateful(name, parameter_type,
+						      seed);
+	}
 	else
 		action = g_simple_action_new(name, NULL);
 	g_signal_connect(action, "activate", activate,
