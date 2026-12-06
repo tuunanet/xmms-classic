@@ -1,6 +1,6 @@
 # UI interaction architecture
 
-This document is a **medium-to-high-level map** of how the XMMS GTK2 user
+This document is a **medium-to-high-level map** of how the XMMS GTK4 user
 interface talks to the rest of the program. It is aimed at someone opening the
 tree for the first time and wanting to know:
 
@@ -53,7 +53,7 @@ flowchart TB
     end
 
     subgraph UI["UI layer (mostly xmms/*.c)"]
-        GTK[GTK2 event loop]
+        GTK[GTK4 event loop]
         SKIN[Skin bitmaps + masks]
         WIDS[Custom Widget list<br/>buttons, sliders, text, vis]
         WINS[Top-level windows<br/>main / playlist / EQ / prefs / skin]
@@ -163,8 +163,9 @@ the QHD baseline (`util_skin_scale_for_display()`, 2560x1440 = 1x,
 `RESOURCE_MANAGER` property (`util_get_xft_dpi()`), for HiDPI desktops
 whose compositors leave XWayland unscaled. `cfg.doublesize` holds the
 extra scale factor (0 = 1x, 1 = 2x, 2 = 3x); every skinned window draws
-its widgets at 1x into a backing pixmap that is pixel-replicated by the
-scale, and input handlers divide event coordinates back. The decision is
+its widgets at 1x into a cairo surface that the window's draw callback
+scales with `cairo_scale()`, and input handlers divide event coordinates
+back. The decision is
 authoritative in both directions when a signal exists (scale 2 or 3
 doubles/triples the windows before creation; scale 1 clears a stale
 scaled state saved by an earlier session). Only `skin_autoscale=FALSE`
@@ -183,14 +184,15 @@ audio.
 ## 3. Skinned UI stack (how a click is handled)
 
 The main/playlist/EQ windows are **not** built from rows of `GtkButton`s.
-Each is a `GtkWindow` whose content is a **GdkPixmap** painted from skin
-bitmaps. Interactive regions are entries in a **`GList` of custom `Widget`s**.
+Each is a `GtkWindow` hosting a **`GtkDrawingArea`** that paints a
+**cairo image surface** composed from skin bitmaps. Interactive
+regions are entries in a **`GList` of custom `Widget`s**.
 
 ```mermaid
 flowchart TB
     subgraph Event["GTK / GDK"]
         EV[button press / release / motion]
-        EX[expose / draw]
+        EX[GtkDrawingArea draw]
     end
 
     subgraph Dispatch["Per-window handlers"]
@@ -223,7 +225,7 @@ flowchart TB
 
 | Layer | What it is | Where to look |
 | --- | --- | --- |
-| GTK shell | `GtkWindow`, events, menus (`GtkItemFactory`) | `main.c`, `playlistwin.c`, `equalizer.c` |
+| GTK shell | `GtkWindow`, gesture/controller events, menus (`GMenu` + `GSimpleActionGroup`) | `main.c`, `playlistwin.c`, `equalizer.c` |
 | Widget list | Hit-testing + draw callbacks | `widget.c` / `widget.h` |
 | Controls | Buttons, sliders, text, built-in vis | `pbutton.c`, `hslider.c`, `textbox.c`, `vis.c`, … |
 | Skin | Bitmaps, colors, window shapes | `skin.c`, `bmp.c`, `defskin/` |
@@ -382,7 +384,7 @@ No audio flows through prefswin; it only mutates selection state and `cfg`.
 ## 6. The idle loop: UI as a live dashboard
 
 Playback does not “push” GTK redraws from the decoder thread for most chrome.
-Instead, **`gtk_timeout_add(10, idle_func, NULL)`** runs about every 10 ms on
+Instead, **`g_timeout_add(10, idle_func, NULL)`** runs about every 10 ms on
 the main thread and:
 
 1. If playing → `vis_playback_start()`, read `input_get_time()`
@@ -395,7 +397,7 @@ the main thread and:
 
 ```mermaid
 flowchart TD
-    T["gtk timeout ~10ms"] --> I[idle_func]
+    T["GLib timeout ~10ms"] --> I[idle_func]
     I --> P{playing?}
     P -->|no| C["check_ctrlsocket / light UI"]
     P -->|yes| G[input_get_time]
@@ -510,8 +512,8 @@ A simplified startup order when reading `main.c`:
 2. **`setup_ctrlsocket()`** — Unix socket + reader thread
 3. **`init_plugins()`** — `dlopen` inputs/outputs/effects/vis/general
 4. Create skinned windows (main / playlist / equalizer) and prefs/skin dialogs
-5. **`gtk_timeout_add(10, idle_func, …)`** — UI heartbeat
-6. **`gtk_main()`** — event loop
+5. **`g_timeout_add(10, idle_func, …)`** — UI heartbeat
+6. **`g_main_loop_run()`** — event loop
 
 ### Reading order from the UI outward
 

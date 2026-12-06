@@ -26,6 +26,7 @@
 # Compiler and libtool artifacts
 *.o
 *.lo
+*.loT
 *.la
 *.a
 *.so
@@ -44,10 +45,16 @@
 /tests/test-xentry
 /tests/test-filebrowser
 /tests/test-font-load
+/tests/test-bitmap-font
+/tests/test-menu-popup
+/tests/test-playlist-font-scale
+/tests/test-equalizer-presets
+/tests/test-golden-parity
 /tests/test-mpg123-fileinfo
 /tests/test-hidpi-scale
 /tests/test-hidpi-startup
 /tests/test-dock-resnap
+/tests/test-util-header
 /tests/test-playlist-wheel
 /tests/test-keyboard-shortcuts
 /tests/test-mpg123-file-duration
@@ -71,3 +78,17 @@
 # Agent / Repomix generated contents (do not commit)
 /.pi/npm/
 .repomix/
+
+# Beads / Dolt files (added by bd init)
+.beads/issues.jsonl
+.dolt/
+*.db
+.beads-credential-key
+.beads/proxieddb/
+*.gate.lock*
+
+# graft's local graph cache — regenerable, not committed (run `graft build`).
+/graft/
+
+# Agent worktrees (implement-spec): one per implementer subagent, cleaned up after merge
+/.worktrees/

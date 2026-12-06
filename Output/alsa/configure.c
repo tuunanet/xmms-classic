@@ -23,29 +23,54 @@ static GtkWidget *configure_win = NULL;
 static GtkWidget *buffer_time_spin, *period_time_spin;
 static GtkWidget *softvolume_toggle_button, *thread_buffer_time_spin;
 
-static GtkWidget *devices_combo, *mixer_devices_combo;
+/* gtk_combo_new() becomes an editable entry with a GtkDropDown of the
+ * same strings beside it (the pattern util.c uses for the add-URL
+ * history). The parallel arrays map dropdown rows back to the values
+ * the entry, and the config, hold: device ids for the PCM dropdown and
+ * card numbers for the mixer-card dropdown. */
+static GtkWidget *devices_entry, *devices_drop;
+static GtkWidget *mixer_devices_box, *mixer_devices_entry, *mixer_devices_drop;
+static GPtrArray *device_ids = NULL;
+static GArray *card_ids = NULL;
 
 static int current_mixer_card;
-typedef void (*CardCallback)(GtkWidget *widget, gpointer card);
 
 #define GET_SPIN_INT(spin) \
 	gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(spin))
-#define GET_TOGGLE(tb) gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(tb))
+#define GET_TOGGLE(tb) gtk_check_button_get_active(GTK_CHECK_BUTTON(tb))
 #define GET_CHARS(edit) gtk_editable_get_chars(GTK_EDITABLE(edit), 0, -1)
+
+/* gtk_widget_destroyed() is gone in GTK4: clear the static pointer
+ * when the window dies so Configure can open it again. */
+static void configure_win_destroyed(GtkWidget * widget, gpointer data)
+{
+	*(GtkWidget **) data = NULL;
+	if (device_ids)
+	{
+		g_ptr_array_free(device_ids, TRUE);
+		device_ids = NULL;
+	}
+	if (card_ids)
+	{
+		g_array_free(card_ids, TRUE);
+		card_ids = NULL;
+	}
+}
 
 static void configure_win_ok_cb(GtkWidget * w, gpointer data)
 {
 	g_free(alsa_cfg.pcm_device);
-	alsa_cfg.pcm_device = GET_CHARS(GTK_COMBO(devices_combo)->entry);
+	alsa_cfg.pcm_device = GET_CHARS(devices_entry);
 	alsa_cfg.buffer_time = GET_SPIN_INT(buffer_time_spin);
 	alsa_cfg.period_time = GET_SPIN_INT(period_time_spin);
 	alsa_cfg.thread_buffer_time = GET_SPIN_INT(thread_buffer_time_spin);
 	alsa_cfg.soft_volume = GET_TOGGLE(softvolume_toggle_button);
 	alsa_cfg.mixer_card = current_mixer_card;
-	alsa_cfg.mixer_device = GET_CHARS(GTK_COMBO(mixer_devices_combo)->entry);
+	g_free(alsa_cfg.mixer_device);
+	alsa_cfg.mixer_device = GET_CHARS(mixer_devices_entry);
 
 	alsa_save_config();
-	gtk_widget_destroy(configure_win);
+	gtk_window_destroy(GTK_WINDOW(configure_win));
 }
 
 void alsa_save_config(void)
@@ -66,19 +91,25 @@ void alsa_save_config(void)
 	xmms_cfg_free(cfgfile);
 }
 
-static int get_cards(GtkOptionMenu *omenu, CardCallback cb, int active)
+/* The card menu behind the mixer-card GTK2 option menu becomes a
+ * GtkStringList plus card_ids[]; returns the row matching active, the
+ * way get_cards() returned the menu position to set_history(). */
+static int get_cards(GtkDropDown * dropdown, int active)
 {
-	GtkWidget *menu, *item;
 	int card = -1, err, set = 0, curr = -1;
+	GtkStringList *cards;
+	char *label;
 
-	menu = gtk_menu_new();
+	if (card_ids)
+		g_array_free(card_ids, TRUE);
+	card_ids = g_array_new(FALSE, FALSE, sizeof (int));
+	cards = gtk_string_list_new(NULL);
+
 	if ((err = snd_card_next(&card)) != 0)
 		g_warning("snd_next_card() failed: %s", snd_strerror(-err));
 
 	while (card > -1)
 	{
-		char *label;
-
 		curr++;
 		if (card == active)
 			set = curr;
@@ -88,12 +119,8 @@ static int get_cards(GtkOptionMenu *omenu, CardCallback cb, int active)
 				  snd_strerror(-err));
 			break;
 		}
-
-		item = gtk_menu_item_new_with_label(label);
-		gtk_signal_connect(GTK_OBJECT(item), "activate",
-				   GTK_SIGNAL_FUNC(cb), GINT_TO_POINTER(card));
-		gtk_widget_show(item);
-		gtk_menu_append(GTK_MENU(menu), item);
+		g_array_append_val(card_ids, card);
+		gtk_string_list_append(cards, label);
 		if ((err = snd_card_next(&card)) != 0)
 		{
 			g_warning("snd_next_card() failed: %s",
@@ -102,13 +129,17 @@ static int get_cards(GtkOptionMenu *omenu, CardCallback cb, int active)
 		}
 	}
 
-	gtk_option_menu_set_menu(omenu, menu);
+	gtk_drop_down_set_model(dropdown, G_LIST_MODEL(cards));
+	g_object_unref(cards);
 	return set;
 }
 
-static int get_mixer_devices(GtkCombo *combo, int card)
+static int get_mixer_devices(GtkDropDown * dropdown, int card)
 {
-	GList *items = NULL;
+	GList *items = NULL, *node;
+	GtkStringList *list;
+	const char **strv;
+	guint old_n, i = 0, n;
 	int err;
 	snd_mixer_t *mixer;
 	snd_mixer_elem_t *current;
@@ -127,14 +158,28 @@ static int get_mixer_devices(GtkCombo *combo, int card)
 		current = snd_mixer_elem_next(current);
 	}
 
-	gtk_combo_set_popdown_strings(combo, items);
+	list = GTK_STRING_LIST(gtk_drop_down_get_model(dropdown));
+	if (list)
+	{
+		/* gtk_combo_set_popdown_strings() becomes a splice of
+		 * the GtkStringList behind the dropdown; the additions
+		 * are NULL-terminated. */
+		old_n = g_list_model_get_n_items(G_LIST_MODEL(list));
+		n = g_list_length(items);
+		strv = g_new(const char *, n + 1);
+		for (node = items; node; node = node->next)
+			strv[i++] = node->data;
+		strv[i] = NULL;
+		gtk_string_list_splice(list, 0, old_n, strv);
+		g_free(strv);
+	}
+	g_list_free_full(items, g_free);
 
 	return 0;
 }
 
-static void get_devices_for_card(GtkCombo *combo, int card)
+static void get_devices_for_card(GtkStringList *list, int card)
 {
-	GtkWidget *item;
 	int pcm_device = -1, err;
 	snd_pcm_info_t *pcm_info;
 	snd_ctl_t *ctl;
@@ -186,49 +231,93 @@ static void get_devices_for_card(GtkCombo *combo, int card)
 		descr = g_strconcat(card_name, ": ",
 				    snd_pcm_info_get_name(pcm_info),
 				    " (", device, ")", NULL);
-		item = gtk_list_item_new_with_label(descr);
-		gtk_widget_show(item);
+		/* gtk_list_item_new_with_label() + gtk_combo_set_item_string()
+		 * becomes the label in the string list with the device
+		 * string in the parallel id array (ownership moves to
+		 * device_ids). */
+		gtk_string_list_append(list, descr);
+		g_ptr_array_add(device_ids, device);
 		g_free(descr);
-		gtk_combo_set_item_string(combo, GTK_ITEM(item), device);
-		g_free(device);
-		gtk_container_add(GTK_CONTAINER(combo->list), item);
 	}
 
 	snd_ctl_close(ctl);
 }
 
-
-
-static void get_devices(GtkCombo *combo)
+static void get_devices(GtkDropDown * dropdown)
 {
-	GtkWidget *item;
+	GtkStringList *list;
 	int card = -1;
 	int err = 0;
-	char *descr;
+	char *descr, *device;
+
+	if (device_ids)
+		g_ptr_array_free(device_ids, TRUE);
+	device_ids = g_ptr_array_new_with_free_func(g_free);
+	list = gtk_string_list_new(NULL);
 
 	descr = g_strdup_printf(_("Default PCM device (%s)"), "default");
-	item = gtk_list_item_new_with_label(descr);
-	gtk_widget_show(item);
+	gtk_string_list_append(list, descr);
 	g_free(descr);
-	gtk_combo_set_item_string(combo, GTK_ITEM(item), "default");
-	gtk_container_add(GTK_CONTAINER(combo->list), item);
+	device = g_strdup("default");
+	g_ptr_array_add(device_ids, device);
 
 	if ((err = snd_card_next(&card)) != 0)
 	{
 		g_warning("snd_next_card() failed: %s", snd_strerror(-err));
-		return;
 	}
-
-	while (card > -1)
+	else
 	{
-		get_devices_for_card(combo, card);
-		if ((err = snd_card_next(&card)) != 0)
+		while (card > -1)
 		{
-			g_warning("snd_next_card() failed: %s",
-				  snd_strerror(-err));
-			break;
+			get_devices_for_card(list, card);
+			if ((err = snd_card_next(&card)) != 0)
+			{
+				g_warning("snd_next_card() failed: %s",
+					  snd_strerror(-err));
+				break;
+			}
 		}
 	}
+
+	gtk_drop_down_set_model(dropdown, G_LIST_MODEL(list));
+	g_object_unref(list);
+	gtk_drop_down_set_selected(dropdown, GTK_INVALID_LIST_POSITION);
+}
+
+/* notify::selected on the PCM-device dropdown: copy the row's device
+ * string into the entry (what gtk_combo_set_item_string() did), then
+ * clear the selection so the same row can be picked again - the way
+ * util.c's history dropdown does. */
+static void device_selected_cb(GtkDropDown * dropdown, GParamSpec * pspec,
+			       gpointer data)
+{
+	guint index = gtk_drop_down_get_selected(dropdown);
+
+	if (index == GTK_INVALID_LIST_POSITION || !device_ids ||
+	    index >= device_ids->len)
+		return;
+	gtk_editable_set_text(GTK_EDITABLE(data),
+			      g_ptr_array_index(device_ids, index));
+	gtk_drop_down_set_selected(dropdown, GTK_INVALID_LIST_POSITION);
+}
+
+/* Same, for the mixer-device dropdown: its labels are the values. */
+static void mixer_device_selected_cb(GtkDropDown * dropdown, GParamSpec * pspec,
+				     gpointer data)
+{
+	guint index = gtk_drop_down_get_selected(dropdown);
+	GListModel *model = gtk_drop_down_get_model(dropdown);
+	gpointer item;
+
+	if (index == GTK_INVALID_LIST_POSITION)
+		return;
+	item = g_list_model_get_item(model, index);
+	if (!item)
+		return;
+	gtk_editable_set_text(GTK_EDITABLE(data),
+			      gtk_string_object_get_string(GTK_STRING_OBJECT(item)));
+	g_object_unref(item);
+	gtk_drop_down_set_selected(dropdown, GTK_INVALID_LIST_POSITION);
 }
 
 static void mixer_card_cb(GtkWidget * widget, gpointer card)
@@ -236,217 +325,297 @@ static void mixer_card_cb(GtkWidget * widget, gpointer card)
 	if (current_mixer_card == GPOINTER_TO_INT(card))
 		return;
 	current_mixer_card = GPOINTER_TO_INT(card);
-	get_mixer_devices(GTK_COMBO(mixer_devices_combo),
+	get_mixer_devices(GTK_DROP_DOWN(mixer_devices_drop),
 			  current_mixer_card);
 }
 
-static void softvolume_toggle_cb(GtkToggleButton * widget, gpointer data)
+/* notify::selected on the card GtkDropDown: the chosen row's card
+ * number is what the GTK2 option menu item's activate carried. */
+static void mixer_card_selected_cb(GtkDropDown * dropdown, GParamSpec * pspec,
+				   gpointer data)
 {
-	gboolean softvolume = gtk_toggle_button_get_active(widget);
+	guint index = gtk_drop_down_get_selected(dropdown);
+
+	if (index == GTK_INVALID_LIST_POSITION || !card_ids ||
+	    index >= card_ids->len)
+		return;
+	mixer_card_cb(GTK_WIDGET(dropdown),
+		      GINT_TO_POINTER(g_array_index(card_ids, int, index)));
+}
+
+static void softvolume_toggle_cb(GtkCheckButton * widget, gpointer data)
+{
+	gboolean softvolume = gtk_check_button_get_active(widget);
 	gtk_widget_set_sensitive(GTK_WIDGET(data), !softvolume);
-	gtk_widget_set_sensitive(mixer_devices_combo, !softvolume);
+	gtk_widget_set_sensitive(mixer_devices_box, !softvolume);
 }
 
 void alsa_configure(void)
 {
 	GtkWidget *vbox, *notebook;
 	GtkWidget *dev_vbox, *adevice_frame, *adevice_box;
-	GtkWidget *mixer_frame, *mixer_box, *mixer_table, *mixer_card_om;
+	GtkWidget *devices_box;
+	GtkWidget *mixer_frame, *mixer_box, *mixer_table, *mixer_card_drop;
 	GtkWidget *mixer_card_label, *mixer_device_label;
 	GtkWidget *advanced_vbox, *card_vbox;
 	GtkWidget *buffer_frame, *buffer_vbox, *buffer_table;
 	GtkWidget *card_frame, *buffer_time_label, *period_time_label;
 	GtkWidget *thread_buffer_time_label;
-	GtkObject *buffer_time_adj, *period_time_adj, *thread_buffer_time_adj;
+	GtkAdjustment *buffer_time_adj, *period_time_adj, *thread_buffer_time_adj;
 	GtkWidget *bbox, *ok, *cancel;
 
 	int mset;
 
 	if (configure_win)
 	{
-		gdk_window_raise(configure_win->window);
+		/* gdk_window_raise(configure_win->window) is gone:
+		 * present() raises and focuses an open window. */
+		gtk_window_present(GTK_WINDOW(configure_win));
 		return;
 	}
 
-	configure_win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-	gtk_signal_connect(GTK_OBJECT(configure_win), "destroy",
-			   GTK_SIGNAL_FUNC(gtk_widget_destroyed),
-			   &configure_win);
+	configure_win = gtk_window_new();
+	g_signal_connect(configure_win, "destroy",
+			 G_CALLBACK(configure_win_destroyed), &configure_win);
 	gtk_window_set_title(GTK_WINDOW(configure_win),
 			     _("ALSA Driver configuration"));
-	gtk_window_set_policy(GTK_WINDOW(configure_win),
-			      FALSE, TRUE, FALSE);
-	gtk_container_border_width(GTK_CONTAINER(configure_win), 10);
+	/* gtk_window_set_policy(FALSE, TRUE, FALSE): GTK4 only keeps
+	 * the grow half as gtk_window_set_resizable(). */
+	gtk_window_set_resizable(GTK_WINDOW(configure_win), TRUE);
 
-	vbox = gtk_vbox_new(FALSE, 10);
-	gtk_container_add(GTK_CONTAINER(configure_win), vbox);
+	/* The window's container border width moves onto its child. */
+	vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+	gtk_widget_set_margin_start(vbox, 10);
+	gtk_widget_set_margin_end(vbox, 10);
+	gtk_widget_set_margin_top(vbox, 10);
+	gtk_widget_set_margin_bottom(vbox, 10);
+	gtk_window_set_child(GTK_WINDOW(configure_win), vbox);
 
 	notebook = gtk_notebook_new();
-	gtk_box_pack_start(GTK_BOX(vbox), notebook, TRUE, TRUE, 0);
+	gtk_box_append(GTK_BOX(vbox), notebook);
+	gtk_widget_set_hexpand(notebook, TRUE);
+	gtk_widget_set_vexpand(notebook, TRUE);
 
-	dev_vbox = gtk_vbox_new(FALSE, 5);
-	gtk_container_set_border_width(GTK_CONTAINER(dev_vbox), 5);
+	dev_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
+	gtk_widget_set_margin_start(dev_vbox, 5);
+	gtk_widget_set_margin_end(dev_vbox, 5);
+	gtk_widget_set_margin_top(dev_vbox, 5);
+	gtk_widget_set_margin_bottom(dev_vbox, 5);
 
 	adevice_frame = gtk_frame_new(_("Audio device:"));
-	gtk_box_pack_start(GTK_BOX(dev_vbox), adevice_frame, FALSE, FALSE, 0);
+	gtk_box_append(GTK_BOX(dev_vbox), adevice_frame);
 
-	adevice_box = gtk_vbox_new(FALSE, 5);
-	gtk_container_set_border_width(GTK_CONTAINER(adevice_box), 5);
-	gtk_container_add(GTK_CONTAINER(adevice_frame), adevice_box);
+	adevice_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
+	gtk_widget_set_margin_start(adevice_box, 5);
+	gtk_widget_set_margin_end(adevice_box, 5);
+	gtk_widget_set_margin_top(adevice_box, 5);
+	gtk_widget_set_margin_bottom(adevice_box, 5);
+	gtk_frame_set_child(GTK_FRAME(adevice_frame), adevice_box);
 
-	devices_combo = gtk_combo_new();
-	gtk_box_pack_start(GTK_BOX(adevice_box), devices_combo,
-			   FALSE, FALSE, 0);
-	get_devices(GTK_COMBO(devices_combo));
-	gtk_entry_set_text(GTK_ENTRY(GTK_COMBO(devices_combo)->entry),
-			   alsa_cfg.pcm_device);
+	devices_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+	devices_entry = gtk_entry_new();
+	gtk_widget_set_hexpand(devices_entry, TRUE);
+	gtk_box_append(GTK_BOX(devices_box), devices_entry);
+	devices_drop = gtk_drop_down_new(NULL, NULL);
+	gtk_box_append(GTK_BOX(devices_box), devices_drop);
+	gtk_box_append(GTK_BOX(adevice_box), devices_box);
+	g_signal_connect(devices_drop, "notify::selected",
+			 G_CALLBACK(device_selected_cb), devices_entry);
+	get_devices(GTK_DROP_DOWN(devices_drop));
+	gtk_editable_set_text(GTK_EDITABLE(devices_entry),
+			      alsa_cfg.pcm_device);
 
 	mixer_frame = gtk_frame_new(_("Mixer:"));
-	gtk_box_pack_start(GTK_BOX(dev_vbox), mixer_frame, FALSE, FALSE, 0);
+	gtk_box_append(GTK_BOX(dev_vbox), mixer_frame);
 
-	mixer_box = gtk_vbox_new(FALSE, 5);
-	gtk_container_set_border_width(GTK_CONTAINER(mixer_box), 5);
-	gtk_container_add(GTK_CONTAINER(mixer_frame), mixer_box);
+	mixer_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
+	gtk_widget_set_margin_start(mixer_box, 5);
+	gtk_widget_set_margin_end(mixer_box, 5);
+	gtk_widget_set_margin_top(mixer_box, 5);
+	gtk_widget_set_margin_bottom(mixer_box, 5);
+	gtk_frame_set_child(GTK_FRAME(mixer_frame), mixer_box);
 
 	softvolume_toggle_button = gtk_check_button_new_with_label(
 		_("Use software volume control"));
 
-	gtk_box_pack_start(GTK_BOX(mixer_box), softvolume_toggle_button,
-			   FALSE, FALSE, 0);
+	gtk_box_append(GTK_BOX(mixer_box), softvolume_toggle_button);
 
-	mixer_table = gtk_table_new(2, 2, FALSE);
-	gtk_table_set_row_spacings(GTK_TABLE(mixer_table), 5);
-	gtk_table_set_col_spacings(GTK_TABLE(mixer_table), 5);
-	gtk_box_pack_start(GTK_BOX(mixer_box), mixer_table, FALSE, FALSE, 0);
+	/* gtk_table_new(2, 2, FALSE) + attach becomes a grid with the
+	 * same column/row coordinates. */
+	mixer_table = gtk_grid_new();
+	gtk_grid_set_row_spacing(GTK_GRID(mixer_table), 5);
+	gtk_grid_set_column_spacing(GTK_GRID(mixer_table), 5);
+	gtk_box_append(GTK_BOX(mixer_box), mixer_table);
 
 	mixer_card_label = gtk_label_new(_("Mixer card:"));
 	gtk_label_set_justify(GTK_LABEL(mixer_card_label), GTK_JUSTIFY_LEFT);
-	gtk_misc_set_alignment(GTK_MISC(mixer_card_label), 0, 0.5);
-	gtk_table_attach(GTK_TABLE(mixer_table), mixer_card_label,
-			 0, 1, 0, 1, GTK_FILL, 0, 0, 0);
+	/* gtk_misc_set_alignment(label, 0, 0.5) becomes xalign. */
+	gtk_label_set_xalign(GTK_LABEL(mixer_card_label), 0.0);
+	gtk_grid_attach(GTK_GRID(mixer_table), mixer_card_label, 0, 0, 1, 1);
 
-	mixer_card_om = gtk_option_menu_new();
-	mset = get_cards(GTK_OPTION_MENU(mixer_card_om),
-			 mixer_card_cb, alsa_cfg.mixer_card);
-
-	gtk_table_attach(GTK_TABLE(mixer_table), mixer_card_om,
-			 1, 2, 0, 1, GTK_FILL | GTK_EXPAND, GTK_FILL, 0, 0);
+	/* GTK2 option menu becomes a GtkDropDown; get_cards() fills its
+	 * model and returns the row for the configured card. */
+	mixer_card_drop = gtk_drop_down_new(NULL, NULL);
+	mset = get_cards(GTK_DROP_DOWN(mixer_card_drop),
+			 alsa_cfg.mixer_card);
+	gtk_widget_set_hexpand(mixer_card_drop, TRUE);
+	gtk_grid_attach(GTK_GRID(mixer_table), mixer_card_drop, 1, 0, 1, 1);
 
 	mixer_device_label = gtk_label_new(_("Mixer device:"));
 	gtk_label_set_justify(GTK_LABEL(mixer_device_label), GTK_JUSTIFY_LEFT);
-	gtk_misc_set_alignment(GTK_MISC(mixer_device_label), 0, 0.5);
-	gtk_table_attach(GTK_TABLE(mixer_table), mixer_device_label,
-			 0, 1, 1, 2, GTK_FILL, 0, 0, 0);
-	mixer_devices_combo = gtk_combo_new();
-	gtk_option_menu_set_history(GTK_OPTION_MENU(mixer_card_om), mset);
-	get_mixer_devices(GTK_COMBO(mixer_devices_combo), alsa_cfg.mixer_card);
-	gtk_entry_set_text(GTK_ENTRY(GTK_COMBO(mixer_devices_combo)->entry),
-			   alsa_cfg.mixer_device);
+	gtk_label_set_xalign(GTK_LABEL(mixer_device_label), 0.0);
+	gtk_grid_attach(GTK_GRID(mixer_table), mixer_device_label, 0, 1, 1, 1);
 
-	gtk_table_attach(GTK_TABLE(mixer_table), mixer_devices_combo,
-			 1, 2, 1, 2, GTK_FILL | GTK_EXPAND, 0, 0, 0);
+	mixer_devices_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+	mixer_devices_entry = gtk_entry_new();
+	gtk_widget_set_hexpand(mixer_devices_entry, TRUE);
+	gtk_box_append(GTK_BOX(mixer_devices_box), mixer_devices_entry);
+	mixer_devices_drop = gtk_drop_down_new(NULL, NULL);
+	gtk_box_append(GTK_BOX(mixer_devices_box), mixer_devices_drop);
+	gtk_widget_set_hexpand(mixer_devices_drop, TRUE);
+	gtk_grid_attach(GTK_GRID(mixer_table), mixer_devices_box, 1, 1, 1, 1);
 
-	gtk_signal_connect(GTK_OBJECT(softvolume_toggle_button), "toggled",
-			   GTK_SIGNAL_FUNC(softvolume_toggle_cb), mixer_card_om);
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(softvolume_toggle_button),
+	g_signal_connect(mixer_devices_drop, "notify::selected",
+			 G_CALLBACK(mixer_device_selected_cb),
+			 mixer_devices_entry);
+	get_mixer_devices(GTK_DROP_DOWN(mixer_devices_drop),
+			  alsa_cfg.mixer_card);
+	gtk_editable_set_text(GTK_EDITABLE(mixer_devices_entry),
+			      alsa_cfg.mixer_device);
+
+	/* Connect before the initial selection: notify::selected is
+	 * what replaces each menu item's "activate". */
+	g_signal_connect(mixer_card_drop, "notify::selected",
+			 G_CALLBACK(mixer_card_selected_cb), NULL);
+	gtk_drop_down_set_selected(GTK_DROP_DOWN(mixer_card_drop), mset);
+	/* set_history() used to activate the item even when the index
+	 * did not change; seed the card explicitly, mixer_card_cb()
+	 * short-circuits when it is already current. */
+	if (card_ids && mset < card_ids->len)
+		mixer_card_cb(GTK_WIDGET(mixer_card_drop),
+			      GINT_TO_POINTER(g_array_index(card_ids, int,
+							    mset)));
+
+	g_signal_connect(softvolume_toggle_button, "toggled",
+			 G_CALLBACK(softvolume_toggle_cb), mixer_card_drop);
+	gtk_check_button_set_active(GTK_CHECK_BUTTON(softvolume_toggle_button),
 				     alsa_cfg.soft_volume);
 
 	gtk_notebook_append_page(GTK_NOTEBOOK(notebook), dev_vbox,
 				 gtk_label_new(_("Device settings")));
 
 
-	advanced_vbox = gtk_vbox_new(FALSE, 0);
-	gtk_container_set_border_width(GTK_CONTAINER(advanced_vbox), 5);
+	advanced_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+	gtk_widget_set_margin_start(advanced_vbox, 5);
+	gtk_widget_set_margin_end(advanced_vbox, 5);
+	gtk_widget_set_margin_top(advanced_vbox, 5);
+	gtk_widget_set_margin_bottom(advanced_vbox, 5);
 
 	card_frame = gtk_frame_new(_("Soundcard:"));
-	gtk_box_pack_start_defaults(GTK_BOX(advanced_vbox), card_frame);
+	gtk_box_append(GTK_BOX(advanced_vbox), card_frame);
+	gtk_widget_set_hexpand(card_frame, TRUE);
+	gtk_widget_set_vexpand(card_frame, TRUE);
 
-	card_vbox = gtk_vbox_new(FALSE, 0);
-	gtk_container_add(GTK_CONTAINER(card_frame), card_vbox);
+	card_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+	gtk_frame_set_child(GTK_FRAME(card_frame), card_vbox);
 
-	gtk_container_set_border_width(GTK_CONTAINER(card_vbox), 5);
+	gtk_widget_set_margin_start(card_vbox, 5);
+	gtk_widget_set_margin_end(card_vbox, 5);
+	gtk_widget_set_margin_top(card_vbox, 5);
+	gtk_widget_set_margin_bottom(card_vbox, 5);
 
-	buffer_table = gtk_table_new(2, 2, TRUE);
-	gtk_table_set_row_spacings(GTK_TABLE(buffer_table), 5);
-	gtk_table_set_col_spacings(GTK_TABLE(buffer_table), 5);
-	gtk_box_pack_start_defaults(GTK_BOX(card_vbox), buffer_table);
+	/* gtk_table_new(2, 2, TRUE) + attach becomes a homogeneous
+	 * grid with the same column/row coordinates. */
+	buffer_table = gtk_grid_new();
+	gtk_grid_set_row_homogeneous(GTK_GRID(buffer_table), TRUE);
+	gtk_grid_set_column_homogeneous(GTK_GRID(buffer_table), TRUE);
+	gtk_grid_set_row_spacing(GTK_GRID(buffer_table), 5);
+	gtk_grid_set_column_spacing(GTK_GRID(buffer_table), 5);
+	gtk_box_append(GTK_BOX(card_vbox), buffer_table);
+	gtk_widget_set_hexpand(buffer_table, TRUE);
+	gtk_widget_set_vexpand(buffer_table, TRUE);
 
 	buffer_time_label = gtk_label_new(_("Buffer time (ms):"));
 	gtk_label_set_justify(GTK_LABEL(buffer_time_label), GTK_JUSTIFY_LEFT);
-	gtk_misc_set_alignment(GTK_MISC(buffer_time_label), 0, 0.5);
-	gtk_table_attach(GTK_TABLE(buffer_table), buffer_time_label,
-			 0, 1, 0, 1, GTK_FILL, 0, 0, 0);
+	gtk_label_set_xalign(GTK_LABEL(buffer_time_label), 0.0);
+	gtk_grid_attach(GTK_GRID(buffer_table), buffer_time_label, 0, 0, 1, 1);
 
 	buffer_time_adj = gtk_adjustment_new(alsa_cfg.buffer_time,
 					     200, 10000, 100, 100, 100);
-	buffer_time_spin = gtk_spin_button_new(GTK_ADJUSTMENT(buffer_time_adj),
-					       8, 0);
-	gtk_widget_set_usize(buffer_time_spin, 60, -1);
-	gtk_table_attach(GTK_TABLE(buffer_table), buffer_time_spin,
-			 1, 2, 0, 1, 0, 0, 0, 0);
+	buffer_time_spin = gtk_spin_button_new(buffer_time_adj, 8, 0);
+	/* gtk_widget_set_usize() becomes set_size_request(). */
+	gtk_widget_set_size_request(buffer_time_spin, 60, -1);
+	gtk_grid_attach(GTK_GRID(buffer_table), buffer_time_spin, 1, 0, 1, 1);
 
 	period_time_label = gtk_label_new(_("Period time (ms):"));
 	gtk_label_set_justify(GTK_LABEL(period_time_label), GTK_JUSTIFY_LEFT);
-	gtk_misc_set_alignment(GTK_MISC(period_time_label), 0, 0.5);
-	gtk_table_attach(GTK_TABLE(buffer_table), period_time_label,
-			 0, 1, 1, 2, GTK_FILL, 0, 0, 0);
+	gtk_label_set_xalign(GTK_LABEL(period_time_label), 0.0);
+	gtk_grid_attach(GTK_GRID(buffer_table), period_time_label, 0, 1, 1, 1);
 	period_time_adj = gtk_adjustment_new(alsa_cfg.period_time,
 					     1, 500, 1, 100, 100);
-	period_time_spin = gtk_spin_button_new(GTK_ADJUSTMENT(period_time_adj),
-					       8, 0);
+	period_time_spin = gtk_spin_button_new(period_time_adj, 8, 0);
 
-	gtk_widget_set_usize(period_time_spin, 60, -1);
-	gtk_table_attach(GTK_TABLE(buffer_table), period_time_spin,
-			 1, 2, 1, 2, 0, 0, 0, 0);
+	gtk_widget_set_size_request(period_time_spin, 60, -1);
+	gtk_grid_attach(GTK_GRID(buffer_table), period_time_spin, 1, 1, 1, 1);
 
 
 	buffer_frame = gtk_frame_new(_("XMMS:"));
-	gtk_box_pack_start_defaults(GTK_BOX(advanced_vbox), buffer_frame);
+	gtk_box_append(GTK_BOX(advanced_vbox), buffer_frame);
+	gtk_widget_set_hexpand(buffer_frame, TRUE);
+	gtk_widget_set_vexpand(buffer_frame, TRUE);
 
-	buffer_vbox = gtk_vbox_new(FALSE, 0);
-	gtk_container_add(GTK_CONTAINER(buffer_frame), buffer_vbox);
+	buffer_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+	gtk_frame_set_child(GTK_FRAME(buffer_frame), buffer_vbox);
 
-	gtk_container_set_border_width(GTK_CONTAINER(buffer_vbox), 5);
+	gtk_widget_set_margin_start(buffer_vbox, 5);
+	gtk_widget_set_margin_end(buffer_vbox, 5);
+	gtk_widget_set_margin_top(buffer_vbox, 5);
+	gtk_widget_set_margin_bottom(buffer_vbox, 5);
 
-	buffer_table = gtk_table_new(1, 2, TRUE);
-	gtk_table_set_row_spacings(GTK_TABLE(buffer_table), 5);
-	gtk_table_set_col_spacings(GTK_TABLE(buffer_table), 5);
-	gtk_box_pack_start_defaults(GTK_BOX(buffer_vbox), buffer_table);
+	buffer_table = gtk_grid_new();
+	gtk_grid_set_row_homogeneous(GTK_GRID(buffer_table), TRUE);
+	gtk_grid_set_column_homogeneous(GTK_GRID(buffer_table), TRUE);
+	gtk_grid_set_row_spacing(GTK_GRID(buffer_table), 5);
+	gtk_grid_set_column_spacing(GTK_GRID(buffer_table), 5);
+	gtk_box_append(GTK_BOX(buffer_vbox), buffer_table);
+	gtk_widget_set_hexpand(buffer_table, TRUE);
+	gtk_widget_set_vexpand(buffer_table, TRUE);
 
 	thread_buffer_time_label = gtk_label_new(_("Buffer time (ms):"));
 	gtk_label_set_justify(GTK_LABEL(thread_buffer_time_label), GTK_JUSTIFY_LEFT);
-	gtk_misc_set_alignment(GTK_MISC(thread_buffer_time_label), 0, 0.5);
-	gtk_table_attach(GTK_TABLE(buffer_table), thread_buffer_time_label,
-			 0, 1, 0, 1, GTK_FILL, 0, 0, 0);
+	gtk_label_set_xalign(GTK_LABEL(thread_buffer_time_label), 0.0);
+	gtk_grid_attach(GTK_GRID(buffer_table), thread_buffer_time_label, 0, 0, 1, 1);
 	thread_buffer_time_adj = gtk_adjustment_new(alsa_cfg.thread_buffer_time,
 						    1000, 10000, 100, 100, 100);
 	thread_buffer_time_spin =
-		gtk_spin_button_new(GTK_ADJUSTMENT(thread_buffer_time_adj), 8, 0);
+		gtk_spin_button_new(thread_buffer_time_adj, 8, 0);
 
-	gtk_widget_set_usize(thread_buffer_time_spin, 60, -1);
-	gtk_table_attach(GTK_TABLE(buffer_table), thread_buffer_time_spin,
-			 1, 2, 0, 1, 0, 0, 0, 0);
+	gtk_widget_set_size_request(thread_buffer_time_spin, 60, -1);
+	gtk_grid_attach(GTK_GRID(buffer_table), thread_buffer_time_spin, 1, 0, 1, 1);
 
 	gtk_notebook_append_page(GTK_NOTEBOOK(notebook), advanced_vbox,
 				 gtk_label_new(_("Advanced settings")));
 
-	bbox = gtk_hbutton_box_new();
-	gtk_button_box_set_layout(GTK_BUTTON_BOX(bbox), GTK_BUTTONBOX_END);
-	gtk_button_box_set_spacing(GTK_BUTTON_BOX(bbox), 5);
-	gtk_box_pack_start(GTK_BOX(vbox), bbox, FALSE, FALSE, 0);
+	/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END becomes a
+	 * homogeneous box aligned to the end of the window. */
+	bbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+	gtk_box_set_homogeneous(GTK_BOX(bbox), TRUE);
+	gtk_widget_set_halign(bbox, GTK_ALIGN_END);
+	gtk_box_append(GTK_BOX(vbox), bbox);
 
 	ok = gtk_button_new_with_label(_("OK"));
-	gtk_signal_connect(GTK_OBJECT(ok), "clicked",
-			   GTK_SIGNAL_FUNC(configure_win_ok_cb), NULL);
-	GTK_WIDGET_SET_FLAGS(ok, GTK_CAN_DEFAULT);
-	gtk_box_pack_start(GTK_BOX(bbox), ok, TRUE, TRUE, 0);
-	gtk_widget_grab_default(ok);
+	g_signal_connect(ok, "clicked", G_CALLBACK(configure_win_ok_cb), NULL);
+	gtk_box_append(GTK_BOX(bbox), ok);
+	/* GTK2 flagged the buttons GTK_CAN_DEFAULT and grabbed one;
+	 * GTK4 has one default widget per window. */
+	gtk_window_set_default_widget(GTK_WINDOW(configure_win), ok);
 
 	cancel = gtk_button_new_with_label(_("Cancel"));
-	gtk_signal_connect_object(GTK_OBJECT(cancel), "clicked",
-				  GTK_SIGNAL_FUNC(gtk_widget_destroy), GTK_OBJECT(configure_win));
-	GTK_WIDGET_SET_FLAGS(cancel, GTK_CAN_DEFAULT);
-	gtk_box_pack_start(GTK_BOX(bbox), cancel, TRUE, TRUE, 0);
+	g_signal_connect_swapped(cancel, "clicked",
+				 G_CALLBACK(gtk_window_destroy), configure_win);
+	gtk_box_append(GTK_BOX(bbox), cancel);
 
-	gtk_widget_show_all(configure_win);
+	/* Children are visible by default in GTK4; present() replaces
+	 * gtk_widget_show_all(). */
+	gtk_window_present(GTK_WINDOW(configure_win));
 }

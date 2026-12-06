@@ -9,6 +9,13 @@
 #include "xmms/i18n.h"
 #include "libxmms/util.h"
 
+/* gtk_widget_destroyed() is gone in GTK4: clear the static pointer
+ * when the dialog dies so About can open again. */
+static void about_sun_destroyed(GtkWidget * widget, gpointer data)
+{
+	*(GtkWidget **) data = NULL;
+}
+
 void aboutSunAudio(void)
 {
 	static GtkWidget *about_dialog;
@@ -23,7 +30,7 @@ void aboutSunAudio(void)
 		  "with help from many contributors."),
 		_("OK"), FALSE, NULL, NULL);
 
-	gtk_signal_connect(GTK_OBJECT(about_dialog), "destroy",
-			   GTK_SIGNAL_FUNC(gtk_widget_destroyed),
-			   &about_dialog);
+	g_signal_connect(about_dialog, "destroy",
+			 G_CALLBACK(about_sun_destroyed),
+			 &about_dialog);
 }

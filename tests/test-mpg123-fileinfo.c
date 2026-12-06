@@ -314,22 +314,40 @@ static void test_id3v1_text_limits_are_byte_based(void)
 	g_assert_false(mpg123_file_info_text_fits_id3v1(sixteen_characters, 30));
 }
 
+static void note_window_gone(gpointer data, GObject *object)
+{
+	(void) object;
+	*(gboolean *) data = TRUE;
+}
+
 static void test_only_escape_is_handled(void)
 {
-	GdkEventKey event;
+	WidgetEvent event;
+	GtkWidget *window;
+	static gboolean window_gone;
 
 	memset(&event, 0, sizeof (event));
-	event.keyval = GDK_Left;
-	g_assert_false(file_info_box_keypress_cb(NULL, &event, NULL));
-	event.keyval = GDK_Right;
-	g_assert_false(file_info_box_keypress_cb(NULL, &event, NULL));
-	g_assert_true(mpg123_file_info_handles_keypress(GDK_Escape));
+	event.keyval = GDK_KEY_Left;
+	g_assert_false(util_dialog_keypress_cb(NULL, &event, NULL));
+	event.keyval = GDK_KEY_Right;
+	g_assert_false(util_dialog_keypress_cb(NULL, &event, NULL));
+
+	/* Escape claims the key and destroys the dialog - the shared
+	 * helper every dialog now connects, verified against a real
+	 * window rather than a local predicate. */
+	window = gtk_window_new();
+	window_gone = FALSE;
+	g_object_weak_ref(G_OBJECT(window), note_window_gone, &window_gone);
+	event.keyval = GDK_KEY_Escape;
+	g_assert_true(util_dialog_keypress_cb(window, &event, NULL));
+	g_assert_true(window_gone);
 }
 
 int main(int argc, char **argv)
 {
 	setlocale(LC_ALL, "");
 	g_test_init(&argc, &argv, NULL);
+	gtk_init();
 	g_test_add_func("/mpg123-fileinfo/long-id3v2-title",
 			test_long_id3v2_title_is_loaded);
 	g_test_add_func("/mpg123-fileinfo/id3v24-syncsafe-frame-sizes",

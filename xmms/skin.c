@@ -69,99 +69,185 @@ static const gint skin_default_viscolor[24][3] =
 	{200, 200, 200}
 };
 
+/* Re-applies the rasters to the toplevels after a skin load - the hook
+ * the GTK2 version of this function was. dock_apply_shape_mask() puts
+ * the region on the X window, which is what
+ * gtk_widget_shape_combine_mask() did through XShape; a window that does
+ * not exist yet (the init-time call) is skipped and the shape lands from
+ * mainwin_set_shape_mask()/equalizerwin_set_shape_mask() when the window
+ * shows (xmms-gtk4-gh9). */
 static void setup_skin_masks(void)
 {
 	if (cfg.show_wm_decorations)
 		return;
 	if (cfg.player_visible)
-	{
-		gtk_widget_shape_combine_mask(mainwin, skin_get_mask(SKIN_MASK_MAIN, cfg.doublesize + 1, cfg.player_shaded), 0, 0);
-	}
-
-	gtk_widget_shape_combine_mask(equalizerwin, skin_get_mask(SKIN_MASK_EQ, EQUALIZER_SCALE + 1, cfg.equalizer_shaded), 0, 0);
+		dock_apply_shape_mask(mainwin,
+				      skin_get_mask(SKIN_MASK_MAIN,
+						    cfg.doublesize + 1,
+						    cfg.player_shaded));
+	dock_apply_shape_mask(equalizerwin,
+			      skin_get_mask(SKIN_MASK_EQ,
+					    EQUALIZER_SCALE + 1,
+					    cfg.equalizer_shaded));
 }
 
-static GdkBitmap *create_default_mask(GdkWindow * parent, gint w, gint h)
+static cairo_surface_t *create_default_mask(gint w, gint h)
 {
-	GdkBitmap *ret;
-	GdkGC *gc;
-	GdkColor pattern;
+	cairo_surface_t *ret;
+	cairo_t *cr;
 
-	ret = gdk_pixmap_new(parent, w, h, 1);
-	gc = gdk_gc_new(ret);
-	pattern.pixel = 1;
-	gdk_gc_set_foreground(gc, &pattern);
-	gdk_draw_rectangle(ret, gc, TRUE, 0, 0, w, h);
-	gdk_gc_destroy(gc);
+	ret = cairo_image_surface_create(CAIRO_FORMAT_A1, w, h);
+	cr = cairo_create(ret);
+	/* X filled these rectangles and polygons without antialiasing. */
+	cairo_set_antialias(cr, CAIRO_ANTIALIAS_NONE);
+	cairo_set_source_rgba(cr, 1.0, 1.0, 1.0, 1.0);
+	cairo_rectangle(cr, 0, 0, w, h);
+	cairo_fill(cr);
+	cairo_destroy(cr);
 
 	return ret;
 }
 
+/* Copies a GdkPixbuf into an opaque ARGB32 image surface. This is the
+ * one remaining use of gdk-pixbuf in the renderer: it is still the only
+ * XPM reader the GTK4 stack ships, and it resolves the "None" and named
+ * (GrayN, Green) colours exactly like the XPM library the GdkPixmap path
+ * used. Cells marked "None" land on opaque black, which is what the zeroed
+ * X pixmap used to show through them. */
+static cairo_surface_t *surface_from_pixbuf(GdkPixbuf * pixbuf)
+{
+	cairo_surface_t *surface;
+	guint8 *base;
+	const guchar *src, *row;
+	guint32 *dst;
+	gint width, height, nchannels, rowstride, stride;
+	gint x, y;
+
+	width = gdk_pixbuf_get_width(pixbuf);
+	height = gdk_pixbuf_get_height(pixbuf);
+	nchannels = gdk_pixbuf_get_n_channels(pixbuf);
+	rowstride = gdk_pixbuf_get_rowstride(pixbuf);
+	src = gdk_pixbuf_get_pixels(pixbuf);
+
+	surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, width, height);
+	base = cairo_image_surface_get_data(surface);
+	stride = cairo_image_surface_get_stride(surface);
+
+	for (y = 0; y < height; y++)
+	{
+		row = src + y * rowstride;
+		dst = (guint32 *) (base + y * stride);
+		for (x = 0; x < width; x++)
+		{
+			const guchar *pixel = row + x * nchannels;
+			guchar alpha = (nchannels == 4) ? pixel[3] : 0xff;
+
+			if (!alpha)
+				dst[x] = 0xff000000u;
+			else
+				dst[x] = 0xff000000u | ((guint32) pixel[0] << 16) |
+					((guint32) pixel[1] << 8) | pixel[2];
+		}
+	}
+	cairo_surface_mark_dirty(surface);
+
+	return surface;
+}
+
+/* Turns the embedded default-skin XPM data into an ARGB32 image surface. */
+static cairo_surface_t *create_default_pixmap(gchar ** skindata)
+{
+	GdkPixbuf *pixbuf;
+	cairo_surface_t *surface;
+
+	pixbuf = gdk_pixbuf_new_from_xpm_data((const char **) skindata);
+	if (!pixbuf)
+		return NULL;
+
+	surface = surface_from_pixbuf(pixbuf);
+	g_object_unref(pixbuf);
+
+	return surface;
+}
+
 static void load_def_pixmap(SkinPixmap *skinpixmap, gchar **skindata)
 {
-	skinpixmap->def_pixmap = gdk_pixmap_create_from_xpm_d(mainwin->window, NULL, NULL, skindata);
-	gdk_window_get_size(skinpixmap->def_pixmap, &skinpixmap->width, &skinpixmap->height);
+	skinpixmap->def_pixmap = create_default_pixmap(skindata);
+	if (!skinpixmap->def_pixmap)
+		return;
+	skinpixmap->width = cairo_image_surface_get_width(skinpixmap->def_pixmap);
+	skinpixmap->height = cairo_image_surface_get_height(skinpixmap->def_pixmap);
 }
 
-static void skin_query_color(GdkColormap *cm, GdkColor *c)
+/* Reads one pixel of an ARGB32 surface as 0xRRGGBB. Replaces the
+ * gdk_image_get()/XQueryColor() pair, which only existed to ask the X
+ * server what a stored pixel meant. */
+static guint32 skin_surface_pixel(cairo_surface_t *surface, gint x, gint y)
 {
-	XColor xc = {0};
-	
-	xc.pixel = c->pixel;
-	XQueryColor(GDK_COLORMAP_XDISPLAY(cm), GDK_COLORMAP_XCOLORMAP(cm), &xc);
-	c->red = xc.red;
-	c->green = xc.green;
-	c->blue = xc.blue;
+	guint8 *data = cairo_image_surface_get_data(surface);
+	gint stride = cairo_image_surface_get_stride(surface);
+	guint32 *pixel = (guint32 *) (data + y * stride);
+
+	return pixel[x] & 0x00ffffff;
 }
 
-static glong skin_calc_luminance(GdkColor *c)
+static glong skin_calc_luminance(guint32 rgb)
 {
-	return (0.212671 * c->red + 0.715160 * c->green + 0.072169 * c->blue);
+	return (0.212671 * ((rgb >> 16) & 0xff) +
+		0.715160 * ((rgb >> 8) & 0xff) +
+		0.072169 * (rgb & 0xff));
 }
 
-static void skin_get_textcolors(GdkPixmap *text, GdkColor *bgc, GdkColor *fgc)
+static void skin_get_textcolors(cairo_surface_t *text, GdkRGBA *bgc, GdkRGBA *fgc)
 {
 	/*
 	 * Try to extract reasonable background and foreground colors
 	 * from the font pixmap
 	 */
-	
-	GdkImage *gi;
-	GdkColormap *cm;
-	int i;
+
+	guint32 bg, fg;
+	gint i;
 
 	if (text == NULL)
 		return;
+	if (cairo_image_surface_get_width(text) < 152 ||
+	    cairo_image_surface_get_height(text) < 6)
+		return;
+	cairo_surface_flush(text);
 
-	/* Get the first line of text */
-	gi = gdk_image_get(text, 0, 0, 152, 6);
-	cm = gdk_window_get_colormap(playlistwin->window);
+	/* Get the first line of text: the last column of the line is
+	 * the middle of the space character, hence the background. */
 	for (i = 0; i < 6; i ++)
 	{
-		GdkColor c;
+		guint32 c;
 		gint x;
 		glong d, max_d;
 
-		/* Get a pixel from the middle of the space character */
-		bgc[i].pixel = gdk_image_get_pixel(gi, 151, i);
-		skin_query_color(cm, &bgc[i]);
+		bg = skin_surface_pixel(text, 151, i);
+		bgc[i].red = ((bg >> 16) & 0xff) / 255.0;
+		bgc[i].green = ((bg >> 8) & 0xff) / 255.0;
+		bgc[i].blue = (bg & 0xff) / 255.0;
+		bgc[i].alpha = 1.0;
 
 		max_d = 0;
+		fg = bg;
 		for (x = 1; x < 150; x ++)
 		{
-			c.pixel = gdk_image_get_pixel(gi, x, i);
-			skin_query_color(cm, &c);
+			c = skin_surface_pixel(text, x, i);
 
-			d = labs(skin_calc_luminance(&c) -
-				 skin_calc_luminance(&bgc[i]));
+			d = labs(skin_calc_luminance(c) -
+				 skin_calc_luminance(bg));
 			if (d > max_d)
 			{
-				memcpy(&fgc[i], &c, sizeof(GdkColor));
+				fg = c;
 				max_d = d;
 			}
 		}
+		fgc[i].red = ((fg >> 16) & 0xff) / 255.0;
+		fgc[i].green = ((fg >> 8) & 0xff) / 255.0;
+		fgc[i].blue = (fg & 0xff) / 255.0;
+		fgc[i].alpha = 1.0;
 	}
-	gdk_image_destroy(gi);
 }
 
 void init_skins(void)
@@ -185,22 +271,22 @@ void init_skins(void)
 	load_def_pixmap(&skin->eqmain, skin_eqmain);
 	load_def_pixmap(&skin->eq_ex, skin_eq_ex);
 
-	skin->def_pledit_normal.red = 0x2400;
-	skin->def_pledit_normal.green = 0x9900;
-	skin->def_pledit_normal.blue = 0xffff;
-	gdk_color_alloc(gdk_window_get_colormap(playlistwin->window), &skin->def_pledit_normal);
-	skin->def_pledit_current.red = 0xffff;
-	skin->def_pledit_current.green = 0xee00;
-	skin->def_pledit_current.blue = 0xffff;
-	gdk_color_alloc(gdk_window_get_colormap(playlistwin->window), &skin->def_pledit_current);
-	skin->def_pledit_normalbg.red = 0x0A00;
-	skin->def_pledit_normalbg.green = 0x1200;
-	skin->def_pledit_normalbg.blue = 0x0A00;
-	gdk_color_alloc(gdk_window_get_colormap(playlistwin->window), &skin->def_pledit_normalbg);
-	skin->def_pledit_selectedbg.red = 0x0A00;
-	skin->def_pledit_selectedbg.green = 0x1200;
-	skin->def_pledit_selectedbg.blue = 0x4A00;
-	gdk_color_alloc(gdk_window_get_colormap(playlistwin->window), &skin->def_pledit_selectedbg);
+	skin->def_pledit_normal.red = 0x2400 / 65535.0;
+	skin->def_pledit_normal.green = 0x9900 / 65535.0;
+	skin->def_pledit_normal.blue = 0xffff / 65535.0;
+	skin->def_pledit_normal.alpha = 1.0;
+	skin->def_pledit_current.red = 0xffff / 65535.0;
+	skin->def_pledit_current.green = 0xee00 / 65535.0;
+	skin->def_pledit_current.blue = 0xffff / 65535.0;
+	skin->def_pledit_current.alpha = 1.0;
+	skin->def_pledit_normalbg.red = 0x0A00 / 65535.0;
+	skin->def_pledit_normalbg.green = 0x1200 / 65535.0;
+	skin->def_pledit_normalbg.blue = 0x0A00 / 65535.0;
+	skin->def_pledit_normalbg.alpha = 1.0;
+	skin->def_pledit_selectedbg.red = 0x0A00 / 65535.0;
+	skin->def_pledit_selectedbg.green = 0x1200 / 65535.0;
+	skin->def_pledit_selectedbg.blue = 0x4A00 / 65535.0;
+	skin->def_pledit_selectedbg.alpha = 1.0;
 	for (i = 0; i < 24; i++)
 	{
 		skin->vis_color[i][0] = skin_default_viscolor[i][0];
@@ -209,8 +295,8 @@ void init_skins(void)
 	}
 	for (i = 1; i <= XMMS_SKIN_MAX_SCALE; i++)
 	{
-		skin->def_mask[i] = create_default_mask(mainwin->window, 275 * i, 116 * i);
-		skin->def_mask_shade[i] = create_default_mask(mainwin->window, 275 * i, 14 * i);
+		skin->def_mask[i] = create_default_mask(275 * i, 116 * i);
+		skin->def_mask_shade[i] = create_default_mask(275 * i, 14 * i);
 	}
 
 	setup_skin_masks();
@@ -233,10 +319,10 @@ static guint hex_chars_to_int(gchar c, gchar d)
 	return (CLAMP(strtol(str, NULL, 16), 0, 255) * 256);
 }
 
-GdkColor *load_skin_color(const gchar * path, const gchar * file, const gchar * section, const gchar * key)
+GdkRGBA *load_skin_color(const gchar * path, const gchar * file, const gchar * section, const gchar * key)
 {
 	gchar *filename, *value;
-	GdkColor *color = NULL;
+	GdkRGBA *color = NULL;
 
 	filename = find_file_recursively(path, file);
 	if (filename)
@@ -246,7 +332,8 @@ GdkColor *load_skin_color(const gchar * path, const gchar * file, const gchar * 
 		{
 			gchar *ptr = value;
 			gint len;
-			color = g_malloc0(sizeof (GdkColor));
+			color = g_malloc0(sizeof (GdkRGBA));
+			color->alpha = 1.0;
 			g_strchug(g_strchomp(value));
 			if (value[0] == '#')
 				ptr++;
@@ -254,26 +341,27 @@ GdkColor *load_skin_color(const gchar * path, const gchar * file, const gchar * 
 
 			/*
 			 * The handling of incomplete values is done this way
-			 * to maximize winamp compatibility
+			 * to maximize winamp compatibility. hex_chars_to_int()
+			 * still returns the 16-bit X range, so the components
+			 * are scaled to the 0..1 GdkRGBA range here.
 			 */
 			if (len >= 6)
 			{
 				color->red = hex_chars_to_int(*ptr,
-							      *(ptr + 1));
+							      *(ptr + 1)) / 65535.0;
 				ptr += 2;
 			}
 			if (len >= 4)
 			{
 				color->green = hex_chars_to_int(*ptr,
-								*(ptr + 1));
+								*(ptr + 1)) / 65535.0;
 				ptr += 2;
 			}
 			if (len >= 2)
 				color->blue = hex_chars_to_int(*ptr,
-							       *(ptr + 1));
+							       *(ptr + 1)) / 65535.0;
 				
 
-			gdk_color_alloc(gdk_window_get_colormap(playlistwin->window), color);
 			g_free(value);
 		}
 		g_free(filename);
@@ -298,20 +386,24 @@ static void load_skin_pixmap(SkinPixmap *skinpixmap,
 
 	if (!skinpixmap->pixmap)
 		return;
-	gdk_window_get_size(skinpixmap->pixmap, &w, &h);
+	w = cairo_image_surface_get_width(skinpixmap->pixmap);
+	h = cairo_image_surface_get_height(skinpixmap->pixmap);
 
 	skinpixmap->current_width = MIN(w, skinpixmap->width);
 	skinpixmap->current_height = MIN(h, skinpixmap->height);
 }
 
-GdkBitmap *skin_create_transparent_mask(const gchar * path, const gchar * file, const gchar * section, GdkWindow * window, gint width, gint height, gint scale)
+/* Rasterizes the region.txt polygons of one window section into a 1-bit
+ * CAIRO_FORMAT_A1 surface at the given skin scale. The surface is cleared
+ * (bit 0 = clipped away) and the polygons are OR-ed in, exactly as the
+ * old gdk_draw_rectangle()/gdk_draw_polygon() pair did on the X pixmap. */
+cairo_surface_t *skin_create_transparent_mask(const gchar * path, const gchar * file, const gchar * section, gint width, gint height, gint scale)
 {
 	gchar *filename;
 
-	GdkBitmap *mask = NULL;
-	GdkGC *gc = NULL;
-	GdkColor pattern;
-	GdkPoint *gpoints;
+	cairo_surface_t *mask = NULL;
+	cairo_t *cr = NULL;
+	gint *gpoints;
 
 	gboolean created_mask = FALSE;
 	GArray *num, *point;
@@ -336,29 +428,33 @@ GdkBitmap *skin_create_transparent_mask(const gchar * path, const gchar * file, 
 		return NULL;
 	}
 
-	mask = gdk_pixmap_new(window, width, height, 1);
-	gc = gdk_gc_new(mask);
-	
-	pattern.pixel = 0;
-	gdk_gc_set_foreground(gc, &pattern);
-	gdk_draw_rectangle(mask, gc, TRUE, 0, 0, width, height);
-	pattern.pixel = 1;
-	gdk_gc_set_foreground(gc, &pattern);
-		
+	mask = cairo_image_surface_create(CAIRO_FORMAT_A1, width, height);
+	cr = cairo_create(mask);
+	/* X filled these polygons with hard edges. */
+	cairo_set_antialias(cr, CAIRO_ANTIALIAS_NONE);
+	cairo_set_source_rgba(cr, 1.0, 1.0, 1.0, 1.0);
+
 	j = 0;
 	for (i = 0; i < num->len; i++)
 	{
 		if ((point->len - j) >= (g_array_index(num, gint, i) * 2))
 		{
 			created_mask = TRUE;
-			gpoints = g_malloc(g_array_index(num, gint, i) * sizeof (GdkPoint));
+			gpoints = g_malloc(g_array_index(num, gint, i) * 2 * sizeof (gint));
 			for (k = 0; k < g_array_index(num, gint, i); k++)
 			{
-				gpoints[k].x = g_array_index(point, gint, j + k * 2) * scale;
-				gpoints[k].y = g_array_index(point, gint, j + k * 2 + 1) * scale;
+				gpoints[k * 2] = g_array_index(point, gint, j + k * 2) * scale;
+				gpoints[k * 2 + 1] = g_array_index(point, gint, j + k * 2 + 1) * scale;
 			}
 			j += k * 2;
-			gdk_draw_polygon(mask, gc, TRUE, gpoints, g_array_index(num, gint, i));
+			if (g_array_index(num, gint, i) > 0)
+			{
+				cairo_move_to(cr, gpoints[0], gpoints[1]);
+				for (k = 1; k < g_array_index(num, gint, i); k++)
+					cairo_line_to(cr, gpoints[k * 2], gpoints[k * 2 + 1]);
+				cairo_close_path(cr);
+				cairo_fill(cr);
+			}
 			g_free(gpoints);
 		}
 	}
@@ -367,9 +463,12 @@ GdkBitmap *skin_create_transparent_mask(const gchar * path, const gchar * file, 
 	g_free(filename);
 
 	if (!created_mask)
-		gdk_draw_rectangle(mask, gc, TRUE, 0, 0, width, height);
+	{
+		cairo_rectangle(cr, 0, 0, width, height);
+		cairo_fill(cr);
+	}
 
-	gdk_gc_destroy(gc);
+	cairo_destroy(cr);
 
 	return mask;
 }
@@ -420,25 +519,28 @@ void load_skin_viscolor(const gchar * path, const gchar * file)
 
 static void skin_numbers_generate_dash(SkinPixmap *numbers)
 {
-	GdkGC *gc;
-	GdkPixmap *pixmap;
+	cairo_surface_t *pixmap;
+	cairo_t *cr;
 
 	if (numbers->pixmap == NULL ||
 	    numbers->current_width < 99)
 		return;
 
-	gc = gdk_gc_new(numbers->pixmap);
-	pixmap = gdk_pixmap_new(mainwin->window, 108,
-				numbers->current_height,
-				gdk_rgb_get_visual()->depth);
-	skin_draw_pixmap(pixmap, gc, SKIN_NUMBERS,
+	pixmap = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 108,
+					    numbers->current_height);
+	cr = cairo_create(pixmap);
+	/* The X pixmap this replaces started zeroed, i.e. black, and the
+	 * dash strip only covers part of the 108xN area. */
+	cairo_set_source_rgb(cr, 0.0, 0.0, 0.0);
+	cairo_paint(cr);
+	skin_draw_pixmap(cr, SKIN_NUMBERS,
 			 0, 0, 0, 0, 99, 13);
-	skin_draw_pixmap(pixmap, gc, SKIN_NUMBERS,
+	skin_draw_pixmap(cr, SKIN_NUMBERS,
 			 90, 0, 99, 0, 9, 13);
-	skin_draw_pixmap(pixmap, gc, SKIN_NUMBERS,
+	skin_draw_pixmap(cr, SKIN_NUMBERS,
 			 20, 6, 101, 6, 5, 1);
-	gdk_gc_unref(gc);
-	gdk_pixmap_unref(numbers->pixmap);
+	cairo_destroy(cr);
+	cairo_surface_destroy(numbers->pixmap);
 	numbers->pixmap = pixmap;
 	numbers->current_width = 108;
 }
@@ -447,7 +549,7 @@ static void skin_numbers_generate_dash(SkinPixmap *numbers)
 static void skin_free_pixmap(SkinPixmap *p)
 {
 	if (p->pixmap)
-		gdk_pixmap_unref(p->pixmap);
+		cairo_surface_destroy(p->pixmap);
 	p->pixmap = NULL;
 }
 
@@ -473,13 +575,13 @@ void free_skin(void)
 	for (i = 1; i <= XMMS_SKIN_MAX_SCALE; i++)
 	{
 		if (skin->mask_main[i])
-			gdk_bitmap_unref(skin->mask_main[i]);
+			cairo_surface_destroy(skin->mask_main[i]);
 		if (skin->mask_shade[i])
-			gdk_bitmap_unref(skin->mask_shade[i]);
+			cairo_surface_destroy(skin->mask_shade[i]);
 		if (skin->mask_eq[i])
-			gdk_bitmap_unref(skin->mask_eq[i]);
+			cairo_surface_destroy(skin->mask_eq[i]);
 		if (skin->mask_eq_shade[i])
-			gdk_bitmap_unref(skin->mask_eq_shade[i]);
+			cairo_surface_destroy(skin->mask_eq_shade[i]);
 
 		skin->mask_main[i] = NULL;
 		skin->mask_shade[i] = NULL;
@@ -545,10 +647,10 @@ static void skin_load_pixmaps(const char *path)
 	skin->pledit_selectedbg = load_skin_color(path, "pledit.txt", "text", "selectedbg");
 	for (i = 1; i <= XMMS_SKIN_MAX_SCALE; i++)
 	{
-		skin->mask_main[i] = skin_create_transparent_mask(path, "region.txt", "Normal", mainwin->window, 275 * i, 116 * i, i);
-		skin->mask_shade[i] = skin_create_transparent_mask(path, "region.txt", "WindowShade", mainwin->window, 275 * i, 14 * i, i);
-		skin->mask_eq[i] = skin_create_transparent_mask(path, "region.txt", "Equalizer", equalizerwin->window, 275 * i, 116 * i, i);
-		skin->mask_eq_shade[i] = skin_create_transparent_mask(path, "region.txt", "EqualizerWS", equalizerwin->window, 275 * i, 14 * i, i);
+		skin->mask_main[i] = skin_create_transparent_mask(path, "region.txt", "Normal", 275 * i, 116 * i, i);
+		skin->mask_shade[i] = skin_create_transparent_mask(path, "region.txt", "WindowShade", 275 * i, 14 * i, i);
+		skin->mask_eq[i] = skin_create_transparent_mask(path, "region.txt", "Equalizer", 275 * i, 116 * i, i);
+		skin->mask_eq_shade[i] = skin_create_transparent_mask(path, "region.txt", "EqualizerWS", 275 * i, 14 * i, i);
 	}
 	
 	load_skin_viscolor(path, "viscolor.txt");
@@ -731,9 +833,9 @@ static SkinPixmap *get_skin_pixmap(SkinIndex si)
 	return NULL;
 }
 
-GdkBitmap *skin_get_mask(MaskIndex mi, gint scale, gboolean shaded)
+cairo_surface_t *skin_get_mask(MaskIndex mi, gint scale, gboolean shaded)
 {
-	GdkBitmap *ret = NULL;
+	cairo_surface_t *ret = NULL;
 
 	scale = CLAMP(scale, 1, XMMS_SKIN_MAX_SCALE);
 
@@ -771,9 +873,9 @@ GdkBitmap *skin_get_mask(MaskIndex mi, gint scale, gboolean shaded)
 	return ret;
 }
 
-GdkColor *get_skin_color(SkinColorIndex si)
+GdkRGBA *get_skin_color(SkinColorIndex si)
 {
-	GdkColor *ret = NULL;
+	GdkRGBA *ret = NULL;
 
 	switch (si)
 	{
@@ -830,45 +932,57 @@ int skin_get_id(void)
 	return skin_current_num;
 }
 
-void skin_draw_pixmap(GdkDrawable *drawable, GdkGC *gc, SkinIndex si,
+void skin_draw_pixmap(cairo_t *cr, SkinIndex si,
 		      gint xsrc, gint ysrc, gint xdest, gint ydest,
 		      gint width, gint height)
 {
 	SkinPixmap *pixmap = get_skin_pixmap(si);
-	GdkPixmap *tmp;
+	cairo_surface_t *surface;
 
 	if (pixmap->pixmap != NULL)
 	{
 		if (xsrc > pixmap->current_width || ysrc > pixmap->current_height)
 			return;
 
-		tmp = pixmap->pixmap;
+		surface = pixmap->pixmap;
 		width = MIN(width, pixmap->current_width - xsrc);
 		height = MIN(height, pixmap->current_height - ysrc);
 	}
 	else
-		tmp = pixmap->def_pixmap;
+		surface = pixmap->def_pixmap;
 
-	gdk_draw_pixmap(drawable, gc, tmp, xsrc, ysrc, xdest, ydest, width, height);
+	if (!surface || width <= 0 || height <= 0)
+		return;
+
+	/* Pure integer translation, clipped to the destination rect: at
+	 * the identity transform this copies exactly the pixels
+	 * gdk_draw_pixmap() used to copy, with no filtering. */
+	cairo_save(cr);
+	cairo_rectangle(cr, xdest, ydest, width, height);
+	cairo_clip(cr);
+	cairo_set_source_surface(cr, surface, xdest - xsrc, ydest - ysrc);
+	cairo_paint(cr);
+	cairo_restore(cr);
 }
 
 void skin_get_eq_spline_colors(guint32 (*colors)[19])
 {
 	gint i;
-	GdkPixmap *pixmap;
-	GdkImage *img;
+	cairo_surface_t *surface;
+	gint height;
 
 	if (skin->eqmain.pixmap != NULL &&
 	    skin->eqmain.current_width >= 116 &&
 	    skin->eqmain.current_height >= 313)
-		pixmap = skin->eqmain.pixmap;
+		surface = skin->eqmain.pixmap;
 	else
-		pixmap = skin->eqmain.def_pixmap;
+		surface = skin->eqmain.def_pixmap;
 
-	img = gdk_image_get(pixmap, 115, 294, 1, 19);
-	
-	for (i = 0; i < 19; i++)
-		(*colors)[i] = gdk_image_get_pixel(img, 0, i);
+	if (!surface)
+		return;
+	cairo_surface_flush(surface);
+	height = cairo_image_surface_get_height(surface);
 
-	gdk_image_destroy(img);
+	for (i = 0; i < 19 && 294 + i < height; i++)
+		(*colors)[i] = skin_surface_pixel(surface, 115, 294 + i);
 }

@@ -6,7 +6,7 @@ bin_PROGRAMS = xmms
 
 xmms_LDFLAGS = -export-dynamic
 xmms_LDADD = @GTK_LIBS@ @PTHREAD_LIBS@ @SM_LIBS@ @VM_LIBS@ \
-@POSIX_LIBS@ $(top_builddir)/libxmms/libxmms.la @LTLIBINTL@ -lX11 -lm -lgthread-2.0
+@POSIX_LIBS@ $(top_builddir)/libxmms/libxmms.la @LTLIBINTL@ -lX11 -lXext -lm -lz
 
 INCLUDES = @GTK_CFLAGS@ @XMMS_DEFINES@ @ARCH_DEFINES@ \
 -I$(top_builddir)/intl -I$(top_srcdir)
@@ -15,6 +15,7 @@ INCLUDES = @GTK_CFLAGS@ @XMMS_DEFINES@ @ARCH_DEFINES@ \
 xmms_SOURCES =  bmp.c bmp.h \
 skin.c skin.h \
 util.c util.h \
+bitmapfont.c bitmapfont.h \
 output.c output.h \
 fft.c fft.h \
 input.c input.h \
@@ -56,7 +57,7 @@ plugin.h \
 xmms.h \
 getopt.c getopt1.c getopt.h \
 urldecode.c urldecode.h \
-dnd.h \
+dnd.c dnd.h \
 mkdtemp.c
 
 EXTRA_DIST= app-icon.png xmms_logo.xpm xmms_icon_32.xpm \

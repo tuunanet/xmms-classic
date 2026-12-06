@@ -28,26 +28,26 @@ void number_set_number(Number * nu, int number)
 void number_draw(Widget * w)
 {
 	Number *nu = (Number *) w;
-	GdkPixmap *obj;
+	cairo_t *cr;
 
-	obj = nu->nu_widget.parent;
+	cr = cairo_create(nu->nu_widget.parent);
 
 	if (nu->nu_number <= 11)
-		skin_draw_pixmap(obj, nu->nu_widget.gc, nu->nu_skin_index,
+		skin_draw_pixmap(cr, nu->nu_skin_index,
 				 nu->nu_number * 9, 0,
 				 nu->nu_widget.x, nu->nu_widget.y, 9, 13);
 	else
-		skin_draw_pixmap(obj, nu->nu_widget.gc, nu->nu_skin_index,
+		skin_draw_pixmap(cr, nu->nu_skin_index,
 				 90, 0, nu->nu_widget.x, nu->nu_widget.y, 9, 13);
+	cairo_destroy(cr);
 }
 
-Number *create_number(GList ** wlist, GdkPixmap * parent, GdkGC * gc, gint x, gint y, SkinIndex si)
+Number *create_number(GList ** wlist, cairo_surface_t * parent, gint x, gint y, SkinIndex si)
 {
 	Number *nu;
 
 	nu = (Number *) g_malloc0(sizeof (Number));
 	nu->nu_widget.parent = parent;
-	nu->nu_widget.gc = gc;
 	nu->nu_widget.x = x;
 	nu->nu_widget.y = y;
 	nu->nu_widget.width = 9;

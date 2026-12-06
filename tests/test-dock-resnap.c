@@ -169,26 +169,20 @@ static void wait_for_settled_layout(Display *display, Window main_window,
 
 static void send_ctrl_d(Display *display, Window window)
 {
-	XKeyEvent event;
+	KeyCode control, d;
 
-	memset(&event, 0, sizeof(event));
-	event.display = display;
-	event.window = window;
-	event.root = DefaultRootWindow(display);
-	event.time = CurrentTime;
-	event.x = 1;
-	event.y = 1;
-	event.x_root = 1;
-	event.y_root = 1;
-	event.same_screen = True;
-	event.keycode = XKeysymToKeycode(display, XK_d);
-	event.state = ControlMask;
-
+	/* XSendEvent'ed key events never reach GDK, so the accel chain
+	 * (mw.opt-double-size) never fires and the toggle silently does
+	 * nothing - the same reason drag_playlist_resize_grip() injects
+	 * pointer input through XTEST. Fake the key on the focused
+	 * window instead. */
 	XSetInputFocus(display, window, RevertToParent, CurrentTime);
-	event.type = KeyPress;
-	XSendEvent(display, window, True, KeyPressMask, (XEvent *) &event);
-	event.type = KeyRelease;
-	XSendEvent(display, window, True, KeyPressMask, (XEvent *) &event);
+	control = XKeysymToKeycode(display, XK_Control_L);
+	d = XKeysymToKeycode(display, XK_d);
+	XTestFakeKeyEvent(display, control, True, CurrentTime);
+	XTestFakeKeyEvent(display, d, True, CurrentTime);
+	XTestFakeKeyEvent(display, d, False, CurrentTime);
+	XTestFakeKeyEvent(display, control, False, CurrentTime);
 	XSync(display, False);
 }
 
@@ -383,6 +377,10 @@ static void launch_and_measure_on(const gchar *display_name,
 	environment = g_environ_setenv(environment, "HOME", runtime_directory,
 				       TRUE);
 	environment = g_environ_setenv(environment, "TMPDIR", runtime_directory,
+				       TRUE);
+	/* Pin X11: a Wayland session would hide the windows from the
+	 * X11 probes below. */
+	environment = g_environ_setenv(environment, "GDK_BACKEND", "x11",
 				       TRUE);
 	if (display_name)
 		environment = g_environ_setenv(environment, "DISPLAY",

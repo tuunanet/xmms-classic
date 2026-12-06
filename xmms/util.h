@@ -21,6 +21,8 @@
 #define UTIL_H
 
 #include "i18n.h"
+#include "bitmapfont.h"
+#include <gtk/gtk.h>
 
 #define XMMS_LEGACY_PLAYLIST_FONT "-adobe-helvetica-bold-r-*-*-10-*"
 #define XMMS_LEGACY_MAINWIN_FONT "-adobe-helvetica-medium-r-*-*-8-*"
@@ -109,13 +111,16 @@ GArray *string_to_garray(const gchar * str);
 void glist_movedown(GList * list);
 void glist_moveup(GList * list);
 void util_move_popup_window(GtkWidget *window, gint x, gint y);
-void util_item_factory_popup(GtkItemFactory * ifactory, guint x, guint y, guint mouse_button, guint32 time);
-void util_item_factory_popup_with_data(GtkItemFactory * ifactory, gpointer data, GtkDestroyNotify destroy, guint x, guint y, guint mouse_button, guint32 time);
-GtkWidget *util_create_add_url_window(gchar *caption, GtkSignalFunc ok_func, GtkSignalFunc enqueue_func);
+void util_menu_popup(GMenu * menu, guint x_root, guint y_root);
+void util_menu_set_action_group(const gchar * prefix, GActionGroup * group);
+/* The add-URL dialog's ok/enqueue slots: called with the button and
+ * the URL entry, which is what the GTK2 GtkSignalFunc slots received. */
+typedef void (*UtilUrlEntryFunc) (GtkWidget * button, GtkWidget * entry);
+GtkWidget *util_create_add_url_window(const gchar * caption, UtilUrlEntryFunc ok_func, UtilUrlEntryFunc enqueue_func);
 GtkWidget *util_create_filebrowser(gboolean clear_pl_on_ok);
-gboolean util_filebrowser_is_dir(GtkFileSelection * filesel);
-GdkFont *util_font_load(gchar *name);
-GdkFont *util_font_try_load(const gchar *name);
+gboolean util_filebrowser_is_dir(const gchar * path);
+BitmapFont *util_font_load(gchar *name);
+BitmapFont *util_font_try_load(const gchar *name);
 const gchar *util_font_resolve_default(const gchar *name);
 const gchar *util_font_snap_default(const gchar *canonical, gint scale_percent);
 gchar *util_font_scale_name(const gchar *name, gint scale);
@@ -123,7 +128,14 @@ gchar *util_filter_text(const gchar *text);
 void util_set_cursor(GtkWidget *window);
 void util_dump_menu_rc(void);
 void util_read_menu_rc(void);
-void util_dialog_keypress_cb(GtkWidget *w, GdkEventKey *event, gpointer data);
+/* WidgetEvent is defined in widget.h, whose Atom field needs the X11
+ * headers; forward-declare it instead of including so this header compiles
+ * standalone without pulling X11 (and cairo, pthread) into every includer.
+ * struct _WidgetEvent is a tagged struct, so the forward declaration is
+ * valid, and re-typedef'ing it in widget.h repeats the same type (C11
+ * 6.7p3), which both include orders allow. */
+typedef struct _WidgetEvent WidgetEvent;
+gboolean util_dialog_keypress_cb(GtkWidget *w, WidgetEvent *event, gpointer data);
 gint util_xft_dpi_parse(const gchar *value);
 gint util_xft_dpi_from_rdb(const gchar *rdb);
 gint util_get_xft_dpi(void);
@@ -131,9 +143,6 @@ gint util_skin_scale_for_dpi(gint dpi);
 gdouble util_skin_coefficient_for_resolution(gint width, gint height);
 gint util_skin_scale_for_coefficient(gdouble coefficient);
 gint util_skin_scale_for_display(gint width, gint height, gint dpi);
-GdkImage *create_scaled_image(GdkImage * img, gint scale);
-void util_expand_indexed_frame(const guchar *frame, gint width, gint height,
-			       guchar *dest, gint scale);
 
 #if ENABLE_NLS
     gchar* util_menu_translate(const gchar *path, gpointer func_data);

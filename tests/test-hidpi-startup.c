@@ -350,6 +350,10 @@ static void launch_and_measure_on(const gchar *display_name,
 				       TRUE);
 	environment = g_environ_setenv(environment, "TMPDIR", runtime_directory,
 				       TRUE);
+	/* Pin X11: a Wayland session would hide the windows from the
+	 * X11 probes below. */
+	environment = g_environ_setenv(environment, "GDK_BACKEND", "x11",
+				       TRUE);
 	if (display_name)
 		environment = g_environ_setenv(environment, "DISPLAY",
 					       display_name, TRUE);

@@ -19,6 +19,7 @@
  */
 
 #include "xmms.h"
+#include <glib-unix.h>
 
 #ifdef WITH_SM
 #include <X11/SM/SMlib.h>
@@ -29,13 +30,16 @@ static SmcConn smc_conn = NULL;
 static IceConn ice_conn;
 static char *session_id;
 
+/* The ICE and SM callbacks run on the main context through the fd
+ * source installed in sm_init(), so they are already on the thread that
+ * talks to GDK: GTK2's GDK_THREADS_ENTER/LEAVE pair around them had no
+ * work left to do and GTK4 deleted the lock entirely (xmms-gtk4-9hg's
+ * note in idle_func). */
 static void sm_save_yourself(SmcConn c, SmPointer p, int save_type, Bool shutdown,
 			     int interact_style, Bool fast)
 {
-	GDK_THREADS_ENTER();
 	save_config();
 	SmcSaveYourselfDone(c, TRUE);
-	GDK_THREADS_LEAVE();
 }
 
 static void sm_shutdown_cancelled(SmcConn c, SmPointer a)
@@ -48,14 +52,16 @@ void sm_save_complete(SmcConn c, SmPointer a)
 
 static void sm_die(SmcConn c, SmPointer arg)
 {
-	GDK_THREADS_ENTER();
 	mainwin_quit_cb();
-	GDK_THREADS_LEAVE();
 }
 
-static void ice_handler(gpointer data, gint source, GdkInputCondition condition)
+/* gdk_input_add()/GdkInputCondition were deleted with the rest of the
+ * GDK2 event API; g_unix_fd_add_full() watches the ICE connection's fd
+ * with the same readiness condition. */
+static gboolean ice_handler(gint source, GIOCondition condition, gpointer data)
 {
 	IceProcessMessages(data, NULL, NULL);
+	return G_SOURCE_CONTINUE;
 }
 
 const char * sm_init(int argc, char **argv, const char *previous_session_id)
@@ -130,8 +136,9 @@ const char * sm_init(int argc, char **argv, const char *previous_session_id)
 		SmcSetProperties(smc_conn, sizeof(props) / sizeof(props[0]),
 				 (SmProp **)&props);
 		ice_conn = SmcGetIceConnection(smc_conn);
-		gdk_input_add(IceConnectionNumber(ice_conn), GDK_INPUT_READ,
-			      ice_handler, ice_conn);
+		g_unix_fd_add_full(G_PRIORITY_DEFAULT,
+				   IceConnectionNumber(ice_conn), G_IO_IN,
+				   ice_handler, ice_conn, NULL);
 
 		g_free(userid_val.value);
 	}

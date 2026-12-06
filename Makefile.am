@@ -17,7 +17,6 @@ EXTRA_DIST = \
 	CHANGELOG.md \
 	CODE_OF_CONDUCT.md \
 	CONTRIBUTING.md \
-	CONVENTIONS.md \
 	CONTRIBUTORS.md \
 	README.md \
 	SECURITY.md \
@@ -26,6 +25,7 @@ EXTRA_DIST = \
 	docs/images/xmms.png \
 	docs/manual.md \
 	docs/releases.md \
+	docs/smoke-checklist.md \
 	mkinstalldirs \
 	packaging/debian/control \
 	packaging/debian/copyright \
@@ -54,9 +54,30 @@ EXTRA_DIST = \
 	tests/test-app-icon.c \
 	tests/test-alsa-pcm-state.c \
 	tests/test-alsa-volume.c \
+	tests/test-bitmap-font.c \
 	tests/test-charset-repair.c \
+	tests/test-equalizer-presets.c \
 	tests/test-filebrowser.c \
 	tests/test-font-load.c \
+	tests/test-golden-parity.c \
+	tests/baselines/equalizer-1x-normal.png \
+	tests/baselines/equalizer-1x-windowshaded.png \
+	tests/baselines/equalizer-2x-normal.png \
+	tests/baselines/equalizer-2x-windowshaded.png \
+	tests/baselines/equalizer-3x-normal.png \
+	tests/baselines/equalizer-3x-windowshaded.png \
+	tests/baselines/main-1x-normal.png \
+	tests/baselines/main-1x-windowshaded.png \
+	tests/baselines/main-2x-normal.png \
+	tests/baselines/main-2x-windowshaded.png \
+	tests/baselines/main-3x-normal.png \
+	tests/baselines/main-3x-windowshaded.png \
+	tests/baselines/playlist-1x-normal.png \
+	tests/baselines/playlist-1x-windowshaded.png \
+	tests/baselines/playlist-2x-normal.png \
+	tests/baselines/playlist-2x-windowshaded.png \
+	tests/baselines/playlist-3x-normal.png \
+	tests/baselines/playlist-3x-windowshaded.png \
 	tests/test-hidpi-scale.c \
 	tests/test-hidpi-startup.c \
 	tests/test-dock-resnap.c \
@@ -64,6 +85,7 @@ EXTRA_DIST = \
 	tests/test-c-lint.sh \
 	tests/test-intl-generated-sources.sh \
 	tests/test-keyboard-shortcuts.c \
+	tests/test-menu-popup.c \
 	tests/test-mpg123-file-duration.c \
 	tests/test-mpg123-fileinfo.c \
 	tests/test-mpg123-stream-position.c \
@@ -72,9 +94,11 @@ EXTRA_DIST = \
 	tests/test-package-recipes.sh \
 	tests/test-plugin-linkage.sh \
 	tests/test-pluginenum.c \
+	tests/test-playlist-font-scale.c \
 	tests/test-popup-position.c \
 	tests/test-release-tools.sh \
 	tests/test-text-filter.c \
+	tests/test-util-header.c \
 	tests/test-xentry.c \
 	tools/build-deb.sh \
 	tools/check-release-version.sh \

@@ -20,15 +20,15 @@
 void tbutton_draw(Widget * w)
 {
 	TButton *button = (TButton *) w;
-	GdkPixmap *obj;
+	cairo_t *cr;
 
-	obj = button->tb_widget.parent;
+	cr = cairo_create(button->tb_widget.parent);
 
 	if (button->tb_pressed && button->tb_inside)
 	{
 		if (button->tb_selected)
 		{
-			skin_draw_pixmap(obj, button->tb_widget.gc,
+			skin_draw_pixmap(cr,
 					 button->tb_skin_index,
 					 button->tb_psx, button->tb_psy,
 					 button->tb_widget.x, button->tb_widget.y,
@@ -37,7 +37,7 @@ void tbutton_draw(Widget * w)
 		}
 		else
 		{
-			skin_draw_pixmap(obj, button->tb_widget.gc,
+			skin_draw_pixmap(cr,
 					 button->tb_skin_index,
 					 button->tb_pux, button->tb_puy,
 					 button->tb_widget.x, button->tb_widget.y,
@@ -49,7 +49,7 @@ void tbutton_draw(Widget * w)
 	{
 		if (button->tb_selected)
 		{
-			skin_draw_pixmap(obj, button->tb_widget.gc,
+			skin_draw_pixmap(cr,
 					 button->tb_skin_index,
 					 button->tb_nsx, button->tb_nsy,
 					 button->tb_widget.x, button->tb_widget.y,
@@ -58,7 +58,7 @@ void tbutton_draw(Widget * w)
 		}
 		else
 		{
-			skin_draw_pixmap(obj, button->tb_widget.gc,
+			skin_draw_pixmap(cr,
 					 button->tb_skin_index,
 					 button->tb_nux, button->tb_nuy,
 					 button->tb_widget.x, button->tb_widget.y,
@@ -67,9 +67,10 @@ void tbutton_draw(Widget * w)
 
 		}
 	}
+	cairo_destroy(cr);
 }
 
-void tbutton_button_press_cb(GtkWidget * widget, GdkEventButton * event, gpointer data)
+void tbutton_button_press_cb(GtkWidget * widget, WidgetEvent * event, gpointer data)
 {
 	TButton *button = data;
 
@@ -83,7 +84,7 @@ void tbutton_button_press_cb(GtkWidget * widget, GdkEventButton * event, gpointe
 	}
 }
 
-void tbutton_button_release_cb(GtkWidget * widget, GdkEventButton * event, gpointer data)
+void tbutton_button_release_cb(GtkWidget * widget, WidgetEvent * event, gpointer data)
 {
 	TButton *button = data;
 
@@ -101,7 +102,7 @@ void tbutton_button_release_cb(GtkWidget * widget, GdkEventButton * event, gpoin
 		button->tb_pressed = 0;
 }
 
-void tbutton_motion_cb(GtkWidget * widget, GdkEventMotion * event, gpointer data)
+void tbutton_motion_cb(GtkWidget * widget, WidgetEvent * event, gpointer data)
 {
 	TButton *button = data;
 	int inside;
@@ -116,7 +117,7 @@ void tbutton_motion_cb(GtkWidget * widget, GdkEventMotion * event, gpointer data
 	}
 }
 
-TButton *create_tbutton(GList ** wlist, GdkPixmap * parent, GdkGC * gc, gint x, gint y, gint w, gint h,
+TButton *create_tbutton(GList ** wlist, cairo_surface_t * parent, gint x, gint y, gint w, gint h,
 			gint nux, gint nuy, gint pux, gint puy, gint nsx, gint nsy, gint psx, gint psy,
 			void (*cb) (gboolean), SkinIndex si)
 {
@@ -124,7 +125,6 @@ TButton *create_tbutton(GList ** wlist, GdkPixmap * parent, GdkGC * gc, gint x, 
 
 	b = (TButton *) g_malloc0(sizeof (TButton));
 	b->tb_widget.parent = parent;
-	b->tb_widget.gc = gc;
 	b->tb_widget.x = x;
 	b->tb_widget.y = y;
 	b->tb_widget.width = w;

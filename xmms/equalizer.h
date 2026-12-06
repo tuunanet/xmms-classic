@@ -39,7 +39,11 @@ void equalizerwin_show(gboolean show);
 void equalizerwin_real_show(void);
 void equalizerwin_real_hide(void);
 void equalizerwin_load_auto_preset(gchar * filename);
-void equalizerwin_set_back_pixmap(void);
+void equalizerwin_queue_redraw(void);
+/* Records cfg.equalizer_x/y from the window's root position; called from
+ * the resize adapter and from the ConfigureNotify hook in mainwin_xevent
+ * (a plain WM move has no other notification under GTK4). */
+void equalizerwin_record_position(void);
 void equalizerwin_set_volume_slider(gint percent);
 void equalizerwin_set_balance_slider(gint percent);
 void equalizerwin_eq_changed(void);

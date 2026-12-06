@@ -388,25 +388,30 @@ static void input_general_file_info_box(char *filename, InputPlugin *ip)
 
 	char *title, *iplugin;
 		
-	window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-	gtk_window_set_policy(GTK_WINDOW(window), FALSE, TRUE, FALSE);
+	window = gtk_window_new();
 	title = g_strdup_printf(_("File Info - %s"), g_basename(filename));
 	gtk_window_set_title(GTK_WINDOW(window), title);
 	g_free(title);
-	gtk_container_set_border_width(GTK_CONTAINER(window), 10);
 
-	vbox = gtk_vbox_new(FALSE, 10);
-	gtk_container_add(GTK_CONTAINER(window), vbox);
+	vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+	/* gtk_container_set_border_width() has no GTK4 equivalent: the
+	 * margins live on the child. */
+	gtk_widget_set_margin_start(vbox, 10);
+	gtk_widget_set_margin_end(vbox, 10);
+	gtk_widget_set_margin_top(vbox, 10);
+	gtk_widget_set_margin_bottom(vbox, 10);
+	gtk_window_set_child(GTK_WINDOW(window), vbox);
 
-	filename_hbox = gtk_hbox_new(FALSE, 5);
-	gtk_box_pack_start(GTK_BOX(vbox), filename_hbox, FALSE, TRUE, 0);
+	filename_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+	gtk_box_append(GTK_BOX(vbox), filename_hbox);
 
 	label = gtk_label_new(_("Filename:"));
-	gtk_box_pack_start(GTK_BOX(filename_hbox), label, FALSE, TRUE, 0);
+	gtk_box_append(GTK_BOX(filename_hbox), label);
 	filename_entry = xmms_entry_new();
-	gtk_entry_set_text(GTK_ENTRY(filename_entry), filename);
+	gtk_editable_set_text(GTK_EDITABLE(filename_entry), filename);
 	gtk_editable_set_editable(GTK_EDITABLE(filename_entry), FALSE);
-	gtk_box_pack_start(GTK_BOX(filename_hbox), filename_entry, TRUE, TRUE, 0);
+	gtk_box_append(GTK_BOX(filename_hbox), filename_entry);
+	gtk_widget_set_hexpand(filename_entry, TRUE);
 
 	if (ip)
 		if (ip->description)
@@ -419,25 +424,28 @@ static void input_general_file_info_box(char *filename, InputPlugin *ip)
 	title = g_strdup_printf(_("Input plugin: %s"), iplugin);
 
 	label = gtk_label_new(title);
-	gtk_misc_set_alignment(GTK_MISC(label), 0, 0.5);
+	gtk_label_set_xalign(GTK_LABEL(label), 0.0);
 	gtk_label_set_justify(GTK_LABEL(label), GTK_JUSTIFY_LEFT);
 	g_free(title);
-	gtk_box_pack_start(GTK_BOX(vbox), label, FALSE, TRUE, 0);
+	gtk_box_append(GTK_BOX(vbox), label);
 
-	bbox = gtk_hbutton_box_new();
-	gtk_button_box_set_layout(GTK_BUTTON_BOX(bbox), GTK_BUTTONBOX_END);
-	gtk_box_pack_start(GTK_BOX(vbox), bbox, FALSE, FALSE, 0);
+	/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END becomes a
+	 * homogeneous box aligned to the end of the window. */
+	bbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+	gtk_box_set_homogeneous(GTK_BOX(bbox), TRUE);
+	gtk_widget_set_halign(bbox, GTK_ALIGN_END);
+	gtk_box_append(GTK_BOX(vbox), bbox);
 
 	cancel = gtk_button_new_with_label(_("Close"));
-	gtk_signal_connect_object(GTK_OBJECT(cancel), "clicked",
-				  GTK_SIGNAL_FUNC(gtk_widget_destroy),
-				  GTK_OBJECT(window));
-	GTK_WIDGET_SET_FLAGS(cancel, GTK_CAN_DEFAULT);
-	gtk_box_pack_start(GTK_BOX(bbox), cancel, TRUE, TRUE, 0);
-	gtk_signal_connect(GTK_OBJECT(window), "key_press_event",
-			   GTK_SIGNAL_FUNC(util_dialog_keypress_cb), NULL);
+	g_signal_connect_swapped(cancel, "clicked",
+				 G_CALLBACK(gtk_window_destroy), window);
+	gtk_box_append(GTK_BOX(bbox), cancel);
+	/* GTK2 flagged the button GTK_CAN_DEFAULT; GTK4 has one default
+	 * widget per window. */
+	gtk_window_set_default_widget(GTK_WINDOW(window), cancel);
+	widget_connect_key(window, util_dialog_keypress_cb, NULL);
 
-	gtk_widget_show_all(window);
+	gtk_window_present(GTK_WINDOW(window));
 }
 
 void input_file_info_box(gchar * filename)

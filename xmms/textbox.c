@@ -18,7 +18,6 @@
  *  Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
  */
 #include "xmms.h"
-#include <gdk/gdkprivate.h>
 #include <ctype.h>
 
 static void textbox_generate_pixmap(TextBox * tb);
@@ -27,8 +26,8 @@ static void textbox_draw(Widget * w)
 {
 	TextBox *tb = (TextBox *) w;
 	gint cw;
-	GdkPixmap *obj;
-	GdkPixmap *src;
+	cairo_t *cr;
+	cairo_surface_t *src;
 
 	if (tb->tb_text &&
 	    (!tb->tb_pixmap_text ||
@@ -42,20 +41,39 @@ static void textbox_draw(Widget * w)
 			tb->tb_skin_id = skin_get_id();
 			textbox_generate_pixmap(tb);
 		}
-		obj = tb->tb_widget.parent;
+		cr = cairo_create(tb->tb_widget.parent);
 		src = tb->tb_pixmap;
 
+		/* The strip wraps: the tail from the current offset first,
+		 * then the head, exactly as the two gdk_draw_pixmap()
+		 * calls did. */
 		cw = tb->tb_pixmap_width - tb->tb_offset;
 		if (cw > tb->tb_widget.width)
 			cw = tb->tb_widget.width;
-		gdk_draw_pixmap(obj, tb->tb_widget.gc, src, tb->tb_offset, 0,
-				tb->tb_widget.x, tb->tb_widget.y, cw,
+		cairo_save(cr);
+		cairo_rectangle(cr, tb->tb_widget.x, tb->tb_widget.y, cw,
 				tb->tb_widget.height);
+		cairo_clip(cr);
+		cairo_set_source_surface(cr, src,
+					 tb->tb_widget.x - tb->tb_offset,
+					 tb->tb_widget.y);
+		cairo_paint(cr);
+		cairo_restore(cr);
 		if (cw < tb->tb_widget.width)
-			gdk_draw_pixmap(obj, tb->tb_widget.gc, src, 0, 0,
-					tb->tb_widget.x + cw, tb->tb_widget.y,
+		{
+			cairo_save(cr);
+			cairo_rectangle(cr, tb->tb_widget.x + cw,
+					tb->tb_widget.y,
 					tb->tb_widget.width - cw,
 					tb->tb_widget.height);
+			cairo_clip(cr);
+			cairo_set_source_surface(cr, src,
+						 tb->tb_widget.x + cw,
+						 tb->tb_widget.y);
+			cairo_paint(cr);
+			cairo_restore(cr);
+		}
+		cairo_destroy(cr);
 	}
 }
 
@@ -76,7 +94,7 @@ static gint textbox_scroll(gpointer data)
 	return TRUE;
 }
 
-static void textbox_button_press(GtkWidget * w, GdkEventButton * event, gpointer data)
+static void textbox_button_press(GtkWidget * w, WidgetEvent * event, gpointer data)
 {
 	TextBox *tb = (TextBox *) data;
 
@@ -92,7 +110,7 @@ static void textbox_button_press(GtkWidget * w, GdkEventButton * event, gpointer
 	}
 }
 
-static void textbox_motion(GtkWidget * w, GdkEventMotion * event, gpointer data)
+static void textbox_motion(GtkWidget * w, WidgetEvent * event, gpointer data)
 {
 	TextBox *tb = (TextBox *) data;
 
@@ -111,7 +129,7 @@ static void textbox_motion(GtkWidget * w, GdkEventMotion * event, gpointer data)
 	}
 }
 
-static void textbox_button_release(GtkWidget * w, GdkEventButton * event, gpointer data)
+static void textbox_button_release(GtkWidget * w, WidgetEvent * event, gpointer data)
 {
 	TextBox *tb = (TextBox *) data;
 
@@ -126,8 +144,8 @@ static gboolean textbox_should_scroll(TextBox *tb)
 
 	if (tb->tb_font)
 	{
-		int width = gdk_text_width(tb->tb_font,
-					   tb->tb_text, strlen(tb->tb_text));
+		int width = bitmap_font_text_width(tb->tb_font, tb->tb_text);
+
 		if (width <= tb->tb_widget.width)
 			return FALSE;
 		else
@@ -166,51 +184,69 @@ void textbox_set_text(TextBox * tb, gchar * text)
 	draw_widget(tb);
 }
 
+/*
+ * The mainwin_use_xfont path (default off): paint the text through
+ * the in-process bitmap font instead of X's clip-masked gradient
+ * lines. Same two passes as the reference - background gradient,
+ * glyph mask, foreground gradient through the mask - so the pixmap
+ * content matches what gdk_draw_text produced.
+ */
 static void textbox_generate_xfont_pixmap(TextBox * tb, gchar *pixmaptext)
 {
-	gint length, i;
-	GdkGC *gc, *maskgc;
-	GdkColor *c, pattern;
-	GdkBitmap *mask;
+	gint i, h;
+	cairo_t *cr, *mcr;
+	cairo_surface_t *mask, *fg;
+	cairo_pattern_t *mp;
+	GdkRGBA *c;
+	GdkRGBA white = { 1.0, 1.0, 1.0, 1.0 };
 
-	length = strlen(pixmaptext);
-
-	tb->tb_pixmap_width = gdk_text_width(tb->tb_font, pixmaptext, length);
+	tb->tb_pixmap_width = bitmap_font_text_width(tb->tb_font,
+						     pixmaptext);
 	if (tb->tb_pixmap_width < tb->tb_widget.width)
 		tb->tb_pixmap_width = tb->tb_widget.width;
-	tb->tb_pixmap = gdk_pixmap_new(mainwin->window, tb->tb_pixmap_width,
-				       tb->tb_widget.height,
-				       gdk_rgb_get_visual()->depth);
-	gc = tb->tb_widget.gc;
+	h = tb->tb_widget.height;
+	tb->tb_pixmap = cairo_image_surface_create(CAIRO_FORMAT_ARGB32,
+						   tb->tb_pixmap_width, h);
+	cr = cairo_create(tb->tb_pixmap);
+
 	c = get_skin_color(SKIN_TEXTBG);
-	for (i = 0; i < tb->tb_widget.height; i++)
+	for (i = 0; i < h; i++)
 	{
-		gdk_gc_set_foreground(gc, &c[6 * i / tb->tb_widget.height]);
-		gdk_draw_line(tb->tb_pixmap, gc, 0, i, tb->tb_pixmap_width, i);
+		cairo_set_source_rgba(cr, c[6 * i / h].red,
+				      c[6 * i / h].green,
+				      c[6 * i / h].blue, c[6 * i / h].alpha);
+		cairo_rectangle(cr, 0, i, tb->tb_pixmap_width, 1);
+		cairo_fill(cr);
 	}
 
-	mask = gdk_pixmap_new(mainwin->window, tb->tb_pixmap_width,
-			      tb->tb_widget.height, 1);
-	maskgc = gdk_gc_new(mask);
-	pattern.pixel = 0;
-	gdk_gc_set_foreground(maskgc, &pattern);
-	gdk_draw_rectangle(mask, maskgc, TRUE, 0, 0,
-			   tb->tb_pixmap_width, tb->tb_widget.height);
-	pattern.pixel = 1;
-	gdk_gc_set_foreground(maskgc, &pattern);
-	gdk_draw_text(mask, tb->tb_font, maskgc, 0,
-		      tb->tb_font->ascent, pixmaptext, length);
-	gdk_gc_unref(maskgc);
+	mask = cairo_image_surface_create(CAIRO_FORMAT_A8,
+					  tb->tb_pixmap_width, h);
+	mcr = cairo_create(mask);
+	bitmap_font_draw(mcr, tb->tb_font, 0,
+			 bitmap_font_ascent(tb->tb_font), pixmaptext, &white);
+	cairo_destroy(mcr);
 
-	gdk_gc_set_clip_mask(gc, mask);
+	fg = cairo_image_surface_create(CAIRO_FORMAT_ARGB32,
+					tb->tb_pixmap_width, h);
+	mcr = cairo_create(fg);
 	c = get_skin_color(SKIN_TEXTFG);
-	for (i = 0; i < tb->tb_widget.height; i++)
+	for (i = 0; i < h; i++)
 	{
-		gdk_gc_set_foreground(gc, &c[6 * i / tb->tb_widget.height]);
-		gdk_draw_line(tb->tb_pixmap, gc, 0, i, tb->tb_pixmap_width, i);
+		cairo_set_source_rgba(mcr, c[6 * i / h].red,
+				      c[6 * i / h].green,
+				      c[6 * i / h].blue, c[6 * i / h].alpha);
+		cairo_rectangle(mcr, 0, i, tb->tb_pixmap_width, 1);
+		cairo_fill(mcr);
 	}
-	gdk_pixmap_unref(mask);
-	gdk_gc_set_clip_mask(gc, NULL);
+	cairo_destroy(mcr);
+
+	cairo_set_source_surface(cr, fg, 0, 0);
+	mp = cairo_pattern_create_for_surface(mask);
+	cairo_mask(cr, mp);
+	cairo_pattern_destroy(mp);
+	cairo_surface_destroy(fg);
+	cairo_surface_destroy(mask);
+	cairo_destroy(cr);
 }
 
 static void textbox_handle_special_char(char c, int *x, int *y)
@@ -338,10 +374,10 @@ static void textbox_generate_pixmap(TextBox * tb)
 {
 	gint length, i, x, y, wl;
 	gchar *pixmaptext;
-	GdkGC *gc;
+	cairo_t *cr;
 
 	if (tb->tb_pixmap)
-		gdk_pixmap_unref(tb->tb_pixmap);
+		cairo_surface_destroy(tb->tb_pixmap);
 	tb->tb_pixmap = NULL;
 
 	/*
@@ -400,14 +436,14 @@ static void textbox_generate_pixmap(TextBox * tb)
 				tag = TEXTBOX_SCROLL_TIMEOUT;
 
 			tb->tb_timeout_tag =
-				gtk_timeout_add(tag, textbox_scroll, tb);
+				g_timeout_add(tag, textbox_scroll, tb);
 		}
 	}
 	else
 	{
 		if (tb->tb_timeout_tag)
 		{
-			gtk_timeout_remove(tb->tb_timeout_tag);
+			g_source_remove(tb->tb_timeout_tag);
 			tb->tb_timeout_tag = 0;
 		}
 		tb->tb_offset = 0;
@@ -421,10 +457,9 @@ static void textbox_generate_pixmap(TextBox * tb)
 	}
 
 	tb->tb_pixmap_width = length * 5;
-	tb->tb_pixmap = gdk_pixmap_new(mainwin->window,
-				       tb->tb_pixmap_width, 6,
-				       gdk_rgb_get_visual()->depth);
-	gc = tb->tb_widget.gc;
+	tb->tb_pixmap = cairo_image_surface_create(CAIRO_FORMAT_ARGB32,
+						   tb->tb_pixmap_width, 6);
+	cr = cairo_create(tb->tb_pixmap);
 
 	for (i = 0; i < length; i++)
 	{
@@ -444,9 +479,10 @@ static void textbox_generate_pixmap(TextBox * tb)
 		else
 			textbox_handle_special_char(c, &x, &y);
 
-		skin_draw_pixmap(tb->tb_pixmap, gc, tb->tb_skin_index,
+		skin_draw_pixmap(cr, tb->tb_skin_index,
 				 x, y, i * 5, 0, 5, 6);
 	}
+	cairo_destroy(cr);
 	g_free(pixmaptext);
 }
 
@@ -461,13 +497,13 @@ void textbox_set_scroll(TextBox * tb, gboolean s)
 		else
 			tag = TEXTBOX_SCROLL_TIMEOUT;
 
-		tb->tb_timeout_tag = gtk_timeout_add(tag, textbox_scroll, tb);
+		tb->tb_timeout_tag = g_timeout_add(tag, textbox_scroll, tb);
 	}
 	else
 	{
 		if (tb->tb_timeout_tag)
 		{
-			gtk_timeout_remove(tb->tb_timeout_tag);
+			g_source_remove(tb->tb_timeout_tag);
 			tb->tb_timeout_tag = 0;
 		}
 		tb->tb_offset = 0;
@@ -479,7 +515,7 @@ void textbox_set_scroll(TextBox * tb, gboolean s)
 void textbox_set_xfont(TextBox *tb, gboolean use_xfont, gchar *fontname)
 {
 	if (tb->tb_font)
-		gdk_font_unref(tb->tb_font);
+		bitmap_font_free(tb->tb_font);
 	tb->tb_font = NULL;
 	tb->tb_widget.y = tb->tb_nominal_y;
 	tb->tb_widget.height = tb->tb_nominal_height;
@@ -494,20 +530,20 @@ void textbox_set_xfont(TextBox *tb, gboolean use_xfont, gchar *fontname)
 	if (tb->tb_font == NULL)
 		return;
 
-	tb->tb_widget.height = tb->tb_font->ascent + tb->tb_font->descent;
+	tb->tb_widget.height = bitmap_font_ascent(tb->tb_font) +
+				bitmap_font_descent(tb->tb_font);
 	if (tb->tb_widget.height > tb->tb_nominal_height)
 		tb->tb_widget.y -= (tb->tb_widget.height - tb->tb_nominal_height) / 2;
 	else
 		tb->tb_widget.height = tb->tb_nominal_height;
 }
 
-TextBox *create_textbox(GList ** wlist, GdkPixmap * parent, GdkGC * gc, gint x, gint y, gint w, gboolean allow_scroll, SkinIndex si)
+TextBox *create_textbox(GList ** wlist, cairo_surface_t * parent, gint x, gint y, gint w, gboolean allow_scroll, SkinIndex si)
 {
 	TextBox *tb;
 
 	tb = g_malloc0(sizeof (TextBox));
 	tb->tb_widget.parent = parent;
-	tb->tb_widget.gc = gc;
 	tb->tb_widget.x = x;
 	tb->tb_widget.y = y;
 	tb->tb_widget.width = w;
@@ -529,9 +565,9 @@ TextBox *create_textbox(GList ** wlist, GdkPixmap * parent, GdkGC * gc, gint x, 
 void free_textbox(TextBox * tb)
 {
 	if (tb->tb_pixmap)
-		gdk_pixmap_unref(tb->tb_pixmap);
+		cairo_surface_destroy(tb->tb_pixmap);
 	if (tb->tb_font)
-		gdk_font_unref(tb->tb_font);	
+		bitmap_font_free(tb->tb_font);
 	g_free(tb->tb_text);
 	g_free(tb);
 }

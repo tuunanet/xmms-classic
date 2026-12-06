@@ -42,10 +42,13 @@ typedef enum
 
 typedef struct
 {
-	GdkPixmap *pixmap, *def_pixmap;
-	/* The real size of the pixmap */
+	/* ARGB32 image surface, 1x skin coordinates. `pixmap' is the
+	 * loaded skin's BMP, `def_pixmap' the embedded default art used
+	 * when the file is missing; both replace GdkPixmap. */
+	cairo_surface_t *pixmap, *def_pixmap;
+	/* The real size of the surface */
 	gint width, height;
-	/* The size of the pixmap from the current skin,
+	/* The size of the surface from the current skin,
 	   which might be smaller */
 	gint current_width, current_height;
 } SkinPixmap;
@@ -68,21 +71,23 @@ typedef struct
 	SkinPixmap pledit;
 	SkinPixmap eqmain;
 	SkinPixmap eq_ex;
-	GdkColor textbg[6], def_textbg[6];
-	GdkColor textfg[6], def_textfg[6];
-	GdkColor *pledit_normal, def_pledit_normal;
-	GdkColor *pledit_current, def_pledit_current;
-	GdkColor *pledit_normalbg, def_pledit_normalbg;
-	GdkColor *pledit_selectedbg, def_pledit_selectedbg;
+	GdkRGBA textbg[6], def_textbg[6];
+	GdkRGBA textfg[6], def_textfg[6];
+	GdkRGBA *pledit_normal, def_pledit_normal;
+	GdkRGBA *pledit_current, def_pledit_current;
+	GdkRGBA *pledit_normalbg, def_pledit_normalbg;
+	GdkRGBA *pledit_selectedbg, def_pledit_selectedbg;
 	guchar vis_color[24][3];
 	/* Shape masks indexed by skin scale (1 .. XMMS_SKIN_MAX_SCALE;
-	 * slot 0 unused). */
-	GdkBitmap *def_mask[XMMS_SKIN_MAX_SCALE + 1];
-	GdkBitmap *def_mask_shade[XMMS_SKIN_MAX_SCALE + 1];
-	GdkBitmap *mask_main[XMMS_SKIN_MAX_SCALE + 1];
-	GdkBitmap *mask_shade[XMMS_SKIN_MAX_SCALE + 1];
-	GdkBitmap *mask_eq[XMMS_SKIN_MAX_SCALE + 1];
-	GdkBitmap *mask_eq_shade[XMMS_SKIN_MAX_SCALE + 1];
+	 * slot 0 unused). CAIRO_FORMAT_A1 keeps the 1-bit raster the
+	 * region.txt polygons fill, so the X11 port can read the region
+	 * straight out of the surface data. */
+	cairo_surface_t *def_mask[XMMS_SKIN_MAX_SCALE + 1];
+	cairo_surface_t *def_mask_shade[XMMS_SKIN_MAX_SCALE + 1];
+	cairo_surface_t *mask_main[XMMS_SKIN_MAX_SCALE + 1];
+	cairo_surface_t *mask_shade[XMMS_SKIN_MAX_SCALE + 1];
+	cairo_surface_t *mask_eq[XMMS_SKIN_MAX_SCALE + 1];
+	cairo_surface_t *mask_eq_shade[XMMS_SKIN_MAX_SCALE + 1];
 }
 Skin;
 
@@ -92,13 +97,19 @@ void init_skins(void);
 void load_skin(const gchar * path);
 void reload_skin(void);
 void cleanup_skins(void);
-GdkBitmap *skin_get_mask(MaskIndex mi, gint scale, gboolean shaded);
-GdkColor *get_skin_color(SkinColorIndex si);
+cairo_surface_t *skin_get_mask(MaskIndex mi, gint scale, gboolean shaded);
+GdkRGBA *get_skin_color(SkinColorIndex si);
 void get_skin_viscolor(guchar vis_color[24][3]);
 int skin_get_id(void);
-void skin_draw_pixmap(GdkDrawable *drawable, GdkGC *gc, SkinIndex si,
+/* The single funnel behind essentially all skin art. `cr' must be at the
+ * identity transform (1x skin coordinates); the blit is a pure integer
+ * translation, so the result is an exact pixel copy of the old
+ * gdk_draw_pixmap() path. */
+void skin_draw_pixmap(cairo_t *cr, SkinIndex si,
 		      gint xsrc, gint ysrc, gint xdest, gint ydest,
 		      gint width, gint height);
+/* Fills `colors' with the equalizer spline strip read from eqmain.bmp as
+ * 0xRRGGBB values. */
 void skin_get_eq_spline_colors(guint32 (*colors)[19]);
 
 #endif
