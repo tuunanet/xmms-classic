@@ -1,8 +1,8 @@
 ## Project
 
-XMMS is a Linux multimedia audio player built with C and GTK2.
+XMMS is a Linux multimedia audio player built with C and GTK4.
 It supports classic WinAmp skins, playlists, equalization, and dynamically loaded plugins.
-Stack: C, GTK2, GLib2, GNU Autotools, libtool, and GitHub Actions.
+Stack: C, GTK4, GLib2, GNU Autotools, libtool, and GitHub Actions.
 
 ## Preparing for a task
 

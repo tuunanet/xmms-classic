@@ -5,10 +5,11 @@
 This fork has not published a versioned release yet. Security fixes are made on
 the `main` branch; the historical XMMS 1.2.x releases are unsupported.
 
-GTK2 itself is end-of-life. Reports that only demonstrate an issue in an
-unmodified GTK2 dependency should be directed to the relevant distribution.
-Reports involving how XMMS uses GTK2 or processes media, playlists, skins,
-plugins, or network streams are in scope.
+The GTK4 toolkit is actively maintained upstream. Reports that only
+demonstrate an issue in an unmodified GTK4 dependency should be directed to
+the relevant distribution or upstream project. Reports involving how XMMS
+uses GTK4 or processes media, playlists, skins, plugins, or network streams
+are in scope.
 
 ## Reporting a vulnerability
 

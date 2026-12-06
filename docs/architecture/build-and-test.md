@@ -1,6 +1,6 @@
 # Build layout, tests, and CI
 
-This document orients newcomers to **how XMMS GTK2 is built and checked**,
+This document orients newcomers to **how XMMS GTK4 is built and checked**,
 not how to develop plugins. For day-to-day contributor commands see
 [CONTRIBUTING.md](../../CONTRIBUTING.md); for release tagging see
 [docs/releases.md](../releases.md).
@@ -26,7 +26,7 @@ Primary sources:
 Autotools project (autoconf/automake + libtool for plugins):
 
 ```text
-configure.in / configure     feature probes (GTK2, ALSA, Vorbis, MikMod, …)
+configure.in / configure     feature probes (GTK4, ALSA, Vorbis, MikMod, …)
 Makefile.am                  SUBDIRS order
   intl
   libxmms                    shared library + headers
@@ -70,7 +70,7 @@ See [plugin-system.md](plugin-system.md) for search order and basename shadowing
 
 | Flag / probe | Effect |
 | --- | --- |
-| GTK2 / GLib2 | Required UI toolkit |
+| GTK4 / GLib2 | Required UI toolkit |
 | ALSA | `Output/alsa` (default preference on modern Linux) |
 | `--disable-esd` | Skip ESD output (common in CI) |
 | Vorbis / MikMod / OpenGL | Optional Input / Vis plugins |
@@ -204,10 +204,12 @@ git add tests/baselines   # review the PNG diff before committing
 non-zero if any window cannot be captured. Re-running it against the same
 build must produce byte-identical files; the comparison depends on it.
 The captures are specific to the machine that takes them: playlist rows
-use the default `misc-fixed` X bitmap font, and the volume sliders follow
-whatever `read_volume()` reports at startup (hardware mixer where one
-exists, software volume otherwise), so regenerate and review baselines on
-the machine that runs the gate.
+render the default `misc-fixed` bitmap font — loaded in-process by our
+own bitmap-font loader on the GTK4 build rather than through X core
+fonts (see [ADR-0002](../adr/0002-playlist-text-own-bitmap-font.md)) —
+and the volume sliders follow whatever `read_volume()` reports at
+startup (hardware mixer where one exists, software volume otherwise),
+so regenerate and review baselines on the machine that runs the gate.
 
 Building re-merges the translation catalogs: after almost any source change,
 and always on `make dist`, `po/*.po` and `po/*.gmo` show as modified. Those

@@ -19,7 +19,8 @@ The set of interactive regions inside a skinned window.
 _Avoid_: control list, hit area
 
 **Reference implementation**:
-The GTK2 build retained for comparison during the GTK4 migration. Its removal
+The GTK2 build retained for comparison during the GTK4 migration
+([ADR-0001](docs/adr/0001-gtk2-reference-frozen-as-tag.md)). Its removal
 is the maintainer's decision alone, made at a time of their choosing.
 _Avoid_: legacy build, old code, scaffolding
 

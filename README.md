@@ -56,6 +56,9 @@ The 2026 maintenance work included:
 
 - Completing and hardening GTK2 compatibility while preserving classic UI
   behavior
+- Porting the player from GTK2 to **GTK4**, verified pixel-for-pixel against
+  a frozen GTK2 reference build
+  ([ADR-0001](docs/adr/0001-gtk2-reference-frozen-as-tag.md))
 - Fixing **GCC 15** build blockers and modern compiler warnings
 - Defaulting audio output to **ALSA** on modern Linux (OSS as a legacy option)
 - Fixing plugin discovery and ALSA playback and volume behavior

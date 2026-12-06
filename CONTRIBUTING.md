@@ -21,7 +21,7 @@ compatibility, reliability, security, or maintainability on current systems.
 
 ## Build and test
 
-Install a C toolchain, `pkg-config`, GTK2/GLib2 development packages, and zlib.
+Install a C toolchain, `pkg-config`, GTK4/GLib2 development packages, and zlib.
 ALSA, OpenGL, Vorbis, and MikMod development packages enable their respective
 plugins. See the [README](README.md#requirements) for details.
 
