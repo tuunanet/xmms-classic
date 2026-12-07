@@ -3401,6 +3401,14 @@ static gboolean mainwin_configure(GtkWidget * window, WidgetEvent *event, gpoint
 	 * the StructureNotify hook this comment used to ask for. Both
 	 * paths record through mainwin_record_position(). */
 	mainwin_record_position();
+	/* The skin shape is applied while the window still exists at an
+	 * intermediate size (real_show runs before the map-time grow
+	 * lands), and XWayland derives the surface region from the rects
+	 * it sees then; mutter keeps that pre-resize region, which crops
+	 * the player to its top-left quarter. Re-applying once the
+	 * resize has landed refreshes the region at the final size, the
+	 * after-resize principle set_doublesize documents. */
+	mainwin_set_shape_mask();
 	return FALSE;
 }
 
