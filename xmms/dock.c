@@ -787,17 +787,27 @@ void dock_set_uposition(GtkWidget *w, gint x, gint y)
  * gtk_widget_shape_combine_mask() did through XShape under GTK2; GTK4
  * has no shape API at all, so the region goes onto the X window
  * directly. An empty rect list clears the shape, so an all-clipped mask
- * makes the window invisible - the nullmask trick GTK2 used on hide. */
+ * makes the window invisible - the nullmask trick GTK2 used on hide.
+ * The mask is in skin (logical) pixels while the X window is in device
+ * pixels: with Xft.dpi above the baseline GTK raises the surface scale
+ * (2 at 192 dpi), so each rect is multiplied by the surface's scale
+ * factor - never hardcode the factor, the scale is not always 2.
+ * Without that a scaled window gets shaped to its top-left quarter and
+ * renders cropped. */
 void dock_apply_shape_mask(GtkWidget *w, cairo_surface_t *mask)
 {
 	Display *dpy = dock_display();
 	Window xwin = dock_window_xid(w);
+	GdkSurface *surface;
 	GArray *rects;
 	guchar *data;
-	gint width, height, stride, x, y, i;
+	gint width, height, stride, x, y, i, scale;
 
 	if (w == NULL || xwin == None || !mask)
 		return;
+
+	surface = gtk_native_get_surface(GTK_NATIVE(w));
+	scale = surface ? gdk_surface_get_scale_factor(surface) : 1;
 
 	cairo_surface_flush(mask);
 	data = cairo_image_surface_get_data(mask);
@@ -829,10 +839,10 @@ void dock_apply_shape_mask(GtkWidget *w, cairo_surface_t *mask)
 			{
 				XRectangle rect;
 
-				rect.x = start;
-				rect.y = y;
-				rect.width = x - start;
-				rect.height = 1;
+				rect.x = start * scale;
+				rect.y = y * scale;
+				rect.width = (x - start) * scale;
+				rect.height = scale;
 				g_array_append_val(rects, rect);
 			}
 		}
