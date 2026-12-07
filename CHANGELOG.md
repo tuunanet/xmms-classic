@@ -28,8 +28,9 @@ for XMMS GTK4.
 - Main panel and equalizer windows on scaled X11 displays (`Xft.dpi` above
   the baseline): the X shape mask was built in skin pixels and clipped each
   window to its top-left quarter, hiding most of the skin. The mask now
-  follows the surface's device scale; the playlist was unaffected because it
-  is never shaped.
+  follows the surface's device scale, and the player re-applies its shape
+  after a resize so the region refreshes once the window reaches its final
+  size. The playlist was unaffected because it is never shaped.
 
 ## [1.2.17] - 2026-11-29
 
