@@ -444,7 +444,9 @@ scale. At scale > 1 each window keeps a 1× ARGB32 cairo surface; every
 widget still draws at 1×, and the window's `GtkDrawingArea` replicates
 the pixels at paint time by scaling that surface with `cairo_scale()`
 (nearest-neighbour). Window input handlers divide event coordinates by
-the scale. Shape masks are generated per scale (points
+the logical pixels one 1x skin pixel occupies
+(`util_to_logical_scale()`), the same factor the paint uses, so hit
+testing follows the surface down. Shape masks are generated per scale (points
 from `region.txt` multiply by the scale). Playlist resize steps and
 geometry hints multiply by the scale as well (25·s / 29·s from a base
 of 275·s × 116·s). Authors still deliver 1× BMPs; hit testing never

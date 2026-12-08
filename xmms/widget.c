@@ -711,9 +711,9 @@ void unlock_widget_list(GList * wlist)
 	}
 }
 
-void widget_surface_paint(cairo_t *cr, cairo_surface_t *surface, gint scale)
+void widget_surface_paint(cairo_t *cr, cairo_surface_t *surface, gdouble scale)
 {
-	if (!surface || scale < 1)
+	if (!surface || scale <= 0)
 		return;
 
 	/* Widgets compose into the surface from their own contexts; make
@@ -723,7 +723,7 @@ void widget_surface_paint(cairo_t *cr, cairo_surface_t *surface, gint scale)
 	cairo_save(cr);
 	cairo_scale(cr, scale, scale);
 	cairo_set_source_surface(cr, surface, 0, 0);
-	/* Integer pixel replication, which is what create_scaled_image()
+	/* Nearest-neighbour sampling, which is what create_scaled_image()
 	 * did by hand before the window owned a drawing area. */
 	cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_NEAREST);
 	cairo_paint(cr);

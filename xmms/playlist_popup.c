@@ -76,7 +76,8 @@ static void playlist_popup_draw(PlaylistPopup * popup)
 static void playlist_popup_paint(GtkDrawingArea * area, cairo_t *cr,
 				 gint width, gint height, gpointer data)
 {
-	widget_surface_paint(cr, popup->surface, cfg.doublesize + 1);
+	widget_surface_paint(cr, popup->surface,
+			     util_to_logical_scale(cfg.doublesize + 1));
 }
 
 void playlist_popup_destroy(void)
@@ -118,11 +119,8 @@ static void playlist_popup_update(gdouble wx, gdouble wy)
 	if (!popup)
 		return;
 
-	if (cfg.doublesize)
-	{
-		wx /= scale;
-		wy /= scale;
-	}
+	wx /= util_to_logical_scale(scale);
+	wy /= util_to_logical_scale(scale);
 
 	if (wx >= 0 && wx < 25 && wy >= 0 && wy < popup->num_items * 18)
 	{
@@ -249,16 +247,17 @@ void playlist_popup(gint x, gint y, gint num_items, gint * nx, gint * ny, gint *
 
 	popup->surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 25,
 						    num_items * 18);
-	gtk_window_set_default_size(GTK_WINDOW(popup->window), 25 * scale,
-				    num_items * 18 * scale);
+	util_set_default_window_size(GTK_WINDOW(popup->window), 25 * scale,
+				      num_items * 18 * scale);
 	/* The popup is a skinned window too: a drawing area paints its 1x
 	 * surface scaled, which is what the old expose handler did through
 	 * set_back_pixmap(). */
 	popup->area = gtk_drawing_area_new();
 	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(popup->area),
 				       playlist_popup_paint, NULL, NULL);
-	gtk_widget_set_size_request(popup->area, 25 * scale,
-				    num_items * 18 * scale);
+	gtk_widget_set_size_request(popup->area,
+				    util_to_logical(25 * scale),
+				    util_to_logical(num_items * 18 * scale));
 	gtk_window_set_child(GTK_WINDOW(popup->window), popup->area);
 	/* The GTK2 event signals are replaced by the WidgetEvent adapters
 	 * (widget.c); the grab they used to rely on is the button poll

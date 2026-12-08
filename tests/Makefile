@@ -99,7 +99,7 @@ test-hidpi-scale: $(srcdir)/test-hidpi-scale.c $(top_srcdir)/xmms/util.c $(top_s
 
 test-hidpi-startup: override CFLAGS += -DXMMS_BINARY=\"$(top_builddir)/xmms/xmms\"
 test-hidpi-startup: $(srcdir)/test-hidpi-startup.c $(top_builddir)/xmms/xmms
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-hidpi-startup.c $(LDLIBS) -lX11
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-hidpi-startup.c $(LDLIBS) -lX11 -lXtst
 
 test-dock-resnap: override CFLAGS += -DXMMS_BINARY=\"$(top_builddir)/xmms/xmms\"
 test-dock-resnap: $(srcdir)/test-dock-resnap.c $(top_builddir)/xmms/xmms

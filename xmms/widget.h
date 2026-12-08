@@ -174,9 +174,9 @@ void unlock_widget_list(GList * wlist);
 /* Window rendering contract: each skinned window owns one 1x ARGB32
  * surface (Widget.parent) plus a GtkDrawingArea. Widgets compose into the
  * surface in skin coordinates; the draw callback paints it scaled by the
- * integer skin scale, which replaces gdk_window_set_back_pixmap() and the
+ * skin scale, which replaces gdk_window_set_back_pixmap() and the
  * manual pixel replication of create_scaled_image(). */
-void widget_surface_paint(cairo_t *cr, cairo_surface_t *surface, gint scale);
+void widget_surface_paint(cairo_t *cr, cairo_surface_t *surface, gdouble scale);
 void widget_queue_draw_area(GtkWidget *area, gint x, gint y, gint width,
 			    gint height, gint scale);
 
