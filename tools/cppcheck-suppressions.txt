@@ -75,7 +75,6 @@ invalidPrintfArgType_sint:xmms/bmp.c:267 # legacy warning
 invalidPointerCast:xmms/controlsocket.c:749 # legacy portability
 memleak:xmms/dock.c:552 # legacy error
 negativeIndex:xmms/eq_slider.c:87 # legacy warning
-resourceLeak:xmms/equalizer.c:1504 # legacy error
 signConversion:xmms/fft.c:196 # legacy warning
 signConversion:xmms/fft.c:197 # legacy warning
 invalidPrintfArgType_sint:xmms/fft.c:201 # legacy warning

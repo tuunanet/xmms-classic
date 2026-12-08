@@ -1497,6 +1497,7 @@ static void equalizerwin_import_winamp_filesel_response(GObject * source, GAsync
 			equalizer_presets = g_list_concat(equalizer_presets,
 					    equalizerwin_import_winamp_eqf(file));
 			equalizerwin_write_preset_file(equalizer_presets, "eq.preset");
+			fclose(file);
 		}
 		g_free(filename);
 	}
@@ -1513,7 +1514,10 @@ static void equalizerwin_load_winamp_filesel_response(GObject * source, GAsyncRe
 	if (filename)
 	{
 		if ((file = fopen(filename, "rb")) != NULL)
+		{
 			equalizerwin_read_winamp_eqf(file);
+			fclose(file);
+		}
 		g_free(filename);
 	}
 	g_object_unref(source);
