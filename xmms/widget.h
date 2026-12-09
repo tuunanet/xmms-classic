@@ -21,15 +21,13 @@
 /* ---------------------------------------------------------------------------
  * Event layer: WidgetEvent (xmms-gtk4-9hg)
  *
- * GTK2 handed input to handlers as GdkEventButton/GdkEventMotion/
- * GdkEventKey/GdkEventScroll/GdkEventConfigure/GdkEventClient. GTK4 deleted
- * those structs, so every handler in xmms/ takes one shared WidgetEvent
- * instead, filled in by the adapters below. The fields are exactly the ones
- * handlers read:
+ * Every handler in xmms/ takes one shared WidgetEvent rather than a
+ * struct per event kind, filled in by the adapters below. The fields
+ * are exactly the ones handlers read:
  *
  *   type        WidgetEventType - which adapter produced the event
  *               (WIDGET_EVENT_PRESS/RELEASE/MOTION/SCROLL/KEY/FOCUS_IN/
- *               FOCUS_OUT/CONFIGURE/DELETE/CLIENT). Handlers never compare
+ *               FOCUS_OUT/CONFIGURE/DELETE). Handlers never compare
  *               it against GDK_* constants; the press/double-press
  *               distinction is n_press.
  *   n_press     GtkGestureClick click count: 1 = single press, 2 = double
@@ -47,12 +45,8 @@
  *   keyval      GDK_KEY_* keysym for key events.
  *   direction   GdkScrollDirection for scroll events. SMOOTH scroll is
  *               passed through untouched, which is how the handlers keep
- *               ignoring touchpad smoothing exactly as they did in GTK2.
+ *               ignoring touchpad smoothing.
  *   width,height window size for configure events (GtkDrawingArea::resize).
- *   message_type X11 Atom of an incoming ClientMessage (the _GTK_READ_RCFILES
- *               path). X11 Atom, not GdkAtom: GTK4 removed GdkAtom; delivery
- *               of ClientMessages is xmms-gtk4-gh9's X11 plumbing, which
- *               fills this field.
  *
  * error_code is deliberately absent: it belongs to XErrorEvent (the X11
  * error handler in tests/), never to a widget event.
@@ -69,8 +63,7 @@
  *   widget_connect_close     GtkWindow::close-request (delete-event)
  *
  * Controllers are attached to the toplevel in bubble phase, so events
- * targeted at the window's GtkDrawingArea reach them, as the old signals
- * on the window did.
+ * targeted at the window's GtkDrawingArea reach them.
  * ------------------------------------------------------------------------- */
 
 typedef enum
@@ -83,8 +76,7 @@ typedef enum
 	WIDGET_EVENT_FOCUS_IN,
 	WIDGET_EVENT_FOCUS_OUT,
 	WIDGET_EVENT_CONFIGURE,
-	WIDGET_EVENT_DELETE,
-	WIDGET_EVENT_CLIENT
+	WIDGET_EVENT_DELETE
 }
 WidgetEventType;
 
@@ -100,7 +92,6 @@ typedef struct _WidgetEvent
 	guint keyval;
 	GdkScrollDirection direction;
 	gint width, height;
-	Atom message_type;
 }
 WidgetEvent;
 
@@ -123,16 +114,14 @@ void widget_connect_configure(GtkWidget * area, WidgetEventReturnCb cb,
 			      gpointer data);
 void widget_connect_close(GtkWidget * widget, WidgetCloseCb cb, gpointer data);
 
-/* Newest pointer position for a motion event, replacing the GTK2 XSync +
- * XCheckTypedEvent drain in mainwin_motion: GTK4 owns the event queue, so
- * the "use the newest coordinates" behaviour comes from asking GDK where
- * the pointer is now instead of stealing events from X. Overwrites
+/* Newest pointer position for a motion event: GDK owns the event
+ * queue, so the "use the newest coordinates" behaviour comes from
+ * asking GDK where the pointer is now. Overwrites
  * x, y, x_root and y_root. */
 void widget_event_update_pointer(GtkWidget * widget, WidgetEvent * event);
 
 /* Root coordinates of a widget's surface origin (X11 translate of (0,0)).
- * Used by the configure handlers that used to call
- * gdk_window_get_root_origin(). */
+ * Used by the window-position handlers. */
 void widget_surface_root_origin(GtkWidget * widget, gint * x, gint * y);
 
 typedef struct _Widget
@@ -174,8 +163,7 @@ void unlock_widget_list(GList * wlist);
 /* Window rendering contract: each skinned window owns one 1x ARGB32
  * surface (Widget.parent) plus a GtkDrawingArea. Widgets compose into the
  * surface in skin coordinates; the draw callback paints it scaled by the
- * skin scale, which replaces gdk_window_set_back_pixmap() and the
- * manual pixel replication of create_scaled_image(). */
+ * skin scale. */
 void widget_surface_paint(cairo_t *cr, cairo_surface_t *surface, gdouble scale);
 void widget_queue_draw_area(GtkWidget *area, gint x, gint y, gint width,
 			    gint height, gint scale);

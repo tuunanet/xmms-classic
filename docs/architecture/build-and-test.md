@@ -165,38 +165,18 @@ default-only configuration (epic `xmms-gtk4-pzb` decision D5: no custom
 fonts, `mainwin_use_xfont` off), read straight out of the X window with
 `XGetImage`, so no resampling or colour management can touch the pixels.
 
-The test compares every capture byte for byte against its baseline in two
-test cases:
+The test compares every capture byte for byte against its baseline in one
+test case, `/golden-parity/current-build`, which runs against `xmms/xmms`
+from the build tree. If that binary is absent, the test skips with a
+message instead of failing; when it runs, any pixel drift fails loudly,
+naming every window/scale/shade that differs and how many pixels.
 
-- `/golden-parity/reference-self-check` runs against the frozen
-  `gtk2-reference` build (see
-  [ADR-0001](../adr/0001-gtk2-reference-frozen-as-tag.md)). This proves
-  the harness is not vacuously passing. It needs the reference worktree
-  built from the tag:
-
-  ```sh
-  git worktree add ../xmms-gtk2-reference gtk2-reference
-  (cd ../xmms-gtk2-reference && ./configure && make -j"$(nproc)")
-  ```
-
-  A different location can be supplied at runtime with
-  `XMMS_REFERENCE_BINARY=<path>`; `XMMS_REFERENCE=<path>` changes the
-  path baked in at build time (rebuild `test-golden-parity` after
-  changing it). Without a reference binary the test skips with a
-  message instead of failing.
-- `/golden-parity/current-build` runs against `xmms/xmms` from the build
-  tree. While that binary is absent or still linked against GTK2 (a stale
-  pre-migration build), the test skips with a message, so a mid-migration
-  tree never fails here; once the tree builds against GTK4 the comparison
-  runs and fails loudly, naming every window/scale/shade that differs and
-  how many pixels.
-
-Regenerate the baselines only from the frozen reference, and only when
-an intentional rendering change has landed:
+Regenerate the baselines only when an intentional rendering change has
+landed:
 
 ```sh
 make -C tests test-golden-parity
-tests/test-golden-parity --capture ../xmms-gtk2-reference/xmms/xmms tests/baselines
+tests/test-golden-parity --capture xmms/xmms tests/baselines
 git add tests/baselines   # review the PNG diff before committing
 ```
 

@@ -51,8 +51,7 @@ GtkWidget *mainwin_jtt = NULL, *mainwin_jtf = NULL, *mainwin_qm = NULL;
 GMenu *mainwin_options_menu, *mainwin_songname_menu, *mainwin_vis_menu;
 GMenu *mainwin_general_menu;
 /* The player's 1x composition surface and the GtkDrawingArea that paints
- * it at the skin scale. This replaces the GdkPixmap backing store, its
- * hand-scaled copy and gdk_window_set_back_pixmap(). */
+ * it at the skin scale. */
 cairo_surface_t *mainwin_bg = NULL;
 static GtkWidget *mainwin_area = NULL;
 /* Scale the DoubleSize toggle switches to when turned on: the startup
@@ -171,19 +170,18 @@ enum
 void mainwin_general_menu_callback(gpointer cb_data, guint action, GtkWidget * w);
 /* --- GTK4 menu machinery (xmms-gtk4-nt4) ------------------------------
  *
- * GtkItemFactory and its entry tables are gone. Each menu is a GMenu
+ * Each menu is a GMenu
  * model whose items are GSimpleActions in one group, "mw",
  * util_menu_popup() installs on the window the menu is popped on, so
  * the models resolve their action names through that window's widget
  * hierarchy - the popover may sit on the playlist or the equalizer,
- * not only on the player. Three shapes replace the three ItemFactory
+ * not only on the player. Three shapes cover the three
  * item types:
  *
  *   plain item   no state; activation dispatches the item's enum.
- *   <ToggleItem> a stateful boolean action. GTK2's GtkCheckMenuItem had
- *                already flipped ->active by the time its callback read
- *                the item, so the handler flips the state first and
- *                dispatches second.
+ *   <ToggleItem> a stateful boolean action; the handler flips the
+ *                state first and dispatches second, so the callback
+ *                runs on the new state.
  *   <RadioItem>  one stateful int32 action per group, its state the
  *                selected item's enum; every item of the group carries
  *                its enum as the target, which is what makes
@@ -191,8 +189,9 @@ void mainwin_general_menu_callback(gpointer cb_data, guint action, GtkWidget * w
  *                state plus target = radio, boolean state without
  *                target = check).
  *
- * The four enums and the four mainwin_*_menu_callback() switches are
- * unchanged; only how the state is read and written moved. */
+ * The four enums and the four mainwin_*_menu_callback() switches carry
+ * the menu semantics; only the state is read and written through
+ * GAction. */
 
 enum
 {
@@ -250,8 +249,8 @@ static void mainwin_menu_toggle_cb(GSimpleAction * action, GVariant * parameter,
 		on = !g_variant_get_boolean(state);
 		g_variant_unref(state);
 	}
-	/* The old callback read the check item after GtkCheckMenuItem
-	 * had flipped it, so flip first and dispatch second. */
+	/* Flip first and dispatch second, so the callback reads the new
+	 * state. */
 	g_simple_action_set_state(action, g_variant_new_boolean(on));
 	mainwin_menu_dispatch(MAINWIN_MENU_OF(data), MAINWIN_ITEM_OF(data));
 }
@@ -263,7 +262,7 @@ static void mainwin_menu_radio_cb(GSimpleAction * action, GVariant * parameter,
 		return;
 	/* The parameter is the activated item's enum, which is also the
 	 * group's new state: the indicator and the callback read the
-	 * same value, as the check item did in GTK2. */
+	 * same value. */
 	g_simple_action_set_state(action,
 				  g_variant_new_int32(g_variant_get_int32(parameter)));
 	mainwin_menu_dispatch(MAINWIN_MENU_OF(data),
@@ -305,9 +304,8 @@ void mainwin_menu_set_checked(const gchar * name, gboolean checked)
 	GAction *action = mainwin_menu_action(name);
 
 	/* g_simple_action_set_state() only stores the value: no
-	 * "activate", so no callback runs - the GTK2 code relied on the
-	 * same property of gtk_check_menu_item_set_active() when it
-	 * re-set an item its own callback had just handled. */
+	 * "activate", so no callback runs - safe to re-set an item its
+	 * own callback has just handled. */
 	if (action && G_IS_SIMPLE_ACTION(action))
 		g_simple_action_set_state(G_SIMPLE_ACTION(action),
 					  g_variant_new_boolean(checked));
@@ -337,14 +335,10 @@ static gint mainwin_menu_get_radio(const gchar * name)
 	return value;
 }
 
-/* gtk_check_menu_item_set_active() ran the item's callback whenever the
- * state really changed, and that is how every setter below reached its
- * handler - including the CHECK_SET() rows that initialized the menus
- * from the config at startup. mainwin_menu_set_checked() is silent
- * (setting a state never activates), so these two dispatch on a change,
- * which keeps the startup side effects and the double-click paths
- * exactly where GTK2 left them. The starting states are the ones
- * build_menus() creates, i.e. the old ItemFactory defaults: unchecked
+/* mainwin_menu_set_checked() is silent (setting a state never
+ * activates), so these two dispatch on a change: that is what reaches
+ * the handlers on a double-click and on the startup config load. The
+ * starting states are the ones build_menus() creates: unchecked
  * toggles and Time Elapsed. */
 static void mainwin_menu_sync(const gchar * name, guint menu, guint item,
 			      gboolean checked)
@@ -365,8 +359,8 @@ static void mainwin_menu_sync_radio(const gchar * name, guint menu, gint value)
 		mainwin_menu_dispatch(menu, (guint) value);
 }
 
-/* gtk_widget_destroyed() is gone; GtkWidget::destroy survives, so this
- * is its body: clear a static widget pointer when the widget dies. */
+/* Destroy-signal handler: clear a static widget pointer when the
+ * widget dies. */
 static void mainwin_widget_destroyed(GtkWidget * widget, gpointer data)
 {
 	*(GtkWidget **) data = NULL;
@@ -788,11 +782,9 @@ static void mainwin_build_menus(void)
 }
 
 /* --- Menu accelerators -------------------------------------------------
- * GTK2 kept every menu accelerator in one GtkAccelGroup that was
- * attached to the player window (gtk_window_add_accel_group), so the
- * menu keys worked whenever the player had focus. GTK4 has no accel
- * groups: a GtkShortcutController on the window does the same job, one
- * shortcut per old entry-table accelerator. Plain and toggle items are
+ * A GtkShortcutController on the window carries every menu key
+ * whenever the player has focus, one shortcut per entry-table
+ * accelerator. Plain and toggle items are
  * activated by name - that flips the state and dispatches, exactly like
  * a click; radio items carry their enum as the activation's target.
  *
@@ -1373,17 +1365,17 @@ gchar *xmms_get_gentitle_format(void)
 
 void mainwin_set_always_on_top(gboolean always)
 {
-	/* GTK2 set the Options check item from the menurow's flag (the
-	 * argument was never read) and the item's callback then applied
-	 * the value to the config, the menurow and the WM hint. */
+	/* The argument is not read: the menurow's flag drives the sync,
+	 * whose handler applies the value to the config, the menurow
+	 * and the WM hint. */
 	mainwin_menu_sync("opt-always-on-top", MAINWIN_MENU_OPTIONS,
 			  MAINWIN_OPT_ALWAYS,
 			  mainwin_menurow->mr_always_selected);
 }
 
-/* gdk_window_raise() is gone; XRaiseWindow stacks without the focus
- * change gtk_window_present() makes, which is what the old handlers
- * relied on (the window is raised from a button press that has already
+/* XRaiseWindow stacks without the focus
+ * change gtk_window_present() makes, which is what the handlers
+ * rely on (the window is raised from a button press that has already
  * focused it). */
 static void mainwin_raise_widget(GtkWidget * widget)
 {
@@ -1398,11 +1390,10 @@ static void mainwin_raise_widget(GtkWidget * widget)
 void mainwin_set_shape_mask(void)
 {
 	/* The A1 raster from skin_get_mask() is the window's region;
-	 * gtk_widget_shape_combine_mask() applied it through XShape under
-	 * GTK2, and GTK4 has no shape API at all, so dock_apply_shape_mask()
-	 * puts the same region on the X window. Until the skin is loaded
+	 * GTK4 has no shape API, so dock_apply_shape_mask()
+	 * puts the region on the X window. Until the skin is loaded
 	 * (or the window has no surface) the region stays the default X
-	 * shape, which is what the window had before this landed. */
+	 * shape. */
 	if (!cfg.player_visible || cfg.show_wm_decorations)
 		return;
 	dock_apply_shape_mask(mainwin,
@@ -1546,9 +1537,8 @@ void set_doublesize(gboolean ds)
 
 void mainwin_set_shade(gboolean shaded)
 {
-	/* GTK2 set the Options check item and the item's callback ran
-	 * mainwin_set_shade_menu_cb(), which is what makes the titlebar
-	 * double-click and the shade button work. */
+	/* mainwin_menu_sync() dispatches on a change, and that is what
+	 * makes the titlebar double-click and the shade button work. */
 	mainwin_menu_sync("opt-main-shade", MAINWIN_MENU_OPTIONS,
 			  MAINWIN_OPT_WS, shaded);
 }
@@ -1655,9 +1645,9 @@ void mainwin_vis_set_analyzer_type(AnalyzerType mode)
 
 void mainwin_vis_set_type(VisType mode)
 {
-	/* GTK2 checked the mode's radio item; its callback stored the
-	 * mode and cleared the analyzer, which is the point of the call
-	 * (mainwin_press and playlistwin_press cycle the mode with it). */
+	/* Checking the radio item stores the mode and clears the
+	 * analyzer, which is the point of the call (mainwin_press and
+	 * playlistwin_press cycle the mode with it). */
 	mainwin_menu_sync_radio("vis-mode", MAINWIN_MENU_VIS, mode);
 }
 
@@ -1695,9 +1685,8 @@ void mainwin_minimize_cb(void)
 	surface = gtk_native_get_surface(GTK_NATIVE(mainwin));
 	if (!surface)
 		return;
-	/* GTK4 has no gdk_window_iconify(); iconifying is XIconifyWindow
-	 * on the native surface, the direct-Xlib route the rest of the
-	 * migration takes. */
+	/* Iconifying is XIconifyWindow on the native surface: there is
+	 * no toolkit iconify. */
 	XIconifyWindow(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()),
 		       GDK_SURFACE_XID(surface),
 		       DefaultScreen(GDK_DISPLAY_XDISPLAY(gdk_display_get_default())));
@@ -1723,8 +1712,8 @@ void mainwin_quit_cb(void)
 	playlist_clear();
 	cleanup_plugins();
 	sm_cleanup();
-	/* gtk_exit() is gone; it only ever ran the GTK teardown and
-	 * exited, which exit() does after the cleanup above. */
+	/* The cleanup above is all teardown there is; exit() ends the
+	 * process. */
 	exit(0);
 }
 
@@ -1970,12 +1959,10 @@ void mainwin_disable_seekbar(void)
 
 void mainwin_release(GtkWidget * widget, WidgetEvent * event, gpointer callback_data)
 {
-	/* GTK2 called gdk_pointer_ungrab() + gdk_flush() here so the grab
-	 * was gone before the button callbacks ran. GTK4 has no public
-	 * grab API (gdk_seat_grab was removed by 4.22) and nothing was
-	 * grabbed in mainwin_press(), so there is nothing to release;
-	 * gdk_flush() has no equivalent either - GDK4 has no client-side
-	 * request queue to flush. See widget.c for the full grab note. */
+	/* Nothing to release: nothing was grabbed in mainwin_press()
+	 * and there is no public grab API; there is no gdk_flush()
+	 * equivalent either - GDK has no client-side request queue to
+	 * flush. See widget.c for the full grab note. */
 
 	if (dock_is_moving(mainwin))
 	{
@@ -1991,14 +1978,11 @@ void mainwin_release(GtkWidget * widget, WidgetEvent * event, gpointer callback_
 
 void mainwin_motion(GtkWidget * widget, WidgetEvent * event, gpointer callback_data)
 {
-	/* GTK2 drained X's pending MotionNotify queue here (XSync +
-	 * XCheckTypedEvent overwriting event->x/event->y) so a drag always
-	 * used the newest pointer position. Under GTK4 the queue belongs
-	 * to GDK: reading it with XCheckTypedEvent would steal events GDK
-	 * has not dispatched yet. The same "newest position wins" behaviour
-	 * now comes from asking GDK where the pointer is at this moment,
-	 * which is what the drain was after; x_root/y_root are recomputed
-	 * with it so they stay consistent. */
+	/* A drag always uses the newest pointer position, which comes
+	 * from asking GDK where the pointer is at this moment: the queue
+	 * belongs to GDK, and reading it with XCheckTypedEvent would
+	 * steal events GDK has not dispatched yet. x_root/y_root are
+	 * recomputed with it so they stay consistent. */
 	widget_event_update_pointer(widget, event);
 
 	event->x /= util_to_logical_scale(cfg.doublesize + 1);
@@ -2040,10 +2024,9 @@ static gboolean inside_sensitive_widgets(gint x, gint y)
 		inside_widget(x, y, mainwin_about));
 }
 
-/* Mouse wheel events arrive as GDK scroll events under GTK2 (the X
- * wheel buttons never surface as button presses), so this keeps the
- * GTK1 wheel path alive: vertical adjusts the volume, horizontal
- * seeks. */
+/* Mouse wheel events arrive as GDK scroll events (the X
+ * wheel buttons never surface as button presses): vertical adjusts
+ * the volume, horizontal seeks. */
 static gboolean mainwin_scroll_event(GtkWidget * widget,
 				     WidgetEvent * event,
 				     gpointer callback_data)
@@ -2197,12 +2180,11 @@ void mainwin_press(GtkWidget * widget, WidgetEvent * event, gpointer callback_da
 		}
 
 	}
-	/* GTK2 grabbed the pointer here unless a menu was popping up, so
-	 * motion and release kept arriving while the button was held
-	 * outside the window. GTK4.22 has no public grab API at all
-	 * (gdk_seat_grab was removed); inside the window its implicit
-	 * pointer-focus grab does the same job, and xmms's drags move the
-	 * window under the pointer. See widget.c for the residual. */
+	/* Inside the window GTK4's implicit pointer-focus grab keeps
+	 * motion and release arriving while the button is held outside
+	 * the widget, and xmms's drags move the window under the
+	 * pointer (there is no public grab API). See widget.c for the
+	 * residual. */
 }
 
 void mainwin_focus_in(GtkWidget * widget, WidgetEvent * event, gpointer callback_data)
@@ -2269,7 +2251,7 @@ void mainwin_jump_to_time_cb(GtkWidget * widget, GtkWidget * entry)
 	gchar timestr[6];
 
 	/* g_strlcpy, not strcpy: the entry can hold more than the six
-	 * bytes of timestr, and the reference overflowed here. */
+	 * bytes of timestr. */
 	g_strlcpy(timestr, gtk_editable_get_text(GTK_EDITABLE(entry)),
 		  sizeof(timestr));
 
@@ -2306,8 +2288,8 @@ void mainwin_jump_to_time(void)
 
 	mainwin_jtt = gtk_window_new();
 	gtk_window_set_title(GTK_WINDOW(mainwin_jtt), _("Jump to time"));
-	/* gtk_window_set_policy(shrink, grow, resizable): GTK2 honoured
-	 * only the resizable flag. */
+	/* Only the resizable flag ever mattered; the dialog is not
+	 * user-resizable. */
 	gtk_window_set_resizable(GTK_WINDOW(mainwin_jtt), FALSE);
 	gtk_window_set_transient_for(GTK_WINDOW(mainwin_jtt), GTK_WINDOW(mainwin));
 	g_signal_connect(mainwin_jtt, "destroy",
@@ -2376,12 +2358,10 @@ void mainwin_jump_to_time(void)
 
 /* --- The jump-to-file and queue-manager lists --------------------------
  *
- * GtkCList has no GTK4 successor (GtkColumnView would be a different
- * widget with a different model), so both lists are GtkListBoxes with
+ * Both lists are GtkListBoxes with
  * two labels per row - the queue number right-aligned over a fixed
  * width, the title taking the rest, which is what the two clist
- * columns looked like. What GtkCList provided by way of row data,
- * selection and focus now comes from:
+ * columns looked like. Row data, selection and focus come from:
  *
  *   row data      the playlist (or queue) position, stored on the row
  *                 as pos + 1, because GINT_TO_POINTER(0) is NULL and
@@ -2389,13 +2369,13 @@ void mainwin_jump_to_time(void)
  *   selection     GTK_SELECTION_BROWSE meant "one row is always
  *                 selected"; that is GTK_SELECTION_SINGLE plus an
  *                 explicit selection after every rebuild;
- *   focus_row     the selected row's position, which is what the old
- *                 code read back through clist->selection anyway;
+ *   focus_row     the selected row's position;
  *   sort          cfg.sort_jump_to_file sorts the collected matches
  *                 before the rows are built, because GtkListBox has no
- *                 sort function (GTK4 sorts through GtkSortListModel);
- *   row-move      drag reordering is gone with GtkCList; the Move
- *                 up/Move down buttons are the reorder path now. */
+ *                 sort function (GtkSortListModel would be a
+ *                 different model);
+ *   row-move      the Move up/Move down buttons are the reorder
+ *                 path. */
 
 typedef struct
 {
@@ -2453,8 +2433,7 @@ static GtkScrolledWindow *mainwin_list_scrolled(GtkListBox * list)
 	return ancestor ? GTK_SCROLLED_WINDOW(ancestor) : NULL;
 }
 
-/* Keep the selection on screen; GTK2 did this with
- * gtk_clist_moveto(row, 0.5), i.e. centred. */
+/* Keep the selection on screen, centred in the viewport. */
 static void mainwin_list_scroll_into_view(GtkListBox * list)
 {
 	GtkScrolledWindow *scroll;
@@ -2556,8 +2535,8 @@ static gboolean mainwin_jump_to_file_keypress_cb(GtkWidget * widget,
 	return FALSE;
 }
 
-/* A "page" is ten rows: GtkCList scrolled by its visible page height,
- * which GtkListBox does not expose. */
+/* A "page" is ten rows: GtkListBox does not expose a visible page
+ * height to scroll by. */
 #define MAINWIN_LIST_PAGE 10
 
 static gboolean mainwin_jump_to_file_entry_keypress_cb(GtkWidget * widget,
@@ -2765,8 +2744,8 @@ static void mainwin_jump_to_file_edit_real(GtkWidget * widget,
 
 	PL_UNLOCK();
 
-	/* GtkCList sorted its rows in place when cfg.sort_jump_to_file
-	 * was set; sort the collected matches before the rows exist. */
+	/* Sort the collected matches before the rows exist - there is
+	 * no in-place row sort. */
 	if (cfg.sort_jump_to_file)
 		g_ptr_array_sort(entries, mainwin_list_entry_compare);
 
@@ -3209,9 +3188,8 @@ static gboolean mainwin_queue_manager_qlist_keypress_cb(GtkWidget * widget,
 		gtk_window_destroy(GTK_WINDOW(mainwin_qm));
 		return TRUE;
 	}
-	/* Delete removes the queued row, as GtkCList's Delete binding
-	 * did; Return does nothing here (GtkCList's row-move binding
-	 * went with it). */
+	/* Delete removes the queued row; Return does nothing here -
+	 * there is no row-move binding. */
 	if (event->keyval == GDK_KEY_Delete)
 	{
 		mainwin_queue_manager_remove_cb(widget, userdata);
@@ -3390,19 +3368,18 @@ void mainwin_record_position(void)
 {
 	if (!gtk_widget_get_visible(mainwin))
 		return;
-	/* gdk_window_get_deskrelative_origin() is gone: it subtracted the
-	 * screen viewport offset, which is zero on a viewport-less
-	 * desktop, so the root origin is what it returned there - the
-	 * call the decorated and undecorated branches both make. */
+	/* The root origin is what gets recorded: the screen viewport
+	 * offset a desk-relative origin would subtract is zero on a
+	 * viewport-less desktop - the call the decorated and
+	 * undecorated branches both make. */
 	widget_surface_root_origin(mainwin, &cfg.player_x, &cfg.player_y);
 }
 
 static gboolean mainwin_configure(GtkWidget * window, WidgetEvent *event, gpointer data)
 {
-	/* Fires on resize only: the move half of the old configure-event
-	 * arrives through the ConfigureNotify branch of mainwin_xevent,
-	 * the StructureNotify hook this comment used to ask for. Both
-	 * paths record through mainwin_record_position(). */
+	/* Fires on resize only: a plain WM move arrives through the
+	 * ConfigureNotify branch of mainwin_xevent. Both paths record
+	 * through mainwin_record_position(). */
 	mainwin_record_position();
 	/* The skin shape is applied while the window still exists at an
 	 * intermediate size (real_show runs before the map-time grow
@@ -3422,9 +3399,8 @@ static void mainwin_paint(GtkDrawingArea *area, cairo_t *cr, gint width,
 			     util_to_logical_scale(cfg.doublesize + 1));
 }
 
-/* Queues the whole player for display. Replaces the set_back_pixmap() +
- * gdk_window_clear() pair: the window paints its composition surface
- * rather than relying on X's background pixmap. */
+/* Queues the whole player for display: the window paints its
+ * composition surface rather than relying on X's background pixmap. */
 void mainwin_queue_redraw(void)
 {
 	widget_queue_draw_area(mainwin_area, 0, 0, 275,
@@ -3452,46 +3428,6 @@ static void mainwin_restore_background(gint x, gint y, gint width, gint height)
 			       cfg.doublesize + 1);
 }
 
-gint mainwin_client_event(GtkWidget *w,WidgetEvent *event, gpointer data)
-{
-	/* The message_type is an X11 Atom, not a GdkAtom: GTK4 removed
-	 * GdkAtom. Delivery of the ClientMessage itself is xmms-gtk4-gh9's
-	 * X11 plumbing - GTK4 has no client-event signal and never sends
-	 * _GTK_READ_RCFILES itself. */
-	static Atom atom_rcfiles = None;
-
-	if (!atom_rcfiles)
-		atom_rcfiles = XInternAtom(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()),
-					   "_GTK_READ_RCFILES", FALSE);
-	if(event->message_type == atom_rcfiles)
-	{
-		mainwin_queue_redraw();
-		equalizerwin_queue_redraw();
-		playlistwin_queue_redraw();
-		return TRUE;
-
-	}
-	return FALSE;
-}
-
-/* --- ClientMessage delivery (xmms-gtk4-gh9) --------------------------
- * GTK2 delivered _GTK_READ_RCFILES through GdkWindow's client-event
- * signal, fed by a per-window X filter; GTK4 deleted both and never
- * sends the message itself. The replacement is GdkX11Display::xevent,
- * the signal GDK emits for every X event while it dispatches it - the
- * same point in the pipeline where the GTK2 filter ran, so the message
- * is taken before GDK's translators drop what they do not know. An fd
- * scan of the connection cannot do that: gdk_check_xpending() drains the
- * socket in prepare(), ahead of any fd source's poll, and the message
- * would be gone before the source ever woke (verified: an fd source at
- * G_PRIORITY_HIGH never fires for it). */
-
-/* Exported from their files but declared nowhere: the handlers were left
- * signature-ready and unwired by xmms-gtk4-9hg, and
- * playlistwin_client_event was static until this dispatch needed it. */
-extern gint playlistwin_client_event(GtkWidget *w, WidgetEvent *event, gpointer data);
-extern gint equalizerwin_client_event(GtkWidget *w, WidgetEvent *event, gpointer data);
-
 /* The toplevel's X window, or None while it has no surface. */
 static Window toplevel_xid(GtkWidget *w)
 {
@@ -3508,62 +3444,35 @@ static Window toplevel_xid(GtkWidget *w)
 static gboolean mainwin_xevent(GdkDisplay *display, gpointer xevent_data, gpointer data)
 {
 	XEvent *xevent = xevent_data;
-	static Atom atom_rcfiles = None;
-	WidgetEvent event;
 
 	if (xevent->type == ConfigureNotify)
 	{
 		Window moved = xevent->xconfigure.window;
 
-		/* GTK4 has no move notification: the configure adapters fire
-		 * on resize only (GtkDrawingArea::resize), so a plain WM move
-		 * never reached the handlers that record cfg.*_x/y. This is
-		 * the StructureNotify hook those comments asked for, at the
-		 * same point in the pipeline where GTK2's window filter ran.
-		 * The event is only the trigger: the position comes from
-		 * widget_surface_root_origin(), the parent-independent root
-		 * translation the resize path uses as well, because x/y in
-		 * the event are parent-relative under a reparenting WM. */
+		/* GTK4 has no move notification: the configure adapters
+		 * fire on resize only (GtkDrawingArea::resize), so a plain
+		 * WM move would never reach the handlers that record
+		 * cfg.*_x/y. This StructureNotify hook is what records
+		 * them. The event is only the trigger: the position comes
+		 * from widget_surface_root_origin(), the
+		 * parent-independent root translation the resize path
+		 * uses as well, because x/y in the event are
+		 * parent-relative under a reparenting WM. */
 		if (mainwin && toplevel_xid(mainwin) == moved)
 			mainwin_record_position();
 		else if (playlistwin && toplevel_xid(playlistwin) == moved)
 			playlistwin_record_position();
 		else if (equalizerwin && toplevel_xid(equalizerwin) == moved)
 			equalizerwin_record_position();
-		return FALSE;
 	}
 
-	if (xevent->type != ClientMessage)
-		return FALSE;
-
-	if (!atom_rcfiles)
-		atom_rcfiles = XInternAtom(GDK_DISPLAY_XDISPLAY(display),
-					   "_GTK_READ_RCFILES", FALSE);
-	if (xevent->xclient.message_type != atom_rcfiles)
-		return FALSE;
-
-	memset(&event, 0, sizeof(event));
-	event.type = WIDGET_EVENT_CLIENT;
-	event.message_type = xevent->xclient.message_type;
-
-	/* The handlers re-intern their own atom and redraw every window;
-	 * a window that does not exist yet is skipped, which is what the
-	 * GTK2 per-window filters did by not being attached yet. */
-	if (mainwin)
-		mainwin_client_event(mainwin, &event, NULL);
-	if (playlistwin)
-		playlistwin_client_event(playlistwin, &event, NULL);
-	if (equalizerwin)
-		equalizerwin_client_event(equalizerwin, &event, NULL);
-
-	/* FALSE keeps GDK's own handling running, which is what the
-	 * GTK2 filter's GDK_FILTER_CONTINUE meant. */
 	return FALSE;
 }
 
-/* Installed once from mainwin_create_gtk(); mainwin_recreate() runs that
- * again and must not connect the signal twice. */
-void mainwin_client_message_init(void)
+/* Installs the X event hook (mainwin_xevent) once, from
+ * mainwin_create_gtk(); mainwin_recreate() runs that again and must not
+ * connect the signal twice. */
+void mainwin_xevent_init(void)
 {
 	static gboolean installed = FALSE;
 	GdkDisplay *display = gdk_display_get_default();
@@ -3930,9 +3839,8 @@ void mainwin_set_balance_diff(gint diff)
 
 void mainwin_show(gboolean show)
 {
-	/* GTK2 set the General menu's "Main Window" check item and the
-	 * item's callback ran real_show()/real_hide(); setting the
-	 * state is silent now, so the work runs here. */
+	/* Setting the menu state is silent, so the show/hide work runs
+	 * here. */
 	mainwin_menu_set_checked("gen-show-main", show);
 	if (show)
 		mainwin_real_show();
@@ -3958,13 +3866,10 @@ void mainwin_real_show(void)
 			dock_set_uposition(mainwin, cfg.player_x, cfg.player_y);
 		return;
 	}
-	/* GTK2 un-shaped the window (the nullmask), resized it back to
-	 * the player size and raised it. GTK4 has no shape API, so the
-	 * window is mapped and raised instead; the shape half is
-	 * xmms-gtk4-gh9's, like mainwin_set_shape_mask(). The startup
-	 * guard the nullmask stood in for is gone: mapping a mapped
-	 * window is a no-op, so the first call from main() costs
-	 * nothing. */
+	/* The window is mapped and raised; the shape half is
+	 * xmms-gtk4-gh9's, like mainwin_set_shape_mask(). No startup
+	 * guard is needed: mapping a mapped window is a no-op, so the
+	 * first call from main() costs nothing. */
 	gtk_widget_show(mainwin);
 	draw_main_window(TRUE);
 	mainwin_raise_widget(mainwin);
@@ -3980,11 +3885,9 @@ void mainwin_real_hide(void)
 		svis_clear_data(mainwin_svis);
 		vis_clear_data(playlistwin_vis);
 	}
-	/* The undecorated path used to shape the window to an empty
-	 * raster (nullmask) and shrink it to 0x0, leaving an invisible
-	 * mapped X window; GTK4 has no shape API, so both branches
-	 * unmap the window, which is what the decorated branch already
-	 * did. Applying the real rasters is xmms-gtk4-gh9's. */
+	/* Both branches unmap the window (there is no shape API to
+	 * leave an invisible mapped window behind); applying the real
+	 * rasters is xmms-gtk4-gh9's. */
 	gtk_widget_hide(mainwin);
 	mainwin_vis_set_active_vis(MAINWIN_VIS_ACTIVE_PLAYLISTWIN);
 	cfg.player_visible = FALSE;
@@ -4261,8 +4164,8 @@ void mainwin_mr_release(MenuRowItem i)
 {
 	WidgetEvent event;
 
-	/* gdk_window_get_pointer(NULL, ...) is gone: ask GDK where the
-	 * pointer is now, the same way the drag handlers do. */
+	/* Ask GDK where the pointer is now, the same way the drag
+	 * handlers do. */
 	memset(&event, 0, sizeof(event));
 	widget_event_update_pointer(mainwin, &event);
 
@@ -4418,14 +4321,11 @@ void create_popups(void)
 {
 	mainwin_build_menus();
 
-	/* Initial states, read from the config. GTK2's CHECK_SET() set
-	 * each item and gtk_check_menu_item_set_active() ran the item's
-	 * callback whenever the state changed, so a config value that
-	 * differed from the ItemFactory default also ran the handler -
-	 * that is how the shuffle button, the WM hints and a shaded
-	 * startup got applied. mainwin_menu_sync() keeps exactly that,
-	 * and the defaults are the states build_menus() starts from:
-	 * unchecked toggles and Time Elapsed. */
+	/* Initial states, read from the config: mainwin_menu_sync()
+	 * dispatches wherever the config differs from the default, so
+	 * the shuffle button, the WM hints and a shaded startup get
+	 * applied. The defaults are the states build_menus() starts
+	 * from: unchecked toggles and Time Elapsed. */
 	mainwin_menu_sync("opt-shuffle", MAINWIN_MENU_OPTIONS,
 			  MAINWIN_OPT_SHUFFLE, cfg.shuffle);
 	mainwin_menu_sync("opt-repeat", MAINWIN_MENU_OPTIONS,
@@ -4520,8 +4420,7 @@ static unsigned long mainwin_visual_channel(unsigned char value, unsigned long m
 }
 
 /* _NET_WM_ICON: one CARDINAL32 block per size - width, height, then
- * width*height pixels in 0xAARRGGBB order (EWMH). This is what
- * gdk_window_set_icon_list() wrote; GTK4 has no icon-list API. */
+ * width*height pixels in 0xAARRGGBB order (EWMH). */
 static void mainwin_set_net_wm_icon(Display *dpy, Window xwin)
 {
 	GList *node;
@@ -4563,11 +4462,10 @@ static void mainwin_set_net_wm_icon(Display *dpy, Window xwin)
 	g_array_free(data, TRUE);
 }
 
-/* The legacy icon path: KWM_WIN_ICON (icon + mask drawable pair, the
- * property this function used to write by hand) and the WM_HINTS icon
- * pixmap/mask pair gdk_window_set_icon() set. The mini icon's XPM has no
+/* The legacy icon path: KWM_WIN_ICON (icon + mask drawable pair) and
+ * the WM_HINTS icon pixmap/mask pair. The mini icon's XPM has no
  * "None" colour, so its mask is solid; a transparent pixel would clear
- * the bit, which is what GDK2's mask did with "None". */
+ * the bit. */
 static void mainwin_set_legacy_icons(Display *dpy, Window xwin)
 {
 	static Pixmap icon_pixmap = None;
@@ -4672,12 +4570,6 @@ static void mainwin_set_legacy_icons(Display *dpy, Window xwin)
 		XFree(wm_hints);
 	}
 }
-
-/* The window icon used to be four GTK2 calls: a GdkPixmap+mask from
- * xmms_mini_xpm written as KWM_WIN_ICON, gdk_window_set_icon() (the
- * WM_HINTS icon), gdk_window_set_icon_list() (_NET_WM_ICON) and
- * gdk_window_set_icon_name(). GTK4 kept only the name, so the rest is
- * X property work on the native surface. */
 
 /* Writes the explicit icon properties on the native surface; FALSE when
  * the window has no X11 surface. */
@@ -4821,23 +4713,21 @@ static void mainwin_create_gtk(void)
 {
 	mainwin = gtk_window_new();
 	dock_window_list = dock_add_window(dock_window_list, mainwin);
-	/* gtk_window_set_policy(resizable, allow_shrink, allow_grow):
-	 * GTK2 honoured only the resizable flag, and the player window
-	 * is not user-resizable - its own drag resizes it.
-	 * gtk_widget_set_app_paintable() is gone: the drawing area
-	 * below paints its content. */
+	/* Only the resizable flag ever mattered: the player window is
+	 * not user-resizable - its own drag resizes it. The drawing
+	 * area below paints its content. */
 	gtk_window_set_resizable(GTK_WINDOW(mainwin), FALSE);
 	gtk_window_set_title(GTK_WINDOW(mainwin), "XMMS");
 	if (!cfg.show_wm_decorations)
 		gtk_window_set_decorated(GTK_WINDOW(mainwin), FALSE);
 
-	/* GTK4 has no event masks: controllers receive their events
-	 * regardless, so gtk_widget_set_events() is gone. */
+	/* No event-mask call: controllers receive their events
+	 * regardless. */
 	if (cfg.player_x != -1 && cfg.save_window_position)
 		dock_set_uposition(mainwin, cfg.player_x, cfg.player_y);
 	/* The player window renders through one GtkDrawingArea: widgets
 	 * compose into mainwin_bg at 1x and this scales it to the skin
-	 * scale on paint. It replaces set_back_pixmap(). */
+	 * scale on paint. */
 	mainwin_area = gtk_drawing_area_new();
 	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(mainwin_area),
 				       mainwin_paint, NULL, NULL);
@@ -4845,11 +4735,9 @@ static void mainwin_create_gtk(void)
 
 	gtk_widget_realize(mainwin);
 
-	/* gtk_window_set_wmclass() is gone in GTK4, which derives
-	 * WM_CLASS from the program name; the reference set it through
-	 * gtk_window_set_wmclass(mainwin, "XMMS_Player", "xmms"), so the
-	 * realized window gets the class hint as direct Xlib here. The
-	 * launcher's StartupWMClass=xmms matches on it. */
+	/* WM_CLASS goes on as a direct Xlib hint here:
+	 * "XMMS_Player"/"xmms"; the launcher's StartupWMClass=xmms
+	 * matches on it. */
 	{
 		GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(mainwin));
 
@@ -4871,16 +4759,11 @@ static void mainwin_create_gtk(void)
 
 	g_signal_connect(mainwin, "destroy", G_CALLBACK(mainwin_destroy),
 			 NULL);
-	/* The GTK2 event signals are replaced by the WidgetEvent adapters
-	 * (widget.c). They sit on the window in bubble phase, so the
-	 * events targeted at the drawing area reach them exactly as the
-	 * old signals did. The configure adapter hangs on the drawing
-	 * area, because GTK4 has no configure-event and the size now
-	 * comes from GtkDrawingArea::resize. There is no client-event
-	 * signal under GTK4: GTK4 never sends _GTK_READ_RCFILES itself,
-	 * and delivery of the message is wired here by
-	 * mainwin_client_message_init() (xmms-gtk4-gh9's Xlib scan of
-	 * the connection). */
+	/* The WidgetEvent adapters (widget.c) sit on the window in bubble
+	 * phase, so events targeted at the drawing area reach them. The
+	 * configure adapter hangs on the drawing area because the size
+	 * comes from GtkDrawingArea::resize. mainwin_xevent_init()
+	 * installs the X event hook that records plain window moves. */
 	widget_connect_click(mainwin, mainwin_press, mainwin_release, NULL);
 	widget_connect_motion(mainwin, mainwin_motion, NULL);
 	widget_connect_scroll(mainwin, mainwin_scroll_event, NULL);
@@ -4888,11 +4771,8 @@ static void mainwin_create_gtk(void)
 	widget_connect_focus(mainwin, mainwin_focus_in, mainwin_focus_out, NULL);
 	widget_connect_configure(mainwin_area, mainwin_configure, NULL);
 	xmms_drop_dest_set(mainwin, G_CALLBACK(mainwin_drop));
-	mainwin_client_message_init();
+	mainwin_xevent_init();
 
-	/* gdk_window_set_group() made the player the leader of its own
-	 * window group; GTK4 manages window groups internally and has
-	 * no equivalent to set. */
 	mainwin_queue_redraw();
 }
 
@@ -4919,9 +4799,8 @@ void mainwin_recreate(void)
 
 void set_timer_mode(TimerMode mode)
 {
-	/* GTK2 checked the mode's radio item through CHECK_SET(), whose
-	 * callback stored the mode. The radio state is the item's enum,
-	 * so convert the TimerMode on the way in. */
+	/* The radio state is the item's enum, so convert the TimerMode
+	 * on the way in. */
 	mainwin_menu_sync_radio("opt-timer", MAINWIN_MENU_OPTIONS,
 				mode == TIMER_ELAPSED ? MAINWIN_OPT_TELAPSED :
 				MAINWIN_OPT_TREMAINING);
@@ -4949,8 +4828,8 @@ static void output_failed(void)
 	}
 	else
 	{
-		/* gdk_window_raise() is gone; XRaiseWindow stacks
-		 * without the focus change gtk_window_present() makes. */
+		/* XRaiseWindow stacks without the focus change
+		 * gtk_window_present() makes. */
 		GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(infobox));
 
 		if (surface)
@@ -4971,9 +4850,9 @@ gint idle_func(gpointer data)
 
 	if (get_input_playing())
 	{
-		/* GDK_THREADS_ENTER/LEAVE are gone: GTK4 has no GTK lock
-		 * to take around the drawing and socket calls this timer
-		 * makes (xmms-gtk4-9hg). */
+		/* No lock is taken around the drawing and socket calls
+		 * this timer makes: GTK4 has no GDK lock
+		 * (xmms-gtk4-9hg). */
 		vis_playback_start();
 		time = input_get_time();
 		if (time == -1)
@@ -5509,9 +5388,8 @@ void check_pposition(void)
 	root = gdk_x11_display_get_xrootwindow(display);
 
 	/* The request the WM has to honour: placed at (0,0), 1x1, without
-	 * decorations, under a WM_CLASS placement rules can match.
-	 * gtk_window_set_wmclass() is gone, so the class goes through
-	 * XSetClassHint. */
+	 * decorations, under a WM_CLASS placement rules can match - the
+	 * class goes through XSetClassHint. */
 	XMoveWindow(dpy, xwin, 0, 0);
 	gtk_window_set_default_size(GTK_WINDOW(window), 1, 1);
 	gtk_window_set_decorated(GTK_WINDOW(window), FALSE);
@@ -5519,18 +5397,15 @@ void check_pposition(void)
 	class_hint.res_class = "xmms";
 	XSetClassHint(dpy, xwin, &class_hint);
 
-	/* An empty bounding shape keeps the probe invisible - the all-zero
-	 * 1-bit mask GDK2 shaped it with. */
+	/* An empty bounding shape keeps the probe invisible. */
 	XShapeCombineRectangles(dpy, xwin, ShapeBounding, 0, 0, NULL, 0,
 				ShapeSet, Unsorted);
 
 	gtk_widget_show(window);
 
-	/* Bounded settle loop: process the main context like the
-	 * g_main_iteration() spin this replaced, and watch the position
-	 * land. No WM (or one that honours (0,0)) means the probe never
-	 * moves and pposition_broken stays FALSE, which is what an
-	 * unhonoured configure failing to arrive did before. */
+	/* Bounded settle loop: process the main context and watch the
+	 * position land. No WM (or one that honours (0,0)) means the
+	 * probe never moves and pposition_broken stays FALSE. */
 	deadline = g_get_monotonic_time() + G_USEC_PER_SEC / 4;
 	while (g_get_monotonic_time() < deadline)
 	{
@@ -5550,37 +5425,6 @@ void check_pposition(void)
 	gtk_window_destroy(GTK_WINDOW(window));
 }
 
-#if 0
-
-/* xmms-gtk4-gh9: dead X11 session-management code. A GdkFilterFunc
- * delivers a GdkEvent by contract and gdk_window_add_filter has no GTK4
- * equivalent, so this signature keeps GdkEvent - it is the one remaining
- * GdkEvent* in xmms/, inside #if 0, owned by the X11 ticket. */
-static GdkFilterReturn save_yourself_filter(GdkXEvent *xevent, GdkEvent *event, gpointer data)
-{
-	Atom save_yourself, protocols;
-
-	save_yourself = gdk_atom_intern("WM_SAVE_YOURSELF", FALSE);
-	protocols = gdk_atom_intern("WM_PROTOCOLS", FALSE);
-
-	if (((XEvent*)xevent)->type == ClientMessage)
-	{
-		XClientMessageEvent *cme = (XClientMessageEvent*) xevent;
-		if (cme->message_type == protocols &&
-		    (Atom) cme->data.l[0] == save_yourself)
-		{
-			save_config();
-			XSetCommand(GDK_DISPLAY(),
-				    GDK_WINDOW_XWINDOW(mainwin->window),
-				    restart_argv, restart_argc);
-			return GDK_FILTER_REMOVE;
-		}
-	}
-
-	return GDK_FILTER_CONTINUE;
-}
-#endif
-
 static void enable_x11r5_session_management(int argc, char **argv)
 {
 	/*
@@ -5590,45 +5434,14 @@ static void enable_x11r5_session_management(int argc, char **argv)
 	 * restarted, so we drop them all.
 	 */
 
-	/* GdkAtom save_yourself; */
-	/* Atom *temp, *temp2; */
-	/* int i, n; */
-
 	restart_argc = 1;
 	restart_argv = g_malloc(sizeof (char *));
 	restart_argv[0] = g_strdup(argv[0]);
 
-	/* GDK_DISPLAY()/GDK_WINDOW_XWINDOW() are gone; the X11R5
-	 * restart command goes out through the native surface. */
+	/* The X11R5 restart command goes out through the native surface. */
 	XSetCommand(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()),
 		    GDK_SURFACE_XID(gtk_native_get_surface(GTK_NATIVE(mainwin))),
 		    restart_argv, restart_argc);
-#if 0
-	save_yourself = gdk_atom_intern("WM_SAVE_YOURSELF", FALSE);
-
-	/*
-	 * It would be easier if we could call gdk_add_client_message_filter()
-	 * here but GDK only allows one filter per message and want's to
-	 * filter "WM_PROTOCOLS" itself.
-	 */
-	gdk_window_add_filter(mainwin->window, save_yourself_filter, NULL);
-	if (XGetWMProtocols(GDK_DISPLAY(), GDK_WINDOW_XWINDOW(mainwin->window), &temp, &n))
-	{
-		for (i = 0; i < n; i++)
-			if (temp[i] == save_yourself)
-				return;
-		temp2 = g_new(Atom, n + 1);
-		for (i = 0; i < n; i++)
-			temp2[i] = temp[i];
-		temp2[i] = save_yourself;
-		XSetWMProtocols(GDK_DISPLAY(), GDK_WINDOW_XWINDOW(mainwin->window), temp2, n + 1);
-		if (n > 0)
-			XFree(temp);
-		g_free(temp2);
-	}
-	else
-		XSetWMProtocols(GDK_DISPLAY(), GDK_WINDOW_XWINDOW(mainwin->window), &save_yourself, 1);
-#endif
 }
 
 /* Startup skin scale for this session, or 0 when no decision signal
@@ -5721,12 +5534,9 @@ int main(int argc, char **argv)
 
 	signal(SIGPIPE, SIG_IGN); /* for controlsocket.c */
 	signal(SIGSEGV, segfault_handler);
-	/* g_thread_init() has been a no-op since GLib 2.32 and
-	 * g_thread_supported() has been the constant 1 for as long, so
-	 * threads are already initialised on any GLib this GTK4 build can
-	 * ship against. The old "GLib does not support threads" abort
-	 * could never fire, and g_thread_init() is no longer exported by
-	 * libglib at all, which is why the call is gone. */
+	/* Threads are already initialised on any GLib this build can
+	 * ship against (g_thread_init() has been a no-op since GLib
+	 * 2.32 and libglib does not export it at all). */
 	setlocale(LC_ALL, "");
 
 	parse_cmd_line(argc, argv, &options);
@@ -5784,18 +5594,17 @@ int main(int argc, char **argv)
 	if (options.quit)
 		return 0;
 
-	/* The gdk_rgb_* module, default visual and default colormap
-	 * setup that used to live here went with GdkPixmap: skin art is
-	 * decoded straight into ARGB32 surfaces now. */
+	/* Skin art is decoded straight into ARGB32 surfaces; there is no
+	 * default visual or colormap setup step. */
 
-	/* The GTK 1.2 version check is gone: configure refuses to build
-	 * against anything older than GTK 4.10. */
+	/* No toolkit version check runs here: configure refuses to
+	 * build against anything older than GTK 4.10. */
 
 	check_wm_hints();
 	check_pposition();
 
 	sm_client_id = sm_init(argc, argv, options.previous_session_id);
-	/* gdk_set_sm_client_id() moved to the X11 backend. */
+	/* The SM client id is set through the X11 backend. */
 	gdk_x11_set_sm_client_id(sm_client_id);
 	/* Adopt the scale the display calls for: either the resolution
 	 * is well above the QHD baseline (e.g. a 32" 4K panel) or
@@ -5829,9 +5638,6 @@ int main(int argc, char **argv)
 	if (xmms_first_run)
 		first_run_layout(cfg.doublesize + 1);
 	mainwin_create();
-
-	/* GTK4 has no rc files: the gtkrc parse that used to live here
-	 * is gone with gtk_rc_parse(). */
 
 	init_plugins();
 
@@ -5894,9 +5700,9 @@ int main(int argc, char **argv)
 	playlist_start_get_info_thread();
 
 	enable_x11r5_session_management(argc, argv);
-	/* gtk_main() is gone; it only ran the default main context,
-	 * which is what this loop does. Nothing ever returns from it:
-	 * every exit path goes through mainwin_quit_cb() -> exit(). */
+	/* The loop runs the default main context; nothing ever returns
+	 * from it: every exit path goes through mainwin_quit_cb() ->
+	 * exit(). */
 	{
 		GMainLoop *loop = g_main_loop_new(NULL, FALSE);
 
