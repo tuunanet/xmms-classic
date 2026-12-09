@@ -16,6 +16,16 @@ for XMMS GTK4.
 ## [Unreleased]
 
 ### Changed
+- First-launch `playlist_font_scale` is now derived from the startup skin
+  scale instead of always being 100: 100 at 1x, 50 at 2x, 34 at 3x. The ladder
+  percent is `playlist_font_scale * PLAYLIST_SCALE` and the row rectangle is
+  scaled by the same factor again at paint time, so a flat 100 crossed 200
+  percent from 2x up, snapped to the 10x20 font and drew 21px rows. The new
+  values hold the ladder percent at 100-102, where the 6x12 default renders
+  its own bitmaps and the skin paint does the enlarging: row pitch becomes
+  13/26/39 instead of 13/42/63. Configs that already carry
+  `playlist_font_scale` are untouched, and an explicit 100 still reproduces
+  the frozen GTK2 reference ladder (`/playlist-font-scale/{1x,2x,3x}`).
 - Ported the entire tree from GTK2 to **GTK4**: the three skinned windows,
   stock dialogs, libxmms widgets, plugin dialogs, wmxmms, and the test suite.
   Rendering now uses Cairo surfaces painted through `GtkDrawingArea`, input

@@ -62,6 +62,10 @@ static gint skin_scale_target = 2;
  * finalizes the first-run window layout once the startup scale is
  * known. */
 static gboolean xmms_first_run = FALSE;
+/* Set by read_config() when the config carried a playlist_font_scale;
+ * main() seeds the skin-scale-relative default only when it did not, so
+ * an explicit value is never overwritten. */
+static gboolean playlist_font_scale_from_config = FALSE;
 
 gboolean mainwin_focus = FALSE;
 gboolean setting_volume = FALSE;
@@ -985,6 +989,7 @@ static void read_config(void)
 	cfg.enabled_gplugins = NULL;
 	cfg.mouse_change = 8;
 	cfg.playlist_font_scale = XMMS_DEFAULT_PLAYLIST_FONT_SCALE;
+	playlist_font_scale_from_config = FALSE;
 
 	cfg.gentitle_format = NULL;
 
@@ -1039,7 +1044,9 @@ static void read_config(void)
 		xmms_cfg_read_boolean(cfgfile, "xmms", "playlist_visible", &cfg.playlist_visible);
 		xmms_cfg_read_boolean(cfgfile, "xmms", "playlist_transparent", &cfg.playlist_transparent);
 		xmms_cfg_read_string(cfgfile, "xmms", "playlist_font", &cfg.playlist_font);
-		xmms_cfg_read_int(cfgfile, "xmms", "playlist_font_scale", &cfg.playlist_font_scale);
+		playlist_font_scale_from_config =
+			xmms_cfg_read_int(cfgfile, "xmms", "playlist_font_scale",
+					  &cfg.playlist_font_scale);
 		xmms_cfg_read_boolean(cfgfile, "xmms", "use_fontsets", &cfg.use_fontsets);
 		xmms_cfg_read_boolean(cfgfile, "xmms", "mainwin_use_xfont", &cfg.mainwin_use_xfont);
 		xmms_cfg_read_string(cfgfile, "xmms", "mainwin_font", &cfg.mainwin_font);
@@ -5808,6 +5815,12 @@ int main(int argc, char **argv)
 		if (scale >= 2)
 			skin_autoscaled = TRUE;
 	}
+	/* A config that has never set playlist_font_scale gets the value
+	 * that keeps the font on its native rung for whatever scale this
+	 * display picked. An explicit value is the user's and stays. */
+	if (!playlist_font_scale_from_config)
+		cfg.playlist_font_scale =
+			util_playlist_font_scale_for_skin_scale(cfg.doublesize + 1);
 	/* The DoubleSize toggle switches between 1x and this scale. */
 	skin_scale_target = (cfg.doublesize >= 1) ? cfg.doublesize + 1 : 2;
 	if (xmms_first_run)

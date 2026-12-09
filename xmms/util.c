@@ -1099,6 +1099,32 @@ out:
 }
 
 /*
+ * playlist_font_scale a first launch should seed for a skin scale.
+ *
+ * The ladder percent is playlist_font_scale * PLAYLIST_SCALE, and the
+ * window paints its 1x composition at PLAYLIST_SCALE again, so the
+ * scale reaches the text twice. Keeping the font on its native rung and
+ * letting the paint do all the enlarging puts percent in [100,104], the
+ * band where the 6x12 default rewrites to a size that still renders its
+ * own bitmaps; the smallest playlist_font_scale whose product reaches
+ * 100 is the ceiling of 100 / skin_scale. skin_scale here is the
+ * integer ladder step (cfg.doublesize + 1, which is PLAYLIST_SCALE), 1,
+ * 2 or 3, not the skin_scale config coefficient.
+ *
+ * So 100 at 1x (percent 100), 50 at 2x (percent 100), 34 at 3x
+ * (percent 102). The flat 100 this replaces crossed 200 percent from 2x
+ * up, where util_font_snap_default() hands over the 10x20 font and the
+ * rows jump to 21px. */
+gint util_playlist_font_scale_for_skin_scale(gint skin_scale)
+{
+	gint scale = MAX(skin_scale, 1);
+
+	return CLAMP((100 + scale - 1) / scale,
+		     XMMS_MIN_PLAYLIST_FONT_SCALE,
+		     XMMS_MAX_PLAYLIST_FONT_SCALE);
+}
+
+/*
  * Scale a font name, which may be a single XLFD or a comma-separated
  * fontset string. Each XLFD entry scales independently; aliases (e.g.
  * "fixed") pass through unscaled. Returns NULL when nothing changes
