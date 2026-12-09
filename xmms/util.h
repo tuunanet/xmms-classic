@@ -81,6 +81,13 @@
 #define XMMS_DEFAULT_PLAYLIST_FONT_SCALE 100
 #define XMMS_MAX_PLAYLIST_FONT_SCALE 400
 
+/* playlist_font_scale a first launch seeds for a skin scale: the value
+ * whose ladder percent keeps the configured font on its native rung,
+ * so the skin paint does the enlarging instead of the font loader.
+ * skin_scale is the integer ladder step (cfg.doublesize + 1, which is
+ * PLAYLIST_SCALE): 1, 2 or 3, not the skin_scale config coefficient. */
+gint util_playlist_font_scale_for_skin_scale(gint skin_scale);
+
 /* Desktop DPI detection for HiDPI startup scaling. */
 #define XMMS_DEFAULT_DPI 96
 #define XMMS_MAX_SANE_DPI 4096
