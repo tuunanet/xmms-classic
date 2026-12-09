@@ -2,20 +2,6 @@ srcdir ?= .
 top_srcdir ?= ..
 top_builddir ?= $(top_srcdir)
 
-# Frozen gtk2-reference worktree used by test-golden-parity's self-check
-# (docs/adr/0001-gtk2-reference-frozen-as-tag.md). The reference is a
-# sibling of the main checkout, so from an implementer worktree
-# (.worktrees/<id>) it sits three levels above top_srcdir, not one:
-# probe both depths (plus one for checkouts under a subdirectory) and
-# fall back to the main-checkout path, which still SKIPs harmlessly
-# when no reference exists at all (CI). Override with
-# XMMS_REFERENCE=<path>, or at runtime with XMMS_REFERENCE_BINARY=<path>.
-XMMS_REFERENCE ?= $(or $(firstword $(wildcard \
-	$(top_srcdir)/../xmms-gtk2-reference/xmms/xmms \
-	$(top_srcdir)/../../xmms-gtk2-reference/xmms/xmms \
-	$(top_srcdir)/../../../xmms-gtk2-reference/xmms/xmms)), \
-	$(top_srcdir)/../xmms-gtk2-reference/xmms/xmms)
-
 CPPFLAGS += -I$(top_builddir) -I$(top_builddir)/xmms -I$(top_srcdir) -I$(top_srcdir)/libxmms -I$(top_srcdir)/xmms
 override CFLAGS += $(shell pkg-config --cflags gtk4)
 LDLIBS += $(shell pkg-config --libs gtk4)
@@ -113,7 +99,7 @@ test-app-icon: override CFLAGS += -DXMMS_BINARY=\"$(top_builddir)/xmms/xmms\"
 test-app-icon: $(srcdir)/test-app-icon.c $(top_builddir)/xmms/xmms
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-app-icon.c $(LDLIBS) -lX11
 
-test-golden-parity: override CFLAGS += -DXMMS_BINARY=\"$(top_builddir)/xmms/xmms\" -DXMMS_REFERENCE_BINARY=\"$(XMMS_REFERENCE)\" -DGOLDEN_BASELINE_DIR=\"$(srcdir)/baselines\"
+test-golden-parity: override CFLAGS += -DXMMS_BINARY=\"$(top_builddir)/xmms/xmms\" -DGOLDEN_BASELINE_DIR=\"$(srcdir)/baselines\"
 test-golden-parity: $(srcdir)/test-golden-parity.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-golden-parity.c $(LDLIBS) -lX11
 

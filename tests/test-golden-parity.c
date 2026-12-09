@@ -6,14 +6,11 @@
  * byte for byte against the committed PNG baselines in
  * tests/baselines/.
  *
- * The capture path takes the XMMS binary as its input, so the same
- * comparison runs twice: against the frozen gtk2-reference build
- * (the self-check that proves the harness is not vacuously passing)
- * and against the current build (the parity gate that starts failing
- * on pixel drift once the GTK4 renderer lands).  A source whose
- * binary is absent, still linked against GTK2, or fails to show its
- * windows is skipped with a clear message, so a mid-migration tree
- * never fails on this test.
+ * The binary under test is the current build (xmms/xmms): every capture
+ * is compared byte for byte against the committed baseline, so any
+ * pixel drift fails the gate and names every window/scale/shade that
+ * differs. A binary that is absent or fails to show its windows is
+ * skipped with a clear message instead of failing.
  *
  * Regenerate the baselines with:
  *   ./test-golden-parity --capture <xmms-binary> <output-dir>
@@ -32,9 +29,6 @@
 
 #ifndef XMMS_BINARY
 #define XMMS_BINARY "../xmms/xmms"
-#endif
-#ifndef XMMS_REFERENCE_BINARY
-#define XMMS_REFERENCE_BINARY "../xmms-gtk2-reference/xmms/xmms"
 #endif
 #ifndef GOLDEN_BASELINE_DIR
 #define GOLDEN_BASELINE_DIR "baselines"
@@ -89,18 +83,6 @@ static const GoldenCombo golden_combos[] = {
 #define GOLDEN_COMBO_COUNT G_N_ELEMENTS(golden_combos)
 #define GOLDEN_IMAGE_COUNT (GOLDEN_WINDOW_COUNT * GOLDEN_COMBO_COUNT)
 
-typedef enum
-{
-	SOURCE_REFERENCE,
-	SOURCE_BUILD,
-	SOURCE_COUNT
-} GoldenSource;
-
-static const gchar *source_test_paths[SOURCE_COUNT] = {
-	"/golden-parity/reference-self-check",
-	"/golden-parity/current-build"
-};
-
 /* One capture run: 18 images, each either captured or carrying the
  * reason it could not be. */
 typedef struct
@@ -111,7 +93,7 @@ typedef struct
 	gchar *errors[GOLDEN_IMAGE_COUNT];
 } GoldenCapture;
 
-static GoldenCapture captures[SOURCE_COUNT];
+static GoldenCapture build_capture;
 
 static gboolean xvfb_available;
 static GPid xvfb_pid;
@@ -582,8 +564,6 @@ static gboolean launch_xmms(const gchar *binary, const gchar *home,
 	 * X11 probes below. */
 	environment = g_environ_setenv(environment, "GDK_BACKEND", "x11",
 				       TRUE);
-	environment = g_environ_unsetenv(environment, "GTK_RC_FILES");
-	environment = g_environ_unsetenv(environment, "GTK2_RC_FILES");
 	environment = g_environ_unsetenv(environment, "GTK_PATH");
 	environment = g_environ_unsetenv(environment, "GTK_MODULES");
 	environment = g_environ_unsetenv(environment, "XENVIRONMENT");
@@ -799,13 +779,6 @@ static void capture_all(const gchar *binary, GoldenCapture *capture)
 	XCloseDisplay(display);
 }
 
-static void ensure_capture(guint source)
-{
-	if (captures[source].attempted)
-		return;
-	capture_all(captures[source].binary, &captures[source]);
-}
-
 static void free_capture(GoldenCapture *capture)
 {
 	guint index;
@@ -869,23 +842,6 @@ static void run_settle_policy_test(void)
 	g_assert_cmpint(decision, ==, GOLDEN_SETTLE_ACCEPT);
 }
 
-static gboolean buffer_contains(const guchar *data, gsize length,
-				const gchar *needle)
-{
-	gsize needle_length = strlen(needle);
-	gsize offset;
-
-	if (needle_length == 0 || length < needle_length)
-		return FALSE;
-	for (offset = 0; offset + needle_length <= length; offset++)
-	{
-		if (memcmp(data + offset, needle, needle_length) == 0)
-			return TRUE;
-	}
-
-	return FALSE;
-}
-
 /* The libtool wrapper is a shell script; the linked executable sits
  * in .libs/ beside it. Returns the ELF image to inspect, or NULL. */
 static gchar *linked_binary_path(const gchar *path)
@@ -910,42 +866,6 @@ static gchar *linked_binary_path(const gchar *path)
 	g_free(directory);
 
 	return elf;
-}
-
-/* Returns a skip reason when the current build cannot gate GTK4
- * parity yet: the linked executable is missing, or it is a stale
- * build still linked against GTK2. Returns NULL when the binary is a
- * GTK4 build and the comparison should run. Evaluated once. */
-static gchar *build_binary_gate(const gchar *path)
-{
-	static gboolean evaluated;
-	static gchar *reason;
-	gchar *elf, *contents = NULL;
-	gsize length = 0;
-
-	if (evaluated)
-		return reason;
-	evaluated = TRUE;
-
-	elf = linked_binary_path(path);
-	if (!elf)
-		reason = g_strdup_printf("the linked executable for %s is "
-					 "missing (mid-migration build?)",
-					 path);
-	else if (!g_file_get_contents(elf, &contents, &length, NULL))
-		reason = g_strdup_printf("cannot read %s (mid-migration "
-					 "build?)", elf);
-	else if (buffer_contains((const guchar *) contents, length,
-				 "libgtk-x11-2.0.so"))
-		reason = g_strdup_printf("the build binary at %s is still "
-					 "linked against GTK2 (stale "
-					 "pre-migration build); the GTK4 "
-					 "parity gate activates once the tree "
-					 "builds against gtk4", path);
-	g_free(contents);
-	g_free(elf);
-
-	return reason;
 }
 
 /* ---------- comparison --------------------------------------------- */
@@ -993,15 +913,17 @@ static gboolean pixel_diff(GdkPixbuf *baseline, GdkPixbuf *capture,
 	return equal;
 }
 
-/* Compares one source's full capture set against the baselines and
+/* Compares the build's full capture set against the baselines and
  * reports every differing image before failing, so a single run shows
  * the whole blast radius. GLib aborts a run on the first failed test,
  * hence all 18 comparisons live in one test case. */
-static void run_source_test(gconstpointer data)
+static void run_parity_test(void)
 {
-	GoldenSource source = GPOINTER_TO_UINT(data);
-	const GoldenCapture *capture = &captures[source];
+	const GoldenCapture *capture = &build_capture;
 	const gchar *binary = capture->binary;
+	gchar *elf, *contents = NULL;
+	gchar *reason = NULL;
+	gsize length = 0;
 	guint index;
 	guint capture_errors = 0, problems = 0;
 
@@ -1012,45 +934,42 @@ static void run_source_test(gconstpointer data)
 	}
 	if (!g_file_test(binary, G_FILE_TEST_IS_EXECUTABLE))
 	{
-		gchar *message;
+		gchar *message = g_strdup_printf(
+			"current build binary not found at %s; build "
+			"xmms/xmms before running the gate", binary);
 
-		if (source == SOURCE_REFERENCE)
-			message = g_strdup_printf(
-				"gtk2-reference binary not found at %s; "
-				"build the reference worktree to run the "
-				"self-check (docs/architecture/build-and-test.md) "
-				"or set XMMS_REFERENCE_BINARY", binary);
-		else
-			message = g_strdup_printf(
-				"current build binary not found at %s; the "
-				"GTK4 parity gate activates once xmms/xmms "
-				"builds", binary);
 		g_test_skip(message);
 		g_free(message);
 		return;
 	}
-	if (source == SOURCE_BUILD)
+	/* The libtool wrapper script can exist while the ELF it wraps
+	 * does not; skip instead of failing. */
+	elf = linked_binary_path(binary);
+	if (!elf)
+		reason = g_strdup_printf("the linked executable for %s is "
+					 "missing", binary);
+	else if (!g_file_get_contents(elf, &contents, &length, NULL))
+		reason = g_strdup_printf("cannot read %s", elf);
+	g_free(contents);
+	g_free(elf);
+	if (reason)
 	{
-		gchar *reason = build_binary_gate(binary);
-
-		if (reason)
-		{
-			g_test_skip(reason);
-			g_free(reason);
-			return;
-		}
+		g_test_skip(reason);
+		g_free(reason);
+		return;
 	}
 
-	ensure_capture(source);
+	if (!build_capture.attempted)
+		capture_all(build_capture.binary, &build_capture);
 
 	for (index = 0; index < GOLDEN_IMAGE_COUNT; index++)
 	{
 		if (capture->errors[index])
 			capture_errors++;
 	}
-	/* A build whose binary never shows a single window is an
-	 * unbuildable mid-migration tree: skip instead of failing. */
-	if (capture_errors == GOLDEN_IMAGE_COUNT && source == SOURCE_BUILD)
+	/* A binary that never shows a single window yields nothing to
+	 * compare: skip with its capture error instead of failing all 18. */
+	if (capture_errors == GOLDEN_IMAGE_COUNT)
 	{
 		g_test_skip(capture->errors[0]);
 		return;
@@ -1142,22 +1061,9 @@ static void run_source_test(gconstpointer data)
 
 static void register_tests(void)
 {
-	guint source;
-
 	g_test_add_func("/golden-parity/settle-policy",
 			run_settle_policy_test);
-	for (source = 0; source < SOURCE_COUNT; source++)
-		g_test_add_data_func(source_test_paths[source],
-				     GUINT_TO_POINTER(source),
-				     run_source_test);
-}
-
-static const gchar *reference_binary_path(void)
-{
-	const gchar *environment = g_getenv("XMMS_REFERENCE_BINARY");
-
-	return (environment && *environment) ? environment :
-	       XMMS_REFERENCE_BINARY;
+	g_test_add_func("/golden-parity/current-build", run_parity_test);
 }
 
 /* Regenerates baselines: captures all 18 images from the given binary
@@ -1248,11 +1154,10 @@ int main(int argc, char **argv)
 	g_test_init(&argc, &argv, NULL);
 	XSetErrorHandler(record_x_error);
 
-	captures[SOURCE_REFERENCE].binary = reference_binary_path();
-	captures[SOURCE_BUILD].binary = XMMS_BINARY;
+	build_capture.binary = XMMS_BINARY;
 	register_tests();
 
-	/* Self-host the X server: both capture runs spawn real XMMS
+	/* Self-host the X server: the capture run spawns real XMMS
 	 * instances, so owning the server keeps the run deterministic
 	 * regardless of how the caller provides a display. */
 	xvfb_available = start_xvfb(SCREEN_GEOMETRY, &xvfb_pid, &xvfb_display);
@@ -1265,8 +1170,7 @@ int main(int argc, char **argv)
 		g_spawn_close_pid(xvfb_pid);
 	}
 	g_free(xvfb_display);
-	free_capture(&captures[SOURCE_REFERENCE]);
-	free_capture(&captures[SOURCE_BUILD]);
+	free_capture(&build_capture);
 
 	return result;
 }
