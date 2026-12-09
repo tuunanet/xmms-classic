@@ -7,8 +7,9 @@ Stack: C, GTK4, GLib2, GNU Autotools, libtool, and GitHub Actions.
 ## Preparing for a task
 
 Work happens in a fresh git worktree branched from `origin/main` under `.worktrees/`;
-After creating a worktree, run `vp install` at its root before running tests,
-and `just setup-hooks` once per clone to enable the git hooks.
+`configure` and the generated `Makefile.in` files are tracked, so run
+`./configure && make` at the worktree root before running tests. Git hooks are
+managed by beads: `core.hooksPath` points at `.beads/hooks`.
 
 Work is tracked in bd (Beads), see `docs/agents/issue-tracker.md` for the workflow.
 Triage uses the five canonical roles as bd labels (`docs/agents/triage-labels.md`).
