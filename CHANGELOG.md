@@ -16,6 +16,11 @@ for XMMS GTK4.
 ## [Unreleased]
 
 ### Changed
+- The app now picks the X11 backend itself at startup
+  (`gdk_set_allowed_backends("x11")`) instead of leaving the choice to GTK, so
+  a bare `./xmms/xmms` runs from a Wayland session with no `GDK_BACKEND` or
+  `WAYLAND_DISPLAY` prefix. Without it a bare launch in a Wayland session
+  opened a Wayland display and crashed in the Xlib startup paths.
 - First-launch `playlist_font_scale` is now derived from the startup skin
   scale instead of always being 100: 100 at 1x, 50 at 2x, 34 at 3x. The ladder
   percent is `playlist_font_scale * PLAYLIST_SCALE` and the row rectangle is

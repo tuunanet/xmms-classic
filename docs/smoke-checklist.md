@@ -10,17 +10,15 @@ so; stock GTK dialogs are out of scope.
 
 ## Environment
 
-- **X11 required.** From a Wayland session either
-  `env -u WAYLAND_DISPLAY` or `GDK_BACKEND=x11` must prefix every
-  launch — GTK4 would otherwise pick the Wayland backend and the X11
-  code paths this checklist exercises never run.
+- **X11 is the default backend.** The build restricts GDK to X11 at
+  startup, so a bare launch works from a Wayland session too; no
+  `GDK_BACKEND` or `WAYLAND_DISPLAY` prefix is needed.
 - **Reference:** `/home/tuunanet/git/tuunanet/xmms-gtk2-reference/xmms/xmms`
   (tag `gtk2-reference`, see `docs/adr/0001-gtk2-reference-frozen-as-tag.md`).
   Never point at `../xmms-gtk2` — different, stale repository.
 - **GTK4 build:** `xmms/xmms` from a full `make`.
-- Headless: `xvfb-run --auto-servernum env -u WAYLAND_DISPLAY ./xmms/xmms`
-  (or `GDK_BACKEND=x11`), but a human at a display is still needed to
-  interact — see Execution record.
+- Headless: `xvfb-run --auto-servernum ./xmms/xmms`, but a human at a
+  display is still needed to interact; see Execution record.
 - Both builds read the same `~/.xmms` config, so settings made in one
   run are visible in the next: that is deliberate (same config on both
   sides is what makes the comparison fair).
