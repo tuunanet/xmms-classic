@@ -62,6 +62,13 @@
 	"skin_autoscale=FALSE\n" \
 	"doublesize=TRUE\n"
 
+/* Doubled start that also carries an explicit playlist_font_scale. The
+ * first-run seed must leave it alone: overriding it with the derived 50
+ * would drop the row pitch from 42 to 26. */
+#define WHEEL_CONFIG_EXPLICIT_FONT_SCALE \
+	WHEEL_CONFIG_DOUBLESIZE \
+	"playlist_font_scale=100\n"
+
 static gint unexpected_x_error;
 
 static int record_x_error(Display *display, XErrorEvent *event)
@@ -569,11 +576,55 @@ static void test_playlist_text_scales_with_skin(void)
 
 	g_test_message("playlist row pitch: 1x=%dpx, 2x=%dpx",
 		       pitch_single, pitch_double);
-	g_assert_cmpint(pitch_single, >=, 8);
-	g_assert_cmpint(pitch_single, <=, 40);
-	g_assert_cmpint(pitch_double, >=, 16);
-	g_assert_cmpint(pitch_double, <=, 60);
+	/* Neither config carries playlist_font_scale, so both resolve to
+	 * the native 6x12 rung (100 and 50) and only the paint
+	 * replication doubles the rows: 13 and 26. The old flat default
+	 * of 100 snapped to 10x20 at 2x and measured 42, which these
+	 * bounds exclude. */
+	g_assert_cmpint(pitch_single, >=, 10);
+	g_assert_cmpint(pitch_single, <=, 16);
+	g_assert_cmpint(pitch_double, >=, 22);
+	g_assert_cmpint(pitch_double, <=, 30);
 	g_assert_cmpint(pitch_double * 5, >=, pitch_single * 8);
+}
+
+/* A playlist_font_scale already in the config is the user's value and
+ * must survive the first-run seed. At 2x an explicit 100 is percent
+ * 200, which snaps to the 10x20 font and measures a 42px row pitch;
+ * the derived seed would replace it with 50, percent 100, the native
+ * 6x12 and a 26px pitch. */
+static void test_playlist_honours_explicit_font_scale(void)
+{
+	GPid xvfb_pid = 0, child;
+	gchar *display_name = NULL, *runtime_directory = NULL;
+	Display *display;
+	Window playlist_window;
+	XImage *settled;
+	gint pitch;
+
+	if (!start_xvfb("1280x1024x24", &xvfb_pid, &display_name))
+	{
+		g_test_skip("Xvfb is not available");
+		return;
+	}
+
+	launch_on(display_name, WHEEL_CONFIG_EXPLICIT_FONT_SCALE,
+		  &playlist_window, &child, &display, &runtime_directory);
+	wait_for_stable_frame(display, playlist_window, &settled);
+	XDestroyImage(settled);
+	pitch = measure_text_row_pitch(display, playlist_window, 2);
+	terminate_child(child);
+	XCloseDisplay(display);
+	remove_tree(runtime_directory);
+	g_free(runtime_directory);
+	terminate_child(xvfb_pid);
+	g_free(display_name);
+	g_assert_cmpint(unexpected_x_error, ==, 0);
+
+	g_test_message("explicit playlist_font_scale row pitch: %dpx",
+		       pitch);
+	g_assert_cmpint(pitch, >=, 38);
+	g_assert_cmpint(pitch, <=, 46);
 }
 
 int main(int argc, char **argv)
@@ -587,6 +638,8 @@ int main(int argc, char **argv)
 			test_playlist_wheel_scrolls_list);
 	g_test_add_func("/playlist-wheel/text-follows-skin-scale",
 			test_playlist_text_scales_with_skin);
+	g_test_add_func("/playlist-wheel/honours-explicit-font-scale",
+			test_playlist_honours_explicit_font_scale);
 
 	/* Self-host the X server so the launches do not depend on how
 	 * the caller provides a display. */
