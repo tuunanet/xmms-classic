@@ -30,14 +30,15 @@ for XMMS GTK4.
   its own bitmaps and the skin paint does the enlarging: row pitch becomes
   13/26/39 instead of 13/42/63. Configs that already carry
   `playlist_font_scale` are untouched, and an explicit 100 still reproduces
-  the frozen GTK2 reference ladder (`/playlist-font-scale/{1x,2x,3x}`).
+  the original GTK2 ladder (`/playlist-font-scale/{1x,2x,3x}`).
 - Ported the entire tree from GTK2 to **GTK4**: the three skinned windows,
   stock dialogs, libxmms widgets, plugin dialogs, wmxmms, and the test suite.
   Rendering now uses Cairo surfaces painted through `GtkDrawingArea`, input
   uses GTK4 gestures/controllers, and playlist text is drawn by an in-process
   bitmap-font loader ([ADR-0002](docs/adr/0002-playlist-text-own-bitmap-font.md)).
-  Pixel parity against the frozen GTK2 reference is gated by
-  `tests/test-golden-parity` ([ADR-0001](docs/adr/0001-gtk2-reference-frozen-as-tag.md)).
+  Pixel parity for the three skinned windows is gated by
+  `tests/test-golden-parity` against the committed baselines
+  ([ADR-0003](docs/adr/0003-remove-gtk2-reference-harness.md)).
 
 ### Fixed
 - Skinned window sizes on scaled X11 displays: `gtk_window_set_default_size()`

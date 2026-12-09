@@ -108,8 +108,8 @@ void handle_motion_cb(GList * wlist, GtkWidget * widget, WidgetEvent * event)
 /* --------------------------------------------------------------------------
  * GTK4 event adapters
  *
- * Each adapter attaches the controller that replaces one GTK2 event signal
- * and hands the legacy handler a WidgetEvent (see widget.h for the
+ * Each adapter attaches the controller that delivers one event kind
+ * and hands the handler a WidgetEvent (see widget.h for the
  * contract). The GdkEvent pointer that appears below is GTK4's own opaque
  * event, used only to read fields out of it (time, state, position,
  * scroll direction); no handler outside this file ever sees one.
@@ -211,7 +211,6 @@ static void widget_fill_event(WidgetEvent * event, GtkWidget * widget,
 	event->direction = GDK_SCROLL_SMOOTH;
 	event->width = 0;
 	event->height = 0;
-	event->message_type = None;
 
 	if (gev)
 	{
@@ -242,8 +241,7 @@ static void widget_click_pressed(GtkGestureClick * gesture, gint n_press,
 	event.x = x;
 	event.y = y;
 	widget_root_coords(widget, x, y, &event.x_root, &event.y_root);
-	/* GTK2 delivered GDK_2BUTTON_PRESS for the second click of a
-	 * double-click; GtkGestureClick reports the same thing as
+	/* GtkGestureClick reports the second click of a double-click as
 	 * n_press == 2. */
 	event.n_press = n_press;
 	event.button = gtk_gesture_single_get_current_button(GTK_GESTURE_SINGLE(gesture));
@@ -289,9 +287,8 @@ void widget_connect_click(GtkWidget * widget, WidgetEventCb press,
 	adapter->data = data;
 
 	gesture = gtk_gesture_click_new();
-	/* GTK4's default filter delivers only button 1; the GTK2 handlers
-	 * this adapter replaces received every button and branched on
-	 * event->button (mainwin_press, playlistwin_press and
+	/* The default filter delivers only button 1; the handlers branch
+	 * on event->button (mainwin_press, playlistwin_press and
 	 * equalizerwin_press all act on button 3, playlist_popup_release
 	 * ignores the button entirely). 0 = no filter = all buttons. */
 	gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(gesture), 0);
@@ -368,7 +365,7 @@ static gboolean widget_scroll_scroll(GtkEventControllerScroll * scroll,
 
 	/* The direction comes from the WidgetEvent, not from dx/dy, so a
 	 * smooth scroll reports GDK_SCROLL_SMOOTH and the handlers ignore
-	 * it exactly as they did in GTK2. */
+	 * it. */
 	if (gev)
 		event.direction = gdk_scroll_event_get_direction(gev);
 	else if (dx < 0)
@@ -523,8 +520,8 @@ static void widget_configure_resize(GtkDrawingArea * area, gint width,
 		return;
 
 	widget = GTK_WIDGET(area);
-	/* The old configure signal ran on the window; the size now comes
-	 * from its drawing area, so hand the window back to the handler. */
+	/* The size comes from the drawing area, so hand the window back
+	 * to the handler. */
 	root = gtk_widget_get_root(widget);
 	if (root)
 		widget = GTK_WIDGET(root);

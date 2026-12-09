@@ -121,7 +121,7 @@ void util_move_popup_window(GtkWidget *window, gint x, gint y);
 void util_menu_popup(GMenu * menu, guint x_root, guint y_root);
 void util_menu_set_action_group(const gchar * prefix, GActionGroup * group);
 /* The add-URL dialog's ok/enqueue slots: called with the button and
- * the URL entry, which is what the GTK2 GtkSignalFunc slots received. */
+ * the URL entry. */
 typedef void (*UtilUrlEntryFunc) (GtkWidget * button, GtkWidget * entry);
 GtkWidget *util_create_add_url_window(const gchar * caption, UtilUrlEntryFunc ok_func, UtilUrlEntryFunc enqueue_func);
 GtkWidget *util_create_filebrowser(gboolean clear_pl_on_ok);
@@ -135,9 +135,9 @@ gchar *util_filter_text(const gchar *text);
 void util_set_cursor(GtkWidget *window);
 void util_dump_menu_rc(void);
 void util_read_menu_rc(void);
-/* WidgetEvent is defined in widget.h, whose Atom field needs the X11
- * headers; forward-declare it instead of including so this header compiles
- * standalone without pulling X11 (and cairo, pthread) into every includer.
+/* WidgetEvent is defined in widget.h, whose Widget struct needs the cairo
+ * and pthread headers; forward-declare it instead of including so this
+ * header compiles standalone without pulling those into every includer.
  * struct _WidgetEvent is a tagged struct, so the forward declaration is
  * valid, and re-typedef'ing it in widget.h repeats the same type (C11
  * 6.7p3), which both include orders allow. */
