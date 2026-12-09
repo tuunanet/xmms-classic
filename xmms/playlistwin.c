@@ -109,7 +109,8 @@ static void playlistwin_paint(GtkDrawingArea *area, cairo_t *cr, gint width,
 	 * percent = scale * PLAYLIST_SCALE is the font half. Both are
 	 * pinned, measured against the reference, by
 	 * tests/test-playlist-font-scale.c and the golden baselines. */
-	widget_surface_paint(cr, playlistwin_bg, cfg.doublesize + 1);
+	widget_surface_paint(cr, playlistwin_bg,
+			     util_to_logical_scale(cfg.doublesize + 1));
 }
 
 
@@ -282,8 +283,8 @@ void playlistwin_set_shade_menu_cb(gboolean shaded)
 	if (!cfg.show_wm_decorations)
 		dock_shade(dock_window_list, playlistwin, PLAYLIST_HEIGHT);
 	else
-		gtk_window_set_default_size(GTK_WINDOW(playlistwin),
-					    PLAYLIST_WIDTH, PLAYLIST_HEIGHT);
+		util_set_default_window_size(GTK_WINDOW(playlistwin),
+					     PLAYLIST_WIDTH, PLAYLIST_HEIGHT);
 
 	if (shaded)
 	{
@@ -356,11 +357,8 @@ static void playlistwin_release(GtkWidget * widget, WidgetEvent * event, gpointe
 	if (event->button == 3)
 		return;
 
-	if (cfg.doublesize)
-	{
-		event->x /= (cfg.doublesize + 1);
-		event->y /= (cfg.doublesize + 1);
-	}
+	event->x /= util_to_logical_scale(cfg.doublesize + 1);
+	event->y /= util_to_logical_scale(cfg.doublesize + 1);
 
 	/* gdk_pointer_ungrab() + gdk_flush() removed with the grab: see
 	 * mainwin_release and widget.c. */
@@ -515,11 +513,8 @@ static void playlistwin_motion(GtkWidget * widget, WidgetEvent * event, gpointer
 	if (playlist_popup_open())
 		return;
 
-	if (cfg.doublesize)
-	{
-		event->x /= (cfg.doublesize + 1);
-		event->y /= (cfg.doublesize + 1);
-	}
+	event->x /= util_to_logical_scale(cfg.doublesize + 1);
+	event->y /= util_to_logical_scale(cfg.doublesize + 1);
 
 	if (playlistwin_resizing)
 	{
@@ -530,8 +525,8 @@ static void playlistwin_motion(GtkWidget * widget, WidgetEvent * event, gpointer
 		 * undecorated on this path, and gtk_window_set_default_size
 		 * both applies the size here and keeps GTK's idea of it
 		 * current (verified: it resizes a mapped window). */
-		gtk_window_set_default_size(GTK_WINDOW(playlistwin),
-					    PLAYLIST_WIDTH, PLAYLIST_HEIGHT);
+		util_set_default_window_size(GTK_WINDOW(playlistwin),
+					     PLAYLIST_WIDTH, PLAYLIST_HEIGHT);
 		playlistwin_create_mask();
 		playlistwin_queue_redraw();
 		draw_playlist_window(TRUE);
@@ -1211,11 +1206,8 @@ static void playlistwin_press(GtkWidget * widget, WidgetEvent * event, gpointer 
 	if (playlist_popup_open())
 		return;
 
-	if (cfg.doublesize)
-	{
-		event->x /= (cfg.doublesize + 1);
-		event->y /= (cfg.doublesize + 1);
-	}
+	event->x /= util_to_logical_scale(cfg.doublesize + 1);
+	event->y /= util_to_logical_scale(cfg.doublesize + 1);
 
 	dock_get_widget_pos(playlistwin, &xpos, &ypos);
 	if (event->button == 1 && !cfg.show_wm_decorations &&
@@ -1504,8 +1496,8 @@ void playlistwin_set_scale(gint extra_scale)
 	playlist_list_set_font(cfg.playlist_font, cfg.playlist_font_scale);
 	playlistwin_set_hints();
 	dock_resize(dock_window_list, playlistwin, PLAYLIST_WIDTH, PLAYLIST_HEIGHT);
-	gtk_window_set_default_size(GTK_WINDOW(playlistwin),
-				    PLAYLIST_WIDTH, PLAYLIST_HEIGHT);
+	util_set_default_window_size(GTK_WINDOW(playlistwin),
+				     PLAYLIST_WIDTH, PLAYLIST_HEIGHT);
 	playlistwin_create_mask();
 	playlistwin_queue_redraw();
 	draw_playlist_window(TRUE);
@@ -1558,7 +1550,9 @@ static void playlistwin_set_hints(void)
 	 * the next size change; that is xmms-gtk4-gh9's X11 layer if
 	 * the smoke test asks for it. */
 	min_height = cfg.playlist_shaded ? 14 * scale : 116 * scale;
-	gtk_widget_set_size_request(playlistwin, 275 * scale, min_height);
+	gtk_widget_set_size_request(playlistwin,
+				    util_to_logical(275 * scale),
+				    util_to_logical(min_height));
 }
 
 static void playlistwin_physically_delete_cb(GtkWidget *widget, gpointer data)
@@ -2085,15 +2079,15 @@ static gboolean playlistwin_drop(GtkDropTarget * target, const GValue * value,
 				 gdouble x, gdouble y, gpointer user_data)
 {
 	gchar *text = xmms_drop_text(value);
-	gint scale;
 	guint pos;
 
 	if (!text)
 		return FALSE;
 
-	scale = cfg.doublesize + 1;
-	x /= scale;
-	y /= scale;
+	/* GtkDropTarget hands over widget (logical) pixels; the widget
+	 * list is in 1x skin pixels. */
+	x /= util_to_logical_scale(cfg.doublesize + 1);
+	y /= util_to_logical_scale(cfg.doublesize + 1);
 	if (inside_widget(x, y, playlistwin_list))
 	{
 		pos = ((y - ((Widget *) playlistwin_list)->y) / playlistwin_list->pl_fheight) + playlistwin_list->pl_first;
@@ -2191,8 +2185,8 @@ static void playlistwin_create_gtk(void)
 	gtk_window_set_transient_for(GTK_WINDOW(playlistwin), GTK_WINDOW(mainwin));
 	if (cfg.playlist_x != -1 && cfg.save_window_position)
 		dock_set_uposition(playlistwin, cfg.playlist_x, cfg.playlist_y);
-	gtk_window_set_default_size(GTK_WINDOW(playlistwin),
-				    PLAYLIST_WIDTH, PLAYLIST_HEIGHT);
+	util_set_default_window_size(GTK_WINDOW(playlistwin),
+				     PLAYLIST_WIDTH, PLAYLIST_HEIGHT);
 	/* GTK4 has no event masks: controllers receive their events
 	 * regardless, so gtk_widget_set_events() is gone. */
 	gtk_widget_realize(playlistwin);
@@ -2532,8 +2526,8 @@ void playlistwin_real_show(void)
 	gtk_widget_show(playlistwin);
 	if (pposition_broken && cfg.playlist_x != -1 && cfg.save_window_position)
 		dock_set_uposition(playlistwin, cfg.playlist_x, cfg.playlist_y);
-	gtk_window_set_default_size(GTK_WINDOW(playlistwin),
-				    PLAYLIST_WIDTH, PLAYLIST_HEIGHT);
+	util_set_default_window_size(GTK_WINDOW(playlistwin),
+				     PLAYLIST_WIDTH, PLAYLIST_HEIGHT);
 	draw_playlist_window(TRUE);
 	tbutton_set_toggled(mainwin_pl, TRUE);
 	cfg.playlist_visible = TRUE;

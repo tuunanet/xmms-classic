@@ -462,11 +462,8 @@ static gboolean equalizerwin_scroll_event(GtkWidget * widget,
 
 	x = event->x;
 	y = event->y;
-	if (EQUALIZER_SCALE)
-	{
-		x /= (EQUALIZER_SCALE + 1);
-		y /= (EQUALIZER_SCALE + 1);
-	}
+	x /= util_to_logical_scale(EQUALIZER_SCALE + 1);
+	y /= util_to_logical_scale(EQUALIZER_SCALE + 1);
 
 	sliders[0] = equalizerwin_preamp;
 	for (i = 0; i < 10; i++)
@@ -488,11 +485,8 @@ void equalizerwin_press(GtkWidget * widget, WidgetEvent * event, gpointer callba
 
 	mx = event->x;
 	my = event->y;
-	if (cfg.doublesize && cfg.eq_doublesize_linked)
-	{
-		event->x /= (EQUALIZER_SCALE + 1);
-		event->y /= (EQUALIZER_SCALE + 1);
-	}
+	event->x /= util_to_logical_scale(EQUALIZER_SCALE + 1);
+	event->y /= util_to_logical_scale(EQUALIZER_SCALE + 1);
 
 	if (event->button == 1 && event->n_press == 1 &&
 	    ((cfg.easy_move || cfg.equalizer_shaded || event->y < 14) &&
@@ -537,11 +531,8 @@ void equalizerwin_press(GtkWidget * widget, WidgetEvent * event, gpointer callba
 
 void equalizerwin_motion(GtkWidget * widget, WidgetEvent * event, gpointer callback_data)
 {
-	if (cfg.doublesize && cfg.eq_doublesize_linked)
-	{
-		event->x /= (EQUALIZER_SCALE + 1);
-		event->y /= (EQUALIZER_SCALE + 1);
-	}
+	event->x /= util_to_logical_scale(EQUALIZER_SCALE + 1);
+	event->y /= util_to_logical_scale(EQUALIZER_SCALE + 1);
 	if (dock_is_moving(equalizerwin))
 	{
 		dock_move_motion(equalizerwin, event);
@@ -726,7 +717,8 @@ static gboolean equalizerwin_configure(GtkWidget * window, WidgetEvent *event, g
 static void equalizerwin_paint(GtkDrawingArea *area, cairo_t *cr, gint width,
 			       gint height, gpointer data)
 {
-	widget_surface_paint(cr, equalizerwin_bg, EQUALIZER_SCALE + 1);
+	widget_surface_paint(cr, equalizerwin_bg,
+			     util_to_logical_scale(EQUALIZER_SCALE + 1));
 }
 
 /* Queues the whole equalizer for display. Replaces set_back_pixmap() +
@@ -938,8 +930,8 @@ static void equalizerwin_create_gtk(void)
 	gtk_window_set_transient_for(GTK_WINDOW(equalizerwin), GTK_WINDOW(mainwin));
 	if (cfg.equalizer_x != -1 && cfg.save_window_position)
 		dock_set_uposition(equalizerwin, cfg.equalizer_x, cfg.equalizer_y);
-	gtk_window_set_default_size(GTK_WINDOW(equalizerwin), EQUALIZER_WIDTH,
-				    EQUALIZER_HEIGHT);
+	util_set_default_window_size(GTK_WINDOW(equalizerwin),
+				     EQUALIZER_WIDTH, EQUALIZER_HEIGHT);
 
 	/* GTK4 has no event masks: controllers receive their events
 	 * regardless, so gtk_widget_set_events() is gone. */
@@ -1041,8 +1033,8 @@ void equalizerwin_real_show(void)
 	gtk_widget_set_visible(equalizerwin, TRUE);
 	if (pposition_broken && cfg.equalizer_x != -1 && cfg.save_window_position)
 		dock_set_uposition(equalizerwin, cfg.equalizer_x, cfg.equalizer_y);
-	gtk_window_set_default_size(GTK_WINDOW(equalizerwin), EQUALIZER_WIDTH,
-				    EQUALIZER_HEIGHT);
+	util_set_default_window_size(GTK_WINDOW(equalizerwin),
+				     EQUALIZER_WIDTH, EQUALIZER_HEIGHT);
 	draw_equalizer_window(TRUE);
 	cfg.equalizer_visible = TRUE;
 	tbutton_set_toggled(mainwin_eq, TRUE);
@@ -1497,6 +1489,7 @@ static void equalizerwin_import_winamp_filesel_response(GObject * source, GAsync
 			equalizer_presets = g_list_concat(equalizer_presets,
 					    equalizerwin_import_winamp_eqf(file));
 			equalizerwin_write_preset_file(equalizer_presets, "eq.preset");
+			fclose(file);
 		}
 		g_free(filename);
 	}
@@ -1513,7 +1506,10 @@ static void equalizerwin_load_winamp_filesel_response(GObject * source, GAsyncRe
 	if (filename)
 	{
 		if ((file = fopen(filename, "rb")) != NULL)
+		{
 			equalizerwin_read_winamp_eqf(file);
+			fclose(file);
+		}
 		g_free(filename);
 	}
 	g_object_unref(source);

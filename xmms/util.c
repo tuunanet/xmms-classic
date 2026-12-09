@@ -1446,3 +1446,62 @@ gint util_skin_scale_for_display(gint width, gint height, gint dpi)
 
 	return util_skin_scale_for_coefficient(MAX(resolution, by_dpi));
 }
+
+/* The skin's geometry is device (X) pixels: XResizeWindow, the shape
+ * masks and the dock bookkeeping all speak that unit, and it is the unit
+ * skin_scale is documented in ("doublesize (550x232)"). GTK4's size and
+ * paint APIs take logical pixels instead, smaller by the surface scale
+ * factor on a HiDPI display, so handing them the device size makes every
+ * window come up that factor too large. At a surface scale of 2,
+ * skin_scale=1.5 asks for 550 and gets 1100. Read the factor from the
+ * monitor rather than a GdkSurface because the skinned windows set their
+ * size before they are realized. Monitor 0 stands in for the surface the
+ * window will get, so size, paint and hit testing always divide by one
+ * agreed factor; on a mixed-DPI X11 setup a window on another monitor
+ * follows the primary one's scale instead of its own. */
+static gint util_device_scale(void)
+{
+	GdkDisplay *display = gdk_display_get_default();
+	GListModel *monitors;
+	GdkMonitor *monitor;
+	gint scale;
+
+	if (!display)
+		return 1;
+	monitors = gdk_display_get_monitors(display);
+	if (g_list_model_get_n_items(monitors) == 0)
+		return 1;
+	monitor = g_list_model_get_item(monitors, 0);
+	if (!monitor)
+		return 1;
+	scale = gdk_monitor_get_scale_factor(monitor);
+	g_object_unref(monitor);
+	return MAX(scale, 1);
+}
+
+/* Device pixels to the logical pixels GTK4's size APIs expect. Truncates
+ * rather than rounding: a window must never come out wider than the
+ * shape mask generated for it, or the last column would be left
+ * unshaped. */
+gint util_to_logical(gint device_px)
+{
+	return device_px / util_device_scale();
+}
+
+/* Skin scale (1x/2x/3x) as the cairo multiplier that fills a
+ * util_to_logical() window from its 1x surface. */
+gdouble util_to_logical_scale(gdouble skin_scale)
+{
+	return skin_scale / util_device_scale();
+}
+
+/* Size for a skinned window, which every caller holds in device pixels.
+ * GTK4's size API wants logical pixels, so the conversion happens here
+ * rather than at each of the nine call sites, where forgetting it is
+ * exactly the bug this function exists to prevent. */
+void util_set_default_window_size(GtkWindow *window, gint device_width,
+				  gint device_height)
+{
+	gtk_window_set_default_size(window, util_to_logical(device_width),
+				    util_to_logical(device_height));
+}

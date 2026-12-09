@@ -143,6 +143,12 @@ gint util_skin_scale_for_dpi(gint dpi);
 gdouble util_skin_coefficient_for_resolution(gint width, gint height);
 gint util_skin_scale_for_coefficient(gdouble coefficient);
 gint util_skin_scale_for_display(gint width, gint height, gint dpi);
+/* Skin geometry is in device pixels; GTK4's size and paint APIs want
+ * logical pixels. See util.c for why these exist. */
+gint util_to_logical(gint device_px);
+gdouble util_to_logical_scale(gdouble skin_scale);
+void util_set_default_window_size(GtkWindow *window, gint device_width,
+				  gint device_height);
 
 #if ENABLE_NLS
     gchar* util_menu_translate(const gchar *path, gpointer func_data);

@@ -1974,11 +1974,8 @@ void mainwin_release(GtkWidget * widget, WidgetEvent * event, gpointer callback_
 	{
 		dock_move_release(mainwin);
 	}
-	if (mainwin_menurow->mr_doublesize_selected)
-	{
-		event->x /= (cfg.doublesize + 1);
-		event->y /= (cfg.doublesize + 1);
-	}
+	event->x /= util_to_logical_scale(cfg.doublesize + 1);
+	event->y /= util_to_logical_scale(cfg.doublesize + 1);
 	handle_release_cb(mainwin_wlist, widget, event);
 
 	draw_main_window(FALSE);
@@ -1997,11 +1994,8 @@ void mainwin_motion(GtkWidget * widget, WidgetEvent * event, gpointer callback_d
 	 * with it so they stay consistent. */
 	widget_event_update_pointer(widget, event);
 
-	if (cfg.doublesize)
-	{
-		event->x /= (cfg.doublesize + 1);
-		event->y /= (cfg.doublesize + 1);
-	}
+	event->x /= util_to_logical_scale(cfg.doublesize + 1);
+	event->y /= util_to_logical_scale(cfg.doublesize + 1);
 	if (dock_is_moving(mainwin))
 	{
 		dock_move_motion(mainwin, event);
@@ -2077,16 +2071,18 @@ static gboolean mainwin_scroll_event(GtkWidget * widget,
 
 void mainwin_press(GtkWidget * widget, WidgetEvent * event, gpointer callback_data)
 {
-	if (cfg.doublesize)
-	{
-		/*
-		 * A hack to make doublesize transparent to callbacks.
-		 * We should make a copy of this data instead of
-		 * tampering with the data we get from gtk+
-		 */
-		event->x /= (cfg.doublesize + 1);
-		event->y /= (cfg.doublesize + 1);
-	}
+	/*
+	 * A hack to make doublesize transparent to callbacks.
+	 * We should make a copy of this data instead of
+	 * tampering with the data we get from gtk+
+	 *
+	 * GTK4 reports positions in logical pixels while the widget
+	 * list is laid out in 1x skin pixels, so the divisor is the
+	 * logical size of one skin pixel - not the skin scale itself,
+	 * which only agrees with it at surface scale 1.
+	 */
+	event->x /= util_to_logical_scale(cfg.doublesize + 1);
+	event->y /= util_to_logical_scale(cfg.doublesize + 1);
 
 	if ((event->button == 4 || event->button == 5) &&
 	    event->n_press == 1)
@@ -3415,7 +3411,8 @@ static gboolean mainwin_configure(GtkWidget * window, WidgetEvent *event, gpoint
 static void mainwin_paint(GtkDrawingArea *area, cairo_t *cr, gint width,
 			  gint height, gpointer data)
 {
-	widget_surface_paint(cr, mainwin_bg, cfg.doublesize + 1);
+	widget_surface_paint(cr, mainwin_bg,
+			     util_to_logical_scale(cfg.doublesize + 1));
 }
 
 /* Queues the whole player for display. Replaces the set_back_pixmap() +
@@ -4861,8 +4858,8 @@ static void mainwin_create_gtk(void)
 	mainwin_set_icon(mainwin);
 	util_set_cursor(mainwin);
 
-	gtk_window_set_default_size(GTK_WINDOW(mainwin), PLAYER_WIDTH,
-				    PLAYER_HEIGHT);
+	util_set_default_window_size(GTK_WINDOW(mainwin), PLAYER_WIDTH,
+				     PLAYER_HEIGHT);
 	mainwin_install_accelerators();
 
 	g_signal_connect(mainwin, "destroy", G_CALLBACK(mainwin_destroy),
