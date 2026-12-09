@@ -306,7 +306,7 @@ static void test_utf8_and_bytes_width_agree(void)
 
 /*
  * The parity oracle: the module must paint exactly the pixels X
- * painted with the same font - the reference draws playlist rows
+ * painted with the same font - the reference build drew playlist rows
  * through XDrawString, so any placement or bit-order drift here would
  * break byte-identical golden captures.
  */

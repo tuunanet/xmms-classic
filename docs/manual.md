@@ -564,7 +564,7 @@ Here you can change the fonts XMMS uses.
   keeps the font at that native size (100 at 1x, 50 at 2x, 34 at 3x), so
   the skin paint does the enlarging and every glyph stays crisp; a value
   already in the config is used as written, and `100` reproduces the
-  ladder the GTK2 reference drew. Percentages that do not land on a real
+  ladder GTK2 drew. Percentages that do not land on a real
   font size rewrite the font's XLFD name and the in-process
   bitmap-font loader rescales the glyphs to match
   ([ADR-0002](adr/0002-playlist-text-own-bitmap-font.md)), which can

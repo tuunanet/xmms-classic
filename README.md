@@ -57,8 +57,8 @@ The 2026 maintenance work included:
 - A compatibility and preservation pass on the **GTK2** code base,
   completed before the port below
 - Porting the player from GTK2 to **GTK4**, verified pixel-for-pixel against
-  a frozen GTK2 reference build
-  ([ADR-0001](docs/adr/0001-gtk2-reference-frozen-as-tag.md))
+  a frozen GTK2 reference build (the comparison harness has since been
+  removed; [ADR-0003](docs/adr/0003-remove-gtk2-reference-harness.md))
 - Fixing **GCC 15** build blockers and modern compiler warnings
 - Defaulting audio output to **ALSA** on modern Linux (OSS as a legacy option)
 - Fixing plugin discovery and ALSA playback and volume behavior

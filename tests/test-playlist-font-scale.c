@@ -6,14 +6,14 @@
  * and the window paints its 1x composition surface at PLAYLIST_SCALE
  * (widget_surface_paint(cr, playlistwin_bg, cfg.doublesize + 1)), so
  * the skin scale is applied to row text twice: once to the font and
- * once to the composed rectangle.  The frozen gtk2-reference does the
+ * once to the composed rectangle.  The GTK2 build did the
  * same (its playlist_list.c:553 is the same multiplication and its
- * draw_playlist_window() pixel-replicates every widget rect), so this
+ * draw_playlist_window() pixel-replicates every widget rect), so the
  * port preserves the double-scaling rather than fixing it - fixing it
  * would break pixel parity at 2x/3x with a non-empty playlist.
  *
  * Expected values are measured from the reference itself, not derived
- * from the implementation: xmms-gtk2-reference/xmms/xmms was run on
+ * from the implementation: the `gtk2-reference` build was run on
  * Xvfb with a 14-entry playlist at skin_scale 1.0/2.0/3.0, the
  * "XMMS Playlist" window was read with XGetImage, and the vertical
  * pitch between text rows in the list rect (12,20 244x174 at 1x) was
@@ -27,7 +27,7 @@
  * loaded font's fheight must be 13/21/21 so that fheight * scale
  * reproduces the measured pitches.  The rectangle half (the paint
  * scale) is pinned by tests/test-golden-parity, whose 2x/3x baselines
- * are the reference's pixel-replicated chrome.
+ * carry that pixel-replicated chrome.
  *
  * At an explicit playlist_font_scale of 100 the ladder receives 200
  * and 300 percent at 2x/3x; bitmap XLFDs cannot upscale, so
