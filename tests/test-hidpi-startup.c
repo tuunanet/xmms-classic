@@ -5,6 +5,7 @@
  * screens exercising the display-resolution default. */
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
+#include <X11/extensions/XTest.h>
 #include <glib.h>
 #include <glib/gstdio.h>
 #include <signal.h>
@@ -30,6 +31,10 @@
 #define FIRST_RUN_PLAYLIST_HEIGHT 232
 
 static gint unexpected_x_error;
+
+/* Set by a test that needs GTK's surface scale raised above the Xvfb
+ * default of 1, and read once when the child is spawned. */
+static const gchar *launch_gdk_scale;
 
 static int record_x_error(Display *display, XErrorEvent *event)
 {
@@ -354,6 +359,9 @@ static void launch_and_measure_on(const gchar *display_name,
 	 * X11 probes below. */
 	environment = g_environ_setenv(environment, "GDK_BACKEND", "x11",
 				       TRUE);
+	if (launch_gdk_scale)
+		environment = g_environ_setenv(environment, "GDK_SCALE",
+					       launch_gdk_scale, TRUE);
 	if (display_name)
 		environment = g_environ_setenv(environment, "DISPLAY",
 					       display_name, TRUE);
@@ -711,6 +719,100 @@ static void test_first_run_seeds_doublesize_config(void)
 	g_assert_cmpint(unexpected_x_error, ==, 0);
 }
 
+/* skin_scale is documented in device pixels ("doublesize (550x232)"),
+ * but GTK4's size APIs take logical pixels. A raised surface scale has
+ * to be divided out before the size reaches GTK, otherwise the same
+ * skin_scale=1.5 request comes back 1100x464, twice the documented
+ * size. Xvfb runs at scale 1, so the child's scale is raised here. */
+static void test_gdk_scale_keeps_documented_device_size(void)
+{
+	guint width = 0, height = 0;
+
+	launch_gdk_scale = "2";
+
+	launch_and_measure("skin_scale=1.5\n", NULL, &width, &height);
+	g_assert_cmpint(unexpected_x_error, ==, 0);
+	g_assert_cmpuint(width, ==, DOUBLE_SIZE_WIDTH);
+	g_assert_cmpuint(height, ==, DOUBLE_SIZE_HEIGHT);
+
+	/* The triple size is 825x348 in skin pixels. 825 is odd, so at
+	 * surface scale 2 it lands on 412 logical pixels and the window
+	 * comes back 824 wide. The mask is generated at 825 and still
+	 * covers it. */
+	launch_and_measure("skin_scale=2.5\n", NULL, &width, &height);
+	g_assert_cmpint(unexpected_x_error, ==, 0);
+	g_assert_cmpuint(width, ==, 824);
+	g_assert_cmpuint(height, ==, 348);
+
+	launch_gdk_scale = NULL;
+}
+
+/* GDK reports click positions in logical pixels while the skin
+ * geometry is in device pixels, so the handlers divide by the logical
+ * size of one skin pixel. Dividing by the raw skin scale instead (the
+ * behaviour before the conversion) halves the coordinate a second time
+ * at a raised surface scale and every hit test misses. This drives a
+ * real XTEST click on the player's "Graphical EQ" toggle with
+ * GDK_SCALE=2 and requires the equalizer window to come up: the toggle
+ * only fires when both the press and the release land inside its 23x12
+ * skin rectangle, so a mis-scaled coordinate leaves the window
+ * unmapped. */
+static void test_gdk_scale_click_reaches_skin_widgets(void)
+{
+	guint width = 0, height = 0;
+	WindowBox box;
+	GPid child;
+	Display *display;
+	Window main_window;
+	gchar *runtime_directory = NULL;
+	/* mainwin_eq sits at 219,58 and measures 23x12 in 1x skin
+	 * pixels; (230,63) is comfortably inside it. */
+	gint layout_scale, x, y;
+
+	launch_gdk_scale = "2";
+	launch_and_measure_on(NULL, TRUE, "skin_scale=1.5\n", NULL,
+			      &width, &height, NULL, &child, &display,
+			      &main_window, &runtime_directory);
+	launch_gdk_scale = NULL;
+
+	g_assert_cmpint(unexpected_x_error, ==, 0);
+	g_assert_cmpuint(width, ==, DOUBLE_SIZE_WIDTH);
+	g_assert_cmpuint(height, ==, DOUBLE_SIZE_HEIGHT);
+
+	/* The seeded config keeps the equalizer hidden, so only a
+	 * successful click can map its window. */
+	g_assert_cmpuint(find_mapped_window(display,
+					    DefaultRootWindow(display),
+					    "XMMS Equalizer"), ==, None);
+
+	wait_for_geometry(display, main_window, &box);
+	/* skin_scale=1.5 rounds up to the renderer's 2x scale and the
+	 * window is SINGLE_SIZE_WIDTH wide per scale step, so this is
+	 * the factor the 1x widget layout is multiplied by on the
+	 * device. */
+	layout_scale = box.width / SINGLE_SIZE_WIDTH;
+	x = box.x + 230 * layout_scale;
+	y = box.y + 63 * layout_scale;
+	g_assert_cmpint(x, >=, 0);
+	g_assert_cmpint(y, >=, 0);
+	g_assert_cmpint(x, <, DisplayWidth(display, DefaultScreen(display)));
+	g_assert_cmpint(y, <, DisplayHeight(display, DefaultScreen(display)));
+
+	/* No window manager here, so the parent is the root window and
+	 * box.x/box.y are screen coordinates: XTEST takes the same
+	 * device-pixel space the skin geometry is expressed in. */
+	XTestFakeMotionEvent(display, -1, x, y, CurrentTime);
+	XTestFakeButtonEvent(display, 1, True, CurrentTime);
+	XTestFakeButtonEvent(display, 1, False, CurrentTime);
+	XFlush(display);
+
+	g_assert_cmpuint(wait_for_window(display, "XMMS Equalizer"), !=,
+			 None);
+
+	finish_launch(child, display, runtime_directory);
+	g_assert_cmpint(unexpected_x_error, ==, 0);
+}
+
 int main(int argc, char **argv)
 {
 	GPid xvfb_pid = 0;
@@ -744,6 +846,10 @@ int main(int argc, char **argv)
 			test_autoscale_clears_persisted_doublesize);
 	g_test_add_func("/hidpi-startup/first-run-seeds-doublesize-config",
 			test_first_run_seeds_doublesize_config);
+	g_test_add_func("/hidpi-startup/gdk-scale-keeps-device-size",
+			test_gdk_scale_keeps_documented_device_size);
+	g_test_add_func("/hidpi-startup/gdk-scale-click-reaches-skin-widgets",
+			test_gdk_scale_click_reaches_skin_widgets);
 
 	/* Self-host the X server: the suite spawns real XMMS instances
 	 * against the ambient display (plus private screens for the

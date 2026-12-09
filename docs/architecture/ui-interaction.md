@@ -165,7 +165,8 @@ whose compositors leave XWayland unscaled. `cfg.doublesize` holds the
 extra scale factor (0 = 1x, 1 = 2x, 2 = 3x); every skinned window draws
 its widgets at 1x into a cairo surface that the window's draw callback
 scales with `cairo_scale()`, and input handlers divide event coordinates
-back. The decision is
+back by `util_to_logical_scale()`, the logical size of one skin pixel,
+so a click lands on the widget under it. The decision is
 authoritative in both directions when a signal exists (scale 2 or 3
 doubles/triples the windows before creation; scale 1 clears a stale
 scaled state saved by an earlier session). Only `skin_autoscale=FALSE`

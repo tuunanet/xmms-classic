@@ -25,12 +25,26 @@ for XMMS GTK4.
   `tests/test-golden-parity` ([ADR-0001](docs/adr/0001-gtk2-reference-frozen-as-tag.md)).
 
 ### Fixed
-- Main panel and equalizer windows on scaled X11 displays (`Xft.dpi` above
-  the baseline): the X shape mask was built in skin pixels and clipped each
-  window to its top-left quarter, hiding most of the skin. The mask now
-  follows the surface's device scale, and the player re-applies its shape
-  after a resize so the region refreshes once the window reaches its final
-  size. The playlist was unaffected because it is never shaped.
+- Skinned window sizes on scaled X11 displays: `gtk_window_set_default_size()`
+  and `widget_surface_paint()` take logical pixels, while the skin geometry,
+  the X shape mask and the raw X resize calls are all in device pixels. A
+  surface scale of 2 was therefore applied twice, so `skin_scale=1.5` opened
+  the player at 1100x464 instead of the documented 550x232, and the mask had
+  to be multiplied by the same factor to stay aligned with it. Skin sizes and
+  paint scales are now converted once before they reach GTK and the mask is
+  sent unchanged, which leaves scale-1 displays untouched. Covered by
+  `/hidpi-startup/gdk-scale-keeps-device-size`.
+- Click and drop hit-testing on those displays: `gdk_event_get_position()`
+  and `GtkDropTarget` both report logical pixels while the widget list is
+  laid out in 1x skin pixels, and the handlers divided by the raw skin scale,
+  so a click reported half the coordinate under the pointer and landed on the
+  widget to the left of the one you pressed. They now divide by the logical
+  size of one skin pixel, the same factor the paint path uses. Covered by
+  `/hidpi-startup/gdk-scale-click-reaches-skin-widgets`.
+- Main panel and equalizer windows on scaled X11 displays: the player
+  re-applies its shape after a resize so the region refreshes once the window
+  reaches its final size. The playlist was unaffected because it is never
+  shaped.
 
 ## [1.2.17] - 2026-11-29
 
