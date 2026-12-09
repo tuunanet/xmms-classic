@@ -560,14 +560,18 @@ Here you can change the fonts XMMS uses.
   every pixel. The text size can additionally be scaled with
   `playlist_font_scale` in the `[xmms]` section of `~/.xmms/config`: a
   percentage applied to the chosen font's size **on top of the skin
-  scale**, clamped to 25–400 (default `100`, which matches the scaled
-  skin: at DoubleSize the list text renders doubled, like the rest of
-  the skinned UI). `200` doubles it again. Non-100 values rewrite the
-  font's XLFD name and the in-process bitmap-font loader scales the
-  glyphs to match ([ADR-0002](adr/0002-playlist-text-own-bitmap-font.md)):
-  `90` is one visible step smaller and still clean, but other values can
+  scale**, clamped to 25–400. A first launch seeds the percentage that
+  keeps the font at that native size (100 at 1x, 50 at 2x, 34 at 3x), so
+  the skin paint does the enlarging and every glyph stays crisp; a value
+  already in the config is used as written, and `100` reproduces the
+  ladder the GTK2 reference drew. Percentages that do not land on a real
+  font size rewrite the font's XLFD name and the in-process
+  bitmap-font loader rescales the glyphs to match
+  ([ADR-0002](adr/0002-playlist-text-own-bitmap-font.md)), which can
   look soft, because bitmap fonts render best at integer multiples of
-  their native size. It only applies to fonts whose full X font name
+  their native size; `90` is one visible step smaller and still clean,
+  and from 200 percent up the ladder snaps to the 10x20 HiDPI font
+  instead of resampling. It only applies to fonts whose full X font name
   specifies a size, and takes effect at startup, after applying the
   Preferences dialog, and when the skin scale changes.
 - **Use X font** — Makes XMMS use a font for the scrolling title in the main
