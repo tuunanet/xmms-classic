@@ -5760,6 +5760,12 @@ int main(int argc, char **argv)
 	if (geteuid() == 0)
 		setuid(getuid());
 
+	/* The UI drives Xlib directly (raise, iconify, hints, dock), so
+	 * restrict GDK to the X11 backend: in a Wayland session GTK would
+	 * otherwise open a Wayland display and every one of those calls
+	 * would get no X connection to work with. */
+	gdk_set_allowed_backends("x11");
+
 	if (!gtk_init_check())
 	{
 		if (argc < 2)
