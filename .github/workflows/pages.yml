@@ -42,6 +42,7 @@ jobs:
         shell: bash
         env:
           DEPLOY_KEY: ${{ secrets.PAGES_DEPLOY_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           if test -z "${DEPLOY_KEY}"; then
@@ -54,8 +55,15 @@ jobs:
           printf '%s\n' "${DEPLOY_KEY}" > "${key_dir}/id_ed25519"
           chmod 600 "${key_dir}/id_ed25519"
           # Trust the host keys GitHub publishes, not whichever host answers.
-          curl -fsSL https://api.github.com/meta |
+          # The token keeps the call off the shared unauthenticated rate limit.
+          curl -fsSL --retry 3 --retry-all-errors --retry-delay 5 \
+            -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+            https://api.github.com/meta |
             jq -r '.ssh_keys[] | "github.com \(.)"' > "${key_dir}/known_hosts"
+          if ! grep -q '^github\.com ssh-ed25519 ' "${key_dir}/known_hosts"; then
+            printf 'GitHub published no ssh-ed25519 host key.\n' >&2
+            exit 1
+          fi
 
           site_repository=git@github.com:xmms-classic/xmms-classic.github.io.git
           publish_dir="${RUNNER_TEMP}/xmms-classic.github.io"
