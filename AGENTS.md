@@ -19,9 +19,9 @@ Triage uses the five canonical roles as bd labels (`docs/agents/triage-labels.md
 1. Keep changes limited to the assigned task.
 2. If changed file is over 500 lines long, remove most of the comments from the
    involved code files before planning refactoring and code architecture improvements.
-3. Run the full gate once: Skip it for docs-only changes, meaning the diff touches 
-   only `*.md` files or other non-code scopes; `.github/workflows/ci.yml`'s classify 
-   step defines that set and skips CI's heavy jobs for it. Proofread the diff instead.
+3. Run the full gate once: skip it for docs-only changes, meaning the diff
+   touches only `*.md` files or other non-code scopes; proofread the diff
+   instead.
 4. Review the branch with the `code-review` skill (Standards + Spec, fixed
    point `origin/main`) and fold findings in before pushing. Docs-only
    changes use one pass instead of both axes: check each factual claim
@@ -32,8 +32,7 @@ Triage uses the five canonical roles as bd labels (`docs/agents/triage-labels.md
 7. Push (`git push -u origin <branch>`; after rebasing a pushed branch,
    `--force-with-lease`). Open the PR with the `pr` skill's body template
    (summary, evidence, merge danger) and run the title and body through
-   `unslop` before posting. E2E in CI is opt-in: add the `run-e2e` label
-   when the diff touches app behavior (docs/TESTING.md).
+   `unslop` before posting.
 8. Tracker data rides Dolt, not git: `bd dolt pull` before tracker work in a
    session, `bd dolt push` after it. Beads never adds files to a task PR
    (`.beads/*.jsonl` are local-only). Full rules live in
@@ -73,7 +72,6 @@ Refer to the `graft` skill for the full guide. Trust the answer and act; do not 
 | Preflight | `make -j"$(nproc)" && xvfb-run --auto-servernum make check && make lint` |
 | Distribution gate | `xvfb-run --auto-servernum make distcheck` |
 | Package build | `make deb` |
-| CI checks | `gh pr checks` |
 | Issue tracker | `bd ready`, `bd list --status open`, `bd create "..."` |
 
 ```sh
