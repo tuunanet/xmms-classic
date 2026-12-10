@@ -19,13 +19,6 @@
 
 int mpg123_synth_1to1_pent(real *, int, unsigned char *);
 
-#if 0
- /* old WRITE_SAMPLE */
-#define WRITE_SAMPLE(samples,sum,clip) \
-  if( (sum) > 32767.0) { *(samples) = 0x7fff; (clip)++; } \
-  else if( (sum) < -32768.0) { *(samples) = -0x8000; (clip)++; } \
-  else { *(samples) = sum; }
-#else
  /* new WRITE_SAMPLE */
 #define WRITE_SAMPLE(samples,sum,clip) { \
   double dtemp; int v; /* sizeof(int) == 4 */ \
@@ -35,7 +28,6 @@ int mpg123_synth_1to1_pent(real *, int, unsigned char *);
   else if( v < -32768) { *(samples) = -0x8000; (clip)++; } \
   else { *(samples) = v; }  \
 }
-#endif
 
 int mpg123_synth_1to1_8bit(real * bandPtr, int channel, unsigned char *samples, int *pnt)
 {
@@ -78,29 +70,6 @@ int mpg123_synth_1to1_8bit_mono(real * bandPtr, unsigned char *samples, int *pnt
 	return ret;
 }
 
-#if 0
-int mpg123_synth_1to1_8bit_mono2stereo(real * bandPtr, unsigned char *samples, int *pnt)
-{
-	short samples_tmp[64];
-	short *tmp1 = samples_tmp;
-	int i, ret;
-	int pnt1 = 0;
-
-	ret = mpg123_synth_1to1(bandPtr, 0, (unsigned char *) samples_tmp, &pnt1);
-	samples += *pnt;
-
-	for (i = 0; i < 32; i++)
-	{
-		*samples++ = (*tmp1 >> 8) ^ 128;
-		*samples++ = (*tmp1 >> 8) ^ 128;
-		tmp1 += 2;
-	}
-	*pnt += 64;
-
-	return ret;
-}
-#endif
-
 int mpg123_synth_1to1_mono(real * bandPtr, unsigned char *samples, int *pnt)
 {
 	short samples_tmp[64];
@@ -121,24 +90,6 @@ int mpg123_synth_1to1_mono(real * bandPtr, unsigned char *samples, int *pnt)
 
 	return ret;
 }
-
-#if 0
-int mpg123_synth_1to1_mono2stereo(real * bandPtr, unsigned char *samples, int *pnt)
-{
-	int i, ret;
-
-	ret = mpg123_synth_1to1(bandPtr, 0, samples, pnt);
-	samples = samples + *pnt - 128;
-
-	for (i = 0; i < 32; i++)
-	{
-		((short *) samples)[1] = ((short *) samples)[0];
-		samples += 4;
-	}
-
-	return ret;
-}
-#endif
 
 int mpg123_synth_1to1(real * bandPtr, int channel, unsigned char *out, int *pnt)
 {

@@ -196,11 +196,6 @@ InputVisType input_get_vis_type()
 {
 	return INPUT_VIS_OFF;
 }
-	
-void input_add_vis(int time, unsigned char *s, InputVisType type)
-{
-
-}
 
 void input_add_vis_pcm(int time, AFormat fmt, int nch, int length, void *ptr)
 {

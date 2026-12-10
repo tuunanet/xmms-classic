@@ -1468,13 +1468,10 @@ static void playlistwin_restore_background(gint x, gint y, gint width,
 			       cfg.doublesize + 1);
 }
 
-/* Rescales the playlist window to the player's scale (extra_scale is
- * the Config.doublesize value: 0 = 1x, 1 = 2x, 2 = 3x). Rebuilds the
- * geometry hints, shape mask, backing pixmap and the embedded vis. */
-void playlistwin_set_scale(gint extra_scale)
+/* Rebuilds the geometry hints, shape mask, backing pixmap and the
+ * embedded vis after the player's scale (Config.doublesize) changes. */
+void playlistwin_set_scale(void)
 {
-	gint scale = extra_scale + 1;
-
 	/* Reload the list font so the text tracks the new skin scale. */
 	playlist_list_set_font(cfg.playlist_font, cfg.playlist_font_scale);
 	playlistwin_set_hints();

@@ -469,10 +469,6 @@ static gboolean equalizerwin_scroll_event(GtkWidget * widget,
 
 void equalizerwin_press(GtkWidget * widget, WidgetEvent * event, gpointer callback_data)
 {
-	gint mx, my;
-
-	mx = event->x;
-	my = event->y;
 	event->x /= util_to_logical_scale(EQUALIZER_SCALE + 1);
 	event->y /= util_to_logical_scale(EQUALIZER_SCALE + 1);
 
@@ -480,16 +476,8 @@ void equalizerwin_press(GtkWidget * widget, WidgetEvent * event, gpointer callba
 	    ((cfg.easy_move || cfg.equalizer_shaded || event->y < 14) &&
 	     !inside_sensitive_widgets(event->x, event->y)))
 	{
-		if (0 && hint_move_resize_available())
-		{
-			hint_move_resize(equalizerwin, event->x_root,
-					 event->y_root, TRUE);
-		}
-		else
-		{
-			equalizerwin_raise();
-			dock_move_press(dock_window_list, equalizerwin, event, FALSE);
-		}
+		equalizerwin_raise();
+		dock_move_press(dock_window_list, equalizerwin, event, FALSE);
 	}
 	else if (event->button == 1 && event->n_press == 2 && event->y < 14)
 	{

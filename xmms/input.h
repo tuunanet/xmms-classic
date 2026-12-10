@@ -41,14 +41,10 @@ void input_seek(int time);
 void input_get_song_info(gchar * filename, gchar ** title, gint * length);
 gboolean get_input_playing(void);
 gboolean get_input_paused(void);
-guchar *input_get_vis(gint time);
-void input_update_vis_plugin(gint time);
 gchar *input_get_info_text(void);
 void input_about(gint index);
 void input_configure(gint index);
-void input_add_vis(int time, unsigned char *s, InputVisType type);
 void input_add_vis_pcm(int time, AFormat fmt, int nch, int length, void *ptr);
-InputVisType input_get_vis_type();
 void input_update_vis(gint time);
 
 void input_set_info_text(gchar * text);

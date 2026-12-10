@@ -1338,24 +1338,6 @@ void util_set_cursor(GtkWidget *window)
 	gtk_widget_set_cursor(window, cursor);
 }
 
-void util_dump_menu_rc(void)
-{
-	/* TODO use https://developer.gnome.org/gtk2/stable/gtk2-Resource-Files.html ?
-	char *filename = g_strconcat(g_get_home_dir(), "/.xmms/menurc", NULL);
-	gtk_item_factory_dump_rc(filename, NULL, FALSE);
-	g_free(filename);
-	*/
-}
-
-void util_read_menu_rc(void)
-{
-	/* TODO use https://developer.gnome.org/gtk2/stable/gtk2-Resource-Files.html ?
-	char *filename = g_strconcat(g_get_home_dir(), "/.xmms/menurc", NULL);
-	gtk_item_factory_parse_rc(filename);
-	g_free(filename);
-	*/
-}
-
 /* Escape closes a dialog: destroy the window and claim the key; every
  * other key passes through to the dialog's own widgets. Shaped as a
  * WidgetEventReturnCb, so widget_connect_key() takes it directly from

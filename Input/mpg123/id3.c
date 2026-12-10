@@ -487,15 +487,6 @@ int id3_close(struct id3_tag *id3)
  *    directly after the tag.
  *
  */
-#if 0
-int id3_tell(struct id3_tag *id3)
-{
-	if (id3->id3_newtag)
-		return 0;
-	else
-		return id3->id3_tagsize + 3 + sizeof(id3_taghdr_t);
-}
-#endif
 
 
 /*
@@ -600,12 +591,6 @@ int id3_write_tag(struct id3_tag *id3, int fd)
 	/*
 	 * TODO: Write extended header.
 	 */
-#if 0
-	if (id3->id3_flags & ID3_THFLAG_EXT)
-	{
-		id3_exthdr_t exthdr;
-	}
-#endif
 
 	for (node = id3->id3_frame; node != NULL; node = node->next)
 	{

@@ -46,13 +46,6 @@
 
 static InputPlugin wav_ip;
 
-#if 0
-#define WAVDEBUGf
-#define WAVDEBUG(f, a...) printf(f, ##a)
-#else
-#define WAVDEBUG(f, a...)
-#endif
-
 #define	WAVE_FORMAT_PCM        0x0001
 #define WAVE_FORMAT_IEEE_FLOAT 0x0003
 #define	WAVE_FORMAT_ALAW       0x0006
@@ -623,19 +616,6 @@ static int is_our_file(char *filename)
 
 static void plugin_init(void)
 {
-#ifdef WAVDEBUGf
-	printf("wav.c compiled " __DATE__ " " __TIME__ " : ");
-#if G_BYTE_ORDER == G_LITTLE_ENDIAN
-	printf("little endian");
-#elif G_BYTE_ORDER == G_BIG_ENDIAN
-	printf("big endian");
-#elif G_BYTE_ORDER == G_PDP_ENDIAN
-	printf("pdp endian");
-#else
-	printf("unknown endian");
-#endif
-	printf("\n");
-#endif
 }
 
 static InputPlugin wav_ip =

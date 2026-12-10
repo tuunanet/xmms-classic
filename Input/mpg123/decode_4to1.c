@@ -61,29 +61,6 @@ int mpg123_synth_4to1_8bit_mono(real * bandPtr, unsigned char *samples, int *pnt
 	return ret;
 }
 
-#if 0
-int mpg123_synth_4to1_8bit_mono2stereo(real * bandPtr, unsigned char *samples, int *pnt)
-{
-	short samples_tmp[16];
-	short *tmp1 = samples_tmp;
-	int i, ret;
-	int pnt1 = 0;
-
-	ret = mpg123_synth_4to1(bandPtr, 0, (unsigned char *) samples_tmp, &pnt1);
-	samples += *pnt;
-
-	for (i = 0; i < 8; i++)
-	{
-		*samples++ = (*tmp1 >> 8) ^ 128;
-		*samples++ = (*tmp1 >> 8) ^ 128;
-		tmp1 += 2;
-	}
-	*pnt += 16;
-
-	return ret;
-}
-#endif
-
 int mpg123_synth_4to1_mono(real * bandPtr, unsigned char *samples, int *pnt)
 {
 	short samples_tmp[16];
@@ -104,24 +81,6 @@ int mpg123_synth_4to1_mono(real * bandPtr, unsigned char *samples, int *pnt)
 
 	return ret;
 }
-
-#if 0
-int mpg123_synth_4to1_mono2stereo(real * bandPtr, unsigned char *samples, int *pnt)
-{
-	int i, ret;
-
-	ret = mpg123_synth_4to1(bandPtr, 0, samples, pnt);
-	samples = samples + *pnt - 32;
-
-	for (i = 0; i < 8; i++)
-	{
-		((short *) samples)[1] = ((short *) samples)[0];
-		samples += 4;
-	}
-
-	return ret;
-}
-#endif
 
 int mpg123_synth_4to1(real * bandPtr, int channel, unsigned char *out, int *pnt)
 {
@@ -189,14 +148,6 @@ int mpg123_synth_4to1(real * bandPtr, int channel, unsigned char *out, int *pnt)
 
 			WRITE_SAMPLE(samples, sum, clip);
 			samples += step;
-#if 0
-			WRITE_SAMPLE(samples, sum, clip);
-			samples += step;
-			WRITE_SAMPLE(samples, sum, clip);
-			samples += step;
-			WRITE_SAMPLE(samples, sum, clip);
-			samples += step;
-#endif
 		}
 
 		{
@@ -212,14 +163,6 @@ int mpg123_synth_4to1(real * bandPtr, int channel, unsigned char *out, int *pnt)
 			sum += window[0xE] * b0[0xE];
 			WRITE_SAMPLE(samples, sum, clip);
 			samples += step;
-#if 0
-			WRITE_SAMPLE(samples, sum, clip);
-			samples += step;
-			WRITE_SAMPLE(samples, sum, clip);
-			samples += step;
-			WRITE_SAMPLE(samples, sum, clip);
-			samples += step;
-#endif
 			b0 -= 0x40, window -= 0x80;
 		}
 		window += bo1 << 1;
@@ -247,14 +190,6 @@ int mpg123_synth_4to1(real * bandPtr, int channel, unsigned char *out, int *pnt)
 
 			WRITE_SAMPLE(samples, sum, clip);
 			samples += step;
-#if 0
-			WRITE_SAMPLE(samples, sum, clip);
-			samples += step;
-			WRITE_SAMPLE(samples, sum, clip);
-			samples += step;
-			WRITE_SAMPLE(samples, sum, clip);
-			samples += step;
-#endif
 		}
 	}
 
