@@ -174,8 +174,8 @@ make check
 ```
 
 `make check` runs the regression suite. The file-browser tests require an X11
-display; CI supplies one with Xvfb. To install system-wide (default prefix
-`/usr/local`):
+display; in a headless environment, run `xvfb-run --auto-servernum make check`
+instead. To install system-wide (default prefix `/usr/local`):
 
 ```sh
 sudo make install
