@@ -1,23 +1,21 @@
 # Developing XMMS Classic
 
-> [!IMPORTANT]
-> This project is **not actively maintained** and is not currently accepting
-> contributions through its issue and pull-request workflow. Issues and pull
-> requests may not be reviewed.
+Bug reports and feature requests go to the
+[issue tracker](https://github.com/xmms-classic/xmms-classic/issues), and pull
+requests are welcome. Do not post exploit details there;
+[SECURITY.md](SECURITY.md) explains how to report a vulnerability privately.
 
-If you want to continue developing XMMS Classic, fork this repository and maintain
-an independent open-source fork under the terms of the
-[GPL-2.0-or-later license](COPYING). This guide is retained as a technical
-reference for downstream maintainers.
+This guide is the reference for building, testing and changing XMMS Classic.
 
 Changes should keep the classic XMMS experience intact while improving
 compatibility, reliability, security, or maintainability on current systems.
 
-## Before starting in your fork
+## Before you start
 
-- Establish an issue and review process appropriate for your fork.
 - Keep changes focused; avoid mixing formatting, refactoring, and behavior
   changes.
+- If you maintain a fork, establish an issue and review process appropriate for
+  it.
 
 ## Build and test
 
