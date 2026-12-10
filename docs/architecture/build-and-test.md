@@ -16,6 +16,7 @@ Primary sources:
 | Tests | [`tests/`](../../tests), [`tests/Makefile`](../../tests/Makefile) |
 | C lint | [`tools/run-c-lint.sh`](../../tools/run-c-lint.sh), [`tools/cppcheck-suppressions.txt`](../../tools/cppcheck-suppressions.txt) |
 | Comment ratio guard | [`tools/check-comment-ratio.py`](../../tools/check-comment-ratio.py), [`.beads/hooks/pre-push`](../../.beads/hooks/pre-push) |
+| File length guard | [`tools/check-file-length.py`](../../tools/check-file-length.py), [`tools/file-length-baseline.txt`](../../tools/file-length-baseline.txt) |
 | Packaging | [`packaging/debian/`](../../packaging/debian), [`tools/build-deb.sh`](../../tools/build-deb.sh) |
 | CI | [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) |
 | Release tools | [`tools/check-release-version.sh`](../../tools/check-release-version.sh), `extract-release-notes.sh` |
@@ -249,6 +250,23 @@ against the tree under test and then the contract tests, with no build
 dependencies required. The local pre-push hook and CI therefore enforce one
 rule with one tool, and a contributor who bypasses the hook locally still
 meets the gate before merge.
+
+### File length guard
+
+The same user-managed pre-push section (`PUSH GUARDRAILS v2`) also caps file
+size, enforcing the 500-line convention from AGENTS.md: no tracked
+`.c`/`.h` file (intl/ excluded) may exceed 500 lines. The 51 files that
+were already over the limit when the guard landed are grandfathered in
+[`tools/file-length-baseline.txt`](../../tools/file-length-baseline.txt);
+the recorded count is a growth cap, so a legacy file may shrink freely but
+may not grow past its admitted size. A baseline entry whose file has
+dropped to the limit or left the tree is stale and fails the guard, so the
+baseline only shrinks. Audit any tree with
+`python3 tools/check-file-length.py --baseline tools/file-length-baseline.txt [--tree COMMIT]`.
+
+`.github/workflows/ci.yml` runs the same check and its contract tests
+(`tests/test-file-length-guard.sh`) on every pull request and push to main.
+Fail-open and `--no-verify` semantics match the comment ratio guard.
 
 ---
 

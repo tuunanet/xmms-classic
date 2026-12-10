@@ -1,0 +1,58 @@
+# Reviewed file length baseline.
+# Policy: tracked .c/.h files (intl/ excluded) must stay at or below 500
+# lines. Each entry grandfathered a file that was over the limit when the
+# guard landed; the recorded count is a growth cap, so a grandfathered file
+# may shrink freely but may not grow past its admitted size. Prune an entry
+# in the same commit once its file drops to the limit or disappears from
+# the tree; stale entries fail the guard. Format: path<TAB>lines
+General/song_change/song_change.c	535
+Input/cdaudio/cdaudio.c	1166
+Input/cdaudio/cddb.c	990
+Input/cdaudio/configure.c	671
+Input/mikmod/plugin.c	644
+Input/mpg123/configure.c	637
+Input/mpg123/fileinfo.c	700
+Input/mpg123/http.c	923
+Input/mpg123/id3_frame.c	595
+Input/mpg123/l2tables.h	990
+Input/mpg123/layer3.c	1832
+Input/mpg123/mpg123.c	1230
+Input/vorbis/fileinfo.c	1090
+Input/vorbis/http.c	688
+Input/vorbis/vorbis.c	792
+Input/wav/wav.c	620
+Output/OSS/audio.c	691
+Output/OSS/soundcard.h	1285
+Output/alsa/audio.c	1146
+Output/alsa/configure.c	573
+Output/solaris/audio.c	824
+Output/sun/audio.c	561
+Output/sun/configure.c	647
+Visualization/opengl_spectrum/opengl_spectrum.c	532
+libxmms/dirbrowser.c	641
+libxmms/xconvert.c	729
+libxmms/xmmsctrl.c	866
+tests/test-dock-resnap.c	650
+tests/test-golden-parity.c	1078
+tests/test-hidpi-startup.c	762
+tests/test-playlist-wheel.c	596
+wmxmms/getopt.c	727
+wmxmms/wmxmms.c	937
+xmms/bitmapfont.c	1270
+xmms/bmp.c	625
+xmms/controlsocket.c	716
+xmms/dock.c	766
+xmms/equalizer.c	1825
+xmms/fullscreen.c	539
+xmms/getopt.c	727
+xmms/input.c	586
+xmms/main.c	5166
+xmms/playlist.c	2117
+xmms/playlist_list.c	525
+xmms/playlistwin.c	2319
+xmms/pluginenum.c	506
+xmms/prefswin.c	1456
+xmms/skin.c	939
+xmms/textbox.c	549
+xmms/util.c	1289
+xmms/widget.c	723

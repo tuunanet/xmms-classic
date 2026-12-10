@@ -117,6 +117,16 @@ require_text .github/workflows/ci.yml 'check-comment-ratio.py' \
 	'enforces the comment ratio in CI'
 require_text .github/workflows/ci.yml 'test-comment-guard.sh' \
 	'runs the comment guard contract tests in CI'
+require_text tests/Makefile 'test-file-length-guard:' \
+	'runs file length guard contract tests from make check'
+require_text .beads/hooks/pre-push 'check-file-length.py' \
+	'wires the file length guard into pre-push'
+require_text .github/workflows/ci.yml 'check-file-length.py' \
+	'enforces the file length limit in CI'
+require_text .github/workflows/ci.yml 'test-file-length-guard.sh' \
+	'runs the file length guard contract tests in CI'
+require_text docs/architecture/build-and-test.md 'check-file-length.py' \
+	'documents the file length guard'
 require_text Makefile.am 'tools/build-deb.sh' \
 	'builds Debian packages through the shared helper'
 require_text Makefile.am '.github/workflows/release-linux-packages.yml' \
