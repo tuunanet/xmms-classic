@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  comment-ratio:
+    name: Comment ratio guard
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out the repository
+        # actions/checkout v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Check per-file comment ratio on the tree under test
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/check-comment-ratio.py --quiet --tree "${GITHUB_SHA}"
+
+      - name: Run the comment ratio guard contract tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          tests/test-comment-guard.sh "${GITHUB_WORKSPACE}"
