@@ -113,6 +113,10 @@ require_text .beads/hooks/pre-push 'check-comment-ratio.py' \
 	'wires the comment ratio guard into pre-push'
 require_text docs/architecture/build-and-test.md 'check-comment-ratio.py' \
 	'documents the comment ratio guard'
+require_text .github/workflows/ci.yml 'check-comment-ratio.py' \
+	'enforces the comment ratio in CI'
+require_text .github/workflows/ci.yml 'test-comment-guard.sh' \
+	'runs the comment guard contract tests in CI'
 require_text Makefile.am 'tools/build-deb.sh' \
 	'builds Debian packages through the shared helper'
 require_text Makefile.am '.github/workflows/release-linux-packages.yml' \

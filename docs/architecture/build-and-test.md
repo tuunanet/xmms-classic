@@ -243,6 +243,13 @@ with `git push --no-verify`, which leaves the push itself unguarded, so fix
 the file in a follow-up. `tests/test-comment-guard.sh` keeps the checker,
 the hook wiring, and the beads-section boundary honest through `make check`.
 
+`.github/workflows/ci.yml` says the same thing about the same trees on the
+server side: every pull request and every push to main runs the checker
+against the tree under test and then the contract tests, with no build
+dependencies required. The local pre-push hook and CI therefore enforce one
+rule with one tool, and a contributor who bypasses the hook locally still
+meets the gate before merge.
+
 ---
 
 ## 4. Packaging
