@@ -1,8 +1,8 @@
 # Contributors
 
 XMMS was created in 1997, and upstream development ended with version 1.2.11
-in 2007. This repository preserves the original work and later modernization
-efforts, but it is not actively maintained.
+in 2007. This repository preserves the original work and the later
+modernization efforts.
 
 ## Original XMMS authors and contributors (1997–2007)
 
