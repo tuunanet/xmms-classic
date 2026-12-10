@@ -1,4 +1,4 @@
-# XMMS GTK4
+# XMMS Classic
 
 > A preservation fork of XMMS 1.2.11 for modern Linux systems.
 
@@ -23,7 +23,7 @@ plugin architecture for input, output, effect, general, and visualization
 plugins. It supports MP3, Ogg Vorbis, WAV, module formats (MOD, XM, S3M, IT and
 others via libmikmod), CD audio, and HTTP/Icecast/Shoutcast streaming.
 
-XMMS GTK4 builds the last upstream release, XMMS 1.2.11 from 2007, on GTK 4 and
+XMMS Classic builds the last upstream release, XMMS 1.2.11 from 2007, on GTK 4 and
 GLib 2 in place of the original GTK1, so the classic player keeps working on
 current systems. The player, playlist and equalizer windows are painted from
 WinAmp 2.x skins; GTK 4 supplies the windows, the input events and the stock
@@ -94,8 +94,8 @@ XF86VidMode path for fullscreen visualization. The build works without either.
 ### Build and run
 
 ```sh
-git clone https://github.com/tuunanet/xmms-gtk4.git
-cd xmms-gtk4
+git clone https://github.com/tuunanet/xmms-classic.git
+cd xmms-classic
 ./configure
 make -j"$(nproc)"
 ./xmms/xmms
@@ -155,7 +155,7 @@ lintian. Besides the build requirements it needs `debhelper`, `dpkg-dev` and
 
 A GitHub Release carries the same two packages for Linux Mint 22.3 and Ubuntu
 26.04 on amd64, the source archive and a `SHA256SUMS` file. See the
-[releases page](https://github.com/tuunanet/xmms-gtk4/releases) and the
+[releases page](https://github.com/tuunanet/xmms-classic/releases) and the
 [release process](docs/releases.md).
 
 ## Usage
@@ -257,7 +257,7 @@ together and where to start reading.
 ## Contributing
 
 Report bugs and request features in the
-[issue tracker](https://github.com/tuunanet/xmms-gtk4/issues). Do not post
+[issue tracker](https://github.com/tuunanet/xmms-classic/issues). Do not post
 exploit details there; [SECURITY.md](SECURITY.md) explains how to report a
 vulnerability privately.
 

@@ -1,6 +1,6 @@
 # Issue tracker: beads (bd)
 
-Issues and specs for `tuunanet/xmms-gtk4` live in the repository's beads database, `.beads/`, managed with the `bd` CLI (v1.3.x, installed as `bd` and `beads`). The database is committed to git, so issues travel with clones and are reviewable in pull requests.
+Issues and specs for `tuunanet/xmms-classic` live in the repository's beads database, `.beads/`, managed with the `bd` CLI (v1.3.x, installed as `bd` and `beads`). The database is committed to git, so issues travel with clones and are reviewable in pull requests.
 
 Issue IDs look like `xmms-gtk4-<hash>` (e.g. `xmms-gtk4-a3f2dd`); the prefix comes from `.beads/config.yaml`. Always quote IDs in full — there is no `#42` number space.
 
@@ -30,7 +30,7 @@ Pull requests still live on GitHub and are handled with the `gh` CLI; only issue
 
 On `gh` 2.46, `gh pr edit` can fail with a retired GraphQL field; update a
 pull request body through the REST API instead:
-`gh api -X PATCH repos/tuunanet/xmms-gtk4/pulls/<n> -F body=@file.md`.
+`gh api -X PATCH repos/tuunanet/xmms-classic/pulls/<n> -F body=@file.md`.
 
 **PRs as a request surface: no.** _(Set to `yes` if this repo treats external PRs as feature requests; the `triage` skill reads this flag.)_
 
