@@ -1,12 +1,12 @@
-# Skin format requirements (WinAmp 2 / XMMS GTK4)
+# Skin format requirements (WinAmp 2 / XMMS Classic)
 
 This is the **hard requirements** reference for building skins that work in
-XMMS GTK4. It is written for:
+XMMS Classic. It is written for:
 
 - **Artists / designers** who want to draw a new skin  
 - **Developers** who need to know how the loader and UI sample those bitmaps  
 
-XMMS GTK4 implements the classic **WinAmp 2.x** skin layout. A skin that
+XMMS Classic implements the classic **WinAmp 2.x** skin layout. A skin that
 works in WinAmp 2 classic mode is expected to work here, with the file set and
 quirks documented below.
 
