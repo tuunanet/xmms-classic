@@ -15,6 +15,13 @@ for XMMS Classic.
 
 ## [Unreleased]
 
+### Added
+- A project website at <https://xmms-classic.github.io>. `site/` holds the
+  page, `tools/build-site.sh` assembles it with the app icon, the window
+  captures from `tests/baselines/` and the classic screenshot from
+  `docs/images/`, and `.github/workflows/pages.yml` publishes it to the
+  `xmms-classic.github.io` repository on merges to `main` that touch `site/`.
+
 ### Changed
 - The app now picks the X11 backend itself at startup
   (`gdk_set_allowed_backends("x11")`) instead of leaving the choice to GTK, so

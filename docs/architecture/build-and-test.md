@@ -243,7 +243,9 @@ flowchart LR
 | `tools/build-deb.sh` | Helper invoked via `make deb` |
 | `packaging/xmms.desktop` | Desktop entry metadata |
 | `packaging/icons/hicolor/` | Themed launcher icons for the desktop entry, generated from `xmms/app-icon.png` by `tools/generate-app-icon.py` |
+| `site/` + `tools/build-site.sh` | The website at <https://xmms-classic.github.io>: the page, plus the icon and the window captures copied in from their canonical files |
 | `.github/workflows/release-linux-packages.yml` | Manual Linux Mint 22.3 + Ubuntu 26.04 package builds and draft Release assembly |
+| `.github/workflows/pages.yml` | Assembles the website and publishes it to `xmms-classic/xmms-classic.github.io` |
 
 Debian packages are a **distribution** concern; runtime architecture does not
 change when installed from deb vs `make install`.
@@ -276,6 +278,22 @@ package build entry point, so local and hosted builds share recipes and tests.
 Only the final fan-in job receives `actions: read` and `contents: write`; it
 cannot alter a published Release and never publishes a draft automatically.
 See [releases.md](../releases.md) for review and publication policy.
+
+The website is not a package.
+[`.github/workflows/pages.yml`](../../.github/workflows/pages.yml) runs
+`tools/build-site.sh` on every pull request that touches `site/`, and on a
+merge to `main` that touches `site/` it commits the assembled site to
+`xmms-classic/xmms-classic.github.io`, where GitHub Pages serves it. The job
+has read-only repository permissions; the push uses the write-only
+`PAGES_DEPLOY_KEY` deploy key. It commits on top of the published history and
+never force-pushes. To preview a change, run
+`tools/build-site.sh /tmp/xmms-site` and serve that directory.
+
+The deploy key was added with `gh repo deploy-key add`, so GitHub removes it if
+the personal access token behind that command is deauthorized. When the
+workflow fails with a permission error, generate a new `ssh-ed25519` key, add
+it as a write key to `xmms-classic/xmms-classic.github.io`, and replace the
+secret with `gh secret set PAGES_DEPLOY_KEY --repo xmms-classic/xmms-classic`.
 
 ---
 

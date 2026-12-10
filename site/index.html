@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>XMMS Classic – a preservation fork of XMMS 1.2.11</title>
+	<meta name="description" content="XMMS Classic builds XMMS 1.2.11, the last upstream release from 2007, on GTK 4, so the classic skinnable audio player keeps working on current Linux systems. In early development, with no releases yet.">
+	<meta name="color-scheme" content="dark">
+	<meta name="theme-color" content="#0f0f0f">
+	<link rel="canonical" href="https://xmms-classic.github.io/">
+	<link rel="icon" type="image/png" sizes="16x16" href="assets/images/icon-16.png">
+	<link rel="icon" type="image/png" sizes="32x32" href="assets/images/icon-32.png">
+	<link rel="icon" type="image/png" sizes="256x256" href="assets/images/icon-256.png">
+	<link rel="apple-touch-icon" href="assets/images/icon-256.png">
+	<meta property="og:type" content="website">
+	<meta property="og:site_name" content="XMMS Classic">
+	<meta property="og:title" content="XMMS Classic">
+	<meta property="og:description" content="A preservation fork of XMMS 1.2.11 for modern Linux systems. In early development, with no releases yet.">
+	<meta property="og:url" content="https://xmms-classic.github.io/">
+	<meta property="og:image" content="https://xmms-classic.github.io/assets/images/icon-256.png">
+	<meta name="twitter:card" content="summary">
+	<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="topbar">
+	<div class="wrap topbar__inner">
+		<a class="brand" href="./">
+			<img src="assets/images/icon-32.png" width="24" height="24" alt="">
+			<span>XMMS Classic</span>
+		</a>
+		<nav aria-label="Sections">
+			<ul>
+				<li><a href="#features">Features</a></li>
+				<li><a href="#build">Build</a></li>
+				<li><a href="#usage">Usage</a></li>
+				<li><a href="#docs">Docs</a></li>
+				<li><a class="btn btn--small" href="https://github.com/xmms-classic/xmms-classic">GitHub</a></li>
+			</ul>
+		</nav>
+	</div>
+</header>
+
+<main id="main">
+	<section class="hero wrap" aria-labelledby="title">
+		<p class="lcd status">
+			<span class="lcd__label">Status</span>
+			<span>In early development. No releases yet.</span>
+		</p>
+
+		<h1 id="title">
+			<img class="hero__icon" src="assets/images/icon-256.png" width="112" height="112" alt="">
+			<span>XMMS Classic</span>
+		</h1>
+
+		<p class="tagline">A preservation fork of XMMS 1.2.11 for modern Linux systems.</p>
+
+		<p class="intro">XMMS (X Multimedia System) is a lightweight, skinnable audio player with a
+		plugin architecture. XMMS Classic builds the last upstream release, XMMS 1.2.11 from 2007,
+		on GTK 4 and GLib 2 in place of the original GTK1, so the classic player keeps working on
+		current systems.</p>
+
+		<div class="actions">
+			<a class="btn btn--primary" href="#build">Build from source</a>
+			<a class="btn" href="https://github.com/xmms-classic/xmms-classic">Source on GitHub</a>
+		</div>
+
+		<dl class="readout">
+			<div class="well">
+				<dt>License</dt>
+				<dd>GPL-2.0-or-later</dd>
+			</div>
+			<div class="well">
+				<dt>Language</dt>
+				<dd>C</dd>
+			</div>
+			<div class="well">
+				<dt>Toolkit</dt>
+				<dd>GTK 4</dd>
+			</div>
+			<div class="well">
+				<dt>Platform</dt>
+				<dd>Linux</dd>
+			</div>
+		</dl>
+
+		<figure class="windows">
+			<div class="windows__stack">
+				<img src="assets/images/player.png" width="550" height="232" alt="Player window with the time display, track title, seek bar, volume and balance sliders and the playback buttons">
+				<img src="assets/images/equalizer.png" width="550" height="232" alt="Equalizer window with a preamp and ten band sliders">
+			</div>
+			<img src="assets/images/playlist.png" width="550" height="464" alt="Playlist editor window with an empty track list">
+			<figcaption>The player, the equalizer and the playlist editor with the default
+			skin.</figcaption>
+		</figure>
+	</section>
+
+	<section id="features" class="section wrap" aria-labelledby="features-title">
+		<div class="plate section__head">
+			<h2 id="features-title">Features</h2>
+		</div>
+		<ul class="features">
+			<li>WinAmp 2.x skins, loaded from a directory or from a <code>.wsz</code>,
+			<code>.zip</code>, <code>.tar</code>, <code>.tar.gz</code>, <code>.tgz</code> or
+			<code>.tar.bz2</code> archive</li>
+			<li>MPEG layer 1/2/3, Ogg Vorbis, WAV, tracker modules through libmikmod, CD audio, and
+			HTTP, Icecast and Shoutcast streams</li>
+			<li>A 10-band equalizer with preamp, auto-load presets, and WinAmp preset import and
+			export</li>
+			<li>A playlist editor with a queue manager, jump-to-file and sorting, saved as
+			<code>.m3u</code></li>
+			<li>Windowshade mode, which collapses a window to its title bar, and 1x, 2x and 3x skin
+			scaling for high-DPI displays</li>
+			<li>Windows that snap to each other and to the screen edges</li>
+			<li>Remote control from the command line or over a Unix socket, and <code>wmxmms</code>,
+			a dock app for Window Maker</li>
+			<li>A plugin API for all five plugin types, with headers, <code>xmms-config</code> and
+			an <code>xmms.m4</code> Autoconf macro for building your own</li>
+			<li>Interface translations for 55 locales</li>
+		</ul>
+		<p class="more">The <a
+		href="https://github.com/xmms-classic/xmms-classic/blob/main/docs/manual.md#5-features">user
+		manual</a> has the full list.</p>
+	</section>
+
+	<section id="build" class="section wrap" aria-labelledby="build-title">
+		<div class="plate section__head">
+			<h2 id="build-title">Build from source</h2>
+		</div>
+
+		<p class="lcd status">
+			<span class="lcd__label">Note</span>
+			<span>There are no releases yet. XMMS Classic is in early development, so build it
+			from source.</span>
+		</p>
+
+		<p class="prose">The build uses GNU Autotools. <code>configure</code> and the generated
+		<code>Makefile.in</code> files are checked in, so a fresh clone builds without
+		<code>autoreconf</code>.</p>
+
+		<h3>Requirements</h3>
+		<p class="prose">To build the player you need GCC, <code>make</code>,
+		<code>pkg-config</code>, GTK 4 ≥ 4.10 with GLib ≥ 2.0, zlib and the X11 development
+		libraries. Several plugins are optional, and <code>configure</code> skips each one when its
+		dependency is missing: ALSA output, Ogg Vorbis, tracker modules, the OpenGL spectrum
+		analyzer and eSound. Install the ALSA files even if you skip the rest, because ALSA is the
+		preferred output on Linux.</p>
+		<p class="prose">On Debian, Ubuntu and Linux Mint this installs all of it:</p>
+<pre class="well code" tabindex="0"><code>sudo apt install build-essential pkg-config gettext libgtk-4-dev zlib1g-dev \
+  libsm-dev libxxf86vm-dev libasound2-dev libvorbis-dev libmikmod-dev \
+  libgl-dev xfonts-base</code></pre>
+
+		<h3>Build and run</h3>
+		<div class="split">
+<pre class="well code" tabindex="0"><code>git clone https://github.com/xmms-classic/xmms-classic.git
+cd xmms-classic
+./configure
+make -j"$(nproc)"
+./xmms/xmms</code></pre>
+			<p class="prose">The last command starts the player from the build tree. It loads the
+			plugins from the build tree as well, so nothing needs installing first. The summary at
+			the end of the <code>configure</code> output lists the plugins it will build.</p>
+		</div>
+
+		<h3>Install</h3>
+		<div class="split">
+<pre class="well code" tabindex="0"><code>sudo make install</code></pre>
+			<p class="prose">This puts <code>xmms</code>, <code>wmxmms</code> and
+			<code>xmms-config</code> in <code>&lt;prefix&gt;/bin</code>, the plugins in
+			<code>&lt;prefix&gt;/lib/xmms/</code>, and the man pages and translations under
+			<code>&lt;prefix&gt;/share</code>. Only the Debian package installs a desktop entry
+			and icons.</p>
+			<p class="prose">Without <code>--prefix</code>, <code>configure</code> installs
+			under <code>/usr/local</code>, unless it finds an installed <code>xmms</code> on the
+			<code>PATH</code> and takes that installation's prefix instead. The
+			<code>Install path:</code> line at the end of its output says which.</p>
+		</div>
+		<p class="prose"><code>make deb</code> builds the <code>xmms</code> and
+		<code>libxmms-dev</code> packages in <code>deb-artifacts/</code>.</p>
+
+		<h3>Display</h3>
+		<p class="prose">The player runs on GTK's X11 backend because the UI calls Xlib directly to
+		raise, iconify and dock its windows. On Wayland that means XWayland. XMMS selects the
+		backend itself, so no <code>GDK_BACKEND</code> setting is needed.</p>
+	</section>
+
+	<section id="usage" class="section wrap" aria-labelledby="usage-title">
+		<div class="plate section__head">
+			<h2 id="usage-title">Using XMMS</h2>
+		</div>
+
+		<h3>Command line</h3>
+<pre class="well code" tabindex="0"><code>xmms                    <span class="comment"># start the player</span>
+xmms *.mp3              <span class="comment"># replace the playlist with these files and play them</span>
+xmms -e ~/music/*.ogg   <span class="comment"># add these files to the running player's playlist</span>
+xmms -t                 <span class="comment"># toggle play and pause on the running player</span>
+xmms -q                 <span class="comment"># quit the running player</span></code></pre>
+		<p class="prose">When XMMS is already running, a new <code>xmms</code> process passes its
+		files and options to that instance over the control socket and exits. <code>xmms
+		--help</code> lists every option and <code>man xmms</code> describes them.</p>
+
+		<h3>Keyboard</h3>
+		<ul class="keys">
+			<li><kbd>Z</kbd> Previous track</li>
+			<li><kbd>X</kbd> Play</li>
+			<li><kbd>C</kbd> Pause</li>
+			<li><kbd>V</kbd> Stop</li>
+			<li><kbd>B</kbd> Next track</li>
+		</ul>
+		<p class="prose">The manual has the <a
+		href="https://github.com/xmms-classic/xmms-classic/blob/main/docs/manual.md#311-key-bindings">full
+		key list</a>.</p>
+
+		<h3>Skins</h3>
+		<p class="prose">Put a skin in <code>~/.xmms/Skins/</code> and pick it in the skin browser
+		(<kbd>Alt</kbd>+<kbd>S</kbd>). XMMS also looks in <code>&lt;prefix&gt;/share/xmms/Skins</code>
+		and in each directory named by the <code>SKINSDIR</code> environment variable.</p>
+	</section>
+
+	<section id="docs" class="section wrap" aria-labelledby="docs-title">
+		<div class="plate section__head">
+			<h2 id="docs-title">Documentation</h2>
+		</div>
+		<dl class="docs">
+			<div>
+				<dt><a href="https://github.com/xmms-classic/xmms-classic/blob/main/docs/manual.md">User manual</a></dt>
+				<dd>Controls, playlist editor, equalizer, preferences, plugins and command-line
+				options.</dd>
+			</div>
+			<div>
+				<dt><a href="https://github.com/xmms-classic/xmms-classic/blob/main/docs/architecture/README.md">Architecture</a></dt>
+				<dd>UI, audio pipeline, plugin system, remote control, playlist and streaming,
+				build and tests.</dd>
+			</div>
+			<div>
+				<dt><a href="https://github.com/xmms-classic/xmms-classic/blob/main/docs/architecture/skins.md">Skin format reference</a></dt>
+				<dd>Every file a skin can contain.</dd>
+			</div>
+			<div>
+				<dt><a href="https://github.com/xmms-classic/xmms-classic/blob/main/CHANGELOG.md">Changelog</a></dt>
+				<dd>Changes to this fork.</dd>
+			</div>
+			<div>
+				<dt><a href="https://github.com/xmms-classic/xmms-classic/blob/main/CONTRIBUTING.md">Contributing guide</a></dt>
+				<dd>Build and test commands, repository conventions and the release
+				process.</dd>
+			</div>
+			<div>
+				<dt><a href="https://github.com/xmms-classic/xmms-classic/blob/main/SECURITY.md">Security policy</a></dt>
+				<dd>How to report a vulnerability privately.</dd>
+			</div>
+		</dl>
+		<p class="prose">Report bugs and request features in the <a
+		href="https://github.com/xmms-classic/xmms-classic/issues">issue tracker</a>. Do not post
+		exploit details there.</p>
+	</section>
+
+	<section id="credits" class="section wrap" aria-labelledby="credits-title">
+		<div class="plate section__head">
+			<h2 id="credits-title">Lineage and credits</h2>
+		</div>
+		<p class="prose">XMMS was created in 1997. Upstream development ended with version 1.2.11
+		in 2007, and the original <code>xmms.org</code> website and bug tracker are offline. This
+		repository is not the original XMMS project.</p>
+		<figure class="screenshot">
+			<img src="assets/images/classic.png" width="575" height="232" alt="The classic XMMS
+			interface in 2004: the player and the equalizer on the left, a playlist editor full of
+			Wilco tracks on the right">
+			<figcaption>The classic XMMS interface in 2004. Screenshot by
+			<a href="https://en.wikipedia.org/wiki/User:ShadowDragon">ShadowDragon</a>,
+			licensed under GPL-2.0-or-later, via
+			<a href="https://commons.wikimedia.org/wiki/File:XMMS_(1).png">Wikimedia
+			Commons</a>.</figcaption>
+		</figure>
+		<ul class="credits">
+			<li>Peter Alm <span>main programming</span></li>
+			<li>Håvard Kvålen <span>additional programming</span></li>
+			<li>Thomas Nilsson <span>homepage and graphics</span></li>
+			<li>Olle Hällnäs <span>support and documentation</span></li>
+		</ul>
+		<p class="prose"><a
+		href="https://github.com/xmms-classic/xmms-classic/blob/main/CONTRIBUTORS.md">CONTRIBUTORS.md</a>
+		has the full credits.</p>
+
+		<h3>Related projects</h3>
+		<p class="prose">Two independent projects cover the same ground with different goals.
+		Neither is affiliated with this repository.</p>
+		<ul class="related">
+			<li><a href="https://gitlab.com/cschalle/xmms-resuscitated">XMMS Resuscitated</a>
+			rebuilds XMMS on GTK 4 and GStreamer and ships as a Flatpak.</li>
+			<li><a href="https://github.com/hec-ovi/xubamp">xubamp</a> is a from-scratch Rust
+			reimplementation of Winamp 2.9x for Wayland and PipeWire.</li>
+		</ul>
+	</section>
+</main>
+
+<footer class="footer">
+	<div class="wrap footer__inner">
+		<p>GPL-2.0-or-later. The full text is in <a
+		href="https://github.com/xmms-classic/xmms-classic/blob/main/COPYING">COPYING</a>, and
+		contributions are made under the same license.</p>
+		<p><a href="https://github.com/xmms-classic/xmms-classic">Source on GitHub</a></p>
+	</div>
+</footer>
+</body>
+</html>

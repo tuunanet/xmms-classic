@@ -1,0 +1,78 @@
+name: Website
+
+on:
+  push:
+    branches:
+      - main
+    paths: &site-paths
+      - ".github/workflows/pages.yml"
+      - "site/**"
+      - "tools/build-site.sh"
+      - "tests/baselines/**"
+      - "packaging/icons/**"
+      - "docs/images/xmms.png"
+  pull_request:
+    paths: *site-paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website
+  cancel-in-progress: true
+
+jobs:
+  website:
+    name: Assemble and publish the website
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out the repository
+        # actions/checkout v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Assemble the website
+        shell: bash
+        run: tools/build-site.sh "${RUNNER_TEMP}/site"
+
+      # Only merges to main publish. The deploy key is the one write credential.
+      - name: Publish to xmms-classic/xmms-classic.github.io
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          DEPLOY_KEY: ${{ secrets.PAGES_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          if test -z "${DEPLOY_KEY}"; then
+            printf 'The PAGES_DEPLOY_KEY secret is not set.\n' >&2
+            exit 1
+          fi
+
+          key_dir="${RUNNER_TEMP}/ssh"
+          mkdir -p -m 700 "${key_dir}"
+          printf '%s\n' "${DEPLOY_KEY}" > "${key_dir}/id_ed25519"
+          chmod 600 "${key_dir}/id_ed25519"
+          # Trust the host keys GitHub publishes, not whichever host answers.
+          curl -fsSL https://api.github.com/meta |
+            jq -r '.ssh_keys[] | "github.com \(.)"' > "${key_dir}/known_hosts"
+
+          site_repository=git@github.com:xmms-classic/xmms-classic.github.io.git
+          publish_dir="${RUNNER_TEMP}/xmms-classic.github.io"
+
+          # Commit on top of the published history. Nothing is force-pushed.
+          GIT_SSH_COMMAND="ssh -i ${key_dir}/id_ed25519 -o UserKnownHostsFile=${key_dir}/known_hosts -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes" \
+            git clone --depth 1 "${site_repository}" "${publish_dir}"
+          cd "${publish_dir}"
+          branch=$(git symbolic-ref --short HEAD)
+          find . -mindepth 1 -maxdepth 1 -not -name .git -exec rm -rf {} +
+          cp -R "${RUNNER_TEMP}/site/." .
+          git add -A
+          if git diff --cached --quiet; then
+            printf 'The website is unchanged.\n'
+            exit 0
+          fi
+          git -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "Publish the website from xmms-classic/xmms-classic@${GITHUB_SHA}"
+          git push origin "HEAD:refs/heads/${branch}"
