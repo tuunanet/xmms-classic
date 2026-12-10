@@ -57,3 +57,46 @@ if command -v bd >/dev/null 2>&1; then
   if [ "$_bd_exit" -ne 0 ]; then exit "$_bd_exit"; fi
 fi
 # --- END BEADS INTEGRATION v1.3.2 ---
+
+# --- BEGIN COMMENT RATIO GUARD v1 ---
+# User-managed section, kept below the beads-managed block so bd hook
+# upgrades can rewrite their part freely. Blocks a push when any tracked
+# .c/.h file in a pushed tip tree carries 5% or more non-license comment
+# lines. License headers and /* XPM */ markers do not count; intl/ is out
+# of scope. Fails open when python3 is missing or the checker errors,
+# blocks only on an explicit ratio verdict (checker exit 1).
+if command -v python3 >/dev/null 2>&1; then
+	_guard_root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+	_guard_refs=$(mktemp "${TMPDIR:-/tmp}/comment-ratio-refs.XXXXXX")
+	cat > "$_guard_refs"
+	_guard_failed=0
+	_guard_seen=" "
+	while read -r _guard_lref _guard_lsha _guard_rref _guard_rsha; do
+		case "$_guard_lsha" in
+			0000000000000000000000000000000000000000) continue ;;
+		esac
+		case "$_guard_lref" in
+			refs/tags/*) continue ;;
+		esac
+		case "$_guard_seen" in
+			*" $_guard_lsha "*) continue ;;
+		esac
+		_guard_seen="$_guard_seen$_guard_lsha "
+		_guard_rc=0
+		python3 "$_guard_root/tools/check-comment-ratio.py" \
+			--tree "$_guard_lsha" --quiet || _guard_rc=$?
+		case "$_guard_rc" in
+			0) ;;
+			1) _guard_failed=1 ;;
+			*) echo >&2 "comment-ratio guard: checker exit $_guard_rc; allowing push" ;;
+		esac
+	done < "$_guard_refs"
+	rm -f "$_guard_refs"
+	if [ "$_guard_failed" -ne 0 ]; then
+		echo >&2 "push blocked: a code file carries 5% or more comments."
+		echo >&2 "Inspect with: python3 tools/check-comment-ratio.py"
+		echo >&2 "Emergency bypass: git push --no-verify (fix the file in a follow-up)."
+		exit 1
+	fi
+fi
+# --- END COMMENT RATIO GUARD ---

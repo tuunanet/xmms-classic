@@ -6,9 +6,9 @@ CPPFLAGS += -I$(top_builddir) -I$(top_builddir)/xmms -I$(top_srcdir) -I$(top_src
 override CFLAGS += $(shell pkg-config --cflags gtk4)
 LDLIBS += $(shell pkg-config --libs gtk4)
 
-.PHONY: check clean test-bare-launch test-c-lint test-intl-generated-sources test-package-recipes test-plugin-linkage test-release-tools
+.PHONY: check clean test-bare-launch test-c-lint test-comment-guard test-intl-generated-sources test-package-recipes test-plugin-linkage test-release-tools
 
-check: test-bare-launch test-xentry test-util-header test-filebrowser test-font-load test-equalizer-presets test-bitmap-font test-playlist-font-scale test-popup-position test-menu-popup test-keyboard-shortcuts test-pluginenum test-outputplugin test-output-pacing test-alsa-pcm-state test-alsa-volume test-mpg123-file-duration test-mpg123-fileinfo test-mpg123-stream-position test-hidpi-scale test-hidpi-startup test-dock-resnap test-playlist-wheel test-app-icon test-golden-parity test-charset-repair test-text-filter test-c-lint test-intl-generated-sources test-package-recipes test-plugin-linkage test-release-tools
+check: test-bare-launch test-xentry test-util-header test-filebrowser test-font-load test-equalizer-presets test-bitmap-font test-playlist-font-scale test-popup-position test-menu-popup test-keyboard-shortcuts test-pluginenum test-outputplugin test-output-pacing test-alsa-pcm-state test-alsa-volume test-mpg123-file-duration test-mpg123-fileinfo test-mpg123-stream-position test-hidpi-scale test-hidpi-startup test-dock-resnap test-playlist-wheel test-app-icon test-golden-parity test-charset-repair test-text-filter test-c-lint test-comment-guard test-intl-generated-sources test-package-recipes test-plugin-linkage test-release-tools
 	./test-xentry
 	./test-util-header
 	./test-filebrowser
@@ -182,6 +182,9 @@ test-bare-launch:
 
 test-c-lint:
 	$(srcdir)/test-c-lint.sh $(top_srcdir)
+
+test-comment-guard:
+	$(srcdir)/test-comment-guard.sh $(top_srcdir)
 
 test-intl-generated-sources:
 	$(srcdir)/test-intl-generated-sources.sh $(top_srcdir)
