@@ -57,6 +57,21 @@ require_absent_text()
 	fi
 }
 
+# The website publish step only runs on main, so its invariants have to be
+# checked inside that step: an export that is commented out or moved to another
+# step would still satisfy a whole-file match.
+require_publish_step_text()
+{
+	regex=$1
+	description=$2
+	if sed -n '/- name: Publish to xmms-classic/,$p' \
+		"$srcdir/.github/workflows/pages.yml" | grep -Eq "$regex"; then
+		ok "$description"
+	else
+		not_ok "$description"
+	fi
+}
+
 for file in \
 	tests/test-c-lint.sh \
 	tools/cppcheck-suppressions.txt \
@@ -102,6 +117,8 @@ require_text Makefile.am '.github/workflows/pages.yml' \
 	'distributes the website workflow'
 require_text Makefile.in '.github/workflows/pages.yml' \
 	'ships the generated website workflow distribution rule'
+require_publish_step_text '^[[:space:]]+export GIT_SSH_COMMAND=' \
+	'publish step exports the deploy key for SSH'
 require_text Makefile.am 'tools/build-site.sh' \
 	'builds the website through the shared helper'
 require_text packaging/debian/control ' cppcheck,' \

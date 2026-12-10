@@ -54,6 +54,8 @@ jobs:
           mkdir -p -m 700 "${key_dir}"
           printf '%s\n' "${DEPLOY_KEY}" > "${key_dir}/id_ed25519"
           chmod 600 "${key_dir}/id_ed25519"
+          # Both the clone and the push authenticate with this key alone.
+          export GIT_SSH_COMMAND="ssh -i ${key_dir}/id_ed25519 -o UserKnownHostsFile=${key_dir}/known_hosts -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
           # Trust the host keys GitHub publishes, not whichever host answers.
           # The token keeps the call off the shared unauthenticated rate limit.
           curl -fsSL --retry 3 --retry-all-errors --retry-delay 5 \
@@ -69,8 +71,7 @@ jobs:
           publish_dir="${RUNNER_TEMP}/xmms-classic.github.io"
 
           # Commit on top of the published history. Nothing is force-pushed.
-          GIT_SSH_COMMAND="ssh -i ${key_dir}/id_ed25519 -o UserKnownHostsFile=${key_dir}/known_hosts -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes" \
-            git clone --depth 1 "${site_repository}" "${publish_dir}"
+          git clone --depth 1 "${site_repository}" "${publish_dir}"
           cd "${publish_dir}"
           branch=$(git symbolic-ref --short HEAD)
           find . -mindepth 1 -maxdepth 1 -not -name .git -exec rm -rf {} +
