@@ -82,19 +82,6 @@ void mpg123_stream_close(void)
 		mpg123_http_close();
 }
 
-#if 0
-/**************************************** 
- * HACK,HACK,HACK: step back <num> frames 
- * can only work if the 'stream' isn't a real stream but a file
- */
-static int stream_back_bytes(int bytes)
-{
-	if (fseek(filept, -bytes, SEEK_CUR) < 0)
-		return -1;
-	return 0;
-}
-#endif
-
 static int stream_head_read(unsigned long *newhead)
 {
 	unsigned char hbuf[4];
@@ -139,13 +126,6 @@ static long stream_tell(void)
 {
 	return ftell(filept);
 }
-
-#if 0
-static void stream_rewind(void)
-{
-	fseek(filept, 0, SEEK_SET);
-}
-#endif
 
 int mpg123_stream_jump_to_frame(struct frame *fr, int frame)
 {

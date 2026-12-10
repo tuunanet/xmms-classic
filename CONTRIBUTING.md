@@ -38,8 +38,8 @@ display; in a headless environment, run them through Xvfb:
 xvfb-run --auto-servernum make check
 ```
 
-On Ubuntu 24.04 or a compatible Debian build environment, build the same
-runtime and development packages checked by CI with:
+On Ubuntu 24.04 or a compatible Debian build environment, build the runtime
+and development packages with:
 
 ```sh
 make deb
@@ -54,15 +54,15 @@ testing performed in the pull request.
 
 ## C static analysis
 
-Install Cppcheck, then run the same regression gate used by CI:
+Install Cppcheck, then run the regression gate:
 
 ```sh
 sudo apt-get install cppcheck
 make lint
 ```
 
-Ubuntu 24.04's packaged Cppcheck is the authoritative CI environment. The gate
-analyzes maintained C sources and headers while excluding generated `intl/`
+The gate targets the Cppcheck packaged with Ubuntu 24.04. It analyzes
+maintained C sources and headers while excluding generated `intl/`
 sources. It enables defect-oriented warning, performance, and portability
 checks rather than style-only diagnostics.
 
@@ -71,21 +71,17 @@ intentional, or a false positive, add only a narrow
 `diagnostic-id:path:line` entry to the suppression baseline at
 `tools/cppcheck-suppressions.txt`, explain it in the pull request, and rerun
 `make lint`. Do not add project-wide diagnostic suppressions or refresh the
-baseline merely to make CI green. Baseline changes must receive the same review
+baseline merely to silence the gate. Baseline changes must receive the same review
 as source changes.
 
-Pull requests that only touch documentation and other non-build metadata still
-report the required `build-and-test` check, but CI skips the full configure,
-build, test, distcheck, and Debian package steps. Skipped paths currently
-include `docs/**`, top-level prose (`README.md`, `CHANGELOG.md`,
-`CONTRIBUTING.md`, `CONTRIBUTORS.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`,
-`COPYING`, `ABOUT-NLS`), editor/VCS metadata (`.gitignore`, `.gitattributes`,
-`.editorconfig`), and GitHub issue/PR templates under `.github/` (workflow
-YAML is **not** skipped). Any other path keeps the full suite.
-
-Pushing new commits while a run is in progress cancels the previous run on the
-same ref (`cancel-in-progress`). The cancelled run’s required gate fails with
-`cancelled`; that is expected—only the latest commit’s checks matter for merge.
+Changes that only touch documentation and other non-build metadata skip the
+full configure, build, test, distcheck, and Debian package steps; proofread
+the diff instead. The skip set covers `docs/**`, top-level prose
+(`README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `CONTRIBUTORS.md`,
+`CODE_OF_CONDUCT.md`, `SECURITY.md`, `COPYING`, `ABOUT-NLS`), editor/VCS
+metadata (`.gitignore`, `.gitattributes`, `.editorconfig`), and GitHub
+issue/PR templates under `.github/`; workflow YAML is not part of this set.
+Any other path keeps the full suite.
 
 ## Local dual-agent review
 
@@ -107,7 +103,7 @@ zero must-fix findings and scores of at least 94. Do not enable unconfirmed
 project agents or commit package caches, credentials, sessions, or reports.
 
 The static wiring contract runs through `make check`. Model-backed review stays
-local and interactive; CI does not receive model credentials.
+local and interactive; model credentials never leave the machine.
 
 ## Project conventions
 

@@ -138,15 +138,6 @@ static void cdda_configurewin_ok_cb(GtkWidget * w, gpointer data)
 	cdda_cfg.use_cddb = GET_TB(cdi_use_cddb);
 	cdda_cddb_set_server(gtk_editable_get_text(GTK_EDITABLE(cdi_cddb_server)));
 
-#if 0
-	cdda_cfg.use_cdin = GET_TB(cdi_use_cdin);
-	if (strcmp(cdda_cfg.cdin_server, gtk_editable_get_text(GTK_EDITABLE(cdi_cdin_server))))
-	{
-		g_free(cdda_cfg.cdin_server);
-		cdda_cfg.cdin_server = g_strdup(gtk_editable_get_text(GTK_EDITABLE(cdi_cdin_server)));
-	}
-#endif
-
 	cfgfile = xmms_cfg_open_default_file();
 
 	drive = cdda_cfg.drives->data;
@@ -541,10 +532,6 @@ void cdda_configure(void)
 	GtkWidget *cdi_cddb_frame, *cdi_cddb_vbox, *cdi_cddb_hbox;
 	GtkWidget *cdi_cddb_server_hbox, *cdi_cddb_server_label;
 	GtkWidget *cdi_cddb_server_list, *cdi_cddb_debug_win;
-#if 0
-	GtkWidget *cdi_cdin_frame, *cdi_cdin_vbox;
-	GtkWidget *cdi_cdin_server_hbox, *cdi_cdin_server_label;
-#endif
 	GtkWidget *cdi_name_frame, *cdi_name_vbox, *cdi_name_hbox;
 	GtkWidget *cdi_name_label, *cdi_desc;
 	GtkWidget *cdi_name_enable_vbox;
@@ -659,38 +646,6 @@ void cdda_configure(void)
 	g_signal_connect(cdi_cddb_server_list, "clicked",
 			   G_CALLBACK(cdda_cddb_show_server_dialog),
 			   cdi_cddb_server);
-
-#if 0
-	/*
-	 * CDindex
-	 */
-	cdi_cdin_frame = gtk_frame_new(_("CD Index:"));
-	xmms_box_pack_start(GTK_BOX(cdi_vbox), cdi_cdin_frame, FALSE, 0);
-
-	cdi_cdin_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
-	gtk_widget_set_margin_start(cdi_cdin_vbox, 5);
-	gtk_widget_set_margin_end(cdi_cdin_vbox, 5);
-	gtk_widget_set_margin_top(cdi_cdin_vbox, 5);
-	gtk_widget_set_margin_bottom(cdi_cdin_vbox, 5);
-	gtk_frame_set_child(GTK_FRAME(cdi_cdin_frame), cdi_cdin_vbox);
-
-	cdi_use_cdin = gtk_check_button_new_with_label(_("Use CD Index"));
-	gtk_check_button_set_active(GTK_CHECK_BUTTON(cdi_use_cdin), cdda_cfg.use_cdin);
-	xmms_box_pack_start(GTK_BOX(cdi_cdin_vbox), cdi_use_cdin, FALSE, 0);
-
-	cdi_cdin_server_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
-	xmms_box_pack_start(GTK_BOX(cdi_cdin_vbox), cdi_cdin_server_hbox, FALSE, 0);
-
-	cdi_cdin_server_label = gtk_label_new(_("CD Index server:"));
-	xmms_box_pack_start(GTK_BOX(cdi_cdin_server_hbox), cdi_cdin_server_label, FALSE, 0);
-
-	cdi_cdin_server = gtk_entry_new();
-	gtk_editable_set_text(GTK_EDITABLE(cdi_cdin_server), cdda_cfg.cdin_server);
-	xmms_box_pack_start(GTK_BOX(cdi_cdin_server_hbox), cdi_cdin_server, TRUE, 0);
-#ifndef WITH_CDINDEX
-	gtk_widget_set_sensitive(cdi_cdin_frame, FALSE);
-#endif
-#endif
 
 	/*
 	 * Track names

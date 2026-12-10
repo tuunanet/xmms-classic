@@ -24,14 +24,6 @@
 /*
  * Layout for the ID3 tag header.
  */
-#if 0
-struct id3_taghdr {
-	guint8 th_version;
-	guint8 th_revision;
-	guint8 th_flags;
-	guint32 th_size;
-};
-#endif
 
 /* Header size excluding "ID3" */
 #define ID3_TAGHDR_SIZE 7 /* Size on disk */
@@ -59,13 +51,6 @@ do {						\
 /*
  * Layout for the extended header.
  */
-#if 0
-struct id3_exthdr {
-	guint32 eh_size;
-	guint16 eh_flags;
-	guint32 eh_padsize;
-};
-#endif
 
 #define ID3_EXTHDR_SIZE 10
 
@@ -77,13 +62,6 @@ struct id3_exthdr {
 /*
  * Layout for the frame header.
  */
-#if 0
-struct id3_framehdr {
-	guint32 fh_id;
-	guint32 fh_size;
-	guint16 fh_flags;
-};
-#endif
 
 #define ID3_FRAMEHDR_SIZE 10
 
@@ -116,12 +94,6 @@ struct id3_framehdr {
 /*
  * Layout for the frame header.
  */
-#if 0
-struct id3_framehdr {
-	char fh_id[3];
-	guint8 fh_size[3];
-};
-#endif
 
 #define ID3_FRAMEHDR_SIZE_22 6
 

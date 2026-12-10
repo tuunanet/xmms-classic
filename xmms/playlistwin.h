@@ -34,7 +34,7 @@ void playlistwin_set_shade_menu_cb(gboolean shaded);
 void playlistwin_raise(void);
 void playlistwin_create(void);
 void playlistwin_recreate(void);
-void playlistwin_set_scale(gint extra_scale);
+void playlistwin_set_scale(void);
 void draw_playlist_window(gboolean force);
 void playlistwin_hide_timer(void);
 void playlistwin_set_time(gint time, gint length, TimerMode mode);

@@ -1,16 +1,5 @@
 #include "mpg123.h"
 
-#if 0
-static void check_buffer_range(int size)
-{
-	int pos = (bsi.wordpointer-bsbuf) + (size >> 3);
-
-	if( pos >= fsizeold) {
-		fprintf(stderr, "Pointer out of range (%d,%d)!\n", pos, fsizeold);
-	}
-}
-#endif
-
 void mpg123_backbits(int number_of_bits)
 {
 	bsi.bitindex    -= number_of_bits;
@@ -42,10 +31,6 @@ unsigned int mpg123_getbits(int number_of_bits)
 
 	if(!number_of_bits)
 		return 0;
-
-#if 0
-	check_buffer_range(number_of_bits + bsi.bitindex);
-#endif
 
 	{
 		rval = bsi.wordpointer[0];
@@ -79,10 +64,6 @@ unsigned int mpg123_getbits_fast(int number_of_bits)
 	fprintf(stderr,"g%d",number_of_bits);
 #endif
 
-#if 0
-	check_buffer_range(number_of_bits+bsi.bitindex);
-#endif
-
 	rval =  (unsigned char) (bsi.wordpointer[0] << bsi.bitindex);
 	rval |= ((unsigned int) bsi.wordpointer[1] << bsi.bitindex) >> 8;
 	rval <<= number_of_bits;
@@ -105,10 +86,6 @@ unsigned int mpg123_get1bit(void)
 
 #ifdef DEBUG_GETBITS
 	fprintf(stderr,"g%d",1);
-#endif
-
-#if 0
-	check_buffer_range(1+bsi.bitindex);
 #endif
 
 	rval = *bsi.wordpointer << bsi.bitindex;

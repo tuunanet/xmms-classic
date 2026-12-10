@@ -1530,7 +1530,7 @@ void set_doublesize(gboolean ds)
 		equalizerwin_set_scale(cfg.doublesize);
 
 	/* The playlist always follows the player's scale. */
-	playlistwin_set_scale(cfg.doublesize);
+	playlistwin_set_scale();
 
 	resnap_dock_group(&main_old, &eq_old, &pl_old, eq_resized);
 }
@@ -1703,7 +1703,6 @@ void mainwin_quit_cb(void)
 	gtk_widget_hide(equalizerwin);
 	gtk_widget_hide(playlistwin);
 	gtk_widget_hide(mainwin);
-	util_dump_menu_rc();
 	g_source_remove(mainwin_timeout_tag);
 	util_set_cursor(NULL);
 	save_config();
@@ -2101,18 +2100,10 @@ void mainwin_press(GtkWidget * widget, WidgetEvent * event, gpointer callback_da
 	    !inside_sensitive_widgets(event->x, event->y) &&
 	    (cfg.easy_move || event->y < 14))
 	{
-		if (0 && hint_move_resize_available())
-		{
-			hint_move_resize(mainwin, event->x_root,
-					 event->y_root, TRUE);
-		}
-		else
-		{
-			mainwin_raise_widget(mainwin);
-			equalizerwin_raise();
-			playlistwin_raise();
-			dock_move_press(dock_window_list, mainwin, event, TRUE);
-		}
+		mainwin_raise_widget(mainwin);
+		equalizerwin_raise();
+		playlistwin_raise();
+		dock_move_press(dock_window_list, mainwin, event, TRUE);
 	}
 	else if (event->button == 1 && event->n_press == 2 &&
 		 event->y < 14 && !inside_sensitive_widgets(event->x, event->y))
@@ -5670,7 +5661,6 @@ int main(int argc, char **argv)
 	load_skin(cfg.skin);
 	create_popups();
 	create_prefs_window();
-	util_read_menu_rc();
 	read_volume(VOLSET_STARTUP);
 
 	filename = g_strconcat(g_get_home_dir(), "/.xmms/xmms.m3u", NULL);
@@ -5713,7 +5703,3 @@ int main(int argc, char **argv)
 	return 0;
 }
 
-#if 0
-/* xmms.desktop comment */
-char *comment = _("X Multimedia System");
-#endif

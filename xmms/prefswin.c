@@ -40,9 +40,6 @@ static GtkWidget *prefswin_mainwin_xfont, *prefswin_options_mouse_spin;
 static gboolean updating_ilist = FALSE, updating_glist = FALSE, updating_vlist = FALSE, updating_elist = FALSE;
 
 static GtkWidget *prefswin_title_entry;
-/* The output-plugin chooser: a GtkDropDown where GTK2 had a
- * GtkOptionMenu (its model is filled by add_output_plugins()). */
-static GtkWidget *prefswin_audio_odropdown;
 
 extern MenuRow *mainwin_menurow;
 
