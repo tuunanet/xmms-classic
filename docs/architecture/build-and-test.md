@@ -15,6 +15,7 @@ Primary sources:
 | Dock app | [`wmxmms/`](../../wmxmms) |
 | Tests | [`tests/`](../../tests), [`tests/Makefile`](../../tests/Makefile) |
 | C lint | [`tools/run-c-lint.sh`](../../tools/run-c-lint.sh), [`tools/cppcheck-suppressions.txt`](../../tools/cppcheck-suppressions.txt) |
+| Comment ratio guard | [`tools/check-comment-ratio.py`](../../tools/check-comment-ratio.py), [`.beads/hooks/pre-push`](../../.beads/hooks/pre-push) |
 | Packaging | [`packaging/debian/`](../../packaging/debian), [`tools/build-deb.sh`](../../tools/build-deb.sh) |
 | CI | [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) |
 | Release tools | [`tools/check-release-version.sh`](../../tools/check-release-version.sh), `extract-release-notes.sh` |
@@ -224,6 +225,23 @@ review contract can be inspected before trust approval.
 scope, the accepted baseline, and rejection of a representative uninitialized
 variable. The test runs through `make check`; `tests/test-package-recipes.sh`
 also guards the distributed target and CI wiring.
+
+### Comment ratio guard
+
+Pushes are gated on the same comment policy PR #19 enforced when it stripped
+the sources: no tracked `.c`/`.h` file may carry 5% or more comments. The
+user-managed section of `.beads/hooks/pre-push` scans each pushed tip tree
+with [`tools/check-comment-ratio.py`](../../tools/check-comment-ratio.py)
+and rejects the push when a file crosses the line. License headers and
+`/* XPM */` markers do not count toward the ratio, `intl/` is out of scope,
+and comment markers inside string literals are never counted. Audit any
+tree manually with `python3 tools/check-comment-ratio.py [--tree COMMIT]`.
+
+The guard fails open: a missing python3 or a checker error warns and allows
+the push, while an explicit ratio verdict blocks it. Emergencies bypass it
+with `git push --no-verify`, which leaves the push itself unguarded, so fix
+the file in a follow-up. `tests/test-comment-guard.sh` keeps the checker,
+the hook wiring, and the beads-section boundary honest through `make check`.
 
 ---
 

@@ -107,6 +107,12 @@ require_text Makefile.am 'tools/cppcheck-suppressions.txt' \
 	'distributes the C lint baseline'
 require_text Makefile.am 'docs/architecture/build-and-test.md' \
 	'distributes the C lint architecture guide'
+require_text tests/Makefile 'test-comment-guard:' \
+	'runs comment ratio guard contract tests from make check'
+require_text .beads/hooks/pre-push 'check-comment-ratio.py' \
+	'wires the comment ratio guard into pre-push'
+require_text docs/architecture/build-and-test.md 'check-comment-ratio.py' \
+	'documents the comment ratio guard'
 require_text Makefile.am 'tools/build-deb.sh' \
 	'builds Debian packages through the shared helper'
 require_text Makefile.am '.github/workflows/release-linux-packages.yml' \
