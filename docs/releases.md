@@ -1,6 +1,6 @@
 # Release process
 
-XMMS GTK4 uses deliberate, manually tested releases. Merging a pull request to
+XMMS Classic uses deliberate, manually tested releases. Merging a pull request to
 `main` runs no CI; the automated gates are local. Official releases start as
 draft GitHub Releases, created by a manually dispatched workflow run on an
 annotated `v*` tag. Publishing the draft is a manual maintainer decision after
@@ -83,7 +83,7 @@ Merge the preparation pull request, then tag `main`:
 
 ```sh
 git switch main && git pull --ff-only
-git tag -a "v$VERSION" -m "XMMS GTK4 $VERSION"
+git tag -a "v$VERSION" -m "XMMS Classic $VERSION"
 git push origin "v$VERSION"
 ```
 
@@ -110,7 +110,7 @@ installs both packages, and checks `xmms --version` plus the development
 headers. The Mint artifact also carries the canonical source archive.
 
 Once release validation and both targets succeed, the final job re-verifies
-the checksums and creates a draft GitHub Release named `XMMS GTK4 $VERSION`,
+the checksums and creates a draft GitHub Release named `XMMS Classic $VERSION`,
 containing four DEBs, the source archive, release notes, per-target metadata,
 per-target package checksums, and a release-level `SHA256SUMS`.
 
@@ -151,7 +151,7 @@ version, and publish it through this same process.
   the details); never commit a broad `autoreconf` diff.
 - On `gh` 2.46, `gh pr edit` can fail with a retired GraphQL field; update a
   pull request body through the REST API instead
-  (`gh api -X PATCH repos/tuunanet/xmms-gtk4/pulls/<n> -F body=@file.md`).
+  (`gh api -X PATCH repos/tuunanet/xmms-classic/pulls/<n> -F body=@file.md`).
 
 ## Implementation references
 

@@ -1,11 +1,11 @@
-# Developing XMMS GTK4
+# Developing XMMS Classic
 
 > [!IMPORTANT]
 > This project is **not actively maintained** and is not currently accepting
 > contributions through its issue and pull-request workflow. Issues and pull
 > requests may not be reviewed.
 
-If you want to continue developing XMMS GTK4, fork this repository and maintain
+If you want to continue developing XMMS Classic, fork this repository and maintain
 an independent open-source fork under the terms of the
 [GPL-2.0-or-later license](COPYING). This guide is retained as a technical
 reference for downstream maintainers.
