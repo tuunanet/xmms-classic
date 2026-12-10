@@ -98,6 +98,12 @@ require_text Makefile.am '.github/workflows/release-linux-packages.yml' \
 	'distributes the Linux Mint package workflow'
 require_text Makefile.in '.github/workflows/release-linux-packages.yml' \
 	'ships the generated Linux Mint workflow distribution rule'
+require_text Makefile.am '.github/workflows/pages.yml' \
+	'distributes the website workflow'
+require_text Makefile.in '.github/workflows/pages.yml' \
+	'ships the generated website workflow distribution rule'
+require_text Makefile.am 'tools/build-site.sh' \
+	'builds the website through the shared helper'
 require_text packaging/debian/control ' cppcheck,' \
 	'declares the C analyzer as a Debian build dependency'
 require_text CONTRIBUTING.md 'make lint' \

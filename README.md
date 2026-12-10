@@ -232,8 +232,9 @@ Visualization/   visualization plugins
 wmxmms/          the Window Maker dock app
 tests/           the regression suite behind make check
 packaging/       Debian packaging and the desktop entry
-tools/           deb build, release and lint helpers
+tools/           deb build, release, website and lint helpers
 docs/            user manual, architecture notes, release process
+site/            the website at https://xmms-classic.github.io
 ```
 
 The [architecture notes](docs/architecture/README.md) explain how the pieces fit

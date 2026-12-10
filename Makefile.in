@@ -308,6 +308,7 @@ EXTRA_DIST = \
 	.github/ISSUE_TEMPLATE/config.yml \
 	.github/ISSUE_TEMPLATE/feature_request.yml \
 	.github/pull_request_template.md \
+	.github/workflows/pages.yml \
 	.github/workflows/release-linux-packages.yml \
 	CHANGELOG.md \
 	CODE_OF_CONDUCT.md \
@@ -343,6 +344,8 @@ EXTRA_DIST = \
 	packaging/icons/hicolor/256x256/apps/xmms.png \
 	packaging/icons/hicolor/512x512/apps/xmms.png \
 	packaging/xmms.desktop \
+	site/assets/style.css \
+	site/index.html \
 	tests/Makefile \
 	tests/fixture-input-plugin.c \
 	tests/fixture-output-plugin.c \
@@ -397,6 +400,7 @@ EXTRA_DIST = \
 	tests/test-util-header.c \
 	tests/test-xentry.c \
 	tools/build-deb.sh \
+	tools/build-site.sh \
 	tools/check-release-version.sh \
 	tools/cppcheck-suppressions.txt \
 	tools/run-c-lint.sh \
