@@ -37,42 +37,34 @@
 #include "xmms/plugin.h"
 #include "libxmms/configfile.h"
 
-/* Default path to audio device. */
 #ifndef SUN_DEV_AUDIO
 #define SUN_DEV_AUDIO "/dev/audio"
 #endif
 
-/* Default path to audioctl device */
 #ifndef SUN_DEV_AUDIOCTL
 #define SUN_DEV_AUDIOCTL "/dev/audioctl"
 #endif
 
-/* Default path to mixer device */
 #ifndef SUN_DEV_MIXER
 #define SUN_DEV_MIXER "/dev/mixer"
 #endif
 
-/* Default mixer device to control */
 #ifndef SUN_DEFAULT_VOLUME_DEV
 #define SUN_DEFAULT_VOLUME_DEV "dac"
 #endif
 
-/* Default hardware block size */
 #ifndef SUN_DEFAULT_BLOCKSIZE
 #define SUN_DEFAULT_BLOCKSIZE 8800
 #endif
 
-/* Default `requested' buffer size */
 #ifndef SUN_DEFAULT_BUFFER_SIZE
 #define SUN_DEFAULT_BUFFER_SIZE 8800
 #endif
 
-/* Minimum total buffer size */
 #ifndef SUN_MIN_BUFFER_SIZE
 #define SUN_MIN_BUFFER_SIZE 14336
 #endif
 
-/* Default prebuffering (%) */
 #ifndef SUN_DEFAULT_PREBUFFER_SIZE
 #define SUN_DEFAULT_PREBUFFER_SIZE 25
 #endif

@@ -1,10 +1,3 @@
-/*
- * Layer 2 Alloc tables .. 
- * most other tables are calculated on program start (which is (of course)
- * not ISO-conform) .. 
- * Layer-3 huffman table is in huffman.h
- */
-
 struct al_table alloc_0[] =
 {
 	{4, 0},

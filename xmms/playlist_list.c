@@ -70,7 +70,6 @@ void playlist_list_move_up(PlayList_List *pl)
 	}
 	if (((PlaylistEntry *) list->data)->selected)
 	{
-		/* We are at the top */
 		PL_UNLOCK();
 		return;
 	}
@@ -101,7 +100,6 @@ void playlist_list_move_down(PlayList_List *pl)
 	}
 	if (((PlaylistEntry *) list->data)->selected)
 	{
-		/* We are at the bottom */
 		PL_UNLOCK();
 		return;
 	}
@@ -135,7 +133,7 @@ void playlist_list_button_press_cb(GtkWidget * widget, WidgetEvent * event, gpoi
 			nr = get_playlist_length() - 1;
 		if (!(event->state & GDK_CONTROL_MASK))
 			playlist_select_all(FALSE);
-		
+
 		if (event->state & GDK_SHIFT_MASK && pl->pl_prev_selected != -1)
 		{
 			playlist_select_range(pl->pl_prev_selected, nr, TRUE);
@@ -169,10 +167,6 @@ void playlist_list_button_press_cb(GtkWidget * widget, WidgetEvent * event, gpoi
 		}
 		if (event->n_press == 2)
 		{
-			/* GTK2 ungrabbed the pointer here so a slow
-			 * playlist_play() could not hold input hostage;
-			 * GTK4 has no grab to release (gdk_pointer_ungrab
-			 * and gdk_flush are gone - see widget.c). */
 			playlist_set_position(nr);
 			if (!get_input_playing())
 				playlist_play();
@@ -185,7 +179,7 @@ void playlist_list_button_press_cb(GtkWidget * widget, WidgetEvent * event, gpoi
 int playlist_list_get_playlist_position(PlayList_List *pl, int x, int y)
 {
 	int iy, length;
-	
+
 	if (!inside_widget(x, y, pl) || !pl->pl_fheight)
 		return -1;
 
@@ -255,20 +249,6 @@ void playlist_list_button_release_cb(GtkWidget * widget, WidgetEvent * event, gp
 	pl->pl_auto_drag_up = FALSE;
 }
 
-/*
- * Row text through the in-process bitmap font (ADR-0002). Both
- * ellipsis loops keep the reference algorithms verbatim - the byte
- * path trims from the end, the codepoint path rewrites the tail to
- * "..." while shrinking - because playlist rows must stay
- * byte-identical to the reference at every width.
- *
- * The byte path draws with XDrawString semantics: every byte is
- * U+00xx against the primary font. The codepoint path (use_fontsets)
- * draws UTF-8 with fontset fallback. The ASCII underscore / "%20"
- * substitution runs on the byte string first; an ASCII needle can
- * never appear inside a UTF-8 continuation byte, so this is safe for
- * both paths.
- */
 static void playlist_list_substitute(gchar *text)
 {
 	gchar *tmp;
@@ -328,7 +308,6 @@ void playlist_list_draw_string_utf8(cairo_t *cr, PlayList_List *pl,
 		while (ucs[n] != 0)
 			n++;
 	}
-	/* +3 headroom: the first ellipsis pass grows the string by two */
 	cps = g_array_sized_new(FALSE, FALSE, sizeof(gunichar), n + 3);
 	for (i = 0; i < n; i++)
 		g_array_append_val(cps, ucs[i]);
@@ -365,13 +344,6 @@ void playlist_list_draw_string_utf8(cairo_t *cr, PlayList_List *pl,
 	g_array_free(cps, TRUE);
 }
 
-/*
- * Row rendering goes through the in-process bitmap font (ADR-0002):
- * text blits via bitmap_font_draw*, the background and selection
- * rectangles are plain cairo fills on the window's 1x surface, and
- * the colours come from get_skin_color()'s GdkRGBA. The auto-drag
- * timers are GLib g_timeout_add sources (xmms-gtk4-trq).
- */
 void playlist_list_draw(Widget * w)
 {
 	PlayList_List *pl = (PlayList_List *) w;
@@ -480,10 +452,6 @@ void playlist_list_draw(Widget * w)
 		else
 			text = g_strdup_printf("%s", title);
 		{
-			/* Bitmap display filter: typographic punctuation
-			 * draws inconsistently through the X11 UTF-8
-			 * conversion at bitmap sizes; draw the ASCII
-			 * counterparts (see util_filter_text). */
 			gchar *filtered = util_filter_text(text);
 			g_free(text);
 			text = filtered;
@@ -535,20 +503,11 @@ void playlist_list_set_font(char *font, gint scale)
 	if (playlist_list_font)
 		bitmap_font_free(playlist_list_font);
 
-	/* The list follows the player's skin scale, so the text scales
-	 * with it too; playlist_font_scale is a percentage on top
-	 * (100 = match the scaled skin). */
 	percent = scale * PLAYLIST_SCALE;
 	scaled = util_font_scale_name(font, percent);
 	f = util_font_try_load(scaled ? scaled : font);
 	if (!f)
 	{
-		/* Bitmap XLFDs cannot upscale: 200% of the 6x12 default
-		 * asks for a 24px semicondensed that no font ships, and
-		 * the server answers with a charset-warning storm plus
-		 * the 10px "fixed" alias. Snap the known defaults to the
-		 * largest real bitmap font; custom strings retry
-		 * unscaled instead of snapping to a different family. */
 		f = util_font_try_load(util_font_snap_default(
 			util_font_resolve_default(font), percent));
 		if (!f)
@@ -560,8 +519,6 @@ void playlist_list_set_font(char *font, gint scale)
 	g_free(scaled);
 }
 
-/* The font driving row layout, NULL before the first set. Exposed so
- * tests/test-playlist-font-scale.c can pin the scale ladder. */
 BitmapFont *playlist_list_get_font(void)
 {
 	return playlist_list_font;

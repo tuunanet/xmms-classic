@@ -32,9 +32,6 @@ static GtkWidget *adevice_entry, *actldevice_entry, *mdevice_entry;
 static GtkWidget *keepopen_cbutton;
 static char devaudio[64], devaudioctl[64], devmixer[64], mixer_toggle[64];
 
-/* One row of the volume-controls-device GtkDropDown: the mixer device
- * index behind the display name, what each GTK2 option menu item's
- * activate used to carry as its data. */
 struct mixervol_dev {
 	gchar name[32];
 	gint index;
@@ -123,8 +120,6 @@ static void configure_win_mixer_volume_dev_cb(GtkWidget *w, gpointer data)
 	}
 }
 
-/* notify::selected on the volume-controls-device GtkDropDown: the
- * row's mixer index is what the GTK2 option menu item activate carried. */
 static void configure_win_mixer_volume_dev_selected(GtkDropDown *dropdown,
 						    GParamSpec *pspec,
 						    gpointer data)
@@ -175,7 +170,6 @@ static void configure_mixer_volumedev_scan(gchar *type, GtkDropDown *dropdown)
 		g_array_free(mixervol_devs, TRUE);
 	mixervol_devs = g_array_new(FALSE, FALSE, sizeof (struct mixervol_dev));
 
-	/* FIXME: info is used while undefined here */
 	for (info.index = 0;
 	     ioctl(audio.mixerfd, AUDIO_MIXER_DEVINFO, &info) == 0;
 	     info.index++)
@@ -190,8 +184,6 @@ static void configure_mixer_volumedev_scan(gchar *type, GtkDropDown *dropdown)
 		}
 	}
 
-	/* The current device goes first, the way
-	 * gtk_menu_reorder_child() moved it to the top. */
 	for (i = 0; i < mixervol_devs->len; i++)
 	{
 		struct mixervol_dev *dev;
@@ -214,9 +206,6 @@ static void configure_mixer_volumedev_scan(gchar *type, GtkDropDown *dropdown)
 				      i).name);
 	gtk_drop_down_set_model(dropdown, G_LIST_MODEL(devices));
 	g_object_unref(devices);
-	/* GTK2's set_menu() showed the first row without activating
-	 * it; select before the caller connects notify::selected so
-	 * the initial display does not rewrite mixer_voldev. */
 	if (mixervol_devs->len > 0)
 		gtk_drop_down_set_selected(dropdown, 0);
 
@@ -329,8 +318,6 @@ static void configure_buffering_frame(GtkWidget *vbox, GtkWidget * notebook)
 	buffer_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 	gtk_frame_set_child(GTK_FRAME(buffer_frame), buffer_vbox);
 
-	/* gtk_table_new(2, 1, TRUE) + attach_defaults becomes a
-	 * homogeneous grid with the same column/row coordinates. */
 	buffer_table = gtk_grid_new();
 	gtk_grid_set_row_homogeneous(GTK_GRID(buffer_table), TRUE);
 	gtk_grid_set_column_homogeneous(GTK_GRID(buffer_table), TRUE);
@@ -351,7 +338,6 @@ static void configure_buffering_frame(GtkWidget *vbox, GtkWidget * notebook)
 
 	buffer_size_spin = gtk_spin_button_new(buffer_size_adj, 8, 0);
 
-	/* gtk_widget_set_usize() becomes set_size_request(). */
 	gtk_widget_set_size_request(buffer_size_spin, 60, -1);
 	gtk_box_append(GTK_BOX(buffer_size_box), buffer_size_spin);
 
@@ -424,8 +410,6 @@ static void configure_mixer_box(GtkWidget *vbox, GtkWidget *notebook)
 	gtk_widget_set_margin_bottom(mixervol_box, 5);
 	gtk_frame_set_child(GTK_FRAME(mixervol_frame), mixervol_box);
 
-	/* GTK2 option menu becomes a GtkDropDown; the scan fills its
-	 * model and mixervol_devs[] maps rows to mixer indexes. */
 	mixervol_drop = gtk_drop_down_new(NULL, NULL);
 	gtk_box_append(GTK_BOX(mixervol_box), mixervol_drop);
 	gtk_widget_set_hexpand(mixervol_drop, TRUE);
@@ -615,8 +599,6 @@ void sun_configure(void)
 
 	if (configure_win)
 	{
-		/* gdk_window_raise() is gone: present() raises and
-		 * focuses an open window. */
 		gtk_window_present(GTK_WINDOW(configure_win));
 		return;
 	}
@@ -626,13 +608,8 @@ void sun_configure(void)
 
 	gtk_window_set_title(GTK_WINDOW(configure_win),
 			     _("Sun driver configuration"));
-	/* gtk_window_set_policy(FALSE, FALSE, FALSE): GTK4 only keeps
-	 * the grow half as gtk_window_set_resizable(); and
-	 * gtk_window_set_position(GTK_WIN_POS_MOUSE) is gone - GTK4
-	 * leaves placement to the window manager. */
 	gtk_window_set_resizable(GTK_WINDOW(configure_win), FALSE);
 
-	/* The window's container border width moves onto its child. */
 	vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
 	gtk_widget_set_margin_start(vbox, 10);
 	gtk_widget_set_margin_end(vbox, 10);
@@ -650,8 +627,6 @@ void sun_configure(void)
 	configure_mixer_frame(vbox, notebook);
 	configure_status_frame(vbox, notebook);
 
-	/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END becomes a
-	 * homogeneous box aligned to the end of the window. */
 	bbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 	gtk_box_set_homogeneous(GTK_BOX(bbox), TRUE);
 	gtk_widget_set_halign(bbox, GTK_ALIGN_END);
@@ -661,8 +636,6 @@ void sun_configure(void)
 	g_signal_connect(ok, "clicked",
 			 G_CALLBACK(configure_win_ok_cb), NULL);
 	gtk_box_append(GTK_BOX(bbox), ok);
-	/* GTK2 flagged the buttons GTK_CAN_DEFAULT and grabbed one;
-	 * GTK4 has one default widget per window. */
 	gtk_window_set_default_widget(GTK_WINDOW(configure_win), ok);
 
 	cancel = gtk_button_new_with_label(_("Cancel"));
@@ -670,7 +643,5 @@ void sun_configure(void)
 			 G_CALLBACK(configure_win_cancel_cb), NULL);
 	gtk_box_append(GTK_BOX(bbox), cancel);
 
-	/* Children are visible by default in GTK4; present() replaces
-	 * gtk_widget_show_all(). */
 	gtk_window_present(GTK_WINDOW(configure_win));
 }

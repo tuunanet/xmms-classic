@@ -42,7 +42,6 @@ static gboolean going;
 static gboolean audio_error;
 static pthread_t play_thread;
 
-/* gtk_widget_destroyed(): clear the static message pointer when it dies. */
 static void tone_about_destroyed(GtkWidget * widget, gpointer data)
 {
 	*(GtkWidget **) data = NULL;
@@ -53,7 +52,6 @@ static void tone_about(void)
 	static GtkWidget *box;
 	box = xmms_show_message(
 		_("About Tone Generator"),
-/* I18N: UTF-8 Translation: "Haavard Kvaalen" -> "H\303\245vard Kv\303\245len" */
 		_("Sinus tone generator by Haavard Kvaalen <havardk@xmms.org>\n"
 		  "Modified by Daniel J. Peng <danielpeng@bigfoot.com>\n\n"
 		  "To use it, add a URL: tone://frequency1;frequency2;frequency3;...\n"
@@ -122,7 +120,6 @@ static void* play_loop(void *arg)
 	g_array_free(frequencies, TRUE);
 	g_free(tone);
 
-	/* Make sure the output plugin stops prebuffering */
 	tone_ip.output->buffer_free();
 	tone_ip.output->buffer_free();
 
@@ -181,7 +178,7 @@ static char* tone_title(char *filename)
 
 	return title;
 }
-	
+
 
 static void tone_play(char *filename)
 {
@@ -237,11 +234,11 @@ static void tone_song_info(char *filename, char **title, int *length)
 	*title = tone_title(filename);
 }
 
-static InputPlugin tone_ip = 
+static InputPlugin tone_ip =
 {
 	NULL,
 	NULL,
-	NULL, /* Description */
+	NULL,
 	NULL,
 	tone_about,
 	NULL,

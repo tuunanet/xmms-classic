@@ -31,13 +31,6 @@
  * SUCH DAMAGE.
  */
 
-/*
- * This has been derived from the implementation in the FreeBSD libc.
- *
- * 2000-12-28  Håvard Kvålen <havardk@xmms.org>:
- * Stripped down to only mkdtemp() and made more portable
- * 
- */
 
 #ifndef HAVE_MKDTEMP
 
@@ -68,20 +61,12 @@ char * mkdtemp(char *path)
 		return NULL;
 	}
 
-	/* Fill space with random characters */
-	/*
-	 * I hope this is random enough.  The orginal implementation
-	 * uses arc4random(3) which is not available everywhere.
-	 */
 	while (*trv == 'X') {
 		int randv = random() % (sizeof(padchar) - 1);
 		*trv-- = padchar[randv];
 	}
 	start = trv + 1;
 
-	/*
-	 * check the target directory.
-	 */
 	for (;; --trv) {
 		if (trv <= path)
 			break;
@@ -105,7 +90,6 @@ char * mkdtemp(char *path)
 		if (errno != EEXIST)
 			return NULL;
 
-		/* If we have a collision, cycle through the space of filenames */
 		for (trv = start;;) {
 			if (*trv == '\0' || trv == suffp)
 				return NULL;
@@ -118,7 +102,6 @@ char * mkdtemp(char *path)
 			}
 		}
 	}
-	/*NOTREACHED*/
 }
 
-#endif /* HAVE_MKDTEMP */
+#endif

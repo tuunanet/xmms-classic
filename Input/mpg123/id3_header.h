@@ -13,7 +13,7 @@
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
- * 
+ *
  * You should have received a copy of the GNU General Public License
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
@@ -21,12 +21,8 @@
 #ifndef ID3_HEADER_H
 #define ID3_HEADER_H
 
-/*
- * Layout for the ID3 tag header.
- */
 
-/* Header size excluding "ID3" */
-#define ID3_TAGHDR_SIZE 7 /* Size on disk */
+#define ID3_TAGHDR_SIZE 7
 
 #define ID3_THFLAG_USYNC	0x80
 #define ID3_THFLAG_EXT		0x40
@@ -47,21 +43,11 @@ do {						\
  ((d & 0x7f)))
 
 
-
-/*
- * Layout for the extended header.
- */
-
 #define ID3_EXTHDR_SIZE 10
 
 #define ID3_EHFLAG_V23_CRC	0x80
 #define ID3_EHFLAG_V24_CRC	0x20
 
-
-
-/*
- * Layout for the frame header.
- */
 
 #define ID3_FRAMEHDR_SIZE 10
 
@@ -87,14 +73,7 @@ do {						\
 
 #endif
 
-/*
- * Version 2.2.0 
- */
-
-/*
- * Layout for the frame header.
- */
 
 #define ID3_FRAMEHDR_SIZE_22 6
 
-#endif /* ID3_HEADER_H */
+#endif

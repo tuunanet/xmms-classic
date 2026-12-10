@@ -31,7 +31,6 @@ char* xmms_charset_get_current(void)
 	if (!charset)
 		charset = nl_langinfo(CODESET);
 #endif
-	/* Maybe we should default to ISO-8859-1 instead? */
 	if (!charset)
 		charset = "US-ASCII";
 
@@ -55,7 +54,6 @@ char* xmms_charset_convert(const char *string, size_t insize, char *from, char *
 	if (!to)
 		to = xmms_charset_get_current();
 
-/* 	g_message("converting %s from %s to %s (%u)", string, from, to, insize); */
 	if ((cd = iconv_open(to, from)) == (iconv_t)-1)
 	{
 		g_warning("convert_string(): Conversion not supported. "
@@ -63,8 +61,6 @@ char* xmms_charset_convert(const char *string, size_t insize, char *from, char *
 		return g_strdup(string);
 	}
 
-	/* Due to a GLIBC bug, round outbuf_size up to a multiple of 4 */
-	/* + 1 for nul in case len == 1 */
 	outsize = ((insize + 3) & ~3) + 1;
 	out = g_malloc(outsize);
 	outleft = outsize - 1;
@@ -86,8 +82,6 @@ char* xmms_charset_convert(const char *string, size_t insize, char *from, char *
 			case EINVAL:
 				break;
 			case EILSEQ:
-				/* Invalid sequence, try to get the
-                                   rest of the string */
 				input++;
 				insize--;
 				goto retry;
@@ -132,7 +126,7 @@ char* xmms_charset_from_utf8(const char *string)
 	len = strlen(string) + 1;
 	ascii = g_malloc0(len);
 	c = ascii;
-	
+
 	while (*utf != 0)
 	{
 		if (*utf < 0x80)
@@ -141,10 +135,7 @@ char* xmms_charset_from_utf8(const char *string)
 		{
 			char u = *utf++ << 1;
 			*c++ = '?';
-			
-			/*
-			 * Skip the entire utf8 character.
-			 */
+
 			while (u & 0x80 && *utf & 0x80 && !(*utf & 0x40))
 			{
 			       utf++;
@@ -175,17 +166,6 @@ char* xmms_charset_repair_double_utf8(const char *utf8)
 	if (!g_utf8_validate(utf8, -1, NULL))
 		return g_strdup(utf8);
 
-	/*
-	 * Repair titles stored by tools that misread UTF-8 as ISO8859-1
-	 * and re-encoded it ("The worldâ€™s" instead of "The world’s").
-	 * Only round-trip-exact cases: the string must encode back to
-	 * ISO8859-1, and those bytes must re-decode as UTF-8 with at
-	 * least one multibyte sequence. Genuine Unicode content fails
-	 * the ISO8859-1 encode (CJK, real punctuation such as em
-	 * dashes), pure ASCII has no multibyte sequences, and genuine
-	 * Latin-1 bytes fail UTF-8 validation — all pass through
-	 * untouched.
-	 */
 	latin1 = g_convert(utf8, -1, "ISO-8859-1", "UTF-8", NULL,
 			   &latin1_len, NULL);
 	if (!latin1)

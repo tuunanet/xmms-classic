@@ -31,13 +31,10 @@ PlaylistEntry;
 
 void playlist_clear(void);
 void playlist_delete(gboolean crop);
-/*  void playlist_add(gchar * filename); */
 #define playlist_add(filename) playlist_ins(filename, -1)
 void playlist_ins(gchar * filename, glong pos);
-/*  void playlist_add_dir(gchar * dir); */
 #define playlist_add_dir(directory) playlist_ins_dir(directory, -1, TRUE)
 guint playlist_ins_dir(char *dir, long pos, gboolean background);
-/*  void playlist_add_url_string(gchar * string); */
 #define playlist_add_url_string(string) playlist_ins_url_string(string, -1)
 guint playlist_ins_url_string(gchar * string, glong pos);
 void playlist_play(void);

@@ -3,8 +3,6 @@
 
 #include "../libxmms/charset.h"
 
-/* The user's stored m3u entry: UTF-8 misread as ISO8859-1 and
- * re-encoded, so ’ (E2 80 99) became U+00E2 U+0080 U+0099. */
 static void test_repairs_double_encoded_title(void)
 {
 	const gchar garbled[] = "The world\xc3\xa2\xc2\x80\xc2\x99s #1 for jazz";
@@ -31,10 +29,10 @@ static void test_repair_is_idempotent(void)
 static void test_leaves_clean_unicode_untouched(void)
 {
 	static const gchar *const cases[] = {
-		"The world\xe2\x80\x99s #1",            /* right single quote */
-		"electronic \xe2\x80\x93 fridays",      /* en dash */
-		"caf\xc3\xa9",                          /* e-acute */
-		"\xe3\x81\x82\xe3\x81\x84\xe3\x81\x86", /* hiragana */
+		"The world\xe2\x80\x99s #1",
+		"electronic \xe2\x80\x93 fridays",
+		"caf\xc3\xa9",
+		"\xe3\x81\x82\xe3\x81\x84\xe3\x81\x86",
 		"plain ascii 1998",
 	};
 	gchar *out;
@@ -51,7 +49,7 @@ static void test_leaves_clean_unicode_untouched(void)
 
 static void test_leaves_invalid_utf8_untouched(void)
 {
-	const gchar raw_latin1[] = "caf\xe9"; /* e-acute as a bare byte */
+	const gchar raw_latin1[] = "caf\xe9";
 	gchar *out;
 
 	out = xmms_charset_repair_double_utf8(raw_latin1);

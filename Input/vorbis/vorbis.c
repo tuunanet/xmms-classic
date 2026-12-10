@@ -21,14 +21,6 @@
  *
  */
 
-/*
- * 2002-01-11 ReplayGain processing added by Gian-Carlo Pascutto <gcp@sjeng.org>
- */
-
-/*
- * Note that this uses vorbisfile, which is not (currently)
- * thread-safe.
- */
 
 #include "config.h"
 #include <stdio.h>
@@ -74,7 +66,7 @@ static int ovcb_seek(void *datasource, int64_t offset, int whence);
 static int ovcb_close(void *datasource);
 static long ovcb_tell(void *datasource);
 
-ov_callbacks vorbis_callbacks = 
+ov_callbacks vorbis_callbacks =
 {
 	ovcb_read,
 	ovcb_seek,
@@ -86,17 +78,17 @@ InputPlugin vorbis_ip =
 {
 	NULL,
 	NULL,
-	NULL,               /* description */
-	vorbis_init,        /* init */
-	vorbis_aboutbox,    /* aboutbox */
-	vorbis_configure,   /* configure */
-	vorbis_check_file,  /* is_our_file */
+	NULL,
+	vorbis_init,
+	vorbis_aboutbox,
+	vorbis_configure,
+	vorbis_check_file,
 	NULL,
 	vorbis_play,
 	vorbis_stop,
 	vorbis_pause,
 	vorbis_seek,
-	NULL,               /* set eq */
+	NULL,
 	vorbis_time,
 	NULL,
 	NULL,
@@ -106,7 +98,7 @@ InputPlugin vorbis_ip =
 	NULL,
 	NULL,
 	vorbis_get_song_info,
-	vorbis_file_info_box,       /* file info box, tag editing */
+	vorbis_file_info_box,
 	NULL
 };
 
@@ -123,7 +115,7 @@ static volatile int seekneeded = -1;
 static int samplerate, channels;
 pthread_mutex_t vf_mutex = PTHREAD_MUTEX_INITIALIZER;
 static gboolean output_error;
-	
+
 
 InputPlugin *get_iplugin_info(void)
 {
@@ -134,10 +126,9 @@ InputPlugin *get_iplugin_info(void)
 static int vorbis_check_file(char *filename)
 {
 	FILE *stream;
-	OggVorbis_File vfile; /* avoid thread interaction */
+	OggVorbis_File vfile;
 	char *ext;
 
-	/* is this our http resource? */
 	if (strncasecmp(filename, "http://", 7) == 0) {
 		ext = strrchr(filename, '.');
 		if (ext) {
@@ -147,17 +138,11 @@ static int vorbis_check_file(char *filename)
 		}
 		return FALSE;
 	}
-   
+
 	if ((stream = fopen(filename, "r")) == NULL)
 		return FALSE;
-   
-	/*
-	 * The open function performs full stream detection and machine
-	 * initialization.  If it returns zero, the stream *is* Vorbis and
-	 * we're fully ready to decode.
-	 */
 
-	/* libvorbisfile isn't thread safe... */
+
 	memset(&vfile, 0, sizeof(vfile));
 	pthread_mutex_lock(&vf_mutex);
 	if (ov_open(stream, &vfile, NULL, 0) < 0)
@@ -167,8 +152,7 @@ static int vorbis_check_file(char *filename)
 		return FALSE;
 	}
 
-	ov_clear(&vfile); /* once the ov_open succeeds, the stream belongs to
-			     vorbisfile.a.  ov_clear will fclose it */
+	ov_clear(&vfile);
 	pthread_mutex_unlock(&vf_mutex);
 	return TRUE;
 }
@@ -177,17 +161,12 @@ static void vorbis_jump_to_time(long time)
 {
 	pthread_mutex_lock(&vf_mutex);
 
-	/*
-	 * We need to guard against seeking to the end, or things
-	 * don't work right.  Instead, just seek to one second prior
-	 * to this
-	 */
 	if (time == ov_time_total(&vf, -1))
 		time--;
 
 	vorbis_ip.output->flush(time * 1000);
 	ov_time_seek(&vf, time);
-	
+
 	pthread_mutex_unlock(&vf_mutex);
 }
 
@@ -217,13 +196,6 @@ static int vorbis_process_data(int last_section, gboolean use_rg, float rg_scale
 	int bytes;
 	float **pcm;
 
-	/*
-	 * A vorbis physical bitstream may consist of many logical
-	 * sections (information for each of which may be fetched from
-	 * the vf structure).  This value is filled in by ov_read to
-	 * alert us what section we're currently decoding in case we
-	 * need to change playback settings at a section boundary
-	 */
 	int current_section;
 
 	pthread_mutex_lock(&vf_mutex);
@@ -242,7 +214,6 @@ static int vorbis_process_data(int last_section, gboolean use_rg, float rg_scale
 	switch (bytes)
 	{
 		case 0:
-			/* EOF */
 			pthread_mutex_unlock(&vf_mutex);
 			vorbis_ip.output->buffer_free();
 			vorbis_ip.output->buffer_free();
@@ -251,22 +222,12 @@ static int vorbis_process_data(int last_section, gboolean use_rg, float rg_scale
 
 		case OV_HOLE:
 		case OV_EBADLINK:
-			/*
-			 * error in the stream.  Not a problem, just
-			 * reporting it in case we (the app) cares.
-			 * In this case, we don't.
-			 */
 			pthread_mutex_unlock(&vf_mutex);
 			return last_section;
 	}
 
 	if (current_section != last_section)
 	{
-		/*
-		 * The info struct is different in each section.  vf
-		 * holds them all for the given bitstream.  This
-		 * requests the current one
-		 */
 		vorbis_info* vi = ov_info(&vf, -1);
 
 		if (vi->channels > 2)
@@ -275,7 +236,7 @@ static int vorbis_process_data(int last_section, gboolean use_rg, float rg_scale
 			pthread_mutex_unlock(&vf_mutex);
 			return current_section;
 		}
-		
+
 
 		if (vi->rate != samplerate || vi->channels != channels)
 		{
@@ -298,9 +259,9 @@ static int vorbis_process_data(int last_section, gboolean use_rg, float rg_scale
 	}
 	pthread_mutex_unlock(&vf_mutex);
 
-	vorbis_ip.add_vis_pcm(vorbis_ip.output->written_time(), 
+	vorbis_ip.add_vis_pcm(vorbis_ip.output->written_time(),
 			      FMT_S16_NE, channels, bytes, pcmout);
-     
+
 	while (vorbis_ip.output->buffer_free() < bytes)
 	{
 		xmms_usleep(20000);
@@ -333,24 +294,17 @@ static void *vorbis_play_loop(void *arg)
 	memset(&vf, 0, sizeof(vf));
 
 	if (strncasecmp("http://", filename, 7) != 0) {
-		/* file is a real file */
 		if ((stream = fopen(filename, "r")) == NULL) {
 			vorbis_eos = TRUE;
 			goto play_cleanup;
 		}
 		datasource = (void *)stream;
 	} else {
-		/* file is a stream */
 		vorbis_is_streaming = 1;
 		vorbis_http_open(filename);
 		datasource = "NULL";
 	}
 
-	/*
-	 * The open function performs full stream detection and
-	 * machine initialization.  None of the rest of ov_xx() works
-	 * without it
-	 */
 
 	pthread_mutex_lock(&vf_mutex);
 	if (ov_open_callbacks(datasource, &vf, NULL, 0, vorbis_callbacks) < 0)
@@ -362,7 +316,7 @@ static void *vorbis_play_loop(void *arg)
 	}
 	vi = ov_info(&vf, -1);
 
-	if (vorbis_is_streaming) 
+	if (vorbis_is_streaming)
 		time = -1;
 	else
 		time = ov_time_total(&vf, -1) * 1000;
@@ -375,7 +329,7 @@ static void *vorbis_play_loop(void *arg)
 
 	samplerate = vi->rate;
 	channels = vi->channels;
-   
+
 	title = vorbis_generate_title(&vf, filename);
 	use_rg = vorbis_update_replaygain(&rg_scale);
 
@@ -394,13 +348,7 @@ static void *vorbis_play_loop(void *arg)
 	}
 
 	seekneeded = -1;
-   
-	/*
-	 * Note that chaining changes things here; A vorbis file may
-	 * be a mix of different channels, bitrates and sample rates.
-	 * You can fetch the information for any section of the file
-	 * using the ov_ interface.
-	 */
+
 
 	while (vorbis_playing)
 	{
@@ -414,16 +362,12 @@ static void *vorbis_play_loop(void *arg)
 			xmms_usleep(20000);
 			continue;
 		}
-			
+
 		current_section = vorbis_process_data(last_section,
 						      use_rg, rg_scale);
 
 		if (current_section != last_section)
 		{
-			/*
-			 * set total play time, bitrate, rate, and channels of
-			 * current section
-			 */
 			if (title)
 				g_free(title);
 			pthread_mutex_lock(&vf_mutex);
@@ -436,7 +380,7 @@ static void *vorbis_play_loop(void *arg)
 				time = ov_time_total(&vf, -1) * 1000;
 
 			vorbis_ip.set_info(title, time,
-					   ov_bitrate(&vf, current_section), 
+					   ov_bitrate(&vf, current_section),
 					   samplerate, channels);
 			pthread_mutex_unlock(&vf_mutex);
 			timercount = vorbis_ip.output->output_time();
@@ -448,12 +392,8 @@ static void *vorbis_play_loop(void *arg)
 		     (vorbis_ip.output->output_time() > timercount + 1000 ||
 		      vorbis_ip.output->output_time() < timercount))
 		{
-			/*
-			 * simple hack to avoid updating too
-			 * often
-			 */
 			long br;
-			
+
 			pthread_mutex_lock(&vf_mutex);
 			br = ov_bitrate_instant(&vf);
 			pthread_mutex_unlock(&vf_mutex);
@@ -466,17 +406,12 @@ static void *vorbis_play_loop(void *arg)
 	output_opened = FALSE;
 	if (!output_error)
 		vorbis_ip.output->close_audio();
-	/* fall through intentional */
 
  play_cleanup:
 	if (title)
 		g_free(title);
 	g_free(filename);
 
-	/*
-	 * ov_clear closes the stream if its open.  Safe to call on an
-	 * uninitialized structure as long as we've zeroed it
-	 */
 	pthread_mutex_lock(&vf_mutex);
 	ov_clear(&vf);
 	pthread_mutex_unlock(&vf_mutex);
@@ -494,7 +429,7 @@ static void vorbis_play(char *filename)
 	dopause = FALSE;
 	pthread_create(&tid, NULL, vorbis_play_loop, g_strdup(filename));
 }
- 
+
 static void vorbis_stop(void)
 {
 	if (vorbis_playing)
@@ -534,17 +469,12 @@ static void vorbis_seek(int time)
 static void vorbis_get_song_info(char *filename, char **title, int *length)
 {
 	FILE *stream;
-	OggVorbis_File vf; /* avoid thread interaction */
-	
+	OggVorbis_File vf;
+
 	if (strncasecmp(filename, "http://", 7)) {
 		if ((stream = fopen(filename, "r")) == NULL)
 			return;
-   
-		/*
-		 * The open function performs full stream detection and
-		 * machine initialization.  If it returns zero, the stream
-		 * *is* Vorbis and we're fully ready to decode.
-		 */
+
 		pthread_mutex_lock(&vf_mutex);
 		if (ov_open(stream, &vf, NULL, 0) < 0)
 		{
@@ -552,21 +482,15 @@ static void vorbis_get_song_info(char *filename, char **title, int *length)
 			fclose(stream);
 			return;
 		}
-	
-		/* Retrieve the length */
+
 		*length = ov_time_total(&vf, -1) * 1000;
-	
+
 		*title = NULL;
 		*title = vorbis_generate_title(&vf, filename);
-  	 
-		/*
-		 * once the ov_open succeeds, the stream belongs to
-		 * vorbisfile.a.  ov_clear will fclose it
-		 */
+
 		ov_clear(&vf);
 		pthread_mutex_unlock(&vf_mutex);
 	} else {
-		/* streaming song info */
 		*length = -1;
 		*title = (char *)vorbis_http_get_title(filename);
 	}
@@ -582,7 +506,6 @@ static gchar *extname(const char *filename)
 	return ext;
 }
 
-/* Make sure you've locked vf_mutex */
 static gboolean vorbis_update_replaygain(float *scale)
 {
 	vorbis_comment *comment;
@@ -602,21 +525,18 @@ static gboolean vorbis_update_replaygain(float *scale)
 		{
 			rg_gain = vorbis_comment_query(comment, "replaygain_album_gain", 0);
 			if (!rg_gain)
-				/* Obsolete name */
 				rg_gain = vorbis_comment_query(comment, "rg_audiophile", 0);
 		}
 
 		if (!rg_gain)
 			rg_gain = vorbis_comment_query(comment, "replaygain_track_gain", 0);
 		if (!rg_gain)
-			/* Obsolete name */
 			rg_gain = vorbis_comment_query(comment, "rg_radio", 0);
-		
-		/* FIXME: Make sure this string is the correct format first? */
+
 		if (rg_gain)
 			*scale = pow(10., atof(rg_gain)/20);
 	}
-	
+
 	if (vorbis_cfg.use_anticlip)
 	{
 		if (vorbis_cfg.replaygain_mode == REPLAYGAIN_MODE_ALBUM)
@@ -629,7 +549,6 @@ static gboolean vorbis_update_replaygain(float *scale)
 				vorbis_comment_query(comment,
 						     "replaygain_track_peak", 0);
 		if (!rg_peak_str)
-			/* Obsolete name */
 			rg_peak_str = vorbis_comment_query(comment, "rg_peak", 0);
 
 		if (rg_peak_str)
@@ -640,7 +559,7 @@ static gboolean vorbis_update_replaygain(float *scale)
 		if (*scale * rg_peak > 1.0)
 			*scale = 1.0 / rg_peak;
 	}
-	
+
 	if (*scale != 1.0 || (vorbis_cfg.use_booster && rg_gain)) {
 		if (*scale > 15.0)
 			*scale = 15.0;
@@ -654,40 +573,37 @@ static gboolean vorbis_update_replaygain(float *scale)
 static long vorbis_process_replaygain(float **pcm, int samples, int ch, char *pcmout, float rg_scale)
 {
 	int i, j;
-	/* ReplayGain processing */
 	for (i = 0; i < samples; i++)
 		for (j = 0; j < ch; j++)
 		{
 			float sample = pcm[j][i] * rg_scale;
 			int value;
-				
+
 			if (vorbis_cfg.use_booster)
 			{
 				sample *= 2;
-				
-				/* hard 6dB limiting */
+
 				if (sample < -0.5)
 					sample = tanh((sample + 0.5) / 0.5) * 0.5 - 0.5;
 				else if (sample > 0.5)
 					sample = tanh((sample - 0.5) / 0.5) * 0.5 + 0.5;
 			}
-				
+
 			value = sample * 32767;
 			if (value > 32767)
 				value = 32767;
 			else if (value < -32767)
 				value = -32767;
-			
+
 			*pcmout++ = GET_BYTE1(value);
 			*pcmout++ = GET_BYTE2(value);
 		}
 
 	return 2 * ch * samples;
-}			
+}
 
 static char *vorbis_generate_title(OggVorbis_File *vorbisfile, char *fn)
 {
-	/* Caller should hold vf_mutex */
 	char *displaytitle = NULL, *tmp, *path, *temp;
 	vorbis_comment *comment;
 	TitleInput *input;
@@ -717,7 +633,6 @@ static char *vorbis_generate_title(OggVorbis_File *vorbisfile, char *fn)
 			input->year = atoi(tmp);
 		input->genre = xmms_charset_from_utf8(
 			vorbis_comment_query(comment, "genre", 0));
-		/* "comment" = user comment, not "" */
 		input->comment = xmms_charset_from_utf8(
 			vorbis_comment_query(comment, "comment", 0));
 	}
@@ -750,7 +665,6 @@ static char *vorbis_generate_title(OggVorbis_File *vorbisfile, char *fn)
 	return displaytitle;
 }
 
-/* gtk_widget_destroyed(): clear the static message pointer when it dies. */
 static void vorbis_aboutbox_destroyed(GtkWidget * widget, gpointer data)
 {
 	*(GtkWidget **) data = NULL;
@@ -765,10 +679,6 @@ static void vorbis_aboutbox()
 
 	about_window = xmms_show_message(
 		_("About Ogg Vorbis Plugin"),
-		/*
-		 * I18N: UTF-8 Translation: "Haavard Kvaalen" ->
-		 * "H\303\245vard Kv\303\245len"
-		 */
 		_("Ogg Vorbis Plugin by the Xiph.org Foundation\n\n"
 		  "Original code by\n"
 		  "Tony Arcieri <bascule@inferno.tusculum.edu>\n"
@@ -845,7 +755,6 @@ static size_t ovcb_read(void *ptr, size_t size, size_t nmemb, void *datasource)
 
 
 	if (vorbis_is_streaming) {
-		/* this is a stream */
 		tmp = vorbis_http_read(ptr, size * nmemb);
 		vorbis_bytes_streamed += tmp;
 		return tmp;
@@ -857,8 +766,6 @@ static size_t ovcb_read(void *ptr, size_t size, size_t nmemb, void *datasource)
 static int ovcb_seek(void *datasource, int64_t offset, int whence)
 {
 	if (vorbis_is_streaming) {
-		/* this is a stream */
-		/* streams aren't seekable */
 		return -1;
 	}
 
@@ -868,7 +775,6 @@ static int ovcb_seek(void *datasource, int64_t offset, int whence)
 static int ovcb_close(void *datasource)
 {
 	if (vorbis_is_streaming) {
-		/* this is a stream */
 		vorbis_http_close();
 		return 0;
 	}
@@ -879,8 +785,6 @@ static int ovcb_close(void *datasource)
 static long ovcb_tell(void *datasource)
 {
 	if (vorbis_is_streaming) {
-		/* this is a stream */
-		/* return bytes read */
 		return vorbis_bytes_streamed;
 	}
 

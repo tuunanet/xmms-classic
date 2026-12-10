@@ -63,9 +63,6 @@ FalloffSpeed;
 typedef struct
 {
 	Widget vs_widget;
-	/* The strip composes over the owning window's background surface,
-	 * so clearing it means asking that window to recompose the rect;
-	 * set by the window that creates the widget. */
 	WidgetClearCb vs_clear_cb;
 	gfloat vs_data[75], vs_peak[75], vs_peak_speed[75];
 	gint vs_refresh_delay;

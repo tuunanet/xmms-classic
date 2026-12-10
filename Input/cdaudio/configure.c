@@ -44,7 +44,7 @@ static GList *drives;
 
 static GtkWidget *cdda_configure_win;
 static GtkWidget *cdi_name, *cdi_name_override;
-static GtkWidget *cdi_use_cddb, *cdi_cddb_server /*, *cdi_use_cdin, *cdi_cdin_server */;
+static GtkWidget *cdi_use_cddb, *cdi_cddb_server  ;
 
 void cdda_cddb_show_server_dialog(GtkWidget *w, gpointer data);
 void cdda_cddb_show_network_window(GtkWidget *w, gpointer data);
@@ -52,11 +52,6 @@ void cdda_cddb_set_server(const char *new_server);
 
 static GtkWidget* configurewin_add_drive(struct driveinfo *drive, void *nb);
 
-/* gtk_widget_destroyed(): clear the static window pointer when it dies.
- * The drive list goes with it: configurewin_close() (OK/Cancel) already
- * dropped it, and a window closed any other way would otherwise leave
- * driveconfig entries pointing at destroyed remove buttons for the next
- * open to trip over. */
 static void cdda_configurewin_destroyed(GtkWidget * widget, gpointer data)
 {
 	GList *node;
@@ -69,7 +64,6 @@ static void cdda_configurewin_destroyed(GtkWidget * widget, gpointer data)
 	*(GtkWidget **) data = NULL;
 }
 
-/* gtk_table_attach()'s xpad/ypad become margins on the grid child. */
 static void cdda_grid_attach(GtkGrid * grid, GtkWidget * child,
 			     guint column, guint row, guint colspan,
 			     gint xpad, gint ypad)
@@ -146,8 +140,7 @@ static void cdda_configurewin_ok_cb(GtkWidget * w, gpointer data)
   	xmms_cfg_write_int(cfgfile, "CDDA", "mixer", drive->mixer);
 	xmms_cfg_write_int(cfgfile, "CDDA", "readmode", drive->dae);
 
-/*  	xmms_cfg_write_boolean(cfgfile, "CDDA", "use_oss_mixer", cdda_cfg.use_oss_mixer); */
-	
+
 	for (node = cdda_cfg.drives->next, i = 1; node; node = node->next, i++)
 	{
 		char label[20];
@@ -155,7 +148,7 @@ static void cdda_configurewin_ok_cb(GtkWidget * w, gpointer data)
 
 		sprintf(label, "device%d", i);
 		xmms_cfg_write_string(cfgfile, "CDDA", label, drive->device);
-		
+
 		sprintf(label, "directory%d", i);
 		xmms_cfg_write_string(cfgfile, "CDDA", label, drive->directory);
 
@@ -169,7 +162,7 @@ static void cdda_configurewin_ok_cb(GtkWidget * w, gpointer data)
 	ndrives = g_list_length(cdda_cfg.drives);
 
 	for (i = ndrives; i < olddrives; i++)
-		/* FIXME: Clear old entries */;
+		 ;
 
 	xmms_cfg_write_int(cfgfile, "CDDA", "num_drives", ndrives);
 
@@ -207,7 +200,7 @@ static void configurewin_add_page(GtkButton *w, gpointer data)
 	GtkNotebook *nb = GTK_NOTEBOOK(data);
 	GtkWidget *box = configurewin_add_drive(NULL, nb);
 	char *label = g_strdup_printf(_("Drive %d"), g_list_length(drives));
-	
+
 	gtk_notebook_append_page(GTK_NOTEBOOK(nb), box,
 				 gtk_label_new(label));
 	g_free(label);
@@ -217,7 +210,7 @@ static void redo_nb_labels(GtkNotebook *nb)
 {
 	int i;
 	GtkWidget *child;
-	
+
 	for (i = 0; (child = gtk_notebook_get_nth_page(nb, i)) != NULL; i++)
 	{
 		char *label = g_strdup_printf(_("Drive %d"), i + 1);
@@ -226,7 +219,7 @@ static void redo_nb_labels(GtkNotebook *nb)
 		g_free(label);
 	}
 }
-	
+
 
 static void configurewin_remove_page(GtkButton *w, gpointer data)
 {
@@ -353,15 +346,13 @@ static void configurewin_check_drive(GtkButton *w, gpointer data)
 						    "to access it."),
 						  directory);
 		}
-				
+
 	}
-			
+
 	window = gtk_window_new();
 	gtk_window_set_transient_for(GTK_WINDOW(window),
 			     GTK_WINDOW(cdda_configure_win));
 	vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
-	/* gtk_container_set_border_width() has no GTK4 equivalent: the
-	 * margins live on the child. */
 	gtk_widget_set_margin_start(vbox, 10);
 	gtk_widget_set_margin_end(vbox, 10);
 	gtk_widget_set_margin_top(vbox, 10);
@@ -371,8 +362,6 @@ static void configurewin_check_drive(GtkButton *w, gpointer data)
 	gtk_label_set_justify(GTK_LABEL(label), GTK_JUSTIFY_LEFT);
 	xmms_box_pack_start(GTK_BOX(vbox), label, TRUE, 0);
 
-	/* gtk_hbutton_box_new() + GTK_BUTTONBOX_SPREAD becomes a
-	 * homogeneous box. */
 	bbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 	gtk_box_set_homogeneous(GTK_BOX(bbox), TRUE);
 	xmms_box_pack_start(GTK_BOX(vbox), bbox, FALSE, 0);
@@ -381,8 +370,6 @@ static void configurewin_check_drive(GtkButton *w, gpointer data)
 	g_signal_connect_swapped(closeb, "clicked",
 				  G_CALLBACK(gtk_window_destroy), window);
 	xmms_box_pack_start(GTK_BOX(bbox), closeb, TRUE, 0);
-	/* GTK2 flagged it GTK_CAN_DEFAULT and grabbed it; GTK4 has one
-	 * default widget per window. */
 	gtk_window_set_default_widget(GTK_WINDOW(window), closeb);
 
 	g_string_free(str, TRUE);
@@ -403,7 +390,7 @@ static GtkWidget* configurewin_add_drive(struct driveinfo *drive, void *nb)
 	gtk_widget_set_margin_end(vbox, 5);
 	gtk_widget_set_margin_top(vbox, 5);
 	gtk_widget_set_margin_bottom(vbox, 5);
-	
+
 	dev_frame = gtk_frame_new(_("Device:"));
 	xmms_box_pack_start(GTK_BOX(vbox), dev_frame, FALSE, 0);
 	dev_table = gtk_grid_new();
@@ -434,32 +421,25 @@ static GtkWidget* configurewin_add_drive(struct driveinfo *drive, void *nb)
 	readmode_frame = gtk_frame_new(_("Play mode:"));
 	xmms_box_pack_start(GTK_BOX(vbox), readmode_frame, FALSE, 0);
 
-	/* gtk_vbox_new(5, FALSE): homogeneous came first - keep
-	 * homogeneous with spacing 0. */
 	readmode_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 	gtk_box_set_homogeneous(GTK_BOX(readmode_box), TRUE);
 	gtk_frame_set_child(GTK_FRAME(readmode_frame), readmode_box);
 
 	readmode_analog = gtk_check_button_new_with_label(_("Analog"));
 	xmms_box_pack_start(GTK_BOX(readmode_box), readmode_analog, FALSE, 0);
-	
+
 	d->dae = gtk_check_button_new_with_label(_("Digital audio extraction"));
 	gtk_check_button_set_group(GTK_CHECK_BUTTON(d->dae),
 				   GTK_CHECK_BUTTON(readmode_analog));
 	xmms_box_pack_start(GTK_BOX(readmode_box), d->dae, FALSE, 0);
 #ifndef CDDA_HAS_READAUDIO
 	gtk_widget_set_sensitive(readmode_frame, FALSE);
-#endif	
+#endif
 
-	/*
-	 * Volume config
-	 */
 
 	volume_frame = gtk_frame_new(_("Volume control:"));
 	xmms_box_pack_start(GTK_BOX(vbox), volume_frame, FALSE, 0);
 
-	/* gtk_vbox_new(5, FALSE): homogeneous came first - keep
-	 * homogeneous with spacing 0. */
 	volume_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 	gtk_box_set_homogeneous(GTK_BOX(volume_box), TRUE);
 	gtk_frame_set_child(GTK_FRAME(volume_frame), volume_box);
@@ -494,8 +474,6 @@ static GtkWidget* configurewin_add_drive(struct driveinfo *drive, void *nb)
 			SET_TB(d->dae);
 	}
 
-	/* gtk_hbutton_box_new() + GTK_BUTTONBOX_SPREAD becomes a
-	 * homogeneous box. */
 	bbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
 	gtk_box_set_homogeneous(GTK_BOX(bbox), TRUE);
 	xmms_box_pack_start(GTK_BOX(vbox), bbox, FALSE, 0);
@@ -542,17 +520,14 @@ void cdda_configure(void)
 
 	if (cdda_configure_win)
 		return;
-	
+
 	cdda_configure_win = gtk_window_new();
 	g_signal_connect(cdda_configure_win, "destroy",
 			 G_CALLBACK(cdda_configurewin_destroyed),
 			 &cdda_configure_win);
 	gtk_window_set_title(GTK_WINDOW(cdda_configure_win),
 			     _("CD Audio Player Configuration"));
-	/* GTK4 dropped gtk_window_set_position(); the WM places windows. */
 	vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
-	/* gtk_container_border_width() has no GTK4 equivalent: the margins
-	 * live on the child. */
 	gtk_widget_set_margin_start(vbox, 10);
 	gtk_widget_set_margin_end(vbox, 10);
 	gtk_widget_set_margin_top(vbox, 10);
@@ -562,9 +537,6 @@ void cdda_configure(void)
 	notebook = gtk_notebook_new();
 	xmms_box_pack_start(GTK_BOX(vbox), notebook, TRUE, 0);
 
-	/*
-	 * Device config
-	 */
 	dev_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
 	gtk_widget_set_margin_start(dev_vbox, 5);
 	gtk_widget_set_margin_end(dev_vbox, 5);
@@ -596,13 +568,10 @@ void cdda_configure(void)
 			   G_CALLBACK(configurewin_add_page), dev_notebook);
 	xmms_box_pack_start(GTK_BOX(add_bbox), add_drive, FALSE, 0);
 
-	
+
 	gtk_notebook_append_page(GTK_NOTEBOOK(notebook), dev_vbox,
 				 gtk_label_new(_("Device")));
 
-	/*
-	 * CD Info config
-	 */
 	cdi_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
 	gtk_widget_set_margin_start(cdi_vbox, 5);
 	gtk_widget_set_margin_end(cdi_vbox, 5);
@@ -610,7 +579,6 @@ void cdda_configure(void)
 	gtk_widget_set_margin_bottom(cdi_vbox, 5);
 
 
-	/* CDDB */
 	cdi_cddb_frame = gtk_frame_new(_("CDDB:"));
 	xmms_box_pack_start(GTK_BOX(cdi_vbox), cdi_cddb_frame, FALSE, 0);
 
@@ -647,9 +615,6 @@ void cdda_configure(void)
 			   G_CALLBACK(cdda_cddb_show_server_dialog),
 			   cdi_cddb_server);
 
-	/*
-	 * Track names
-	 */
 	cdi_name_frame = gtk_frame_new(_("Track names:"));
 	xmms_box_pack_start(GTK_BOX(cdi_vbox), cdi_name_frame, FALSE, 0);
 
@@ -684,8 +649,6 @@ void cdda_configure(void)
 	gtk_notebook_append_page(GTK_NOTEBOOK(notebook), cdi_vbox,
 				 gtk_label_new(_("CD Info")));
 
-	/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END becomes a homogeneous
-	 * box aligned to the end of the window. */
 	bbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 	gtk_box_set_homogeneous(GTK_BOX(bbox), TRUE);
 	gtk_widget_set_halign(bbox, GTK_ALIGN_END);
@@ -697,8 +660,6 @@ void cdda_configure(void)
 	g_signal_connect(ok, "clicked",
 			 G_CALLBACK(configurewin_close), NULL);
 	xmms_box_pack_start(GTK_BOX(bbox), ok, TRUE, 0);
-	/* GTK2 flagged the buttons GTK_CAN_DEFAULT and grabbed OK; GTK4
-	 * has one default widget per window. */
 	gtk_window_set_default_widget(GTK_WINDOW(cdda_configure_win), ok);
 
 	cancel = gtk_button_new_with_label(_("Cancel"));

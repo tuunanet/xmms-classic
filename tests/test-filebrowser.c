@@ -1,9 +1,3 @@
-/* Tests for util.c's stock dialogs (xmms-gtk4-s9m): the multi-file file
- * browser that the playlist window and the main window open, and the
- * add-URL window. Both are driven through the same public surface the
- * callers use - create the window, type into its entry, press its
- * buttons - so the tests survive changes to the widget layout inside. */
-
 #include <glib.h>
 #include <glib/gstdio.h>
 #include <gtk/gtk.h>
@@ -39,8 +33,6 @@ void playlist_play(void)
 
 static void process_events(void)
 {
-	/* gtk_events_pending()/gtk_main_iteration() are gone in GTK4;
-	 * pump the default context until it runs dry. */
 	while (g_main_context_iteration(NULL, FALSE))
 		;
 }
@@ -82,9 +74,6 @@ static GtkWidget *find_entry(GtkWidget *widget)
 	return NULL;
 }
 
-/* The list box that shows a row labelled @name: the browser has a
- * directory list and a file list, both GtkListBox, and the tests need
- * the file one. */
 static GtkWidget *find_list_with_row(GtkWidget *widget, const gchar *name)
 {
 	GtkWidget *child, *found;
@@ -209,7 +198,6 @@ static void test_add_all_files_in_directory(void)
 	g_free(second_file);
 }
 
-/* --- add-URL window ---------------------------------------------------- */
 
 static gint url_ok_calls;
 static gint url_enqueue_calls;
@@ -256,8 +244,6 @@ static void test_add_url_ok(void)
 			      "http://example.com/stream");
 	g_signal_emit_by_name(ok, "clicked");
 
-	/* The ok callback gets the entry as its user data, and the URL
-	 * lands in the history the next window offers. */
 	g_assert_cmpint(url_ok_calls, ==, 1);
 	g_assert_cmpstr(url_last_text, ==, "http://example.com/stream");
 	g_assert_cmpuint(g_list_length(cfg.url_history), ==, 1);
@@ -277,8 +263,6 @@ static void test_add_url_enqueue(void)
 	g_assert_nonnull(entry);
 	ok = find_button(window, "OK");
 	g_assert_nonnull(ok);
-	/* The enqueue button only exists when the caller passed an
-	 * enqueue callback (the playlist window passes NULL). */
 	enqueue = find_button(window, "Enqueue");
 	g_assert_nonnull(enqueue);
 
@@ -296,8 +280,6 @@ static void test_add_url_enqueue(void)
 int main(int argc, char **argv)
 {
 	setlocale(LC_ALL, "C");
-	/* Pin X11: this session also has a Wayland compositor, and GTK4
-	 * would pick it over the Xvfb the suite runs under. */
 	g_setenv("GDK_BACKEND", "x11", TRUE);
 	gtk_init();
 	g_test_init(&argc, &argv, NULL);

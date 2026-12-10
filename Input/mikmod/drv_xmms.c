@@ -1,4 +1,3 @@
-
 /*      MikMod sound library
    (c) 1998 Miodrag Vallat and others - see file AUTHORS for complete list
 
@@ -19,13 +18,6 @@
    Modified 2/1/99 for xmms by J. Nick Koston (BlueDraco)
  */
 
-/*==============================================================================
-
-  $Id: drv_xmms.c,v 1.4 2002/04/27 18:47:08 havard Exp $
-
-  Output data to xmms
-
-==============================================================================*/
 
 #ifdef HAVE_CONFIG_H
 #include "config.h"
@@ -64,7 +56,7 @@ static BOOL xmms_Init(void)
 		buffer_size *= 2;
 	if (!(audiobuffer = (SBYTE *) g_malloc0(buffer_size)))
 		return 1;
-	
+
 	fmt = (md_mode & DMODE_16BITS) ? FMT_S16_NE : FMT_U8;
 	nch = (md_mode & DMODE_STEREO) ? 2 : 1;
 
@@ -103,7 +95,7 @@ static void xmms_Update(void)
 
 	length = VC_WriteBytes((SBYTE *) audiobuffer, buffer_size);
 	mikmod_ip.add_vis_pcm(mikmod_ip.output->written_time(), mikmod_cfg.force8bit ? FMT_U8 : FMT_S16_NE, mikmod_cfg.force_mono ? 1 : 2, length, audiobuffer);
-	
+
 	while(mikmod_ip.output->buffer_free() < length && mikmod_going)
 		xmms_usleep(10000);
 	if(mikmod_going)
@@ -131,8 +123,8 @@ MDRIVER drv_xmms =
         "xmms",
         NULL,
 #endif
-        xmms_CommandLine, 
-        xmms_IsThere, 
+        xmms_CommandLine,
+        xmms_IsThere,
 	VC_SampleLoad,
 	VC_SampleUnload,
 	VC_SampleSpace,

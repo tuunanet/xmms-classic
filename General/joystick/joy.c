@@ -1,8 +1,8 @@
 /*  Joystick plugin for xmms by Tim Ferguson (timf@dgs.monash.edu.au
  *                                  http://www.dgs.monash.edu.au/~timf/) ...
- *  14/12/2000 - patched to allow 5 or more buttons to be used (Justin Wake <justin@globalsoft.com.au>) 
+ *  14/12/2000 - patched to allow 5 or more buttons to be used (Justin Wake <justin@globalsoft.com.au>)
  *  XMMS is Copyright (C) 1998-2000  Peter Alm, Mikael Alm, Olle Hallnas, Thomas Nilsson and 4Front Technologies
- *  
+ *
  *  This program is free software; you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
  *  the Free Software Foundation; either version 2 of the License, or
@@ -17,16 +17,13 @@
 #include "xmms/i18n.h"
 #include "joy.h"
 
-/* Important stuff to know */
 static gboolean keep_going = FALSE;
 
-/* The thread handle */
 static pthread_t joyapp_thread;
 
 static int joy_fd1 = -1, joy_fd2 = -1;
 static unsigned char joy_axes, joy_buttons;
 
-/* Declarations for calls that we need to mention in the plugin struct */
 static void init(void);
 static void cleanup(void);
 static void *xmms_joyapp_routine(void *arg);
@@ -34,10 +31,10 @@ static void *xmms_joyapp_routine(void *arg);
 
 GeneralPlugin joy_gp =
 {
-	NULL,			/* handle */
-	NULL,			/* filename */
-	-1,			/* xmms_session */
-	NULL,			/* Description */
+	NULL,
+	NULL,
+	-1,
+	NULL,
 	init,
 	joy_about,
 	joy_configure,
@@ -53,7 +50,6 @@ joy_config joy_cfg =
 	0, NULL
 };
 
-/* ---------------------------------------------------------------------- */
 GeneralPlugin *get_gplugin_info(void)
 {
 	joy_gp.description =
@@ -61,7 +57,6 @@ GeneralPlugin *get_gplugin_info(void)
 	return &joy_gp;
 }
 
-/* ---------------------------------------------------------------------- */
 void joyapp_read_config(void)
 {
 	ConfigFile *cfile;
@@ -86,7 +81,6 @@ void joyapp_read_config(void)
 	xmms_cfg_free(cfile);
 }
 
-/* ---------------------------------------------------------------------- */
 void joyapp_read_buttoncmd(void)
 {
 	ConfigFile *cfile;
@@ -105,27 +99,25 @@ void joyapp_read_buttoncmd(void)
 	xmms_cfg_free (cfile);
 }
 
-/* ---------------------------------------------------------------------- */
 void joyapp_save_buttoncmd(void)
 {
 	ConfigFile *cfile;
 	gchar *button;
 	int i;
-    
+
 	cfile = xmms_cfg_open_default_file();
-		
+
 	for (i = 0; i < joy_cfg.num_buttons; i++)
 	{
 		button = g_strdup_printf("button%d", i+1);
 		xmms_cfg_write_int (cfile, "joystick", button, joy_cfg.button_cmd[i]);
 		g_free(button);
 	}
-	
+
 	xmms_cfg_write_default_file(cfile);
 	xmms_cfg_free(cfile);
-}	
+}
 
-/* ---------------------------------------------------------------------- */
 void joyapp_save_config(void)
 {
 	ConfigFile *cfile;
@@ -145,11 +137,10 @@ void joyapp_save_config(void)
 	xmms_cfg_write_int(cfile, "joystick", "alt_right", joy_cfg.alt_right);
 	xmms_cfg_write_default_file(cfile);
 	xmms_cfg_free(cfile);
-	
+
 	joyapp_save_buttoncmd();
 }
 
-/* ---------------------------------------------------------------------- */
 static void init(void)
 {
 	joyapp_read_config();
@@ -167,14 +158,13 @@ static void init(void)
 
 	joy_cfg.num_buttons = joy_buttons;
 	joy_cfg.button_cmd = g_malloc(joy_buttons * sizeof(int));
-    
+
 	joyapp_read_buttoncmd();
-    
+
 	keep_going = TRUE;
 	pthread_create(&joyapp_thread, NULL, xmms_joyapp_routine, NULL);
 }
 
-/* ---------------------------------------------------------------------- */
 static void cleanup(void)
 {
 	if (keep_going)
@@ -188,7 +178,6 @@ static void cleanup(void)
 		close(joy_fd2);
 }
 
-/* ---------------------------------------------------------------------- */
 static void *xmms_joyapp_routine(void *arg)
 {
 	gint vl, vr, output_time, playlist_pos, playlist_time, playlist_length;

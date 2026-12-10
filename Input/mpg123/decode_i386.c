@@ -1,6 +1,5 @@
-
-/* 
- * Mpeg Layer-1,2,3 audio decoder 
+/*
+ * Mpeg Layer-1,2,3 audio decoder
  * ------------------------------
  * copyright (c) 1995,1996,1997 by Michael Hipp, All rights reserved.
  * See also 'README'
@@ -19,9 +18,8 @@
 
 int mpg123_synth_1to1_pent(real *, int, unsigned char *);
 
- /* new WRITE_SAMPLE */
 #define WRITE_SAMPLE(samples,sum,clip) { \
-  double dtemp; int v; /* sizeof(int) == 4 */ \
+  double dtemp; int v;   \
   dtemp = ((((65536.0 * 65536.0 * 16)+(65536.0 * 0.5))* 65536.0)) + (sum);  \
   v = ((*(int *)&dtemp) - 0x80000000); \
   if( v > 32767) { *(samples) = 0x7fff; (clip)++; } \

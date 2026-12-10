@@ -15,16 +15,6 @@
  *  Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
  */
 
-/* Behaviour of the equalizer window's preset model: the eq.preset /
- * eq.auto_preset file format, the Winamp EQF import and export, and the
- * slider <-> dB mapping that feeds input_set_eq(). These are the parts of
- * xmms/equalizer.c and xmms/eq_slider.c that do not need a display.
- *
- * The preset functions are static, so the production file is compiled into
- * the test - the same slice pattern tests/test-mpg123-fileinfo.c uses. The
- * UI they call into (draw_widget(), input_set_eq(), the info-text lock) is
- * stubbed below; everything else comes from libxmms's config reader/writer.
- */
 
 #include <string.h>
 
@@ -32,9 +22,8 @@
 
 #include "../xmms/equalizer.c"
 
-/* --- the UI the model calls into -------------------------------------- */
 
-Config cfg;			/* main.c owns the real instance */
+Config cfg;
 
 static gint input_set_eq_calls;
 static gint input_set_eq_on;
@@ -64,7 +53,6 @@ void mainwin_release_info_text(void)
 {
 }
 
-/* --- fixtures ---------------------------------------------------------- */
 
 static gchar *test_home;
 
@@ -96,8 +84,6 @@ static void free_presets(GList * list)
 	g_list_free(list);
 }
 
-/* Puts the window's sliders at a known state: the preamp at the centre
- * (0 dB) and band i at i * 5 pixels, which maps to 20 - i * 4 dB. */
 static void place_sliders(void)
 {
 	gint i;
@@ -125,14 +111,11 @@ static gchar *preset_path(const gchar * name)
 	return g_build_filename(test_home, ".xmms", name, NULL);
 }
 
-/* --- slider <-> dB mapping -------------------------------------------- */
 
 static void test_slider_mapping(void)
 {
 	EqSlider *es;
 
-	/* eqslider_scroll() reports through equalizerwin_eq_changed(), which
-	 * reads the window's sliders, so they have to exist first. */
 	place_sliders();
 	es = make_slider(0);
 
@@ -148,21 +131,16 @@ static void test_slider_mapping(void)
 	g_assert_cmpint(es->es_position, ==, 50);
 	g_assert_cmpfloat(eqslider_get_position(es), ==, -20.0f);
 
-	/* outside the +/-20 dB range the position clamps, not the value */
 	eqslider_set_position(es, 100.0f);
 	g_assert_cmpint(es->es_position, ==, 0);
 	eqslider_set_position(es, -100.0f);
 	g_assert_cmpint(es->es_position, ==, 50);
 
-	/* the dead band around the centre snaps onto the middle pixel, so
-	 * small drags cannot park the knob one pixel off centre */
 	eqslider_set_position(es, 0.8f);
 	g_assert_cmpint(es->es_position, ==, 25);
 	eqslider_set_position(es, -0.8f);
 	g_assert_cmpint(es->es_position, ==, 25);
 
-	/* one wheel notch is two pixels, clamped at both ends and snapped
-	 * through the dead band on the way */
 	eqslider_set_position(es, -20.0f);
 	eqslider_scroll(es, 1);
 	g_assert_cmpint(es->es_position, ==, 50);
@@ -177,7 +155,6 @@ static void test_slider_mapping(void)
 	forget_sliders();
 }
 
-/* The window pushes every change through input_set_eq(). */
 static void test_eq_changed_calls_input_set_eq(void)
 {
 	gint i;
@@ -197,7 +174,6 @@ static void test_eq_changed_calls_input_set_eq(void)
 	g_assert_cmpfloat(cfg.equalizer_bands[0], ==, 20.0f);
 	g_assert_cmpfloat(cfg.equalizer_bands[9], ==, -16.0f);
 
-	/* turning the equalizer off keeps the same values but flags it */
 	cfg.equalizer_active = FALSE;
 	equalizerwin_eq_changed();
 	g_assert_cmpint(input_set_eq_calls, ==, 2);
@@ -206,7 +182,6 @@ static void test_eq_changed_calls_input_set_eq(void)
 	forget_sliders();
 }
 
-/* --- the eq.preset file ------------------------------------------------ */
 
 static void test_preset_save_load_roundtrip(void)
 {
@@ -223,8 +198,6 @@ static void test_preset_save_load_roundtrip(void)
 	path = preset_path("eq.preset");
 	ok = g_file_get_contents(path, &content, NULL, NULL);
 	g_assert_true(ok);
-	/* The legacy layout, byte for byte: sections in write order, one
-	 * blank line after each, floats through "%g". */
 	g_assert_cmpstr(content, ==,
 			"[Presets]\n"
 			"Preset0=Rock\n"
@@ -244,7 +217,6 @@ static void test_preset_save_load_roundtrip(void)
 			"\n");
 	g_free(content);
 
-	/* and the loader reads exactly what the writer produced */
 	read = equalizerwin_read_presets("eq.preset");
 	g_assert_cmpint(g_list_length(read), ==, 1);
 	preset = (EqualizerPreset *) read->data;
@@ -272,7 +244,6 @@ static void test_preset_delete(void)
 	list = equalizerwin_delete_preset(list, "Rock", "eq.preset");
 	g_assert_null(list);
 
-	/* the file is rewritten from the remaining list, which is empty */
 	path = preset_path("eq.preset");
 	ok = g_file_get_contents(path, &content, &length, NULL);
 	g_assert_true(ok);
@@ -286,7 +257,6 @@ static void test_preset_delete(void)
 	forget_sliders();
 }
 
-/* "Save to file" writes the current slider positions, not a named preset. */
 static void test_write_xmms_preset_file(void)
 {
 	gchar *path, *content;
@@ -317,8 +287,6 @@ static void test_write_xmms_preset_file(void)
 			"\n");
 	g_free(content);
 
-	/* reading it back drives the sliders through the same path the
-	 * "Load from file" menu entry uses */
 	cfgfile = xmms_cfg_open_file(path);
 	g_assert_nonnull(cfgfile);
 	equalizerwin_read_xmms_preset(cfgfile);
@@ -331,7 +299,6 @@ static void test_write_xmms_preset_file(void)
 	forget_sliders();
 }
 
-/* --- Winamp EQF -------------------------------------------------------- */
 
 static const gchar eqf_header[] = "Winamp EQ library file v1.1\x1a!--";
 
@@ -348,7 +315,6 @@ static void test_winamp_eqf_import(void)
 	memset(buffer, 0, sizeof (buffer));
 	memcpy(buffer, eqf_header, 31);
 	memcpy(buffer + 31, "Imported", 8);
-	/* 32 means 0 dB, 64 means -20 dB in the EQF's 6-bit bands */
 	for (i = 0; i < 10; i++)
 		buffer[31 + 257 + i] = 32;
 	buffer[31 + 257 + 10] = 64;
@@ -392,7 +358,6 @@ static void test_winamp_eqf_export(void)
 	g_assert_true(ok);
 	g_assert_cmpint(length, ==, 31 + 257 + 11);
 	g_assert_cmpint(memcmp(content, eqf_header, 31), ==, 0);
-	/* the single entry is called "Entry1" in a NUL-padded 257 byte block */
 	g_assert_cmpint(memcmp(content + 31, "Entry1", 6), ==, 0);
 	for (i = 6; i < 257; i++)
 		g_assert_cmpint((guchar) content[31 + i], ==, 0);
@@ -405,7 +370,6 @@ static void test_winamp_eqf_export(void)
 	forget_sliders();
 }
 
-/* --- main -------------------------------------------------------------- */
 
 static void cleanup_home(void)
 {
@@ -435,8 +399,6 @@ int main(int argc, char **argv)
 	gchar *dir;
 	int ret;
 
-	/* equalizerwin_write_preset_file() writes into $HOME/.xmms, so the
-	 * tests get their own home directory instead of the real one. */
 	dir = g_dir_make_tmp("xmms-eq-presets-XXXXXX", &error);
 	if (error)
 	{

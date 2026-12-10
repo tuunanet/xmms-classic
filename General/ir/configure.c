@@ -1,6 +1,6 @@
 /*  IRman plugin for xmms by Charles Sielski (stray@teklabs.net) ..
  *  XMMS is Copyright (C) 1998-2000  Peter Alm, Mikael Alm, Olle Hallnas, Thomas Nilsson and 4Front Technologies
- *  
+ *
  *  This program is free software; you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
  *  the Free Software Foundation; either version 2 of the License, or
@@ -12,7 +12,7 @@
  *  GNU General Public License for more details.
  */
 
-#include <stdlib.h> /* We use atoi() here.. */
+#include <stdlib.h>
 #include "xmms/i18n.h"
 #include "ir.h"
 
@@ -39,8 +39,6 @@ static gchar *ir_playlist[10] =
 static gchar *irbutton_to_edit;
 static gint ir_was_enabled;
 
-/* gtk_widget_destroyed(): clear the static pointer when the window
- * dies. */
 static void irconf_destroyed(GtkWidget * widget, gpointer data)
 {
 	*(GtkWidget **) data = NULL;
@@ -54,7 +52,6 @@ static void irconf_ok_cb(GtkWidget * w, gpointer data)
 	    ircfg.codelen = IR_MAX_CODE_LEN;
 	if(ircfg.codelen < 0)
 	    ircfg.codelen = 0;
-	/* Re-initialize remote using new settings */
 	ir_close_port();
 	ir_open_port(ircfg.device);
 	irapp_save_config();
@@ -154,14 +151,7 @@ static void irconf_control_cb(GtkWidget * w, gchar * data)
 		tmp=g_strdup_printf(_("`%s' Button Setup"),_(data));
 		gtk_window_set_title(GTK_WINDOW(irconf_controlwin), tmp);
 		g_free(tmp);
-		/* gtk_window_set_policy(FALSE, FALSE, FALSE) becomes
-		 * gtk_window_set_resizable(FALSE). */
 		gtk_window_set_resizable(GTK_WINDOW(irconf_controlwin), FALSE);
-		/* GTK_WIN_POS_MOUSE has no GTK4 equivalent: GTK4 removed
-		 * window positioning, so the window manager places this
-		 * dialog. */
-		/* gtk_container_border_width() has no GTK4 equivalent:
-		 * the margins live on the child. */
 
 		vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
 		gtk_widget_set_margin_start(vbox, 10);
@@ -177,8 +167,6 @@ static void irconf_control_cb(GtkWidget * w, gchar * data)
 		gtk_widget_set_margin_bottom(frame, 5);
 		gtk_box_append(GTK_BOX(vbox), frame);
 
-		/* gtk_table_new(1, 1, FALSE) + attach_defaults becomes a
-		 * grid. */
 		table = gtk_grid_new();
 		gtk_widget_set_margin_start(table, 5);
 		gtk_widget_set_margin_end(table, 5);
@@ -221,8 +209,6 @@ static void irconf_control_cb(GtkWidget * w, gchar * data)
 				if (!strcmp(data, ir_playlist[i]))
 					gtk_editable_set_text(GTK_EDITABLE(ircode_entry), ircfg.button[i]);
 
-		/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END becomes a
-		 * homogeneous box aligned to the end of the window. */
 		box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 		gtk_box_set_homogeneous(GTK_BOX(box), TRUE);
 		gtk_widget_set_halign(box, GTK_ALIGN_END);
@@ -232,8 +218,6 @@ static void irconf_control_cb(GtkWidget * w, gchar * data)
 		g_signal_connect(button, "clicked",
 				 G_CALLBACK(irconf_control_ok_cb), NULL);
 		gtk_box_append(GTK_BOX(box), button);
-		/* GTK2 flagged each button GTK_CAN_DEFAULT and grabbed
-		 * OK; GTK4 has one default widget per window. */
 		gtk_window_set_default_widget(GTK_WINDOW(irconf_controlwin), button);
 
 		button = gtk_button_new_with_label(_("Cancel"));
@@ -276,14 +260,7 @@ void ir_configure(void)
 		g_signal_connect(irconf_mainwin, "destroy",
 				 G_CALLBACK(irconf_destroyed), &irconf_mainwin);
 		gtk_window_set_title(GTK_WINDOW(irconf_mainwin), _("XMMS IRman Configuration"));
-		/* gtk_window_set_policy(FALSE, FALSE, FALSE) becomes
-		 * gtk_window_set_resizable(FALSE). */
 		gtk_window_set_resizable(GTK_WINDOW(irconf_mainwin), FALSE);
-		/* GTK_WIN_POS_MOUSE has no GTK4 equivalent: GTK4 removed
-		 * window positioning, so the window manager places this
-		 * dialog. */
-		/* gtk_container_border_width() has no GTK4 equivalent:
-		 * the margins live on the child. */
 
 		vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
 		gtk_widget_set_margin_start(vbox, 10);
@@ -305,8 +282,6 @@ void ir_configure(void)
 		frame = gtk_frame_new(_("Device:"));
 		gtk_box_append(GTK_BOX(box), frame);
 
-		/* gtk_table_new(2, 1, FALSE) + attach_defaults becomes a
-		 * grid. */
 		table = gtk_grid_new();
 		gtk_widget_set_margin_start(table, 5);
 		gtk_widget_set_margin_end(table, 5);
@@ -317,8 +292,6 @@ void ir_configure(void)
 		gtk_grid_set_column_spacing(GTK_GRID(table), 5);
 
 		label = gtk_label_new(_("Device: "));
-		/* gtk_misc_set_alignment() has no GTK4 equivalent on
-		 * non-label widgets; GtkLabel uses xalign/yalign. */
 		gtk_label_set_xalign(GTK_LABEL(label), 1.0);
 		gtk_grid_attach(GTK_GRID(table), label, 0, 0, 1, 1);
 
@@ -340,8 +313,6 @@ void ir_configure(void)
 		vbox2 = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 		gtk_frame_set_child(GTK_FRAME(frame), vbox2);
 
-		/* gtk_table_new(5, 3, TRUE) + attach_defaults becomes a
-		 * homogeneous grid. */
 		table = gtk_grid_new();
 		gtk_widget_set_margin_start(table, 5);
 		gtk_widget_set_margin_end(table, 5);
@@ -407,8 +378,6 @@ void ir_configure(void)
 
 		gtk_notebook_append_page(GTK_NOTEBOOK(notebook), box, gtk_label_new(_("General")));
 
-		/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END becomes a
-		 * homogeneous box aligned to the end of the window. */
 		box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 		gtk_box_set_homogeneous(GTK_BOX(box), TRUE);
 		gtk_widget_set_halign(box, GTK_ALIGN_END);
@@ -417,8 +386,6 @@ void ir_configure(void)
 		button = gtk_button_new_with_label(_("OK"));
 		g_signal_connect(button, "clicked", G_CALLBACK(irconf_ok_cb), NULL);
 		gtk_box_append(GTK_BOX(box), button);
-		/* GTK2 flagged each button GTK_CAN_DEFAULT and grabbed OK;
-		 * GTK4 has one default widget per window. */
 		gtk_window_set_default_widget(GTK_WINDOW(irconf_mainwin), button);
 
 		button = gtk_button_new_with_label(_("Cancel"));

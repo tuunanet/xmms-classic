@@ -17,18 +17,6 @@
  * Boston, MA 02111-1307, USA.
  */
 
-/*
- * Modified by the GTK+ Team and others 1997-1999.  See the AUTHORS
- * file for a list of people on the GTK+ Team.  See the ChangeLog
- * files for a list of changes.  These files are distributed with
- * GTK+ at ftp://ftp.gtk.org/pub/gtk/.
- */
-
-/*
- * Small modification of the entry widget where keyboard navigation
- * works even when the entry is not editable.
- * Copyright 2003 Haavard Kvaalen <havardk@xmms.org>
- */
 
 #include <ctype.h>
 #include <string.h>
@@ -52,21 +40,21 @@ static void gtk_move_end_of_line          (GtkEntry *entry);
 
 
 static const XmmsGtkTextFunction control_keys[26] = {
-	(XmmsGtkTextFunction)gtk_move_beginning_of_line,    /* a */
-	(XmmsGtkTextFunction)gtk_move_backward_character,   /* b */
-	(XmmsGtkTextFunction)xmms_entry_copy_clipboard,     /* c */
-	NULL,                                           /* d */
-	(XmmsGtkTextFunction)gtk_move_end_of_line,          /* e */
-	(XmmsGtkTextFunction)gtk_move_forward_character,    /* f */
+	(XmmsGtkTextFunction)gtk_move_beginning_of_line,
+	(XmmsGtkTextFunction)gtk_move_backward_character,
+	(XmmsGtkTextFunction)xmms_entry_copy_clipboard,
+	NULL,
+	(XmmsGtkTextFunction)gtk_move_end_of_line,
+	(XmmsGtkTextFunction)gtk_move_forward_character,
 };
 
 static const XmmsGtkTextFunction alt_keys[26] = {
-	NULL,                                           /* a */
-	(XmmsGtkTextFunction)gtk_move_backward_word,        /* b */
-	NULL,                                           /* c */
-	NULL,                                           /* d */
-	NULL,                                           /* e */
-	(XmmsGtkTextFunction)gtk_move_forward_word,         /* f */
+	NULL,
+	(XmmsGtkTextFunction)gtk_move_backward_word,
+	NULL,
+	NULL,
+	NULL,
+	(XmmsGtkTextFunction)gtk_move_forward_word,
 };
 
 
@@ -80,10 +68,6 @@ static void xmms_entry_init(XmmsEntry *self)
 {
 	GtkEventController *controller;
 
-	/* The key handler runs in the capture phase so that it sees the
-	 * key before the entry's own handling: when the entry is not
-	 * editable, GTK4's default handlers do nothing and the returned
-	 * TRUE keeps the key from reaching anything else either. */
 	controller = gtk_event_controller_key_new();
 	gtk_event_controller_set_propagation_phase(controller,
 						   GTK_PHASE_CAPTURE);
@@ -97,9 +81,6 @@ GtkWidget* xmms_entry_new(void)
 	return (GtkWidget *) g_object_new(XMMS_TYPE_ENTRY, NULL);
 }
 
-/* GTK4 dropped gtk_editable_copy_clipboard(); copy the selection to the
- * display clipboard by hand.  Only reached for non-editable entries
- * (the editable case is handed back to GTK above). */
 static void xmms_entry_copy_clipboard(GtkEditable *editable, guint32 time_)
 {
 	gint sel_start_pos, sel_end_pos;
@@ -136,15 +117,12 @@ static gboolean gtk_entry_key_press(GtkEventControllerKey *controller, guint key
 	return_val = FALSE;
 
 	if (gtk_editable_get_editable(editable))
-		/* Let the regular entry handler do it */
 		return GDK_EVENT_PROPAGATE;
 
 	initial_pos = gtk_editable_get_position(editable);
 
 	extend_selection = state & GDK_SHIFT_MASK;
 
-	/* Fills sel_start_pos/sel_end_pos; like the GTK2 code, the result
-	 * itself is not otherwise used. */
 	gtk_editable_get_selection_bounds(editable, &sel_start_pos, &sel_end_pos);
 
 	if (extend_selection)
@@ -180,7 +158,6 @@ static gboolean gtk_entry_key_press(GtkEventControllerKey *controller, guint key
 				gtk_editable_set_position(editable,
 							  MIN(sel_start_pos,
 							      sel_end_pos));
-				/* Force redraw below */
 				initial_pos = -1;
 			}
 			else
@@ -193,7 +170,6 @@ static gboolean gtk_entry_key_press(GtkEventControllerKey *controller, guint key
 				gtk_editable_set_position(editable,
 							  MAX(sel_start_pos,
 							      sel_end_pos));
-				/* Force redraw below */
 				initial_pos = -1;
 			}
 			else
@@ -320,7 +296,6 @@ static void gtk_move_forward_word (GtkEntry *entry)
 {
 	GtkEditable *editable = GTK_EDITABLE(entry);
 
-	/* Prevent any leak of information */
 	if (!gtk_entry_get_visibility(entry))
 	{
 		gtk_editable_set_position(editable, -1);
@@ -336,7 +311,6 @@ static void gtk_move_backward_word(GtkEntry *entry)
 {
 	GtkEditable *editable = GTK_EDITABLE(entry);
 
-	/* Prevent any leak of information */
 	if (!gtk_entry_get_visibility(entry))
 	{
 		gtk_editable_set_position(editable, 0);

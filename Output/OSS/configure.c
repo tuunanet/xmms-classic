@@ -25,8 +25,6 @@ static GtkWidget *adevice_use_alt_check, *audio_alt_device_entry;
 static GtkWidget *mdevice_use_alt_check, *mixer_alt_device_entry;
 static gint audio_device, mixer_device;
 
-/* gtk_widget_destroyed() is gone in GTK4: clear the static pointer
- * when the window dies so Configure can open it again. */
 static void configure_win_destroyed(GtkWidget * widget, gpointer data)
 {
 	*(GtkWidget **) data = NULL;
@@ -58,13 +56,12 @@ static void configure_win_ok_cb(GtkWidget * w, gpointer data)
 	g_strstrip(oss_cfg.alt_mixer_device);
 
 	if (oss_cfg.use_alt_audio_device)
-		/* do a minimum of sanity checking */
-		if (oss_cfg.alt_audio_device[0] != '/') 
+		if (oss_cfg.alt_audio_device[0] != '/')
 			oss_cfg.use_alt_audio_device = FALSE;
 	if (oss_cfg.use_alt_mixer_device)
-		if (oss_cfg.alt_mixer_device[0] != '/') 
+		if (oss_cfg.alt_mixer_device[0] != '/')
 			oss_cfg.use_alt_mixer_device = FALSE;
-	
+
 	cfgfile = xmms_cfg_open_default_file();
 
 	xmms_cfg_write_int(cfgfile, "OSS", "audio_device", oss_cfg.audio_device);
@@ -92,8 +89,6 @@ static void configure_win_mixer_dev_cb(GtkWidget * widget, gpointer device)
 	mixer_device = GPOINTER_TO_INT(device);
 }
 
-/* notify::selected on a device GtkDropDown: the row index is the
- * device number each GTK2 option menu item's activate used to carry. */
 static void audio_device_selected_cb(GtkDropDown * dropdown,
 				     GParamSpec * pspec, gpointer data)
 {
@@ -128,8 +123,6 @@ static void mixer_device_toggled(GtkCheckButton * widget, gpointer data)
 	gtk_widget_set_sensitive(mixer_alt_device_entry, use_alt_device);
 }
 
-/* The /dev/sndstat scan fills a GtkStringList behind the device
- * GtkDropDown (GTK2 option menu's menu items become rows). */
 static void scan_devices(gchar * type, GtkDropDown * dropdown)
 {
 	GtkStringList *devices;
@@ -195,11 +188,9 @@ void oss_configure(void)
 	GtkWidget *audio_alt_box, *mixer_alt_box;
 	GtkWidget *bbox, *ok, *cancel;
 	GtkWidget *mixer_table, *mixer_frame;
-	
+
 	if (configure_win)
 	{
-		/* gdk_window_raise() is gone: present() raises and
-		 * focuses an open window. */
 		gtk_window_present(GTK_WINDOW(configure_win));
 		return;
 	}
@@ -208,25 +199,20 @@ void oss_configure(void)
 	g_signal_connect(configure_win, "destroy",
 			 G_CALLBACK(configure_win_destroyed), &configure_win);
 	gtk_window_set_title(GTK_WINDOW(configure_win), _("OSS Driver configuration"));
-	/* gtk_window_set_policy(FALSE, FALSE, FALSE): GTK4 only keeps
-	 * the grow half as gtk_window_set_resizable(). */
 	gtk_window_set_resizable(GTK_WINDOW(configure_win), FALSE);
-	/* gtk_window_set_position(GTK_WIN_POS_MOUSE) is gone: GTK4
-	 * leaves placement to the window manager. */
 
-	/* The window's container border width moves onto its child. */
 	vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
 	gtk_widget_set_margin_start(vbox, 10);
 	gtk_widget_set_margin_end(vbox, 10);
 	gtk_widget_set_margin_top(vbox, 10);
 	gtk_widget_set_margin_bottom(vbox, 10);
 	gtk_window_set_child(GTK_WINDOW(configure_win), vbox);
-	
+
 	notebook = gtk_notebook_new();
 	gtk_box_append(GTK_BOX(vbox), notebook);
 	gtk_widget_set_hexpand(notebook, TRUE);
 	gtk_widget_set_vexpand(notebook, TRUE);
-	
+
 	dev_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
 	gtk_widget_set_margin_start(dev_vbox, 5);
 	gtk_widget_set_margin_end(dev_vbox, 5);
@@ -235,7 +221,7 @@ void oss_configure(void)
 
 	adevice_frame = gtk_frame_new(_("Audio device:"));
 	gtk_box_append(GTK_BOX(dev_vbox), adevice_frame);
-	
+
 	adevice_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
 	gtk_widget_set_margin_start(adevice_box, 5);
 	gtk_widget_set_margin_end(adevice_box, 5);
@@ -243,8 +229,6 @@ void oss_configure(void)
 	gtk_widget_set_margin_bottom(adevice_box, 5);
 	gtk_frame_set_child(GTK_FRAME(adevice_frame), adevice_box);
 
-	/* GTK2 option menu becomes a GtkDropDown; notify::selected
-	 * replaces each menu item's "activate". */
 	adevice = gtk_drop_down_new(NULL, NULL);
 	gtk_box_append(GTK_BOX(adevice_box), adevice);
 	gtk_widget_set_hexpand(adevice, TRUE);
@@ -282,7 +266,7 @@ void oss_configure(void)
 
 	mdevice_frame = gtk_frame_new(_("Mixer device:"));
 	gtk_box_append(GTK_BOX(dev_vbox), mdevice_frame);
-	
+
 	mdevice_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 	gtk_widget_set_margin_start(mdevice_box, 5);
 	gtk_widget_set_margin_end(mdevice_box, 5);
@@ -328,8 +312,6 @@ void oss_configure(void)
 	gtk_notebook_append_page(GTK_NOTEBOOK(notebook), dev_vbox, gtk_label_new(_("Devices")));
 
 	buffer_frame = gtk_frame_new(_("Buffering:"));
-	/* gtk_container_set_border_width() becomes margins on the
-	 * child in GTK4. */
 	gtk_widget_set_margin_start(buffer_frame, 5);
 	gtk_widget_set_margin_end(buffer_frame, 5);
 	gtk_widget_set_margin_top(buffer_frame, 5);
@@ -338,8 +320,6 @@ void oss_configure(void)
 	buffer_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 	gtk_frame_set_child(GTK_FRAME(buffer_frame), buffer_vbox);
 
-	/* gtk_table_new(2, 1, TRUE) + attach_defaults becomes a
-	 * homogeneous grid with the same column/row coordinates. */
 	buffer_table = gtk_grid_new();
 	gtk_grid_set_row_homogeneous(GTK_GRID(buffer_table), TRUE);
 	gtk_grid_set_column_homogeneous(GTK_GRID(buffer_table), TRUE);
@@ -355,7 +335,6 @@ void oss_configure(void)
 	gtk_box_append(GTK_BOX(buffer_size_box), buffer_size_label);
 	buffer_size_adj = gtk_adjustment_new(oss_cfg.buffer_size, 200, 10000, 100, 100, 100);
 	buffer_size_spin = gtk_spin_button_new(buffer_size_adj, 8, 0);
-	/* gtk_widget_set_usize() becomes set_size_request(). */
 	gtk_widget_set_size_request(buffer_size_spin, 60, -1);
 	gtk_box_append(GTK_BOX(buffer_size_box), buffer_size_spin);
 
@@ -387,8 +366,6 @@ void oss_configure(void)
 	gtk_grid_attach(GTK_GRID(mixer_table), mixer_usemaster_check, 0, 0, 1, 1);
 	gtk_notebook_append_page(GTK_NOTEBOOK(notebook), mixer_frame, gtk_label_new(_("Mixer")));
 
-	/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END becomes a
-	 * homogeneous box aligned to the end of the window. */
 	bbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 	gtk_box_set_homogeneous(GTK_BOX(bbox), TRUE);
 	gtk_widget_set_halign(bbox, GTK_ALIGN_END);
@@ -397,8 +374,6 @@ void oss_configure(void)
 	ok = gtk_button_new_with_label(_("OK"));
 	g_signal_connect(ok, "clicked", G_CALLBACK(configure_win_ok_cb), NULL);
 	gtk_box_append(GTK_BOX(bbox), ok);
-	/* GTK2 flagged the buttons GTK_CAN_DEFAULT and grabbed one;
-	 * GTK4 has one default widget per window. */
 	gtk_window_set_default_widget(GTK_WINDOW(configure_win), ok);
 
 	cancel = gtk_button_new_with_label(_("Cancel"));
@@ -406,7 +381,5 @@ void oss_configure(void)
 				 G_CALLBACK(gtk_window_destroy), configure_win);
 	gtk_box_append(GTK_BOX(bbox), cancel);
 
-	/* Children are visible by default in GTK4; present() replaces
-	 * gtk_widget_show_all(). */
 	gtk_window_present(GTK_WINDOW(configure_win));
 }

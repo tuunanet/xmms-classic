@@ -1,8 +1,3 @@
-/* End-to-end regression test for HiDPI startup scaling: spawn the real
- * binary with Xft.dpi injected through the RESOURCE_MANAGER property
- * (what desktops write at scaled configurations) and assert the mapped
- * main window geometry — on the ambient X display and on private Xvfb
- * screens exercising the display-resolution default. */
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
 #include <X11/extensions/XTest.h>
@@ -27,13 +22,10 @@
 #define DOUBLE_SIZE_HEIGHT 232
 #define TRIPLE_SIZE_WIDTH 825
 #define TRIPLE_SIZE_HEIGHT 348
-/* Seeded first-run playlist height (the read_config default). */
 #define FIRST_RUN_PLAYLIST_HEIGHT 232
 
 static gint unexpected_x_error;
 
-/* Set by a test that needs GTK's surface scale raised above the Xvfb
- * default of 1, and read once when the child is spawned. */
 static const gchar *launch_gdk_scale;
 
 static int record_x_error(Display *display, XErrorEvent *event)
@@ -96,8 +88,6 @@ static Window wait_for_window(Display *display, const gchar *title)
 	return window;
 }
 
-/* Reads the mapped size repeatedly and returns only a stable reading so
- * the test never races GTK's initial geometry application. */
 static void wait_for_stable_size(Display *display, Window window,
 				 guint *width, guint *height)
 {
@@ -214,7 +204,6 @@ static void write_config(const gchar *home, const gchar *extra)
 	g_free(directory);
 }
 
-/* Stops a spawned child (XMMS or Xvfb) reliably on tear-down. */
 static void terminate_child(GPid child)
 {
 	gint status = 0;
@@ -235,15 +224,11 @@ static void terminate_child(GPid child)
 	g_spawn_close_pid(child);
 }
 
-/* Duplicates the pipe write end onto fd 3 for Xvfb's -displayfd. */
 static void x11_displayfd_child_setup(gpointer data)
 {
 	dup2(GPOINTER_TO_INT(data), 3);
 }
 
-/* Spawns a private Xvfb with the given screen geometry; on success the
- * caller receives the pid and a display name (":N") that the server
- * picked via -displayfd. Returns FALSE when Xvfb is unavailable. */
 static gboolean start_xvfb(const gchar *geometry, GPid *xvfb_pid,
 			   gchar **display_name)
 {
@@ -270,7 +255,6 @@ static gboolean start_xvfb(const gchar *geometry, GPid *xvfb_pid,
 	}
 	close(fds[1]);
 
-	/* Xvfb writes the display number once it accepts connections. */
 	while (length < (gssize) sizeof(buffer) - 1)
 	{
 		gssize got = read(fds[0], buffer + length, 1);
@@ -291,9 +275,6 @@ static gboolean start_xvfb(const gchar *geometry, GPid *xvfb_pid,
 	return TRUE;
 }
 
-/* Mirrors the startup decision in xmms/util.c
- * (util_skin_scale_for_display) for the ambient screen so assertions
- * stay correct whatever geometry `make check` runs under. */
 static gint expected_startup_scale(const gchar *dpi)
 {
 	Display *display = XOpenDisplay(NULL);
@@ -309,16 +290,6 @@ static gint expected_startup_scale(const gchar *dpi)
 	return CLAMP((gint) (coefficient + 0.5), 1, 3);
 }
 
-/* Launches XMMS with an isolated HOME on the given display (NULL for
- * the ambient one) and the given Xft.dpi injected (NULL removes the
- * property), measures the stable main window size, and always restores
- * the previous RESOURCE_MANAGER value. With create_config set, a
- * minimal config file is seeded first; otherwise the run starts with
- * no config at all (first run). When config_contents is non-NULL it
- * receives the contents of ~/.xmms/config as XMMS left it. When
- * child_out is non-NULL the instance is left running on the opened
- * display (windows, runtime HOME returned) and the caller tears it
- * down with finish_launch(); otherwise the function fully cleans up. */
 static void launch_and_measure_on(const gchar *display_name,
 				  gboolean create_config,
 				  const gchar *config_extra,
@@ -355,8 +326,6 @@ static void launch_and_measure_on(const gchar *display_name,
 				       TRUE);
 	environment = g_environ_setenv(environment, "TMPDIR", runtime_directory,
 				       TRUE);
-	/* Pin X11: a Wayland session would hide the windows from the
-	 * X11 probes below. */
 	environment = g_environ_setenv(environment, "GDK_BACKEND", "x11",
 				       TRUE);
 	if (launch_gdk_scale)
@@ -406,7 +375,6 @@ static void launch_and_measure_on(const gchar *display_name,
 	g_free(runtime_directory);
 }
 
-/* Tears down an instance left running by launch_and_measure_on. */
 static void finish_launch(GPid child, Display *display,
 			  gchar *runtime_directory)
 {
@@ -429,8 +397,6 @@ static void test_dpi_192_starts_doublesize(void)
 
 	launch_and_measure(NULL, "192", &width, &height);
 	g_assert_cmpint(unexpected_x_error, ==, 0);
-	/* GNOME at 200% scaling leaves XWayland unscaled, so XMMS must
-	 * adopt the desktop scale itself instead of opening at 275x116. */
 	g_assert_cmpuint(width, ==, DOUBLE_SIZE_WIDTH);
 	g_assert_cmpuint(height, ==, DOUBLE_SIZE_HEIGHT);
 }
@@ -442,8 +408,6 @@ static void test_dpi_96_matches_scale_rule(void)
 
 	launch_and_measure(NULL, "96", &width, &height);
 	g_assert_cmpint(unexpected_x_error, ==, 0);
-	/* 96 DPI never forces DoubleSize by itself; on an unusually
-	 * large `make check` screen only the resolution rule may. */
 	g_assert_cmpuint(width, ==, (guint) expected * SINGLE_SIZE_WIDTH);
 	g_assert_cmpuint(height, ==, (guint) expected * SINGLE_SIZE_HEIGHT);
 }
@@ -455,7 +419,6 @@ static void test_dpi_unset_matches_scale_rule(void)
 
 	launch_and_measure(NULL, NULL, &width, &height);
 	g_assert_cmpint(unexpected_x_error, ==, 0);
-	/* No DPI signal: the resolution coefficient decides. */
 	g_assert_cmpuint(width, ==, (guint) expected * SINGLE_SIZE_WIDTH);
 	g_assert_cmpuint(height, ==, (guint) expected * SINGLE_SIZE_HEIGHT);
 }
@@ -464,8 +427,6 @@ static void test_autoscale_opt_out_starts_single_size(void)
 {
 	guint width = 0, height = 0;
 
-	/* Persistent opt-out for compositors that already upscale
-	 * XWayland clients themselves (KDE/KWin). */
 	launch_and_measure("skin_autoscale=FALSE\n", "192", &width, &height);
 	g_assert_cmpint(unexpected_x_error, ==, 0);
 	g_assert_cmpuint(width, ==, SINGLE_SIZE_WIDTH);
@@ -478,7 +439,6 @@ static void test_skin_scale_override_pins_single_size(void)
 
 	launch_and_measure("skin_scale=1.0\n", "192", &width, &height);
 	g_assert_cmpint(unexpected_x_error, ==, 0);
-	/* An explicit coefficient wins over the DPI autoscale. */
 	g_assert_cmpuint(width, ==, SINGLE_SIZE_WIDTH);
 	g_assert_cmpuint(height, ==, SINGLE_SIZE_HEIGHT);
 }
@@ -489,8 +449,6 @@ static void test_skin_scale_override_forces_doublesize(void)
 
 	launch_and_measure("skin_scale=1.5\n", NULL, &width, &height);
 	g_assert_cmpint(unexpected_x_error, ==, 0);
-	/* An explicit coefficient wins even with no DPI signal; 1.5
-	 * rounds up to DoubleSize on any screen. */
 	g_assert_cmpuint(width, ==, DOUBLE_SIZE_WIDTH);
 	g_assert_cmpuint(height, ==, DOUBLE_SIZE_HEIGHT);
 }
@@ -501,15 +459,10 @@ static void test_skin_scale_override_triple_size(void)
 
 	launch_and_measure("skin_scale=3.0\n", NULL, &width, &height);
 	g_assert_cmpint(unexpected_x_error, ==, 0);
-	/* skin_scale coefficients beyond 2.5 map onto the renderer's 3x
-	 * scale (825x348), independent of the screen. */
 	g_assert_cmpuint(width, ==, TRIPLE_SIZE_WIDTH);
 	g_assert_cmpuint(height, ==, TRIPLE_SIZE_HEIGHT);
 }
 
-/* Runs XMMS on a private Xvfb screen of the given geometry with no
- * Xft.dpi signal so the display resolution alone decides the startup
- * scale. Marks the test skipped when Xvfb is unavailable. */
 static void run_on_private_screen(const gchar *geometry, guint *width,
 				  guint *height)
 {
@@ -532,12 +485,9 @@ static void test_resolution_4k_starts_doublesize(void)
 {
 	guint width = 0, height = 0;
 
-	/* 3840x2160 is 1.5x the QHD baseline, which rounds up to
-	 * DoubleSize even without any DPI signal (for example a 32" 4K
-	 * panel on plain X11). */
 	run_on_private_screen("3840x2160x24", &width, &height);
 	if (width == 0)
-		return; /* skipped above */
+		return;
 	g_assert_cmpuint(width, ==, DOUBLE_SIZE_WIDTH);
 	g_assert_cmpuint(height, ==, DOUBLE_SIZE_HEIGHT);
 }
@@ -546,10 +496,9 @@ static void test_resolution_qhd_starts_single_size(void)
 {
 	guint width = 0, height = 0;
 
-	/* QHD is the accepted default: the classic 1x UI. */
 	run_on_private_screen("2560x1440x24", &width, &height);
 	if (width == 0)
-		return; /* skipped above */
+		return;
 	g_assert_cmpuint(width, ==, SINGLE_SIZE_WIDTH);
 	g_assert_cmpuint(height, ==, SINGLE_SIZE_HEIGHT);
 }
@@ -558,11 +507,9 @@ static void test_resolution_8k_starts_triple_size(void)
 {
 	guint width = 0, height = 0;
 
-	/* 7680x4320 is 3x the QHD baseline: the coefficient rounds up
-	 * to the renderer's 3x scale even without any DPI signal. */
 	run_on_private_screen("7680x4320x24", &width, &height);
 	if (width == 0)
-		return; /* skipped above */
+		return;
 	g_assert_cmpuint(width, ==, TRIPLE_SIZE_WIDTH);
 	g_assert_cmpuint(height, ==, TRIPLE_SIZE_HEIGHT);
 }
@@ -574,9 +521,6 @@ static void test_skin_scale_override_wins_over_persisted_doublesize(void)
 	launch_and_measure("skin_scale=1.0\n"
 			   "doublesize=TRUE\n", NULL, &width, &height);
 	g_assert_cmpint(unexpected_x_error, ==, 0);
-	/* A previous autoscaled session persists doublesize=TRUE in the
-	 * config; an explicit skin_scale override must still pin the
-	 * classic size. */
 	g_assert_cmpuint(width, ==, SINGLE_SIZE_WIDTH);
 	g_assert_cmpuint(height, ==, SINGLE_SIZE_HEIGHT);
 }
@@ -587,23 +531,16 @@ static void test_autoscale_clears_persisted_doublesize(void)
 
 	launch_and_measure("doublesize=TRUE\n", "96", &width, &height);
 	g_assert_cmpint(unexpected_x_error, ==, 0);
-	/* With skin_autoscale enabled (default) the startup decision is
-	 * authoritative: a low-DPI screen must not inherit a stale
-	 * doublesize=TRUE saved by an earlier autoscaled session. */
 	g_assert_cmpuint(width, ==, SINGLE_SIZE_WIDTH);
 	g_assert_cmpuint(height, ==, SINGLE_SIZE_HEIGHT);
 }
 
-/* Window geometry in root coordinates (no window manager: the parent
- * is the root window, so x/y are screen coordinates). */
 typedef struct
 {
 	gint x, y;
 	guint width, height;
 } WindowBox;
 
-/* Grabs a window's geometry repeatedly until stable, so GTK's
- * incremental geometry application never races the assertions. */
 static void wait_for_geometry(Display *display, Window window,
 			      WindowBox *box)
 {
@@ -642,12 +579,6 @@ static void wait_for_geometry(Display *display, Window window,
 	box->height = attributes.height;
 }
 
-/* First run: no config file exists yet. XMMS must write
- * ~/.xmms/config immediately with the seeded skin-scale keys
- * (doublesize=TRUE, skin_autoscale=TRUE, skin_scale=1.5), start
- * DoubleSize on any display, and open the classic first-run layout —
- * equalizer docked to the player's right, playlist spanning their
- * combined width below — centered on the screen. */
 static void test_first_run_seeds_doublesize_config(void)
 {
 	guint width = 0, height = 0;
@@ -678,7 +609,6 @@ static void test_first_run_seeds_doublesize_config(void)
 	g_assert_cmpfloat(seeded_scale, >=, 1.5);
 	g_free(config_contents);
 
-	/* Layout: all three windows mapped, docked flush, centered. */
 	eq_window = wait_for_window(display, "XMMS Equalizer");
 	playlist_window = wait_for_window(display, "XMMS Playlist");
 	g_assert_cmpuint(eq_window, !=, None);
@@ -687,21 +617,17 @@ static void test_first_run_seeds_doublesize_config(void)
 	wait_for_geometry(display, eq_window, &eq_box);
 	wait_for_geometry(display, playlist_window, &playlist_box);
 
-	/* Equalizer flush to the player's right edge. */
 	g_assert_cmpint(eq_box.y, ==, main_box.y);
 	g_assert_cmpint(eq_box.x, ==, main_box.x + (gint) main_box.width);
 	g_assert_cmpuint(eq_box.width, ==, DOUBLE_SIZE_WIDTH);
 	g_assert_cmpuint(eq_box.height, ==, DOUBLE_SIZE_HEIGHT);
 
-	/* Playlist flush below, spanning the player and equalizer. */
 	g_assert_cmpint(playlist_box.x, ==, main_box.x);
 	g_assert_cmpint(playlist_box.y, ==, main_box.y + (gint) main_box.height);
 	g_assert_cmpuint(playlist_box.width, ==, 2 * DOUBLE_SIZE_WIDTH);
 	g_assert_cmpuint(playlist_box.height, ==,
 			 FIRST_RUN_PLAYLIST_HEIGHT * 2);
 
-	/* The whole group is centered on the screen (clamped to the
-	 * top-left corner when the screen is smaller than the group). */
 	screen_w = DisplayWidth(display, DefaultScreen(display));
 	screen_h = DisplayHeight(display, DefaultScreen(display));
 	group_w = 2 * DOUBLE_SIZE_WIDTH;
@@ -719,11 +645,6 @@ static void test_first_run_seeds_doublesize_config(void)
 	g_assert_cmpint(unexpected_x_error, ==, 0);
 }
 
-/* skin_scale is documented in device pixels ("doublesize (550x232)"),
- * but GTK4's size APIs take logical pixels. A raised surface scale has
- * to be divided out before the size reaches GTK, otherwise the same
- * skin_scale=1.5 request comes back 1100x464, twice the documented
- * size. Xvfb runs at scale 1, so the child's scale is raised here. */
 static void test_gdk_scale_keeps_documented_device_size(void)
 {
 	guint width = 0, height = 0;
@@ -735,10 +656,6 @@ static void test_gdk_scale_keeps_documented_device_size(void)
 	g_assert_cmpuint(width, ==, DOUBLE_SIZE_WIDTH);
 	g_assert_cmpuint(height, ==, DOUBLE_SIZE_HEIGHT);
 
-	/* The triple size is 825x348 in skin pixels. 825 is odd, so at
-	 * surface scale 2 it lands on 412 logical pixels and the window
-	 * comes back 824 wide. The mask is generated at 825 and still
-	 * covers it. */
 	launch_and_measure("skin_scale=2.5\n", NULL, &width, &height);
 	g_assert_cmpint(unexpected_x_error, ==, 0);
 	g_assert_cmpuint(width, ==, 824);
@@ -747,16 +664,6 @@ static void test_gdk_scale_keeps_documented_device_size(void)
 	launch_gdk_scale = NULL;
 }
 
-/* GDK reports click positions in logical pixels while the skin
- * geometry is in device pixels, so the handlers divide by the logical
- * size of one skin pixel. Dividing by the raw skin scale instead (the
- * behaviour before the conversion) halves the coordinate a second time
- * at a raised surface scale and every hit test misses. This drives a
- * real XTEST click on the player's "Graphical EQ" toggle with
- * GDK_SCALE=2 and requires the equalizer window to come up: the toggle
- * only fires when both the press and the release land inside its 23x12
- * skin rectangle, so a mis-scaled coordinate leaves the window
- * unmapped. */
 static void test_gdk_scale_click_reaches_skin_widgets(void)
 {
 	guint width = 0, height = 0;
@@ -765,8 +672,6 @@ static void test_gdk_scale_click_reaches_skin_widgets(void)
 	Display *display;
 	Window main_window;
 	gchar *runtime_directory = NULL;
-	/* mainwin_eq sits at 219,58 and measures 23x12 in 1x skin
-	 * pixels; (230,63) is comfortably inside it. */
 	gint layout_scale, x, y;
 
 	launch_gdk_scale = "2";
@@ -779,17 +684,11 @@ static void test_gdk_scale_click_reaches_skin_widgets(void)
 	g_assert_cmpuint(width, ==, DOUBLE_SIZE_WIDTH);
 	g_assert_cmpuint(height, ==, DOUBLE_SIZE_HEIGHT);
 
-	/* The seeded config keeps the equalizer hidden, so only a
-	 * successful click can map its window. */
 	g_assert_cmpuint(find_mapped_window(display,
 					    DefaultRootWindow(display),
 					    "XMMS Equalizer"), ==, None);
 
 	wait_for_geometry(display, main_window, &box);
-	/* skin_scale=1.5 rounds up to the renderer's 2x scale and the
-	 * window is SINGLE_SIZE_WIDTH wide per scale step, so this is
-	 * the factor the 1x widget layout is multiplied by on the
-	 * device. */
 	layout_scale = box.width / SINGLE_SIZE_WIDTH;
 	x = box.x + 230 * layout_scale;
 	y = box.y + 63 * layout_scale;
@@ -798,9 +697,6 @@ static void test_gdk_scale_click_reaches_skin_widgets(void)
 	g_assert_cmpint(x, <, DisplayWidth(display, DefaultScreen(display)));
 	g_assert_cmpint(y, <, DisplayHeight(display, DefaultScreen(display)));
 
-	/* No window manager here, so the parent is the root window and
-	 * box.x/box.y are screen coordinates: XTEST takes the same
-	 * device-pixel space the skin geometry is expressed in. */
 	XTestFakeMotionEvent(display, -1, x, y, CurrentTime);
 	XTestFakeButtonEvent(display, 1, True, CurrentTime);
 	XTestFakeButtonEvent(display, 1, False, CurrentTime);
@@ -851,11 +747,6 @@ int main(int argc, char **argv)
 	g_test_add_func("/hidpi-startup/gdk-scale-click-reaches-skin-widgets",
 			test_gdk_scale_click_reaches_skin_widgets);
 
-	/* Self-host the X server: the suite spawns real XMMS instances
-	 * against the ambient display (plus private screens for the
-	 * resolution cases), so owning the ambient server keeps the run
-	 * deterministic regardless of how the caller provides a
-	 * display. */
 	if (!start_xvfb("1280x1024x24", &xvfb_pid, &xvfb_display))
 	{
 		g_print("Xvfb is not available; skipping the e2e suite\n");

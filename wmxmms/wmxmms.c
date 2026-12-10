@@ -53,12 +53,12 @@ void action_stop(void);
 
 Button buttons[] =
 {
-	{21, 28, 9, 11, 20, 64, 0, 64, FALSE, FALSE, action_play},   /* PLAY */
-	{33, 28, 9, 11, 30, 64, 10, 64, FALSE, FALSE, action_pause}, /* PAUSE */
-	{45, 28, 9, 11, 20, 75, 0, 75, FALSE, FALSE, action_eject},  /* EJECT */
-	{21, 42, 9, 11, 20, 86, 0, 86, FALSE, FALSE, action_prev},   /* PREV */
-	{33, 42, 9, 11, 30, 86, 10, 86, FALSE, FALSE, action_next},  /* NEXT */
-	{45, 42, 9, 11, 30, 75, 10, 75, FALSE, FALSE, action_stop},  /* STOP */
+	{21, 28, 9, 11, 20, 64, 0, 64, FALSE, FALSE, action_play},
+	{33, 28, 9, 11, 30, 64, 10, 64, FALSE, FALSE, action_pause},
+	{45, 28, 9, 11, 20, 75, 0, 75, FALSE, FALSE, action_eject},
+	{21, 42, 9, 11, 20, 86, 0, 86, FALSE, FALSE, action_prev},
+	{33, 42, 9, 11, 30, 86, 10, 86, FALSE, FALSE, action_next},
+	{45, 42, 9, 11, 30, 75, 10, 75, FALSE, FALSE, action_stop},
 };
 
 #define NUM_BUTTONS 6
@@ -890,10 +890,6 @@ int main(int argc, char **argv)
 	textdomain(PACKAGE);
 #endif
 
-	/* The dock draws and positions through Xlib (XShape, the root
-	 * window), so restrict GDK to the X11 backend the way xmms does:
-	 * on Wayland GTK would otherwise open a Wayland display and every
-	 * one of those calls would get no X connection to work with. */
 	gdk_set_allowed_backends("x11");
 
 	gtk_init();

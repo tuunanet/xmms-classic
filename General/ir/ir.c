@@ -1,6 +1,6 @@
 /*  IRman plugin for xmms by Charles Sielski (stray@teklabs.net) ..
  *  XMMS is Copyright (C) 1998-2000  Peter Alm, Mikael Alm, Olle Hallnas, Thomas Nilsson and 4Front Technologies
- *  
+ *
  *  This program is free software; you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
  *  the Free Software Foundation; either version 2 of the License, or
@@ -15,30 +15,26 @@
 #include "xmms/i18n.h"
 #include "ir.h"
 
-/* Important stuff to know */
 static volatile gboolean keepGoing = FALSE;
 
-/* The thread handle */
 static pthread_t irapp_thread;
 
-/* Declarations for calls that we need to mention in the plugin struct */
 static void init(void);
 static void cleanup(void);
 void irapp_read_config(void);
 void irapp_save_config(void);
 void irapp_init_port(gchar * ir_port);
 
-/* Config struct for ir device and buttons */
 irConfig ircfg;
 
 static void *xmms_irapp_routine(void *arg);
 
 GeneralPlugin ir_gp =
 {
-	NULL,			/* handle */
-	NULL,			/* filename */
-	-1,			/* xmms_session */
-	NULL,			/* Description */
+	NULL,
+	NULL,
+	-1,
+	NULL,
 	init,
 	ir_about,
 	ir_configure,
@@ -51,7 +47,6 @@ GeneralPlugin *get_gplugin_info(void)
 	return &ir_gp;
 }
 
-/* Call irapp's thread */
 static void init(void)
 {
 	irapp_read_config();
@@ -60,14 +55,12 @@ static void init(void)
 	pthread_create(&irapp_thread, NULL, xmms_irapp_routine, NULL);
 }
 
-/* Tell irapp its lifetime is up */
 static void cleanup(void)
 {
 	keepGoing = FALSE;
 	pthread_join(irapp_thread, NULL);
 }
 
-/* Read xmms config file and load irman specific information */
 void irapp_read_config(void)
 {
 	ConfigFile *cfgfile;
@@ -134,7 +127,6 @@ void irapp_read_config(void)
 	g_free(filename);
 }
 
-/* Save current settings to the xmms config file */
 void irapp_save_config(void)
 {
 	ConfigFile *cfgfile;
@@ -178,7 +170,6 @@ void irapp_save_config(void)
 	g_free(filename);
 }
 
-/* A modified port initialization - seems to work everytime */
 void irapp_init_port(gchar * ir_port)
 {
 	gint i;
@@ -193,12 +184,11 @@ void irapp_init_port(gchar * ir_port)
 			ir_usleep(IR_HANDSHAKE_GAP);
 			ir_write_char('R');
 			ir_set_enabled(1);
-			ir_clear_buffer(); /* Take the 'OK' */
+			ir_clear_buffer();
 		}
 	}
 }
 
-/* Our main thread */
 static void *xmms_irapp_routine(void *arg)
 {
 	unsigned char *code;

@@ -1,18 +1,16 @@
-
-/* 
- * Mpeg Layer-1 audio decoder 
+/*
+ * Mpeg Layer-1 audio decoder
  * --------------------------
  * copyright (c) 1995 by Michael Hipp, All rights reserved. See also 'README'
  * near unoptimzed ...
  *
- * may have a few bugs after last optimization ... 
+ * may have a few bugs after last optimization ...
  *
  */
 
 #include "mpg123.h"
 #include "getbits.h"
 
-/* Used by the getbits macros */
 static unsigned long rval;
 
 void I_step_one(unsigned int balloc[], unsigned int scale_index[2][SBLIMIT], struct frame *fr)
@@ -66,7 +64,7 @@ void I_step_two(real fraction[2][SBLIMIT], unsigned int balloc[2 * SBLIMIT],
 		unsigned int scale_index[2][SBLIMIT], struct frame *fr)
 {
 	int i, n;
-	int smpb[2 * SBLIMIT];	/* values: 0-65535 */
+	int smpb[2 * SBLIMIT];
 	int *sample;
 	register unsigned int *ba;
 	register unsigned int *sca = (unsigned int *) scale_index;

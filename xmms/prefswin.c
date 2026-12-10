@@ -33,7 +33,7 @@ static GtkWidget *prefswin_eplugins_list, *prefswin_eplugins_config;
 static GtkWidget *prefswin_eplugins_about, *prefswin_eplugins_use_cbox;
 
 static GtkWidget *prefswin_options_sd_entry, *prefswin_options_pbs_entry;
-	
+
 static GtkWidget *prefswin_options_font_entry, *prefswin_options_font_browse;
 static GtkWidget *prefswin_options_fontset, *prefswin_mainwin_font_entry;
 static GtkWidget *prefswin_mainwin_xfont, *prefswin_options_mouse_spin;
@@ -60,8 +60,6 @@ void add_effect_plugins(GtkListBox *list);
 void add_output_plugins(GtkDropDown *omenu);
 static void prefswin_options_write_data(void);
 
-/* close-request replaces delete-event: hide the window instead of
- * destroying it, and return TRUE to stop the close. */
 static gboolean prefswin_close(GtkWidget * widget, gpointer data)
 {
 	gtk_widget_hide(prefswin);
@@ -104,8 +102,6 @@ void prefswin_ilist_clicked(GtkListBox * clist, gpointer data)
 	}
 }
 
-/* The double click GtkCList reported through select_row with
- * event->n_press == 2 arrives as GtkListBox's "row-activated". */
 void prefswin_ilist_activated(GtkListBox * clist, GtkListBoxRow * row,
 			      gpointer data)
 {
@@ -400,7 +396,7 @@ void prefswin_apply_changes(void)
 		playlistwin_shade->pb_allow_draw = TRUE;
 		playlistwin_close->pb_allow_draw = TRUE;
 	}
-	
+
 	if (cfg.get_info_on_load)
 		playlist_start_get_info_scan();
 
@@ -441,12 +437,6 @@ void prefswin_apply_cb(GtkWidget * w, gpointer data)
 	prefswin_apply_changes();
 }
 
-/*
- * D8: GtkFontSelectionDialog is gone in GTK4, and ADR-0002 limits
- * playlist/mainwin fonts to bitmap faces the in-process loader can
- * blit, so Browse opens a modal list of exactly those XLFDs instead
- * of a scalable-font picker.
- */
 static void prefswin_font_list_response(GtkDialog *dialog, gint response,
 					gpointer data)
 {
@@ -534,15 +524,12 @@ void prefswin_mainwin_font_browse_cb(GtkWidget * w, gpointer data)
 				    GTK_ENTRY(prefswin_mainwin_font_entry));
 }
 
-/* The list's scroll position lives on the scrolled window that holds
- * it: gtk_clist_get_vadjustment() had it directly. */
 static GtkAdjustment *prefswin_list_vadjustment(GtkListBox * list)
 {
 	return gtk_scrolled_window_get_vadjustment(
 		GTK_SCROLLED_WINDOW(gtk_widget_get_parent(GTK_WIDGET(list))));
 }
 
-/* Re-select the row a refill dropped, if there was one. */
 static void prefswin_list_reselect(GtkListBox * list, gint sel)
 {
 	GtkListBoxRow *row;
@@ -678,8 +665,6 @@ static GtkWidget * prefswin_option_new_with_label(gboolean * cfg, char * label)
 {
 	GtkWidget *buttonw;
 	buttonw = prefswin_option_new(cfg);
-	/* GTK2 built the label as the button's child; GTK4 gives the
-	 * check button a label property instead. */
 	gtk_check_button_set_label(GTK_CHECK_BUTTON(buttonw), label);
 
 	return buttonw;
@@ -698,9 +683,6 @@ static GtkWidget * prefswin_radio_new(gboolean *cfg, GtkCheckButton *group)
 {
 	struct option_info *info;
 	GtkWidget *button = gtk_check_button_new();
-	/* gtk_radio_button_new_from_widget(): grouped check buttons are
-	 * GTK4's radio buttons. The first button starts ungrouped and
-	 * becomes the group's source as soon as the next one joins it. */
 	if (group)
 		gtk_check_button_set_group(GTK_CHECK_BUTTON(button), group);
 	if (cfg != NULL)
@@ -745,8 +727,6 @@ static void prefswin_options_write_data(void)
 	}
 }
 
-/* gtk_container_border_width() becomes margins on the container's
- * child. */
 static void prefswin_margins(GtkWidget * widget, gint space)
 {
 	gtk_widget_set_margin_start(widget, space);
@@ -806,15 +786,9 @@ void create_prefs_window(void)
 	prefswin_notebook = gtk_notebook_new();
 	xmms_box_pack_start(GTK_BOX(prefswin_vbox), prefswin_notebook, TRUE, 0);
 
-	/*
-	 * Audio I/O Page
-	 */
 
 	prefswin_audio_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 
-	/*
-	 * Input plugins
-	 */
 
 	prefswin_audio_iframe = gtk_frame_new(_("Input Plugins"));
 	xmms_box_pack_start(GTK_BOX(prefswin_audio_vbox), prefswin_audio_iframe, TRUE, 0);
@@ -823,17 +797,11 @@ void create_prefs_window(void)
 	prefswin_margins(prefswin_audio_ivbox, 5);
 	gtk_frame_set_child(GTK_FRAME(prefswin_audio_iframe), prefswin_audio_ivbox);
 
-	/* GtkCList's column title becomes a plain header label. */
 	header = gtk_label_new(_("Input plugins"));
 	gtk_widget_set_halign(header, GTK_ALIGN_START);
 	gtk_box_append(GTK_BOX(prefswin_audio_ivbox), header);
 	prefswin_audio_ilist = gtk_list_box_new();
 	gtk_list_box_set_selection_mode(GTK_LIST_BOX(prefswin_audio_ilist), GTK_SELECTION_SINGLE);
-	/* GTK2 wired select_row AND unselect_row to this handler, so the
-	 * list-level selected-rows-changed carries both (a GtkListBox has
-	 * no selection-changed). Configure-on-double-click stays on
-	 * row-activated below, pinned to the second click like the
-	 * reference's GDK_2BUTTON_PRESS branch. */
 	gtk_list_box_set_activate_on_single_click(GTK_LIST_BOX(prefswin_audio_ilist), FALSE);
 	g_signal_connect(prefswin_audio_ilist, "selected-rows-changed",
 			 G_CALLBACK(prefswin_ilist_clicked), NULL);
@@ -849,8 +817,6 @@ void create_prefs_window(void)
 	prefswin_audio_ihbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
 	xmms_box_pack_start(GTK_BOX(prefswin_audio_ivbox), prefswin_audio_ihbox, FALSE, 5);
 
-	/* gtk_hbutton_box_new() + GTK_BUTTONBOX_START becomes a
-	 * homogeneous box aligned to the start. */
 	prefswin_audio_ihbbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
 	gtk_box_set_homogeneous(GTK_BOX(prefswin_audio_ihbbox), TRUE);
 	gtk_widget_set_halign(prefswin_audio_ihbbox, GTK_ALIGN_START);
@@ -867,9 +833,6 @@ void create_prefs_window(void)
 	g_signal_connect(prefswin_audio_ie_cbox, "toggled", G_CALLBACK(prefswin_ip_toggled), prefswin_audio_ilist);
 	xmms_box_pack_start(GTK_BOX(prefswin_audio_ihbox), prefswin_audio_ie_cbox, FALSE, 10);
 
-	/*
-	 * Output plugin
-	 */
 
 	prefswin_audio_oframe = gtk_frame_new(_("Output Plugin"));
 	xmms_box_pack_start(GTK_BOX(prefswin_audio_vbox), prefswin_audio_oframe, FALSE, 0);
@@ -878,8 +841,6 @@ void create_prefs_window(void)
 	prefswin_margins(prefswin_audio_ovbox, 5);
 	gtk_frame_set_child(GTK_FRAME(prefswin_audio_oframe), prefswin_audio_ovbox);
 
-	/* GtkOptionMenu becomes a GtkDropDown; add_output_plugins()
-	 * fills its model. */
 	prefswin_audio_olist = gtk_drop_down_new(NULL, NULL);
 	xmms_box_pack_start(GTK_BOX(prefswin_audio_ovbox), prefswin_audio_olist, TRUE, 0);
 
@@ -898,9 +859,6 @@ void create_prefs_window(void)
 
 	gtk_notebook_append_page(GTK_NOTEBOOK(prefswin_notebook), prefswin_audio_vbox, gtk_label_new(_("Audio I/O Plugins")));
 
-	/*
-	 * Effect plugins
-	 */
 
 	prefswin_eplugins_frame = gtk_frame_new(_("Effects Plugins"));
 
@@ -946,9 +904,6 @@ void create_prefs_window(void)
 
 	gtk_notebook_append_page(GTK_NOTEBOOK(prefswin_notebook), prefswin_eplugins_frame, gtk_label_new(_("Effects Plugins")));
 
-	/*
-	 * General plugins
-	 */
 
 	prefswin_gplugins_frame = gtk_frame_new(_("General Plugins"));
 
@@ -994,9 +949,6 @@ void create_prefs_window(void)
 
 	gtk_notebook_append_page(GTK_NOTEBOOK(prefswin_notebook), prefswin_gplugins_frame, gtk_label_new(_("General Plugins")));
 
-	/*
-	 * Visualization plugins page
-	 */
 
 	prefswin_vplugins_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 
@@ -1046,16 +998,11 @@ void create_prefs_window(void)
 
 	gtk_notebook_append_page(GTK_NOTEBOOK(prefswin_notebook), prefswin_vplugins_box, gtk_label_new(_("Visualization Plugins")));
 
-	/*
-	 * Options page
-	 */
 
 	prefswin_options_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 	prefswin_options_frame = gtk_frame_new(_("Options"));
 	xmms_box_pack_start(GTK_BOX(prefswin_options_vbox), prefswin_options_frame, FALSE, 0);
 
-	/* gtk_table_new(10, 2, FALSE) + attach_defaults becomes a grid
-	 * with the same column/row coordinates. */
 	options_grid = gtk_grid_new();
 	gtk_grid_set_column_spacing(GTK_GRID(options_grid), 10);
 	gtk_grid_set_row_spacing(GTK_GRID(options_grid), 2);
@@ -1095,9 +1042,6 @@ void create_prefs_window(void)
 	g_signal_connect(options_rt, "toggled", G_CALLBACK(prefswin_rt_callback), NULL);
 	prefswin_option_new_with_label_to_table(&cfg.smooth_title_scroll, _("Smooth title scroll"), GTK_GRID(options_grid), 1, 5);
 
-	/* The composite checkbox rows (GTK2: a box inside the check
-	 * button) become a row of checkbox plus entry: GTK4's check
-	 * button takes no arbitrary child that stays clickable. */
 	options_pbs_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 	options_pbs = prefswin_option_new(&cfg.pause_between_songs);
 	gtk_check_button_set_label(GTK_CHECK_BUTTON(options_pbs), _("Pause between songs for"));
@@ -1156,9 +1100,6 @@ void create_prefs_window(void)
 
 	gtk_notebook_append_page(GTK_NOTEBOOK(prefswin_notebook), prefswin_options_vbox, gtk_label_new(_("Options")));
 
-	/*
-	 * Fonts page
-	 */
 
 	prefswin_fonts_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 	prefswin_fonts_options_frame = gtk_frame_new(_("Options"));
@@ -1204,9 +1145,6 @@ void create_prefs_window(void)
 
 	gtk_notebook_append_page(GTK_NOTEBOOK(prefswin_notebook), prefswin_fonts_vbox, gtk_label_new(_("Fonts")));
 
-	/*
-	 * Title page
-	 */
 	prefswin_title_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 	prefswin_title_frame = gtk_frame_new(_("Title"));
 	xmms_box_pack_start(GTK_BOX(prefswin_title_vbox), prefswin_title_frame, FALSE, 0);
@@ -1244,12 +1182,6 @@ void create_prefs_window(void)
 	gtk_notebook_append_page(GTK_NOTEBOOK(prefswin_notebook), prefswin_title_vbox, gtk_label_new(_("Title")));
 
 
-	/*
-	 * OK, Cancel & Apply
-	 */
-
-	/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END becomes a
-	 * homogeneous box aligned to the end of the window. */
 	prefswin_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 	gtk_box_set_homogeneous(GTK_BOX(prefswin_hbox), TRUE);
 	gtk_widget_set_halign(prefswin_hbox, GTK_ALIGN_END);
@@ -1265,8 +1197,6 @@ void create_prefs_window(void)
 	g_signal_connect(prefswin_apply, "clicked", G_CALLBACK(prefswin_apply_cb), NULL);
 	xmms_box_pack_start(GTK_BOX(prefswin_hbox), prefswin_apply, TRUE, 0);
 
-	/* GTK2 flagged the buttons GTK_CAN_DEFAULT and grabbed ok;
-	 * GTK4 has one default widget per window. */
 	gtk_window_set_default_widget(GTK_WINDOW(prefswin), prefswin_ok);
 
 	add_input_plugins(GTK_LIST_BOX(prefswin_audio_ilist));
@@ -1276,9 +1206,6 @@ void create_prefs_window(void)
 	add_vis_plugins(GTK_LIST_BOX(prefswin_vplugins_list));
 }
 
-/* notify::selected on the output GtkDropDown: the chosen index is the
- * plugin's position in get_output_list(), what the GtkOptionMenu item
- * carried as its action data. */
 void prefswin_output_cb(GtkWidget * w, GParamSpec * pspec, gpointer data)
 {
 	OutputPlugin *cp;
@@ -1357,8 +1284,6 @@ void add_output_plugins(GtkDropDown *omenu)
 		gtk_widget_set_sensitive(prefswin_audio_oabout, FALSE);
 }
 
-/* gtk_clist_clear() + gtk_clist_append() become a row-at-index removal
- * loop plus labelled rows. */
 static void prefswin_list_clear(GtkListBox * list)
 {
 	for (;;)
@@ -1504,8 +1429,6 @@ void show_prefs_window(void)
 
 	if (gtk_widget_get_visible(prefswin))
 	{
-		/* gdk_window_raise() + prefswin->window are gone:
-		 * present() raises and maps the window. */
 		gtk_window_present(GTK_WINDOW(prefswin));
 		return;
 	}
@@ -1522,11 +1445,6 @@ void show_prefs_window(void)
 	gtk_editable_set_text(GTK_EDITABLE(prefswin_options_pbs_entry), temp);
 	gtk_spin_button_set_value(GTK_SPIN_BUTTON(prefswin_options_mouse_spin), cfg.mouse_change);
 
-	/* gtk_widget_show_all() + grab_default() become present(); the
-	 * default widget is set once in create_prefs_window(). The
-	 * GDK_THREADS_LEAVE/ENTER pair around a main-loop spin is gone
-	 * too: GTK4 has no lock to drop, and the toggled signals the
-	 * spin flushed were already emitted synchronously above. */
 	gtk_window_present(GTK_WINDOW(prefswin));
 
 	is_opening = FALSE;

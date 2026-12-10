@@ -81,10 +81,6 @@ static void send_key(Display *display, Window window, KeySym keysym,
 {
 	KeyCode key, modifier = 0;
 
-	/* XSendEvent'ed key events never reach GDK in GTK4, so no accel
-	 * or menu shortcut ever sees them - the same reason
-	 * test-dock-resnap's send_ctrl_d() fakes keys through XTEST.
-	 * Only ControlMask is used by this test's callers. */
 	key = XKeysymToKeycode(display, keysym);
 	if (modifiers & ControlMask)
 		modifier = XKeysymToKeycode(display, XK_Control_L);
@@ -161,8 +157,6 @@ static void test_main_window_activates_menu_shortcuts(void)
 				       TRUE);
 	environment = g_environ_setenv(environment, "TMPDIR", runtime_directory,
 				       TRUE);
-	/* Pin X11: a Wayland session would hide the windows from the
-	 * X11 probes below. */
 	environment = g_environ_setenv(environment, "GDK_BACKEND", "x11",
 				       TRUE);
 	g_assert_true(g_spawn_async(NULL, arguments, environment,

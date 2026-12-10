@@ -20,14 +20,6 @@
  *  Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
  */
 
-/*
- *  CHANGES
- *
- *  2005.01.05  Takashi Iwai <tiwai@suse.de>
- *	Impelemented the multi-threaded mode with an audio-thread.
- *	Many fixes and cleanups.
- */
-
 
 #include "alsa.h"
 #include "pcm-state.h"
@@ -40,17 +32,13 @@ static snd_pcm_t *alsa_pcm;
 static snd_output_t *logs;
 
 
-/* Number of bytes that we have received from the input plugin */
 static guint64 alsa_total_written;
-/* Number of bytes that we have sent to the sound card */
 static guint64 alsa_hw_written;
 static guint64 output_time_offset;
 
-/* device buffer/period sizes in bytes */
-static int hw_buffer_size, hw_period_size;		/* in output bytes */
-static int hw_buffer_size_in, hw_period_size_in;	/* in input bytes */
+static int hw_buffer_size, hw_period_size;
+static int hw_buffer_size_in, hw_period_size_in;
 
-/* Set/Get volume */
 static snd_mixer_elem_t *pcm_element;
 static snd_mixer_t *mixer;
 
@@ -59,13 +47,12 @@ static gboolean prebuffer, remove_prebuffer;
 
 static gboolean alsa_can_pause;
 
-/* for audio thread */
-static pthread_t audio_thread;	 /* audio loop thread */
-static int thread_buffer_size;	 /* size of intermediate buffer in bytes */
-static char *thread_buffer;	 /* audio intermediate buffer */
-static int rd_index, wr_index;	 /* current read/write position in int-buffer */
-static gboolean pause_request;	 /* pause status currently requested */
-static int flush_request;	 /* flush status (time) currently requested */
+static pthread_t audio_thread;
+static int thread_buffer_size;
+static char *thread_buffer;
+static int rd_index, wr_index;
+static gboolean pause_request;
+static int flush_request;
 static int prebuffer_size;
 
 static guint mixer_timeout;
@@ -155,7 +142,6 @@ static int suspend_recover(void)
 	int err;
 
 	while ((err = snd_pcm_resume(alsa_pcm)) == -EAGAIN)
-		/* wait until suspend flag is released */
 		sleep(1);
 	if (err < 0)
 	{
@@ -166,7 +152,6 @@ static int suspend_recover(void)
 	return err;
 }
 
-/* handle generic errors */
 static int alsa_handle_error(int err)
 {
 	switch (err)
@@ -180,7 +165,6 @@ static int alsa_handle_error(int err)
 	return err;
 }
 
-/* update and get the available space on h/w buffer (in frames) */
 static snd_pcm_sframes_t alsa_get_avail(void)
 {
 	snd_pcm_sframes_t ret;
@@ -201,7 +185,6 @@ static snd_pcm_sframes_t alsa_get_avail(void)
 	return ret;
 }
 
-/* get the free space on buffer */
 int alsa_free(void)
 {
 	if (remove_prebuffer && prebuffer)
@@ -211,11 +194,10 @@ int alsa_free(void)
 	}
 	if (prebuffer)
 		remove_prebuffer = TRUE;
-	
+
 	return thread_buffer_size - get_thread_buffer_filled() - 1;
 }
 
-/* do pause operation */
 static void alsa_do_pause(gboolean p)
 {
 	if (paused == p)
@@ -240,7 +222,6 @@ void alsa_pause(short p)
 	pause_request = p;
 }
 
-/* close PCM and release associated resources */
 static void alsa_close_pcm(void)
 {
 	if (alsa_pcm)
@@ -283,10 +264,8 @@ void alsa_close(void)
 	debug("Device closed");
 }
 
-/* reopen ALSA PCM */
 static int alsa_reopen(struct snd_format *f)
 {
-	/* remember the current position */
 	output_time_offset += (alsa_hw_written * 1000) / outputf->bps;
 	alsa_hw_written = 0;
 
@@ -295,7 +274,6 @@ static int alsa_reopen(struct snd_format *f)
 	return alsa_setup(f);
 }
 
-/* do flush (drop) operation */
 static void alsa_do_flush(int time)
 {
 	if (alsa_pcm)
@@ -303,7 +281,6 @@ static void alsa_do_flush(int time)
 		snd_pcm_drop(alsa_pcm);
 		snd_pcm_prepare(alsa_pcm);
 	}
-	/* correct the offset */
 	output_time_offset = time;
 	alsa_total_written = (guint64) time * inputf->bps / 1000;
 	rd_index = wr_index = alsa_hw_written = 0;
@@ -419,11 +396,6 @@ static int alsa_setup_mixer(void)
 		return -1;
 	}
 
-	/*
-	 * Work around a bug in alsa-lib up to 1.0.0rc2 where the
-	 * new range don't take effect until the volume is changed.
-	 * This hack should be removed once we depend on Alsa 1.0.0.
-	 */
 	snd_mixer_selem_get_playback_volume(pcm_element,
 					    SND_MIXER_SCHN_FRONT_LEFT, &a);
 	snd_mixer_selem_get_playback_volume(pcm_element,
@@ -544,11 +516,6 @@ void alsa_set_volume(int l, int r)
 }
 
 
-/*
- * audio stuff
- */
-
-/* return the size of audio data filled in the audio thread buffer */
 static int get_thread_buffer_filled(void)
 {
 	if (wr_index >= rd_index)
@@ -686,11 +653,6 @@ static void volume_adjust(void* data, int length, AFormat fmt, int channels)
 }
 
 
-/* transfer data to audio h/w; length is given in bytes
- *
- * data can be modified via effect plugin, rate conversion or
- * software volume before passed to audio h/w
- */
 static void alsa_do_write(gpointer data, int length)
 {
 	EffectPlugin *ep = NULL;
@@ -717,7 +679,6 @@ static void alsa_do_write(gpointer data, int length)
 		effectf = snd_format_from_xmms(f, new_freq, new_chn);
 		if (alsa_reopen(effectf) < 0)
 		{
-			/* fatal error... */
 			alsa_close();
 			return;
 		}
@@ -744,14 +705,13 @@ static void alsa_do_write(gpointer data, int length)
 	alsa_write_audio(data, length);
 }
 
-/* write callback */
 void alsa_write(gpointer data, int length)
 {
 	int cnt;
 	char *src = (char *)data;
-	
+
 	remove_prebuffer = FALSE;
-	
+
 	alsa_total_written += length;
 	while (length > 0)
 	{
@@ -765,7 +725,6 @@ void alsa_write(gpointer data, int length)
 	}
 }
 
-/* transfer data to audio h/w via normal write */
 static void alsa_write_audio(char *data, int length)
 {
 	snd_pcm_sframes_t written_frames;
@@ -796,7 +755,6 @@ static void alsa_write_audio(char *data, int length)
 	}
 }
 
-/* transfer audio data from thread buffer to h/w */
 static void alsa_write_out_thread_data(void)
 {
 	gint length, cnt, avail;
@@ -815,8 +773,6 @@ static void alsa_write_out_thread_data(void)
 	}
 }
 
-/* audio thread loop */
-/* FIXME: proper lock? */
 static void *alsa_loop(void *arg)
 {
 	int npfds = snd_pcm_poll_descriptors_count(alsa_pcm);
@@ -843,11 +799,6 @@ static void *alsa_loop(void *arg)
 			snd_pcm_poll_descriptors(alsa_pcm, pfds, npfds);
 			if (poll(pfds, npfds, 10) > 0)
 			{
-				/*
-				 * need to check revents.  poll() with
-				 * dmix returns a postive value even
-				 * if no data is available
-				 */
 				int i;
 				snd_pcm_poll_descriptors_revents(alsa_pcm, pfds,
 								 npfds, revents);
@@ -880,7 +831,6 @@ static void *alsa_loop(void *arg)
 	pthread_exit(NULL);
 }
 
-/* open callback */
 int alsa_open(AFormat fmt, int rate, int nch)
 {
 	debug("Opening device");
@@ -922,7 +872,7 @@ int alsa_open(AFormat fmt, int rate, int nch)
 	wr_index = rd_index = 0;
 	pause_request = FALSE;
 	flush_request = -1;
-	
+
 	pthread_create(&audio_thread, NULL, alsa_loop, NULL);
 	return 1;
 }
@@ -942,7 +892,6 @@ static struct snd_format * snd_format_from_xmms(AFormat fmt, int rate, int chann
 			break;
 		}
 
-	/* Get rid of _NE */
 	for (i = 0; i < sizeof(format_table) / sizeof(format_table[0]); i++)
 		if (format_table[i].alsa == f->format)
 		{
@@ -987,7 +936,6 @@ static int alsa_setup(struct snd_format *f)
 	outputf = snd_format_from_xmms(f->xmms_format, f->rate, f->channels);
 
 	debug("Opening device: %s", alsa_cfg.pcm_device);
-	/* FIXME: Can snd_pcm_open() return EAGAIN? */
 	if ((err = snd_pcm_open(&alsa_pcm, alsa_cfg.pcm_device,
 				SND_PCM_STREAM_PLAYBACK,
 				SND_PCM_NONBLOCK)) < 0)
@@ -1000,8 +948,6 @@ static int alsa_setup(struct snd_format *f)
 		return -1;
 	}
 
-	/* doesn't care about non-blocking */
-	/* snd_pcm_nonblock(alsa_pcm, 0); */
 
 	if (alsa_cfg.debug)
 	{
@@ -1036,10 +982,6 @@ static int alsa_setup(struct snd_format *f)
 
 	if ((err = snd_pcm_hw_params_set_format(alsa_pcm, hwparams, outputf->format)) < 0)
 	{
-		/*
-		 * Try if one of these format work (one of them should work
-		 * on almost all soundcards)
-		 */
 		snd_pcm_format_t formats[] = {SND_PCM_FORMAT_S16_LE,
 					      SND_PCM_FORMAT_S16_BE,
 					      SND_PCM_FORMAT_U8};

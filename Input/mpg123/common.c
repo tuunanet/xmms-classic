@@ -13,7 +13,6 @@
 #include "id3_header.h"
 #include "stream-position.h"
 
-/* max = 1728 */
 #define MAXFRAMESIZE 1792
 
 const int tabsel_123[2][3][16] = {
@@ -35,7 +34,7 @@ extern gchar *mpg123_title, *mpg123_filename;
 extern gboolean mpg123_stereo;
 
 static int fsizeold = 0, ssize;
-static unsigned char bsspace[2][MAXFRAMESIZE + 512];	/* MAXFRAMESIZE */
+static unsigned char bsspace[2][MAXFRAMESIZE + 512];
 static unsigned char *bsbuf = bsspace[1], *bsbufold;
 static int bsnum = 0;
 
@@ -196,13 +195,6 @@ void mpg123_read_frame_init(void)
 	mpg123_info->output_audio = FALSE;
 }
 
-/*
- * Function read_id3v2_tag (head)
- *
- *    Read ID3v2 tag from stream.  Return TRUE upon success, or FALSE if
- *    an error occurred.
- *
- */
 static gboolean read_id3v2_tag(unsigned long head)
 {
 	char *id3buf;
@@ -211,19 +203,11 @@ static gboolean read_id3v2_tag(unsigned long head)
 	char buf[7];
 
 	buf[0] = head & 0xff;
-	/*
-	 * Read ID3tag header.
-	 */
 	if (fullread(filept, buf + 1, 6) != 6)
 		return FALSE;
 
 	hdrsize = ID3_GET_SIZE28(buf[3], buf[4], buf[5], buf[6]);
 
-	/*
-	 * A invalid header could fool us into requesting insane
-	 * amounts of memory.  Make sure the header size is
-	 * reasonable.
-	 */
 	if ((mpg123_info->filesize && hdrsize > mpg123_info->filesize) ||
 	    (!mpg123_info->filesize && hdrsize > 1000000))
 		return FALSE;
@@ -241,18 +225,12 @@ static gboolean read_id3v2_tag(unsigned long head)
 	memcpy(id3buf, "ID3", 3);
 	memcpy(id3buf + 3, buf, ID3_TAGHDR_SIZE);
 
-	/*
-	 * Read ID3tag body.
-	 */
 	if (fullread(filept, id3buf + ID3_TAGHDR_SIZE + 3, hdrsize) != hdrsize)
 	{
 		g_free(id3buf);
 		return FALSE;
 	}
 
-	/*
-	 * Get info from tag.
-	 */
 	if ((id3d = id3_open_mem(id3buf, 0)) != NULL)
 	{
 		struct id3v2tag_t *tag = mpg123_id3v2_get(id3d);
@@ -268,7 +246,7 @@ static gboolean read_id3v2_tag(unsigned long head)
 				g_free(songname);
 		}
 		else
-		{			
+		{
 			mpg123_title =
 				mpg123_format_song_title(tag, mpg123_filename);
 		}
@@ -298,18 +276,15 @@ int mpg123_head_check(unsigned long head)
 		return FALSE;
 	if ((head & 0xffff0000) == 0xfffe0000)
 		return FALSE;
-	
+
 	return TRUE;
 }
 
-/*****************************************************************
- * read next frame
- */
 int mpg123_read_frame(struct frame *fr)
 {
 	unsigned long newhead;
 
-	fsizeold = fr->framesize;	/* for Layer3 */
+	fsizeold = fr->framesize;
 
 	if (!stream_head_read(&newhead))
 		return FALSE;
@@ -329,7 +304,7 @@ int mpg123_read_frame(struct frame *fr)
 			}
 			else if (!stream_head_shift(&newhead))
 				return FALSE;
-			
+
 			if (try > MAX_SKIP_LENGTH)
 				return FALSE;
 		}
@@ -342,7 +317,6 @@ int mpg123_read_frame(struct frame *fr)
 	}
 	if (filept && !stream_position.initialized)
 	{
-		/* The reader is just past the first four-byte MPEG header. */
 		glong data_start = stream_tell() - 4;
 
 		mpg123_stream_position_set_data_start(&stream_position,
@@ -350,7 +324,6 @@ int mpg123_read_frame(struct frame *fr)
 		mpg123_info->filesize = mpg123_stream_position_data_size(
 			&stream_position, mpg123_info->filesize);
 	}
-	/* flip/init buffer for Layer 3 */
 	bsbufold = bsbuf;
 	bsbuf = bsspace[bsnum] + 512;
 	bsnum = (bsnum + 1) & 1;
@@ -366,10 +339,6 @@ int mpg123_read_frame(struct frame *fr)
 
 }
 
-/*
- * the code a header and write the information
- * into the frame structure
- */
 int mpg123_decode_header(struct frame *fr, unsigned long newhead)
 {
 	if (newhead & (1 << 20))
@@ -411,7 +380,6 @@ int mpg123_decode_header(struct frame *fr, unsigned long newhead)
 	{
 		case 1:
 			fr->do_layer = mpg123_do_layer1;
-			/* inits also shared tables with layer1 */
 			mpg123_init_layer2(fr->synth_type == SYNTH_MMX);
 			fr->framesize = tabsel_123[fr->lsf][0][fr->bitrate_index] * 12000;
 			fr->framesize /= mpg123_freqs[fr->sampling_frequency];
@@ -419,7 +387,6 @@ int mpg123_decode_header(struct frame *fr, unsigned long newhead)
 			break;
 		case 2:
 			fr->do_layer = mpg123_do_layer2;
-			/* inits also shared tables with layer1 */
 			mpg123_init_layer2(fr->synth_type == SYNTH_MMX);
 			fr->framesize = tabsel_123[fr->lsf][1][fr->bitrate_index] * 144000;
 			fr->framesize /= mpg123_freqs[fr->sampling_frequency];

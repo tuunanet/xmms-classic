@@ -332,9 +332,6 @@ static void test_only_escape_is_handled(void)
 	event.keyval = GDK_KEY_Right;
 	g_assert_false(util_dialog_keypress_cb(NULL, &event, NULL));
 
-	/* Escape claims the key and destroys the dialog - the shared
-	 * helper every dialog now connects, verified against a real
-	 * window rather than a local predicate. */
 	window = gtk_window_new();
 	window_gone = FALSE;
 	g_object_weak_ref(G_OBJECT(window), note_window_gone, &window_gone);

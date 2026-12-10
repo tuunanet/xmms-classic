@@ -129,7 +129,6 @@ void vis_draw(Widget * w)
 		colors[y] = vis_color[y][0] << 16 | vis_color[y][1] << 8 | vis_color[y][2];
 	}
 
-	/* The analyzer/scope frame is always computed at 1x. */
 	{
 		memset(frame, 0, 76 * 16);
 		for (y = 1; y < 16; y += 2)
@@ -233,10 +232,6 @@ void vis_draw(Widget * w)
 		}
 	}
 
-	/* Run the indexed frame through the vis palette and blit it into
-	 * the window's 1x background surface; the GtkDrawingArea applies
-	 * the skin scale, so the frame's hardcoded 76-pixel row stride is
-	 * the only stride cairo is told about. */
 	for (i = 0; i < 76 * 16; i++)
 		argb[i] = 0xff000000u | colors[frame[i]];
 
@@ -267,8 +262,6 @@ void vis_clear_data(Vis * vis)
 
 void vis_clear(Vis * vis)
 {
-	/* The strip drew over the owning window's background surface, so
-	 * ask that window to recompose the rect it covered. */
 	if (vis->vs_clear_cb)
 		vis->vs_clear_cb(vis->vs_widget.x, vis->vs_widget.y,
 				 vis->vs_widget.width, vis->vs_widget.height);

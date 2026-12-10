@@ -58,7 +58,7 @@ static void cddb_log(gchar *str, ...)
 	if (message_num > CDDB_LOG_MAX)
 	{
 		GList *temp;
-		
+
 		temp = g_list_previous(end_ptr);
 		temp->next = NULL;
 		g_free(end_ptr->data);
@@ -140,7 +140,7 @@ static gchar * cddb_generate_hello_string(void)
 			client = PACKAGE;
 			version = VERSION;
 		}
-		
+
 		buffer = g_strdup_printf("&hello=nobody+localhost+%s+%s",
 					 client, version);
 		if (strs)
@@ -153,12 +153,12 @@ static gint cddb_http_open_connection(gchar * server, gint port)
 {
 	gint sock;
 	gchar *status;
-	
+
 	if((sock = http_open_connection(server, 80)) == 0)
 		status = "Failed";
 	else
 		status = "OK";
-	
+
 	cddb_log("Connecting to CDDB-server %s: %s", server, status);
 	return sock;
 }
@@ -166,11 +166,7 @@ static gint cddb_http_open_connection(gchar * server, gint port)
 
 static gboolean cddb_query(gchar *server, cdda_disc_toc_t *info, cddb_disc_header_t *cddb_info)
 {
-	/*
-	 * Query the cddb-server for the cd.
-	 * Returns the *real* diskid and category.
-	 */
-	
+
 	gint sock;
 	gchar *offsets, *getstr;
 	gchar buffer[256];
@@ -208,7 +204,6 @@ static gboolean cddb_query(gchar *server, cdda_disc_toc_t *info, cddb_disc_heade
 	switch(strtol(response[0], NULL, 10))
 	{
 		case 200:
-			/* One exact match */
 			for (i = 0; i < 4; i++)
 			{
 				if (response[i] == NULL)
@@ -220,7 +215,7 @@ static gboolean cddb_query(gchar *server, cdda_disc_toc_t *info, cddb_disc_heade
 			cddb_info->category = g_strdup(response[1]);
 			cddb_info->discid = strtoul(response[2], NULL, 16);
 			break;
-		default: /* FIXME: Handle other 2xx */
+		default:
 			g_strfreev(response);
 			return FALSE;
 	}
@@ -236,14 +231,14 @@ static gint cddb_check_protocol_level(gchar *server)
 
 	if((sock = cddb_http_open_connection(server, 80)) == 0)
 		return 0;
-		
+
 	str = g_strdup_printf(
 		"GET /~cddb/cddb.cgi?cmd=stat%s&proto=1 HTTP/1.0\r\n\r\n",
 		cddb_generate_hello_string());
-		
+
 	write(sock, str, strlen(str));
 	g_free(str);
-	
+
 	if ((n = http_read_first_line(sock, buffer, 256)) < 0 ||
 	    atoi(buffer) != 210)
 	{
@@ -252,7 +247,7 @@ static gint cddb_check_protocol_level(gchar *server)
 				 buffer);
 		else
 			cddb_log("Getting cddb protocol level failed.");
-			
+
 		http_close_connection(sock);
 		return 0;
 	}
@@ -280,7 +275,7 @@ static gboolean cddb_read(gchar *server, cddb_disc_header_t *cddb_info, cdinfo_t
 	gchar *realstr, *temp;
 	gint len, command, bufs;
 	gint num, oldnum;
-	
+
 	if((sock = cddb_http_open_connection(server, 80)) == 0)
 		return FALSE;
 
@@ -307,14 +302,13 @@ static gboolean cddb_read(gchar *server, cddb_disc_header_t *cddb_info, cdinfo_t
 	bufs = 0;
 	oldnum = -1;
 	do {
-/*  		fprintf(stderr,"%s\n",buffer); */
 		realstr = strchr(buffer, '=');
   		if (buffer[0] == '#' || !realstr)
   			continue;
 
 		realstr++;
 		len = strlen(realstr);
-		
+
 		switch (command) {
 			case 1:
 				if (!strncmp(buffer, "DISCID", 6))
@@ -349,7 +343,7 @@ static gboolean cddb_read(gchar *server, cddb_disc_header_t *cddb_info, cdinfo_t
 						bufs += len;
 					}
 					else
-					{	
+					{
 						buffer2[BUF2SIZE - 1] = '\0';
 						cdda_cdinfo_track_set(cdinfo, oldnum + 1, NULL, g_strdup(buffer2));
 						strncpy(buffer2, realstr, BUF2SIZE);
@@ -385,9 +379,9 @@ static gboolean cddb_read(gchar *server, cddb_disc_header_t *cddb_info, cdinfo_t
 				g_log(NULL, G_LOG_LEVEL_WARNING, "%s: illegal cddb-data: %s", PACKAGE, buffer);
 				break;
 		}
-		
+
 	} while (http_read_line(sock, buffer, 256) >= 0);
-	
+
 	if (oldnum >= 0)
 		cdda_cdinfo_track_set(cdinfo, oldnum + 1, NULL, g_strdup(buffer2));
 
@@ -400,7 +394,7 @@ static gint cddb_get_protocol_level(void)
 	if (cdda_cfg.cddb_protocol_level < 1)
 		cdda_cfg.cddb_protocol_level =
 			cddb_check_protocol_level(cdda_cfg.cddb_server);
-	
+
 	return cdda_cfg.cddb_protocol_level;
 }
 
@@ -411,7 +405,7 @@ static GList * cddb_get_server_list(gchar *server, gint protocol_level)
 	gchar buffer[256];
 	gchar **message;
 	GList *list = NULL;
-	
+
 	if((sock = cddb_http_open_connection(server, 80)) == 0)
 		return NULL;
 
@@ -431,7 +425,7 @@ static GList * cddb_get_server_list(gchar *server, gint protocol_level)
 	}
 
 	cddb_log("Sites response: %s", buffer);
-	
+
 	switch (atoi(buffer))
 	{
 		case 210:
@@ -445,14 +439,12 @@ static GList * cddb_get_server_list(gchar *server, gint protocol_level)
 				}
 				else
 				{
-					/* Ignore non-http servers */
 					g_strfreev(message);
 				}
 			}
 			list = g_list_reverse(list);
 			break;
 		case 401:
-			/* No site information available */
 			break;
 		default:
 			break;
@@ -547,7 +539,7 @@ int cddb_read_file(char *file, cddb_disc_header_t *cddb_info, cdinfo_t *cdinfo)
         realstr++;
         len = strlen(realstr);
 	if (realstr[len-1] == '\n')
-	    realstr[--len] = '\0';	/* remove newline */
+	    realstr[--len] = '\0';
 
         switch (command) {
             case 1:
@@ -583,7 +575,7 @@ int cddb_read_file(char *file, cddb_disc_header_t *cddb_info, cdinfo_t *cdinfo)
                         bufs += len;
                     }
                     else
-                    {	
+                    {
                         buffer2[BUF2SIZE - 1] = '\0';
                         cdda_cdinfo_track_set(cdinfo, oldnum + 1, NULL, g_strdup(buffer2));
                         strncpy(buffer2, realstr, BUF2SIZE);
@@ -651,7 +643,7 @@ void cdda_cddb_get_info(cdda_disc_toc_t *toc, cdinfo_t *cdinfo)
 		cdinfo->is_valid = TRUE;
 
     } else  if ((cached_id != disc_id) && (strncmp(cdda_cfg.cddb_server,"file://",7) == 0)){
-        cached_id = disc_id;     
+        cached_id = disc_id;
         if(!scan_cddb_dir(cdda_cfg.cddb_server,cddb_file,disc_id))
             return;
         if(!cddb_read_file(cddb_file[0],&cddb_disc_info, cdinfo)){
@@ -687,14 +679,11 @@ static gchar* cddb_position_string(gchar * input)
 	return g_strdup_printf("%2d�%s'%c", atoi(deg), min, input[0]);
 }
 
-/* gtk_widget_destroyed(): clear a static window pointer when it dies. */
 static void cddb_window_destroyed(GtkWidget * widget, gpointer data)
 {
 	*(GtkWidget **) data = NULL;
 }
 
-/* GTK2's clist columns become GtkColumnView columns: one label per cell,
- * the column index travels in the closure. */
 static void server_column_setup(GtkSignalListItemFactory * factory,
 				gpointer list_item, gpointer data)
 {
@@ -753,7 +742,6 @@ static void cddb_server_dialog_ok_cb(GtkWidget *w, gpointer data)
 	gtk_window_destroy(GTK_WINDOW(server_dialog));
 }
 
-/* GTK2's select-row + GDK_2BUTTON_PRESS: activate accepts the row. */
 static void cddb_server_dialog_activated(GtkColumnView * view, guint position,
 					 gpointer data)
 {
@@ -771,7 +759,6 @@ static void cddb_server_dialog_response(GtkDialog * dialog, gint response,
 		gtk_window_destroy(GTK_WINDOW(dialog));
 }
 
-/* gtk_clist_moveto(last row) in a scrolled window. */
 static void cddb_scroll_log_to_end(void)
 {
 	GtkAdjustment *adj;
@@ -813,8 +800,6 @@ void cdda_cddb_show_server_dialog(GtkWidget *w, gpointer data)
 					  _("Unable to connect to CDDB-server"),
 					  _("OK"), FALSE, NULL, NULL);
 		else
-			/* CDDB level < 3 has the "sites" command,
-			   but the format is different. Not supported yet */
 			xmms_show_message(_("CDDB"),
 					  _("Can't get server list from the "
 					    "current CDDB-server\n"
@@ -833,10 +818,6 @@ void cdda_cddb_show_server_dialog(GtkWidget *w, gpointer data)
 	}
 	g_free(server);
 
-	/* gtk_dialog_new() + set_title/set_modal + hand-placed buttons in
-	 * the removed action area become one dialog with a response
-	 * signal; the server list becomes a GtkColumnView over a
-	 * GtkStringList per row, like libxmms' dir browser. */
 	server_dialog = gtk_dialog_new_with_buttons(_("CDDB servers"), NULL,
 						     GTK_DIALOG_MODAL,
 						     _("_OK"), GTK_RESPONSE_OK,
@@ -851,8 +832,6 @@ void cdda_cddb_show_server_dialog(GtkWidget *w, gpointer data)
 					GTK_RESPONSE_OK);
 
 	vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
-	/* gtk_container_set_border_width() has no GTK4 equivalent: the
-	 * margins live on the child. */
 	gtk_widget_set_margin_start(vbox, 15);
 	gtk_widget_set_margin_end(vbox, 15);
 	gtk_widget_set_margin_top(vbox, 15);
@@ -869,8 +848,6 @@ void cdda_cddb_show_server_dialog(GtkWidget *w, gpointer data)
 
 	for (col = 0; col < 4; col++)
 	{
-		/* g_object_new() rather than the constructor: its name
-		 * trips the signal-API audit grep. */
 		factory = GTK_LIST_ITEM_FACTORY(
 			g_object_new(GTK_TYPE_SIGNAL_LIST_ITEM_FACTORY,
 				     NULL));
@@ -930,10 +907,6 @@ static gboolean cddb_update_log_window(gpointer data)
 	if (temp_messages != NULL)
 	{
 		GList *temp;
-		/* GDK_THREADS_ENTER/LEAVE are gone: the timeout already
-		 * runs on the main context, the thread GTK4 talks to.
-		 * gtk_clist_freeze/thaw have no equivalent either - GTK4
-		 * batches the damage itself. */
 		for (temp = temp_messages; temp; temp = temp->next)
 		{
 			GtkWidget *label;
@@ -965,13 +938,9 @@ void cdda_cddb_show_network_window(GtkWidget *w, gpointer data)
 	g_signal_connect(debug_window, "destroy",
 			 G_CALLBACK(cddb_window_destroyed), &debug_window);
 	gtk_window_set_title(GTK_WINDOW(debug_window), "CDDB networkdebug");
-	/* gtk_window_set_policy(FALSE, TRUE, FALSE) was grow-only; GTK4
-	 * has only resizable, which already defaults to TRUE. */
 	gtk_window_set_default_size(GTK_WINDOW(debug_window), 400, 150);
 
 	vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
-	/* gtk_container_border_width() has no GTK4 equivalent: the
-	 * margins live on the child. */
 	gtk_widget_set_margin_start(vbox, 10);
 	gtk_widget_set_margin_end(vbox, 10);
 	gtk_widget_set_margin_top(vbox, 10);
@@ -982,8 +951,6 @@ void cdda_cddb_show_network_window(GtkWidget *w, gpointer data)
 	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(debug_scroll),
 				       GTK_POLICY_AUTOMATIC, GTK_POLICY_ALWAYS);
 	debug_list = gtk_list_box_new();
-	/* gtk_clist_set_button_actions(..., GTK_BUTTON_IGNORED): rows are
-	 * display-only. */
 	gtk_list_box_set_selection_mode(GTK_LIST_BOX(debug_list),
 					GTK_SELECTION_NONE);
 	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(debug_scroll),
@@ -996,8 +963,6 @@ void cdda_cddb_show_network_window(GtkWidget *w, gpointer data)
 	{
 		GtkWidget *label = gtk_label_new(temp->data);
 
-		/* gtk_clist_prepend(): every message goes to the top, so
-		 * the oldest ends up first and live lines append below. */
 		gtk_label_set_xalign(GTK_LABEL(label), 0.0);
 		gtk_list_box_insert(GTK_LIST_BOX(debug_list), label, 0);
 		temp = g_list_next(temp);
@@ -1010,8 +975,6 @@ void cdda_cddb_show_network_window(GtkWidget *w, gpointer data)
 	g_signal_connect_swapped(close, "clicked",
 				 G_CALLBACK(gtk_window_destroy), debug_window);
 	gtk_box_append(GTK_BOX(bbox), close);
-	/* GTK2 flagged it GTK_CAN_DEFAULT and grabbed it; GTK4 has one
-	 * default widget per window. */
 	gtk_window_set_default_widget(GTK_WINDOW(debug_window), close);
 
 	cddb_scroll_log_to_end();

@@ -1,8 +1,3 @@
-/* End-to-end regression test for the application icon: spawn the real
- * binary on a private Xvfb with an isolated HOME and assert what the X
- * server sees on the main window — the multi-size _NET_WM_ICON list panels
- * scale from, and the legacy 16x16 WM_HINTS pixmap kept for window managers
- * that predate it. */
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
 #include <X11/Xutil.h>
@@ -20,13 +15,12 @@
 #define WINDOW_WAIT_ATTEMPTS 100
 #define WINDOW_WAIT_DELAY_US 20000
 
-/* The renditions mainwin_set_icon() publishes, smallest first. */
 static const guint icon_sizes[] = { 16, 32, 48, 64, 128 };
 
 typedef struct
 {
 	guint width, height;
-	gulong *pixels; /* row-major ARGB */
+	gulong *pixels;
 }
 Icon;
 
@@ -118,7 +112,6 @@ static void remove_tree(const gchar *path)
 	g_rmdir(path);
 }
 
-/* Stops a spawned child (XMMS or Xvfb) reliably on tear-down. */
 static void terminate_child(GPid child)
 {
 	gint status = 0;
@@ -139,15 +132,11 @@ static void terminate_child(GPid child)
 	g_spawn_close_pid(child);
 }
 
-/* Duplicates the pipe write end onto fd 3 for Xvfb's -displayfd. */
 static void x11_displayfd_child_setup(gpointer data)
 {
 	dup2(GPOINTER_TO_INT(data), 3);
 }
 
-/* Spawns a private Xvfb with the given screen geometry; on success the
- * caller receives the pid and a display name (":N") that the server
- * picked via -displayfd. Returns FALSE when Xvfb is unavailable. */
 static gboolean start_xvfb(const gchar *geometry, GPid *xvfb_pid,
 			   gchar **display_name)
 {
@@ -174,7 +163,6 @@ static gboolean start_xvfb(const gchar *geometry, GPid *xvfb_pid,
 	}
 	close(fds[1]);
 
-	/* Xvfb writes the display number once it accepts connections. */
 	while (length < (gssize) sizeof(buffer) - 1)
 	{
 		gssize got = read(fds[0], buffer + length, 1);
@@ -203,9 +191,6 @@ static void free_icon(gpointer data)
 	g_free(icon);
 }
 
-/* Reads _NET_WM_ICON: each rendition is its width, its height, then
- * width * height ARGB pixels, in publication order. Returns NULL when the
- * property is absent. */
 static GList *read_net_wm_icon(Display *display, Window window)
 {
 	Atom type;
@@ -240,7 +225,6 @@ static GList *read_net_wm_icon(Display *display, Window window)
 	return icons;
 }
 
-/* Returns the geometry of a pixmap, or FALSE when it cannot be read. */
 static gboolean pixmap_geometry(Display *display, Pixmap pixmap,
 				guint *width, guint *height, guint *depth)
 {
@@ -278,15 +262,11 @@ static void test_main_window_publishes_multi_size_icon(void)
 	g_assert_nonnull(display);
 	XSetErrorHandler(record_x_error);
 
-	/* HOME and TMPDIR isolate the config and the remote-control socket
-	 * from any XMMS session running for the user running the test. */
 	environment = g_get_environ();
 	environment = g_environ_setenv(environment, "HOME", runtime_directory,
 				       TRUE);
 	environment = g_environ_setenv(environment, "TMPDIR", runtime_directory,
 				       TRUE);
-	/* Pin X11: a Wayland session would hide the windows from the
-	 * X11 probes below. */
 	environment = g_environ_setenv(environment, "GDK_BACKEND", "x11",
 				       TRUE);
 	spawned = g_spawn_async(NULL, arguments, environment,
@@ -299,7 +279,6 @@ static void test_main_window_publishes_multi_size_icon(void)
 	g_assert_true(main_window != None);
 	XSync(display, False);
 
-	/* Modern panels and taskbars scale from _NET_WM_ICON. */
 	icons = read_net_wm_icon(display, main_window);
 	g_assert_nonnull(icons);
 	g_assert_cmpuint(g_list_length(icons), ==, G_N_ELEMENTS(icon_sizes));
@@ -315,15 +294,12 @@ static void test_main_window_publishes_multi_size_icon(void)
 			g_hash_table_insert(colors,
 					    GUINT_TO_POINTER(icon->pixels[pixel] & 0xFFFFFF),
 					    GINT_TO_POINTER(1));
-		/* A rendition that failed to load would be blank. */
 		distinct = g_hash_table_size(colors);
 		g_assert_cmpuint(distinct, >, 16);
 		g_hash_table_destroy(colors);
 	}
 	g_list_free_full(icons, free_icon);
 
-	/* The legacy WM hints pixmap stays for window managers predating
-	 * _NET_WM_ICON. */
 	hints = XGetWMHints(display, main_window);
 	g_assert_nonnull(hints);
 	g_assert_true((hints->flags & IconPixmapHint) != 0);
@@ -359,9 +335,6 @@ int main(int argc, char **argv)
 	g_test_add_func("/app-icon/main-window-publishes-multi-size-icon",
 			test_main_window_publishes_multi_size_icon);
 
-	/* Self-host the X server: the test spawns a real XMMS instance, so
-	 * owning the server keeps the run deterministic regardless of how the
-	 * caller provides a display. */
 	if (!start_xvfb("1280x1024x24", &xvfb_pid, &xvfb_display))
 	{
 		g_print("Xvfb is not available; skipping the e2e suite\n");

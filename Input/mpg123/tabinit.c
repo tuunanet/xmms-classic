@@ -1,4 +1,3 @@
-
 #include <stdlib.h>
 
 #include "mpg123.h"
@@ -68,7 +67,7 @@ void mpg123_make_decode_tables_fpu(long scaleval)
 			scaleval = -scaleval;
 	}
 
-	for ( /* i=256 */ ; i < 512; i++, j--, table += 32)
+	for (   ; i < 512; i++, j--, table += 32)
 	{
 		if (table < mpg123_decwin + 512 + 16)
 			table[16] = table[0] = (double) intwinbase[j] / 65536.0 * (double) scaleval;
@@ -128,15 +127,10 @@ void mpg123_make_decode_tables(long scaleval)
 }
 
 
-
-
 void mpg123_make_conv16to8_table(void)
 {
 	int i;
 
-	/*
-	 * ????: 8.0 is right but on SB cards '2.0' is a better value ???
-	 */
 
 	if (!mpg123_conv16to8_buf)
 	{

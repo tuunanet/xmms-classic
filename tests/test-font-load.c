@@ -71,8 +71,6 @@ static void test_interim_semicondensed_playlist_migrates(void)
 {
 	BitmapFont *font, *current;
 
-	/* The previous default (13px bold semicondensed) resolves to the
-	 * current native 6x12 default through the migration list. */
 	cfg.use_fontsets = FALSE;
 	font = util_font_load((gchar *) XMMS_INTERIM_SEMICONDENSED_PLAYLIST_FONT);
 	current = util_font_load((gchar *) XMMS_DEFAULT_PLAYLIST_FONT);
@@ -114,10 +112,6 @@ static void test_preferred_playlist_default(void)
 	classic = bitmap_font_load("fixed");
 	g_assert_nonnull(font);
 	g_assert_nonnull(classic);
-	/* The default is a 6px-cell bitmap font at most as tall as the
-	 * classic fixed font. Exact metrics depend on the installed
-	 * bitmap set (xfonts-base), so assert relatively: the pattern
-	 * must not resolve to anything taller than the classic font. */
 	g_assert_cmpint(bitmap_font_text_width(font, "XMMS GTK2"), ==, 54);
 	g_assert_cmpint(bitmap_font_ascent(font) + bitmap_font_descent(font), <=,
 	                bitmap_font_ascent(classic) + bitmap_font_descent(classic));
@@ -135,8 +129,6 @@ static void test_default_playlist_font_is_unicode_fontset(void)
 {
 	BitmapFont *font, *latin1;
 
-	/* Unicode-first: an ISO10646-1 entry (X server built-in) plus the
-	 * Latin-1 twin that keeps the old default's ASCII metrics. */
 	g_assert_nonnull(strstr(XMMS_DEFAULT_PLAYLIST_FONT, "-iso10646-1"));
 	g_assert_nonnull(strchr(XMMS_DEFAULT_PLAYLIST_FONT, ','));
 
@@ -154,8 +146,6 @@ static void test_default_playlist_font_is_unicode_fontset(void)
 	cfg.use_fontsets = TRUE;
 	font = util_font_load((gchar *) XMMS_DEFAULT_PLAYLIST_FONT);
 	g_assert_nonnull(font);
-	/* A stream title carrying U+2019 must hit a real glyph, not a
-	 * substitution: the wide-char width is nonzero. */
 	g_assert_cmpint(bitmap_font_char_width(font, 0x2019),
 	                >, 0);
 	bitmap_font_free(font);
@@ -184,9 +174,6 @@ static void test_latin1_playlist_default_migrates(void)
 {
 	BitmapFont *font, *current;
 
-	/* The previous Latin-1 default resolves to the Unicode fontset
-	 * default through the migration list, so existing configs land
-	 * on it unchanged. */
 	cfg.use_fontsets = FALSE;
 	font = util_font_load((gchar *) XMMS_INTERIM_LATIN1_PLAYLIST_FONT);
 	current = util_font_load((gchar *) XMMS_DEFAULT_PLAYLIST_FONT);
@@ -204,9 +191,6 @@ static void test_hidpi_snap_playlist_font(void)
 {
 	BitmapFont *font;
 
-	/* The snap keys on a resolved default and a 2x+ skin scale:
-	 * bitmap XLFDs cannot upscale, so the naive 200% rewrite has no
-	 * match anywhere. */
 	g_assert_cmpstr(util_font_snap_default(
 		util_font_resolve_default(XMMS_DEFAULT_PLAYLIST_FONT), 200),
 	                ==, XMMS_HIDPI_PLAYLIST_FONT);
@@ -214,8 +198,6 @@ static void test_hidpi_snap_playlist_font(void)
 		util_font_resolve_default(XMMS_DEFAULT_PLAYLIST_FONT), 100));
 	g_assert_null(util_font_snap_default(NULL, 200));
 
-	/* The snap target is the largest real bitmap font, 10x20, in
-	 * both encodings. */
 	cfg.use_fontsets = FALSE;
 	font = util_font_load((gchar *) XMMS_HIDPI_PLAYLIST_FONT);
 	g_assert_nonnull(font);
@@ -244,8 +226,6 @@ static void test_scale_fontset_scales_every_entry(void)
 {
 	gchar *scaled;
 
-	/* The 200% skin-scale rewrite must hit both fontset entries; this
-	 * is the size that no bitmap font ships, driving the HiDPI snap. */
 	scaled = util_font_scale_name(XMMS_DEFAULT_PLAYLIST_FONT, 200);
 	g_assert_nonnull(scaled);
 	g_assert_cmpstr(scaled, ==,

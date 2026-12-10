@@ -1,12 +1,3 @@
-
-/*
- * Discrete Cosine Tansform (DCT) for subband synthesis
- * optimized for machines with no auto-increment. 
- * The performance is highly compiler dependend. Maybe
- * the mpg123_dct64.c version for 'normal' processor may be faster
- * even for Intel processors.
- */
-
 #include "mpg123.h"
 
 static void mpg123_dct64_1(real * out0, real * out1, real * b1, real * b2, real * samples)
@@ -302,10 +293,6 @@ static void mpg123_dct64_1(real * out0, real * out1, real * b1, real * b2, real 
 	out1[0x10 * 15] = b1[0x1F];
 }
 
-/*
- * the call via mpg123_dct64 is a trick to force GCC to use
- * (new) registers for the b1,b2 pointer to the bufs[xx] field
- */
 void mpg123_dct64(real * a, real * b, real * c)
 {
 	real bufs[0x40];

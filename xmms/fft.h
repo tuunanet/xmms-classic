@@ -23,23 +23,20 @@
 
 #define FFT_BUFFER_SIZE (1 << FFT_BUFFER_SIZE_LOG)
 
-/* sound sample - should be an signed 16 bit value */
 typedef short int sound_sample;
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-/* FFT library */
 typedef struct _struct_fft_state fft_state;
 fft_state *fft_init (void);
 void fft_perform (const sound_sample *input, float *output, fft_state *state);
 void fft_close (fft_state *state);
 
 
-
 #ifdef __cplusplus
 }
 #endif
 
-#endif /* _FFT_H_ */
+#endif

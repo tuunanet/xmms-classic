@@ -12,8 +12,6 @@ N_("Echo Plugin\n"
 static GtkWidget *conf_dialog = NULL, *surround_btn;
 static GtkAdjustment *echo_delay_adj, *echo_feedback_adj, *echo_volume_adj;
 
-/* gtk_widget_destroyed() is gone in GTK4: clear the static pointer
- * when the dialog dies so the entry point can open it again. */
 static void echo_dialog_destroyed(GtkWidget * widget, gpointer data)
 {
 	*(GtkWidget **) data = NULL;
@@ -84,9 +82,6 @@ void echo_configure(void)
 	echo_feedback_adj = gtk_adjustment_new(echo_feedback, 0, 100 + 10, 2, 10, 10);
 	echo_volume_adj = gtk_adjustment_new(echo_volume, 0, 100 + 10, 2, 10, 10);
 
-	/* gtk_table_new(2, 3, FALSE) + attach becomes a grid with the
-	 * same column/row coordinates; the container border width moves
-	 * onto the child as margins. */
 	table = gtk_grid_new();
 	gtk_grid_set_column_spacing(GTK_GRID(table), 5);
 	gtk_widget_set_margin_start(table, 5);
@@ -97,7 +92,6 @@ void echo_configure(void)
 		       table);
 
 	label = gtk_label_new(_("Delay: (ms)"));
-	/* gtk_misc_set_alignment(label, 1, 0.5) becomes xalign. */
 	gtk_label_set_xalign(GTK_LABEL(label), 1.0);
 	gtk_grid_attach(GTK_GRID(table), label, 0, 0, 1, 1);
 
@@ -109,9 +103,6 @@ void echo_configure(void)
 	gtk_label_set_xalign(GTK_LABEL(label), 1.0);
 	gtk_grid_attach(GTK_GRID(table), label, 0, 2, 1, 1);
 
-	/* gtk_hscale_new(adj) becomes gtk_scale_new(); set_usize
-	 * becomes set_size_request. Children are visible by default
-	 * in GTK4, so the gtk_widget_show() calls are gone. */
 	hscale = gtk_scale_new(GTK_ORIENTATION_HORIZONTAL, echo_delay_adj);
 	gtk_widget_set_size_request(hscale, 400, 35);
 	gtk_scale_set_digits(GTK_SCALE(hscale), 0);
@@ -133,13 +124,9 @@ void echo_configure(void)
 	gtk_box_append(GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(conf_dialog))),
 		       surround_btn);
 
-	/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END becomes the dialog's
-	 * own action area through gtk_dialog_add_button(). */
 	button = gtk_dialog_add_button(GTK_DIALOG(conf_dialog), _("OK"),
 				       GTK_RESPONSE_OK);
 	g_signal_connect(button, "clicked", G_CALLBACK(conf_ok_cb), NULL);
-	/* GTK2 flagged the buttons GTK_CAN_DEFAULT and grabbed one;
-	 * GTK4 has one default widget per window. */
 	gtk_window_set_default_widget(GTK_WINDOW(conf_dialog), button);
 
 	button = gtk_dialog_add_button(GTK_DIALOG(conf_dialog), _("Cancel"),

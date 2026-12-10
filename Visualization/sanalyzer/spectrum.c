@@ -29,9 +29,6 @@
 #define NUM_BANDS 16
 
 static GtkWidget *window = NULL,*area;
-/* The window background (the XMMS logo), the offscreen frame the bars
- * are stamped into, and the gradient each bar segment is copied from:
- * the old code kept these as GdkPixmaps. */
 static cairo_surface_t *bg_surface = NULL, *draw_surface = NULL, *bar_surface = NULL;
 static gboolean playing = FALSE;
 static gint16 bar_heights[NUM_BANDS];
@@ -49,18 +46,18 @@ VisPlugin sanalyzer_vp =
 	NULL,
 	NULL,
 	0,
-	NULL, /* Description */
+	NULL,
 	0,
-	1,		
-	sanalyzer_init, /* init */
-	sanalyzer_cleanup, /* cleanup */
-	NULL, /* about */
-	NULL, /* configure */
-	NULL, /* disable_plugin */
-	sanalyzer_playback_start, /* playback_start */
-	sanalyzer_playback_stop, /* playback_stop */
-	NULL, /* render_pcm */
-	sanalyzer_render_freq  /* render_freq */
+	1,
+	sanalyzer_init,
+	sanalyzer_cleanup,
+	NULL,
+	NULL,
+	NULL,
+	sanalyzer_playback_start,
+	sanalyzer_playback_stop,
+	NULL,
+	sanalyzer_render_freq
 };
 
 VisPlugin *get_vplugin_info(void)
@@ -79,19 +76,11 @@ static void sanalyzer_destroy_cb(GtkWidget *w,gpointer data)
 	sanalyzer_vp.disable_plugin(&sanalyzer_vp);
 }
 
-/* gtk_widget_destroyed(): clear the static pointer when the window
- * dies. */
 static void sanalyzer_destroyed(GtkWidget *w, gpointer data)
 {
 	*(GtkWidget **) data = NULL;
 }
 
-/* The XMMS logo as a cairo surface, painted where the old code used it
- * as the window's background pixmap. gdk_pixbuf_new_from_xpm_data() is
- * the only in-memory XPM reader GTK4 has (xmms/about.c uses it too);
- * the pixels are copied out by hand because gdk_cairo_set_source_pixbuf()
- * is deprecated as of GTK 4.20. The XPM mask is binary, so premultiplied
- * ARGB32 needs no scaling. */
 static cairo_surface_t *sanalyzer_logo_surface(void)
 {
 	GdkPixbuf *pixbuf;
@@ -133,8 +122,6 @@ static cairo_surface_t *sanalyzer_logo_surface(void)
 	return surface;
 }
 
-/* The bar gradient the old code pre-rendered into a 25 pixel wide
- * pixmap: red through yellow through green, top to bottom. */
 static cairo_surface_t *sanalyzer_bar_surface(void)
 {
 	cairo_surface_t *surface;
@@ -143,7 +130,6 @@ static cairo_surface_t *sanalyzer_bar_surface(void)
 
 	surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 25, HEIGHT);
 	cr = cairo_create(surface);
-	/* One pixel wide lines: gdk_draw_line() drew single pixels. */
 	cairo_set_line_width(cr, 1.0);
 
 	for(i = 0; i < HEIGHT / 2; i++)
@@ -193,8 +179,6 @@ static void sanalyzer_init(void)
 
 	window = gtk_window_new();
 	gtk_window_set_title(GTK_WINDOW(window),_("Spectrum analyzer"));
-	/* gtk_window_set_policy(FALSE, FALSE, FALSE) becomes
-	 * gtk_window_set_resizable(FALSE). */
 	gtk_window_set_resizable(GTK_WINDOW(window), FALSE);
 	gtk_window_set_default_size(GTK_WINDOW(window), WIDTH, HEIGHT);
 	g_signal_connect(window,"destroy",G_CALLBACK(sanalyzer_destroy_cb),NULL);
@@ -242,20 +226,17 @@ static void sanalyzer_cleanup(void)
 	}
 }
 
-/* Rebuilds the offscreen frame (black, then one gradient segment per
- * band) and asks for a repaint. The old code did this with gdk_draw_* on
- * a pixmap and let the window background show it. */
 static gint draw_func(gpointer data)
 {
 	gint i;
 	cairo_t *cr;
-	
+
 	if(!window)
 	{
 		timeout_tag = 0;
 		return FALSE;
 	}
-	
+
 	cr = cairo_create(draw_surface);
 	cairo_set_source_rgb(cr, 0.0, 0.0, 0.0);
 	cairo_paint(cr);
@@ -268,9 +249,6 @@ static gint draw_func(gpointer data)
 
 		if(h <= 0)
 			continue;
-		/* The same copy gdk_draw_pixmap() did: the gradient
-		 * slice from y = HEIGHT-1-h, h rows tall, lands on the
-		 * same rows of the frame, (WIDTH/NUM_BANDS)-1 wide. */
 		cairo_save(cr);
 		cairo_set_source_surface(cr, bar_surface, dx, 0);
 		cairo_rectangle(cr, dx, dy, (WIDTH / NUM_BANDS) - 1, h);
@@ -311,7 +289,7 @@ static void sanalyzer_render_freq(gint16 data[2][256])
 	gint y;
 
 	gint xscale[] = {0, 1, 2, 3, 5, 7, 10, 14, 20, 28, 40, 54, 74, 101, 137, 187, 255};
-	
+
 	if(!window)
 		return;
 	for(i = 0; i < NUM_BANDS; i++)
@@ -328,15 +306,15 @@ static void sanalyzer_render_freq(gint16 data[2][256])
 			if(y > HEIGHT - 1)
 				y = HEIGHT - 1;
 		}
- 
+
 		if(y > bar_heights[i])
 			bar_heights[i] = y;
 		else if(bar_heights[i] > 4)
 			bar_heights[i] -= 4;
 		else
 			bar_heights[i] = 0;
-		
+
 	}
 	draw_func(NULL);
-	return;			
+	return;
 }

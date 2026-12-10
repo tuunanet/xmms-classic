@@ -23,11 +23,6 @@ static GtkWidget *configure_win = NULL;
 static GtkWidget *buffer_time_spin, *period_time_spin;
 static GtkWidget *softvolume_toggle_button, *thread_buffer_time_spin;
 
-/* gtk_combo_new() becomes an editable entry with a GtkDropDown of the
- * same strings beside it (the pattern util.c uses for the add-URL
- * history). The parallel arrays map dropdown rows back to the values
- * the entry, and the config, hold: device ids for the PCM dropdown and
- * card numbers for the mixer-card dropdown. */
 static GtkWidget *devices_entry, *devices_drop;
 static GtkWidget *mixer_devices_box, *mixer_devices_entry, *mixer_devices_drop;
 static GPtrArray *device_ids = NULL;
@@ -40,8 +35,6 @@ static int current_mixer_card;
 #define GET_TOGGLE(tb) gtk_check_button_get_active(GTK_CHECK_BUTTON(tb))
 #define GET_CHARS(edit) gtk_editable_get_chars(GTK_EDITABLE(edit), 0, -1)
 
-/* gtk_widget_destroyed() is gone in GTK4: clear the static pointer
- * when the window dies so Configure can open it again. */
 static void configure_win_destroyed(GtkWidget * widget, gpointer data)
 {
 	*(GtkWidget **) data = NULL;
@@ -91,9 +84,6 @@ void alsa_save_config(void)
 	xmms_cfg_free(cfgfile);
 }
 
-/* The card menu behind the mixer-card GTK2 option menu becomes a
- * GtkStringList plus card_ids[]; returns the row matching active, the
- * way get_cards() returned the menu position to set_history(). */
 static int get_cards(GtkDropDown * dropdown, int active)
 {
 	int card = -1, err, set = 0, curr = -1;
@@ -161,9 +151,6 @@ static int get_mixer_devices(GtkDropDown * dropdown, int card)
 	list = GTK_STRING_LIST(gtk_drop_down_get_model(dropdown));
 	if (list)
 	{
-		/* gtk_combo_set_popdown_strings() becomes a splice of
-		 * the GtkStringList behind the dropdown; the additions
-		 * are NULL-terminated. */
 		old_n = g_list_model_get_n_items(G_LIST_MODEL(list));
 		n = g_list_length(items);
 		strv = g_new(const char *, n + 1);
@@ -231,10 +218,6 @@ static void get_devices_for_card(GtkStringList *list, int card)
 		descr = g_strconcat(card_name, ": ",
 				    snd_pcm_info_get_name(pcm_info),
 				    " (", device, ")", NULL);
-		/* gtk_list_item_new_with_label() + gtk_combo_set_item_string()
-		 * becomes the label in the string list with the device
-		 * string in the parallel id array (ownership moves to
-		 * device_ids). */
 		gtk_string_list_append(list, descr);
 		g_ptr_array_add(device_ids, device);
 		g_free(descr);
@@ -284,10 +267,6 @@ static void get_devices(GtkDropDown * dropdown)
 	gtk_drop_down_set_selected(dropdown, GTK_INVALID_LIST_POSITION);
 }
 
-/* notify::selected on the PCM-device dropdown: copy the row's device
- * string into the entry (what gtk_combo_set_item_string() did), then
- * clear the selection so the same row can be picked again - the way
- * util.c's history dropdown does. */
 static void device_selected_cb(GtkDropDown * dropdown, GParamSpec * pspec,
 			       gpointer data)
 {
@@ -301,7 +280,6 @@ static void device_selected_cb(GtkDropDown * dropdown, GParamSpec * pspec,
 	gtk_drop_down_set_selected(dropdown, GTK_INVALID_LIST_POSITION);
 }
 
-/* Same, for the mixer-device dropdown: its labels are the values. */
 static void mixer_device_selected_cb(GtkDropDown * dropdown, GParamSpec * pspec,
 				     gpointer data)
 {
@@ -329,8 +307,6 @@ static void mixer_card_cb(GtkWidget * widget, gpointer card)
 			  current_mixer_card);
 }
 
-/* notify::selected on the card GtkDropDown: the chosen row's card
- * number is what the GTK2 option menu item's activate carried. */
 static void mixer_card_selected_cb(GtkDropDown * dropdown, GParamSpec * pspec,
 				   gpointer data)
 {
@@ -368,8 +344,6 @@ void alsa_configure(void)
 
 	if (configure_win)
 	{
-		/* gdk_window_raise(configure_win->window) is gone:
-		 * present() raises and focuses an open window. */
 		gtk_window_present(GTK_WINDOW(configure_win));
 		return;
 	}
@@ -379,11 +353,8 @@ void alsa_configure(void)
 			 G_CALLBACK(configure_win_destroyed), &configure_win);
 	gtk_window_set_title(GTK_WINDOW(configure_win),
 			     _("ALSA Driver configuration"));
-	/* gtk_window_set_policy(FALSE, TRUE, FALSE): GTK4 only keeps
-	 * the grow half as gtk_window_set_resizable(). */
 	gtk_window_set_resizable(GTK_WINDOW(configure_win), TRUE);
 
-	/* The window's container border width moves onto its child. */
 	vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
 	gtk_widget_set_margin_start(vbox, 10);
 	gtk_widget_set_margin_end(vbox, 10);
@@ -440,8 +411,6 @@ void alsa_configure(void)
 
 	gtk_box_append(GTK_BOX(mixer_box), softvolume_toggle_button);
 
-	/* gtk_table_new(2, 2, FALSE) + attach becomes a grid with the
-	 * same column/row coordinates. */
 	mixer_table = gtk_grid_new();
 	gtk_grid_set_row_spacing(GTK_GRID(mixer_table), 5);
 	gtk_grid_set_column_spacing(GTK_GRID(mixer_table), 5);
@@ -449,12 +418,9 @@ void alsa_configure(void)
 
 	mixer_card_label = gtk_label_new(_("Mixer card:"));
 	gtk_label_set_justify(GTK_LABEL(mixer_card_label), GTK_JUSTIFY_LEFT);
-	/* gtk_misc_set_alignment(label, 0, 0.5) becomes xalign. */
 	gtk_label_set_xalign(GTK_LABEL(mixer_card_label), 0.0);
 	gtk_grid_attach(GTK_GRID(mixer_table), mixer_card_label, 0, 0, 1, 1);
 
-	/* GTK2 option menu becomes a GtkDropDown; get_cards() fills its
-	 * model and returns the row for the configured card. */
 	mixer_card_drop = gtk_drop_down_new(NULL, NULL);
 	mset = get_cards(GTK_DROP_DOWN(mixer_card_drop),
 			 alsa_cfg.mixer_card);
@@ -483,14 +449,9 @@ void alsa_configure(void)
 	gtk_editable_set_text(GTK_EDITABLE(mixer_devices_entry),
 			      alsa_cfg.mixer_device);
 
-	/* Connect before the initial selection: notify::selected is
-	 * what replaces each menu item's "activate". */
 	g_signal_connect(mixer_card_drop, "notify::selected",
 			 G_CALLBACK(mixer_card_selected_cb), NULL);
 	gtk_drop_down_set_selected(GTK_DROP_DOWN(mixer_card_drop), mset);
-	/* set_history() used to activate the item even when the index
-	 * did not change; seed the card explicitly, mixer_card_cb()
-	 * short-circuits when it is already current. */
 	if (card_ids && mset < card_ids->len)
 		mixer_card_cb(GTK_WIDGET(mixer_card_drop),
 			      GINT_TO_POINTER(g_array_index(card_ids, int,
@@ -524,8 +485,6 @@ void alsa_configure(void)
 	gtk_widget_set_margin_top(card_vbox, 5);
 	gtk_widget_set_margin_bottom(card_vbox, 5);
 
-	/* gtk_table_new(2, 2, TRUE) + attach becomes a homogeneous
-	 * grid with the same column/row coordinates. */
 	buffer_table = gtk_grid_new();
 	gtk_grid_set_row_homogeneous(GTK_GRID(buffer_table), TRUE);
 	gtk_grid_set_column_homogeneous(GTK_GRID(buffer_table), TRUE);
@@ -543,7 +502,6 @@ void alsa_configure(void)
 	buffer_time_adj = gtk_adjustment_new(alsa_cfg.buffer_time,
 					     200, 10000, 100, 100, 100);
 	buffer_time_spin = gtk_spin_button_new(buffer_time_adj, 8, 0);
-	/* gtk_widget_set_usize() becomes set_size_request(). */
 	gtk_widget_set_size_request(buffer_time_spin, 60, -1);
 	gtk_grid_attach(GTK_GRID(buffer_table), buffer_time_spin, 1, 0, 1, 1);
 
@@ -596,8 +554,6 @@ void alsa_configure(void)
 	gtk_notebook_append_page(GTK_NOTEBOOK(notebook), advanced_vbox,
 				 gtk_label_new(_("Advanced settings")));
 
-	/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END becomes a
-	 * homogeneous box aligned to the end of the window. */
 	bbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 	gtk_box_set_homogeneous(GTK_BOX(bbox), TRUE);
 	gtk_widget_set_halign(bbox, GTK_ALIGN_END);
@@ -606,8 +562,6 @@ void alsa_configure(void)
 	ok = gtk_button_new_with_label(_("OK"));
 	g_signal_connect(ok, "clicked", G_CALLBACK(configure_win_ok_cb), NULL);
 	gtk_box_append(GTK_BOX(bbox), ok);
-	/* GTK2 flagged the buttons GTK_CAN_DEFAULT and grabbed one;
-	 * GTK4 has one default widget per window. */
 	gtk_window_set_default_widget(GTK_WINDOW(configure_win), ok);
 
 	cancel = gtk_button_new_with_label(_("Cancel"));
@@ -615,7 +569,5 @@ void alsa_configure(void)
 				 G_CALLBACK(gtk_window_destroy), configure_win);
 	gtk_box_append(GTK_BOX(bbox), cancel);
 
-	/* Children are visible by default in GTK4; present() replaces
-	 * gtk_widget_show_all(). */
 	gtk_window_present(GTK_WINDOW(configure_win));
 }

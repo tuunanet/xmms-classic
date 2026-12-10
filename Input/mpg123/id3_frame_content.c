@@ -64,7 +64,6 @@ static char *pop_element(GSList **l)
 	else
 		ret = elem->c.str;
 
-	/* Remove link */
 	tmp = *l;
 	*l = g_slist_remove_link(*l, *l);
 	g_slist_free_1(tmp);
@@ -100,7 +99,6 @@ static GSList* id3_get_content_v23(struct id3_frame *frame)
 		}
 		else
 		{
-			/* Get ID3v1 genre number */
 			int num;
 			char *endptr;
 			num = strtol(ptr + 1, &endptr, 10);
@@ -117,15 +115,11 @@ static GSList* id3_get_content_v23(struct id3_frame *frame)
 	}
 
 	if (*ptr == 0) {
-		/* Unexpected end of ID */
 		g_slist_free(list);
 		g_free(input);
 		return NULL;
 	}
 
-	/*
-	 * Add plaintext refinement.
-	 */
 	if (strncmp(ptr, "((", 2))
 		ptr++;
 	list = push_element(list, -1, ptr);
@@ -138,7 +132,7 @@ static GSList* id3_get_content_v24(struct id3_frame *frame)
 {
 	GSList *list = NULL;
 	int offset = 0;
-	
+
 	while (offset < frame->fr_size - 1)
 	{
 		int num;
@@ -150,7 +144,6 @@ static GSList* id3_get_content_v24(struct id3_frame *frame)
 		if (!input)
 			break;
 
-		/* Get ID3v1 genre number */
 		num = strtol(input, &endptr, 10);
 		if (endptr && endptr != input && *endptr == '\0' &&
 		    num >= 0 && num < 256)
@@ -169,13 +162,6 @@ static GSList* id3_get_content_v24(struct id3_frame *frame)
 	return list;
 }
 
-/*
- * Function id3_get_content (frame)
- *
- *    Expand content type string of frame and return it.  Return NULL
- *    upon error.
- *
- */
 char *id3_get_content(struct id3_frame *frame)
 {
 	GSList *list;
@@ -184,7 +170,6 @@ char *id3_get_content(struct id3_frame *frame)
 
 	g_return_val_if_fail(frame->fr_desc->fd_id == ID3_TCON, NULL);
 
-	/* Check if frame is compressed */
 	if (id3_decompress_frame(frame) == -1)
 		return NULL;
 
@@ -197,7 +182,7 @@ char *id3_get_content(struct id3_frame *frame)
 
 	if (len == 0)
 		return g_strdup("");
-	
+
 	str_array = g_malloc0(sizeof (char *) * (len + 1));
 
 	while (len-- && list)

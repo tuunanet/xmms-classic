@@ -5,11 +5,8 @@
 #include "../xmms/xmms.h"
 #include "../xmms/util.h"
 
-Config cfg; /* util.c references the global; gc-sections drops the rest */
+Config cfg;
 
-/* Bitmap display filter: typographic punctuation that draws
- * inconsistently through the X11 UTF-8 conversion maps to ASCII;
- * everything else passes through. */
 
 static void test_filters_typographic_punctuation(void)
 {
@@ -40,10 +37,10 @@ static void test_leaves_other_text_untouched(void)
 {
 	static const gchar *const cases[] = {
 		"plain ascii 1998",
-		"caf\xc3\xa9",                          /* e-acute */
-		"\xe3\x81\x82\xe3\x81\x84\xe3\x81\x86", /* hiragana */
-		"r\xe2\x82\xac Euro",                   /* euro sign */
-		"",                                     /* empty */
+		"caf\xc3\xa9",
+		"\xe3\x81\x82\xe3\x81\x84\xe3\x81\x86",
+		"r\xe2\x82\xac Euro",
+		"",
 	};
 	gchar *out;
 	gsize i;

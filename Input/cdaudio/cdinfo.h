@@ -22,18 +22,12 @@
 
 #include <glib.h>
 
-/*
- * For holding info on a single CD track.
- */
 typedef struct {
 	gchar	*artist;
 	gchar	*title;
 	gint	num;
 } trackinfo_t;
 
-/*
- * For holding info on a complete CD.
- */
 typedef struct {
 	gboolean is_valid;
 	gchar	*albname;

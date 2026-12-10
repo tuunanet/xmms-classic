@@ -70,7 +70,6 @@ static char *folder[] =
 	"                ",
 	"                "};
 
-/* Icon by Jakub Steiner <jimmac@ximian.com> */
 
 /* XPM */
 static char *ofolder[] =
@@ -109,14 +108,8 @@ static char *ofolder[] =
 	"                ",
 	"                "};
 
-/* Folder icons, converted from the XPM data above on first use. */
 static GdkTexture *folder_texture = NULL, *ofolder_texture = NULL;
 
-/*
- * One directory in the browser.  The GtkCTree kept this data as row
- * user data; under GTK4 it is a plain GObject so it can be the item of
- * a GtkTreeListModel.
- */
 typedef struct _DirNode DirNode;
 typedef struct _DirNodeClass DirNodeClass;
 
@@ -177,15 +170,9 @@ dir_node_new(const char *name, const char *path)
 static gint
 dir_node_compare(gconstpointer a, gconstpointer b)
 {
-	/* Same order gtk_ctree_sort_node() produced after each scan. */
 	return strcmp(((const DirNode *) a)->name, ((const DirNode *) b)->name);
 }
 
-/*
- * GtkTreeListModelCreateModelFunc: scan a directory when its row first
- * needs to know whether it can be expanded.  Returns NULL for a leaf
- * (no subdirectories), which is what GtkCTree's is_leaf flag meant.
- */
 static GListModel *
 dir_node_create_children(gpointer item, gpointer data)
 {
@@ -207,7 +194,6 @@ dir_node_create_children(gpointer item, gpointer data)
 		char *full_path, *child_path;
 		DirNode *child;
 
-		/* Don't show hidden dirs, nor . and .. */
 		if (dirent->d_name[0] == '.')
 			continue;
 
@@ -321,7 +307,6 @@ dir_factory_unbind(GtkSignalListItemFactory *factory, GObject *object,
 	(void) factory;
 	(void) data;
 
-	/* The item is still set while "unbind" runs. */
 	row = gtk_list_item_get_item(list_item);
 	if (!row)
 		return;
@@ -361,11 +346,6 @@ dir_browser_find_child(GtkTreeListRow *row, const char *name)
 	return NULL;
 }
 
-/*
- * Walk current_path from the root, expanding every intermediate node the
- * way gtk_ctree_expand() did.  Returns the selected row (a reference),
- * falling back to the root when the path does not fully resolve.
- */
 static GtkTreeListRow *
 dir_browser_navigate(GtkTreeListModel *model, const char *path)
 {
@@ -377,7 +357,6 @@ dir_browser_navigate(GtkTreeListModel *model, const char *path)
 	if (!root)
 		return NULL;
 
-	/* The root was expanded unconditionally at creation. */
 	gtk_tree_list_row_set_expanded(root, TRUE);
 
 	row = g_object_ref(root);
@@ -413,7 +392,6 @@ dir_browser_navigate(GtkTreeListModel *model, const char *path)
 
 	if (!selected)
 	{
-		/* Unresolved path: same fallback as the GtkCTree had. */
 		g_object_unref(row);
 		selected = root;
 	}
@@ -421,10 +399,6 @@ dir_browser_navigate(GtkTreeListModel *model, const char *path)
 	return selected;
 }
 
-/*
- * Resolve path without changing any expansion state; used when the
- * window is re-shown to scroll back to the initially selected row.
- */
 static GtkTreeListRow *
 dir_browser_lookup(GtkTreeListModel *model, const char *path)
 {
@@ -604,14 +578,12 @@ GtkWidget *xmms_create_dir_browser(char *title, char *current_path, GtkSelection
 			selection = GTK_SELECTION_MODEL(
 				gtk_no_selection_new(G_LIST_MODEL(tree_model)));
 			break;
-		default: /* GTK_SELECTION_SINGLE, GTK_SELECTION_BROWSE */
+		default:
 			selection = GTK_SELECTION_MODEL(
 				gtk_single_selection_new(G_LIST_MODEL(tree_model)));
 			break;
 	}
 
-	/* The selection model and the view consume the references to the
-	 * models above; gtk_column_view_get_model() hands them back. */
 	view = gtk_column_view_new(selection);
 
 	factory = gtk_signal_list_item_factory_new();

@@ -28,8 +28,6 @@
 #include <gdk/gdkkeysyms.h>
 #include "mpg123.h"
 #include "id3v2-write.h"
-/* X11 before xmms/widget.h: WidgetEvent carries an Atom, and GTK4's
- * gtk.h no longer drags in the Xlib types GTK2's did. */
 #include <X11/Xlib.h>
 #include "xmms/widget.h"
 #include "xmms/util.h"
@@ -294,8 +292,6 @@ static void file_info_http(char *filename)
 	}
 }
 
-/* GtkComboBox's "select-child" becomes notify::selected on the GtkDropDown;
- * the genre id still comes from the row index into the sorted genre_list. */
 static void genre_set_current_from_index(guint index)
 {
 	struct genre_item *item = g_list_nth_data(genre_list, index);
@@ -312,8 +308,6 @@ static void genre_selected(GtkDropDown * dropdown, GParamSpec * pspec,
 static void genre_select_index(guint index)
 {
 	gtk_drop_down_set_selected(GTK_DROP_DOWN(genre_combo), index);
-	/* notify::selected stays quiet when the index does not change, so
-	 * update explicitly the way GTK2's select-child did. */
 	genre_set_current_from_index(index);
 }
 
@@ -332,13 +326,11 @@ static void genre_set_popdown(GtkWidget *combo, GList *genres)
 	g_object_unref(strings);
 }
 
-/* gtk_widget_destroyed(): clear the static window pointer when it dies. */
 static void file_info_destroyed(GtkWidget * widget, gpointer data)
 {
 	*(GtkWidget **) data = NULL;
 }
 
-/* gtk_entry_new_with_max_length(): GTK4 kept the limit on GtkEntry. */
 static GtkWidget *file_info_entry_new(gint max_length)
 {
 	GtkWidget *entry = gtk_entry_new();
@@ -347,7 +339,6 @@ static GtkWidget *file_info_entry_new(gint max_length)
 	return entry;
 }
 
-/* gtk_table_attach()'s xpad/ypad become margins on the grid child. */
 static void file_info_grid_attach(GtkGrid * grid, GtkWidget * child,
 				  guint column, guint row, guint colspan,
 				  gint xpad, gint ypad)
@@ -389,8 +380,6 @@ void mpg123_file_info_box(char *filename)
 		widget_connect_key(window, util_dialog_keypress_cb, NULL);
 
 		vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
-		/* gtk_container_set_border_width() has no GTK4 equivalent:
-		 * the margins live on the child. */
 		gtk_widget_set_margin_start(vbox, 10);
 		gtk_widget_set_margin_end(vbox, 10);
 		gtk_widget_set_margin_top(vbox, 10);
@@ -416,8 +405,6 @@ void mpg123_file_info_box(char *filename)
 		id3_frame = gtk_frame_new(_("ID3 Tag:"));
 		xmms_box_pack_start(GTK_BOX(left_vbox), id3_frame, FALSE, 0);
 
-		/* gtk_table_new()/gtk_table_attach() become a GtkGrid: the
-		 * label keeps column 0, the fields span the rest. */
 		table = gtk_grid_new();
 		gtk_widget_set_margin_start(table, 5);
 		gtk_widget_set_margin_end(table, 5);
@@ -485,8 +472,6 @@ void mpg123_file_info_box(char *filename)
 		gtk_label_set_xalign(GTK_LABEL(label), 1.0);
 		file_info_grid_attach(GTK_GRID(table), label, 0, 5, 1, 5, 5);
 
-		/* gtk_combo_new() becomes a GtkDropDown over a GtkStringList;
-		 * the sorted genre_list still supplies the row order. */
 		genre_combo = gtk_drop_down_new(NULL, NULL);
 		if (!genre_list)
 		{
@@ -511,8 +496,6 @@ void mpg123_file_info_box(char *filename)
 		gtk_widget_set_hexpand(genre_combo, TRUE);
 		file_info_grid_attach(GTK_GRID(table), genre_combo, 1, 5, 3, 0, 5);
 
-		/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END becomes a
-		 * homogeneous box aligned to the end of the frame. */
 		bbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 		gtk_box_set_homogeneous(GTK_BOX(bbox), TRUE);
 		gtk_widget_set_halign(bbox, GTK_ALIGN_END);
@@ -531,8 +514,6 @@ void mpg123_file_info_box(char *filename)
 		g_signal_connect_swapped(cancel, "clicked",
 					 G_CALLBACK(gtk_window_destroy), window);
 		xmms_box_pack_start(GTK_BOX(bbox), cancel, TRUE, 0);
-		/* GTK2 flagged the buttons GTK_CAN_DEFAULT and grabbed Save;
-		 * GTK4 has one default widget per window. */
 		gtk_window_set_default_widget(GTK_WINDOW(window), save);
 
 		mpeg_frame = gtk_frame_new(_("MPEG Info:"));
@@ -655,7 +636,6 @@ void mpg123_file_info_box(char *filename)
 					      tag.album, 30);
 				set_entry_tag(GTK_ENTRY(year_entry),
 					      tag.year, 4);
-				/* Check for v1.1 tags */
 				if (tag.u.v1_1.__zero == 0 && tag.u.v1_1.track_number > 0)
 				{
 					char *temp = g_strdup_printf("%d", tag.u.v1_1.track_number);
@@ -670,12 +650,12 @@ void mpg123_file_info_box(char *filename)
 						      tag.u.v1_0.comment, 30);
 					gtk_editable_set_text(GTK_EDITABLE(tracknum_entry), "");
 				}
-				
+
 				genre_select_index(genre_find_index(genre_list, tag.genre));
 			}
 		}
 		rewind(fh);
-		
+
 		if (!mpg123_get_first_frame(fh, &frm, &buf))
 		{
 			fclose(fh);

@@ -23,74 +23,50 @@
 
 #include <glib.h>
 
-/*
- * Option flags to id3_open_*().
- */
 #define ID3_OPENF_NONE		0x0000
 #define ID3_OPENF_NOCHK		0x0001
 #define ID3_OPENF_CREATE	0x0002
 
 
-/*
- * The size of the read buffer used by file operations.
- */
 #define ID3_FD_BUFSIZE	8192
 
 
-/*
- * Structure describing the ID3 tag.
- */
 struct id3_tag {
-	int id3_type;		/* Memory or file desriptor */
-	int id3_oflags;		/* Flags from open call */
-	int id3_flags;		/* Flags from tag header */
-	int id3_altered;	/* Set when tag has been altered */
-	int id3_newtag;		/* Set if this is a new tag */
+	int id3_type;
+	int id3_oflags;
+	int id3_flags;
+	int id3_altered;
+	int id3_newtag;
 
-	int id3_version;	/* Major ID3 version number */
-	int id3_revision;	/* ID3 revision number */
+	int id3_version;
+	int id3_revision;
 
-	int id3_tagsize;	/* Total size of ID3 tag */
-	int id3_pos;		/* Current position within tag */
-    
-	char *id3_error_msg;	/* Last error message */
+	int id3_tagsize;
+	int id3_pos;
 
-	char id3_buffer[256];	/* Used for various strings */
+	char *id3_error_msg;
+
+	char id3_buffer[256];
 
 	union {
-		/*
-		 * Memory specific fields.
-		 */
 		struct {
 			void *id3_ptr;
 		} me;
 
-		/*
-		 * File desc. specific fields.
-		 */
 		struct {
 			int id3_fd;
 			void *id3_buf;
 		} fd;
 
-		/*
-		 * File ptr. specific fields.
-		 */
 		struct {
 			FILE *id3_fp;
 			void *id3_buf;
 		} fp;
 	} s;
 
-	/*
-	 * Functions for doing operations within ID3 tag.
-	 */
 	int (*id3_seek)(struct id3_tag *, int);
 	void *(*id3_read)(struct id3_tag *, void *, int);
 
-	/*
-	 * Linked list of ID3 frames.
-	 */
 	GList *id3_frame;
 };
 
@@ -100,9 +76,6 @@ struct id3_tag {
 #define ID3_TYPE_FP	3
 
 
-/*
- * Structure describing an ID3 frame.
- */
 struct id3_frame {
 	struct id3_tag *fr_owner;
 	struct id3_framedesc *fr_desc;
@@ -111,20 +84,17 @@ struct id3_frame {
 	unsigned char fr_grouping;
 	unsigned char fr_altered;
 
-	void *fr_data;		/* Pointer to frame data, excluding headers */
-	int fr_size;		/* Size of uncompressed frame */
+	void *fr_data;
+	int fr_size;
 
-	void *fr_raw_data;	/* Frame data */
-	guint fr_raw_size;	/* Frame size */
+	void *fr_raw_data;
+	guint fr_raw_size;
 
-	void *fr_data_z;	/* The decompressed compressed frame */
-	guint fr_size_z;	/* Size of decompressed compressed frame */
+	void *fr_data_z;
+	guint fr_size_z;
 };
 
 
-/*
- * Structure describing an ID3 frame type.
- */
 struct id3_framedesc {
 	guint32 fd_id;
 	char fd_idstr[4];
@@ -132,19 +102,12 @@ struct id3_framedesc {
 };
 
 
-/*
- * Text encodings.
- */
 #define ID3_ENCODING_ISO_8859_1	0x00
 #define ID3_ENCODING_UTF16	0x01
 #define ID3_ENCODING_UTF16BE	0x02
 #define ID3_ENCODING_UTF8	0x03
 
 
-
-/*
- * ID3 frame id numbers.
- */
 #define ID3_FRAME_ID(a,b,c,d)   ((a << 24) | (b << 16) | (c << 8) | d)
 
 #define ID3_AENC	ID3_FRAME_ID('A','E','N','C')
@@ -240,9 +203,6 @@ struct id3_framedesc {
 #define ID3_WPUB	ID3_FRAME_ID('W','P','U','B')
 #define ID3_WXXX	ID3_FRAME_ID('W','X','X','X')
 
-/*
- * Version 2.2.0 
- */
 
 #define ID3_FRAME_ID_22(a, b, c)   ((a << 16) | (b << 8) | c)
 
@@ -317,11 +277,7 @@ struct id3_framedesc {
 #define ID3_TEXT_FRAME_PTR(frame) \
 	((char *)(frame)->fr_data + 1)
 
-/*
- * Prototypes.
- */
 
-/* From id3.c */
 struct id3_tag *id3_open_mem(void *, int);
 struct id3_tag *id3_open_fd(int, int);
 struct id3_tag *id3_open_fp(FILE *, int);
@@ -331,7 +287,6 @@ int id3_tell(struct id3_tag *);
 int id3_alter_file(struct id3_tag *);
 int id3_write_tag(struct id3_tag *, int);
 
-/* From id3_frame.c */
 int id3_read_frame(struct id3_tag *id3);
 struct id3_frame *id3_get_frame(struct id3_tag *, guint32, int);
 int id3_delete_frame(struct id3_frame *frame);
@@ -340,7 +295,6 @@ int id3_decompress_frame(struct id3_frame *);
 void id3_destroy_frames(struct id3_tag *id);
 void id3_frame_clear_data(struct id3_frame *frame);
 
-/* From id3_frame_text.c */
 guint id3_string_size(guint8 encoding, const char* text);
 char* id3_string_decode(guint8 encoding, const char* text);
 gint8 id3_get_encoding(struct id3_frame *);
@@ -353,14 +307,11 @@ int id3_set_text(struct id3_frame *, char *);
 int id3_set_text_number(struct id3_frame *, int);
 gboolean id3_frame_is_text(struct id3_frame *frame);
 
-/* From id3_frame_content.c */
 char *id3_get_content(struct id3_frame *);
 
-/* From id3_frame_url.c */
 char *id3_get_url(struct id3_frame *);
 char *id3_get_url_desc(struct id3_frame *);
 
-/* From id3_tag.c */
 void id3_init_tag(struct id3_tag *id3);
 int id3_read_tag(struct id3_tag *id3);
 
@@ -368,4 +319,4 @@ char *convert_from_utf16(const unsigned char *utf16);
 char *convert_from_utf16be(const unsigned char *utf16);
 
 
-#endif /* ID3_H */
+#endif

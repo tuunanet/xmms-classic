@@ -29,4 +29,4 @@ enum {
 	REPLAYGAIN_MODE_LAST
 };
 
-#endif  /* __VORBIS_H__ */
+#endif

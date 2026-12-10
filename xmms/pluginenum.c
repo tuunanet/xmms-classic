@@ -125,16 +125,7 @@ void init_plugins(void)
 	scan_plugins(dir);
 	g_free(dir);
 
-	/*
-	 * Having directories below ~/.xmms/Plugins is depreciated and
-	 * might be removed at some point.
-	 */
 
-	/*
-	 * This is in a separate loop so if the user puts them in the
-	 * wrong dir we'll still get them in the right order (home dir
-	 * first)                                                - Zinx
-	 */
 	while (plugin_dir_list[dirsel])
 	{
 		dir = g_strconcat(g_get_home_dir(), "/.xmms/Plugins/",
@@ -146,10 +137,6 @@ void init_plugins(void)
 #endif
 
 #ifdef BUILD_PLUGIN_DIR
-	/*
-	 * An uninstalled binary needs the plugins that were built alongside it.
-	 * Do not use that tree after installation, where PLUGIN_DIR is available.
-	 */
 	if (!g_file_test(PLUGIN_DIR, G_FILE_TEST_IS_DIR))
 	{
 		while (build_plugin_dir_list[dirsel])
@@ -204,11 +191,6 @@ void init_plugins(void)
 	while (node)
 	{
 		OutputPlugin *op = node->data;
-		/*
-		 * Only test basename to avoid problems when changing
-		 * prefix.  We will only see one plugin with the same
-		 * basename, so this is usually what the user want.
-		 */
 		if (!strcmp(g_basename(cfg.outputplugin),
 			    g_basename(op->filename)))
 			op_data->current_output_plugin = op;
@@ -242,11 +224,7 @@ void init_plugins(void)
 static void* open_dynamic_lib(char *filename)
 {
 #ifdef HPUX
-	/*
-	 * Use shl_load family of functions on HP-UX. HP-UX does not
-	 * support dlopen on 32-bit PA-RISC executables
-	 */
-	return shl_load(filename, BIND_DEFERRED, 0); 
+	return shl_load(filename, BIND_DEFERRED, 0);
 #else
 	return dlopen(filename, RTLD_NOW);
 #endif
@@ -278,14 +256,14 @@ static void* find_dynamic_symbol(void *handle, char *symbol)
 	return symh;
 #else
 	return dlsym(handle, symbol);
-#endif /* SYMBOL_PREFIX */
-#endif /* HPUX */
+#endif
+#endif
 }
 
 static void dynamic_lib_error(void)
 {
 #ifdef HPUX
-	perror("Error loading plugin!"); 
+	perror("Error loading plugin!");
 #else
 	fprintf(stderr, "%s\n", dlerror());
 #endif
@@ -295,10 +273,6 @@ static int plugin_check_duplicate(char *filename)
 {
 	GList *l;
 	char *base_filename = g_basename(filename);
-	/*
-	 * erg.. gotta check 'em all, surely there's a better way
-	 *                                                 - Zinx
-	 */
 
 	for (l = ip_data->input_list; l; l = l->next)
 		if (!strcmp(base_filename,
@@ -336,7 +310,7 @@ void add_plugin(char * filename)
 
 	if (plugin_check_duplicate(filename))
 		return;
-	
+
 	if ((h = open_dynamic_lib(filename)) == NULL)
 	{
 		dynamic_lib_error();

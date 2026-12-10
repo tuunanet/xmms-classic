@@ -19,8 +19,6 @@
 #define XMMS_H
 
 #include <gtk/gtk.h>
-/* GTK4 moved the X11 backend header one level down; the direct Xlib calls
- * this tree still makes live behind GDK_DISPLAY_XDISPLAY / GDK_SURFACE_XID. */
 #include <gdk/x11/gdkx.h>
 #include <gdk/gdkkeysyms.h>
 #include <X11/Xlib.h>
@@ -41,8 +39,6 @@
 
 #include <math.h>
 
-/* widget.h defines WidgetEvent, which util.h and dock.h refer to, so it
- * has to come before them. */
 #include "widget.h"
 #include "bmp.h"
 #include "util.h"

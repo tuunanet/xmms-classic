@@ -1,6 +1,5 @@
-
-/* 
- * Mpeg Layer-3 audio decoder 
+/*
+ * Mpeg Layer-3 audio decoder
  * --------------------------
  * copyright (c) 1995-1999 by Michael Hipp.
  * All rights reserved. See also 'README'
@@ -47,13 +46,11 @@ struct bandInfoStruct
 int longLimit[9][23];
 int shortLimit[9][14];
 
-/* Used by the getbits macros */
 static unsigned long rval;
 static unsigned char rval_uc;
 
 struct bandInfoStruct bandInfo[9] =
 {
-/* MPEG 1.0 */
  { {0,4,8,12,16,20,24,30,36,44,52,62,74, 90,110,134,162,196,238,288,342,418,576},
    {4,4,4,4,4,4,6,6,8, 8,10,12,16,20,24,28,34,42,50,54, 76,158},
    {0,4*3,8*3,12*3,16*3,22*3,30*3,40*3,52*3,66*3, 84*3,106*3,136*3,192*3},
@@ -69,16 +66,10 @@ struct bandInfoStruct bandInfo[9] =
    {0,4*3,8*3,12*3,16*3,22*3,30*3,42*3,58*3,78*3,104*3,138*3,180*3,192*3} ,
    {4,4,4,4,6,8,12,16,20,26,34,42,12} }  ,
 
-/* MPEG 2.0 */
  { {0,6,12,18,24,30,36,44,54,66,80,96,116,140,168,200,238,284,336,396,464,522,576},
    {6,6,6,6,6,6,8,10,12,14,16,20,24,28,32,38,46,52,60,68,58,54 } ,
    {0,4*3,8*3,12*3,18*3,24*3,32*3,42*3,56*3,74*3,100*3,132*3,174*3,192*3} ,
    {4,4,4,6,6,8,10,14,18,26,32,42,18 } } ,
-/*
- { {0,6,12,18,24,30,36,44,54,66,80,96,114,136,162,194,232,278,330,394,464,540,576},
-   {6,6,6,6,6,6,8,10,12,14,16,18,22,26,32,38,46,52,64,70,76,36 } ,
-*/
-/* changed 19th value fropm 330 to 332 */
  { {0,6,12,18,24,30,36,44,54,66,80,96,114,136,162,194,232,278,332,394,464,540,576},
    {6,6,6,6,6,6,8,10,12,14,16,18,22,26,32,38,46,54,62,70,76,36 } ,
    {0,4*3,8*3,12*3,18*3,26*3,36*3,48*3,62*3,80*3,104*3,136*3,180*3,192*3} ,
@@ -88,7 +79,6 @@ struct bandInfoStruct bandInfo[9] =
    {6,6,6,6,6,6,8,10,12,14,16,20,24,28,32,38,46,52,60,68,58,54 },
    {0,4*3,8*3,12*3,18*3,26*3,36*3,48*3,62*3,80*3,104*3,134*3,174*3,192*3},
    {4,4,4,6,8,10,12,14,18,24,30,40,18 } } ,
-/* MPEG 2.5 */
  { {0,6,12,18,24,30,36,44,54,66,80,96,116,140,168,200,238,284,336,396,464,522,576} ,
    {6,6,6,6,6,6,8,10,12,14,16,20,24,28,32,38,46,52,60,68,58,54},
    {0,12,24,36,54,78,108,144,186,240,312,402,522,576},
@@ -109,15 +99,12 @@ static int mapbuf2[9][44];
 static int *map[9][3];
 static int *mapend[9][3];
 
-static unsigned int n_slen2[512];	/* MPEG 2.0 slen for 'normal' mode */
-static unsigned int i_slen2[256];	/* MPEG 2.0 slen for intensity stereo */
+static unsigned int n_slen2[512];
+static unsigned int i_slen2[256];
 
 static real tan1_1[16], tan2_1[16], tan1_2[16], tan2_2[16];
 static real pow1_1[2][16], pow2_1[2][16], pow1_2[2][16], pow2_2[2][16];
 
-/* 
- * init tables for layer-3 
- */
 void mpg123_init_layer3(int down_sample_sblimit)
 {
 	int i, j, k, l;
@@ -356,9 +343,6 @@ void mpg123_init_layer3(int down_sample_sblimit)
 	}
 }
 
-/*
- * read additional side information (for MPEG 1 and MPEG 2)
- */
 static int III_get_side_info(struct III_sideinfo *si, int stereo,
 			      int ms_stereo, long sfreq, int single, int lsf)
 {
@@ -393,8 +377,6 @@ static int III_get_side_info(struct III_sideinfo *si, int stereo,
 			gr_info->big_values = mpg123_getbits(9);
 			if (gr_info->big_values > 288)
 			{
-				/*  fprintf(stderr, "big_values too large!\n"); */
-				/*  gr_info->big_values = 288; */
 				return 0;
 			}
 			gr_info->pow2gain = gainpow2 + 256 - mpg123_getbits_fast(8) + powdiff;
@@ -403,36 +385,26 @@ static int III_get_side_info(struct III_sideinfo *si, int stereo,
 			gr_info->scalefac_compress = mpg123_getbits(tab[4]);
 
 			if (mpg123_get1bit())
-			{	/* window switch flag  */
+			{
 				int i;
 
 				gr_info->block_type = mpg123_getbits_fast(2);
 				gr_info->mixed_block_flag = mpg123_get1bit();
 				gr_info->table_select[0] = mpg123_getbits_fast(5);
 				gr_info->table_select[1] = mpg123_getbits_fast(5);
-				/*
-				 * table_select[2] not needed, because
-				 * there is no region2, but to satisfy
-				 * some verifications tools we set it
-				 * either.
-				 */
 				gr_info->table_select[2] = 0;
 				for (i = 0; i < 3; i++)
 					gr_info->full_gain[i] = gr_info->pow2gain + (mpg123_getbits_fast(3) << 3);
 
 				if (gr_info->block_type == 0)
 				{
-					/*  fprintf(stderr,	"Blocktype == 0 and window-switching == 1 not allowed.\n"); */
-					/*  exit(1); */
 					return 0;
 				}
 
-				/* region_count/start parameters are implicit in this case. */
 				if (!lsf || gr_info->block_type == 2)
 					gr_info->region1start = 36 >> 1;
 				else
 				{
-					/* check this again for 2.5 and sfreq=8 */
 					if (sfreq == 8)
 						gr_info->region1start =	108 >> 1;
 					else
@@ -466,9 +438,6 @@ static int III_get_side_info(struct III_sideinfo *si, int stereo,
 }
 
 
-/*
- * read scalefactors
- */
 static int III_get_scale_factors_1(int *scf, struct gr_info_s *gr_info)
 {
 	static const unsigned char slen[2][16] = {
@@ -490,7 +459,7 @@ static int III_get_scale_factors_1(int *scf, struct gr_info_s *gr_info)
 			for (i = 8; i; i--)
 				*scf++ = mpg123_getbits_fast(num0);
 			i = 9;
-			numbits -= num0;	/* num0 * 17 + num1 * 18 */
+			numbits -= num0;
 		}
 
 		for (; i; i--)
@@ -499,7 +468,7 @@ static int III_get_scale_factors_1(int *scf, struct gr_info_s *gr_info)
 			*scf++ = mpg123_getbits_fast(num1);
 		*scf++ = 0;
 		*scf++ = 0;
-		*scf++ = 0;	/* short[13][0..2] = 0 */
+		*scf++ = 0;
 	}
 	else
 	{
@@ -507,7 +476,7 @@ static int III_get_scale_factors_1(int *scf, struct gr_info_s *gr_info)
 		int scfsi = gr_info->scfsi;
 
 		if (scfsi < 0)
-		{		/* scfsi < 0 => granule == 0 */
+		{
 			for (i = 11; i; i--)
 				*scf++ = mpg123_getbits_fast(num0);
 			for (i = 10; i; i--)
@@ -561,7 +530,7 @@ static int III_get_scale_factors_1(int *scf, struct gr_info_s *gr_info)
 			{
 				scf += 5;
 			}
-			*scf++ = 0;	/* no l[21] in original sources */
+			*scf++ = 0;
 		}
 	}
 	return numbits;
@@ -583,7 +552,7 @@ static int III_get_scale_factors_2(int *scf, struct gr_info_s *gr_info, int i_st
 		 {6, 15, 12, 0}, {6, 12, 9, 6}, {6, 18, 9, 0}}
 	};
 
-	if (i_stereo)		/* i_stereo AND second channel -> mpg123_do_layer3() checks this */
+	if (i_stereo)
 		slen = i_slen2[gr_info->scalefac_compress >> 1];
 	else
 		slen = n_slen2[gr_info->scalefac_compress];
@@ -630,10 +599,6 @@ static int pretab1[22] =
 static int pretab2[22] =
 {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 
-/*
- * Dequantize samples (includes huffman decoding)
- */
-/* 24 is enough because tab13 has max. a 19 bit huffvector */
 #define BITSHIFT ((sizeof (long) - 1) * 8)
 
 #define REFRESH_MASK()							\
@@ -654,7 +619,6 @@ static int III_dequantize_sample(real xr[SBLIMIT][SSLIMIT], int *scf,
 
 	int num = mpg123_getbitoffset();
 	long mask;
-	/* we must split this, because for num==0 the shift is undefined if you do it in one step */
 	mask = ((unsigned long) mpg123_getbits(num)) << BITSHIFT;
 	mask <<= 8 - num;
 	part2remain -= num;
@@ -665,10 +629,6 @@ static int III_dequantize_sample(real xr[SBLIMIT][SSLIMIT], int *scf,
 		int region2 = gr_info->region2start;
 
 		l3 = ((576 >> 1) - bv) >> 1;
-/*
- * we may lose the 'odd' bit here !! 
- * check this later again 
- */
 		if (bv <= region1)
 		{
 			l[0] = bv;
@@ -693,9 +653,6 @@ static int III_dequantize_sample(real xr[SBLIMIT][SSLIMIT], int *scf,
 
 	if (gr_info->block_type == 2)
 	{
-		/*
-		 * decoding with short or mixed mode BandIndex table 
-		 */
 		int i, max[4];
 		int step = 0, lwin = 3, cb = 0;
 		register real v = 0.0;
@@ -711,7 +668,6 @@ static int III_dequantize_sample(real xr[SBLIMIT][SSLIMIT], int *scf,
 		else
 		{
 			max[0] = max[1] = max[2] = max[3] = -1;
-			/* max[3] not really needed in this case */
 			m = map[sfreq][1];
 			me = mapend[sfreq][1];
 		}
@@ -874,17 +830,16 @@ static int III_dequantize_sample(real xr[SBLIMIT][SSLIMIT], int *scf,
 		}
 
 		if (lwin < 3)
-		{		/* short band? */
+		{
 			while (1)
 			{
-				/* HACK Prevent overflowing the xr buffer */
 				if (mc * 6 > &xr[SBLIMIT][SSLIMIT] - xrpnt)
 					return 1;
-					
+
 				for (; mc > 0; mc--)
 				{
 					*xrpnt = 0.0;
-					xrpnt += 3;	/* short band -> step=3 */
+					xrpnt += 3;
 					*xrpnt = 0.0;
 					xrpnt += 3;
 				}
@@ -893,8 +848,8 @@ static int III_dequantize_sample(real xr[SBLIMIT][SSLIMIT], int *scf,
 				mc = *m++;
 				xrpnt = ((real *) xr) + *m++;
 				if (*m++ == 0)
-					break;	/* optimize: field will be set to zero at the end of the function */
-				m++;	/* cb */
+					break;
+				m++;
 			}
 		}
 
@@ -913,9 +868,6 @@ static int III_dequantize_sample(real xr[SBLIMIT][SSLIMIT], int *scf,
 	}
 	else
 	{
-		/*
-		 * decoding with 'long' BandIndex table (block_type != 2)
-		 */
 		int *pretab = gr_info->preflag ? pretab1 : pretab2;
 		int i, max = -1;
 		int cb = 0;
@@ -923,9 +875,6 @@ static int III_dequantize_sample(real xr[SBLIMIT][SSLIMIT], int *scf,
 		register real v = 0.0;
 		int mc = 0;
 
-		/*
-		 * long hash table values
-		 */
 		for (i = 0; i < 3; i++)
 		{
 			int lp = l[i];
@@ -939,9 +888,6 @@ static int III_dequantize_sample(real xr[SBLIMIT][SSLIMIT], int *scf,
 				{
 					mc = *m++;
 					cb = *m++;
-/*  					if (cb == 21) */
-/*  						v = 0.0; */
-/*  					else */
 						v = gr_info->pow2gain[((*scf++) + (*pretab++)) << shift];
 
 				}
@@ -1013,9 +959,6 @@ static int III_dequantize_sample(real xr[SBLIMIT][SSLIMIT], int *scf,
 			}
 		}
 
-		/*
-		 * short (count1table) values
-		 */
 		for (; l3 && (part2remain + num > 0); l3--)
 		{
 			struct newhuff *h = htc + gr_info->count1table_select;
@@ -1043,9 +986,6 @@ static int III_dequantize_sample(real xr[SBLIMIT][SSLIMIT], int *scf,
 					{
 						mc = *m++;
 						cb = *m++;
-/*  						if (cb == 21) */
-/*  							v = 0.0; */
-/*  						else */
 							v = gr_info->pow2gain[((*scf++) + (*pretab++)) << shift];
 					}
 					mc--;
@@ -1082,23 +1022,18 @@ static int III_dequantize_sample(real xr[SBLIMIT][SSLIMIT], int *scf,
 
 	while (part2remain > 16)
 	{
-		mpg123_getbits(16);	/* Dismiss stuffing Bits */
+		mpg123_getbits(16);
 		part2remain -= 16;
 	}
 	if (part2remain > 0)
 		mpg123_getbits(part2remain);
 	else if (part2remain < 0)
 	{
-/*  		fprintf(stderr, "mpg123: Can't rewind stream by %d bits!\n", */
-/*  			-part2remain); */
-		return 1;	/* -> error */
+		return 1;
 	}
 	return 0;
 }
 
-/* 
- * III_stereo: calculate real channel values for Joint-I-Stereo-mode
- */
 static void III_i_stereo(real xr_buf[2][SBLIMIT][SSLIMIT], int *scalefac, struct gr_info_s *gr_info, int sfreq, int ms_stereo, int lsf)
 {
 	real(*xr)[SBLIMIT * SSLIMIT] = (real(*)[SBLIMIT * SSLIMIT]) xr_buf;
@@ -1156,16 +1091,15 @@ static void III_i_stereo(real xr_buf[2][SBLIMIT][SSLIMIT], int *scalefac, struct
 			do_l = 1;
 
 		for (lwin = 0; lwin < 3; lwin++)
-		{	/* process each window */
-			/* get first band with zero values */
-			int is_p, sb, idx, sfb = gr_info->maxband[lwin];	/* sfb is minimal 3 for mixed mode */
+		{
+			int is_p, sb, idx, sfb = gr_info->maxband[lwin];
 
 			if (sfb > 3)
 				do_l = 0;
 
 			for (; sfb < 12; sfb++)
 			{
-				is_p = scalefac[sfb * 3 + lwin - gr_info->mixed_block_flag];	/* scale: 0-15 */
+				is_p = scalefac[sfb * 3 + lwin - gr_info->mixed_block_flag];
 				if (is_p != 7)
 				{
 					real t1, t2;
@@ -1185,13 +1119,11 @@ static void III_i_stereo(real xr_buf[2][SBLIMIT][SSLIMIT], int *scalefac, struct
 			}
 
 #if 1
-/* in the original: copy 10 to 11 , here: copy 11 to 12 
-   maybe still wrong??? (copy 12 to 13?) */
-			is_p = scalefac[11 * 3 + lwin - gr_info->mixed_block_flag];	/* scale: 0-15 */
+			is_p = scalefac[11 * 3 + lwin - gr_info->mixed_block_flag];
 			sb = bi->shortDiff[12];
 			idx = bi->shortIdx[12] + lwin;
 #else
-			is_p = scalefac[10 * 3 + lwin - gr_info->mixed_block_flag];	/* scale: 0-15 */
+			is_p = scalefac[10 * 3 + lwin - gr_info->mixed_block_flag];
 			sb = bi->shortDiff[11];
 			idx = bi->shortIdx[11] + lwin;
 #endif
@@ -1207,11 +1139,8 @@ static void III_i_stereo(real xr_buf[2][SBLIMIT][SSLIMIT], int *scalefac, struct
 					xr[1][idx] = v * t2;
 				}
 			}
-		}		/* end for(lwin; .. ; . ) */
+		}
 
-/* also check l-part, if ALL bands in the three windows are 'empty'
- * and mode = mixed_mode 
- */
 		if (do_l)
 		{
 			int sfb = gr_info->maxbandl;
@@ -1220,7 +1149,7 @@ static void III_i_stereo(real xr_buf[2][SBLIMIT][SSLIMIT], int *scalefac, struct
 			for (; sfb < 8; sfb++)
 			{
 				int sb = bi->longDiff[sfb];
-				int is_p = scalefac[sfb];	/* scale: 0-15 */
+				int is_p = scalefac[sfb];
 
 				if (is_p != 7)
 				{
@@ -1242,18 +1171,17 @@ static void III_i_stereo(real xr_buf[2][SBLIMIT][SSLIMIT], int *scalefac, struct
 		}
 	}
 	else
-	{			/* ((gr_info->block_type != 2)) */
+	{
 		int sfb = gr_info->maxbandl;
 		int is_p, idx = bi->longIdx[sfb];
 
-/* hmm ... maybe the maxbandl stuff for i-stereo is buggy? */
 		if (sfb <= 21)
  		{
 			for (; sfb < 21; sfb++)
 			{
 				int sb = bi->longDiff[sfb];
 
-				is_p = scalefac[sfb];	/* scale: 0-15 */
+				is_p = scalefac[sfb];
 				if (is_p != 7)
 				{
 					real t1, t2;
@@ -1272,7 +1200,7 @@ static void III_i_stereo(real xr_buf[2][SBLIMIT][SSLIMIT], int *scalefac, struct
 
 			is_p = scalefac[20];
 			if (is_p != 7)
-			{		/* copy l-band 20 to l-band 21 */
+			{
 				int sb;
 				real t1 = tab1[is_p], t2 = tab2[is_p];
 
@@ -1285,7 +1213,7 @@ static void III_i_stereo(real xr_buf[2][SBLIMIT][SSLIMIT], int *scalefac, struct
 				}
 			}
 		}
-	}		/* ... */
+	}
 }
 
 static void III_antialias(real xr[SBLIMIT][SSLIMIT], struct gr_info_s *gr_info)
@@ -1303,8 +1231,6 @@ static void III_antialias(real xr[SBLIMIT][SSLIMIT], struct gr_info_s *gr_info)
 		sblim = gr_info->maxb - 1;
 	}
 
-	/* 31 alias-reduction operations between each pair of sub-bands */
-	/* with 8 butterflies between each pair                         */
 
 	{
 		int sb;
@@ -1312,7 +1238,7 @@ static void III_antialias(real xr[SBLIMIT][SSLIMIT], struct gr_info_s *gr_info)
 
 		if (sblim < 1 || sblim > SBLIMIT)
 			return;
-		
+
 		for (sb = sblim; sb; sb--, xr1 += 10)
 		{
 			int ss;
@@ -1320,7 +1246,7 @@ static void III_antialias(real xr[SBLIMIT][SSLIMIT], struct gr_info_s *gr_info)
 			real *xr2 = xr1;
 
 			for (ss = 7; ss >= 0; ss--)
-			{	/* upper and lower butterfly inputs */
+			{
 				register real bu = *--xr2, bd = *xr1;
 
 				*xr2 = (bu * (*cs)) - (bd * (*ca));
@@ -1330,46 +1256,6 @@ static void III_antialias(real xr[SBLIMIT][SSLIMIT], struct gr_info_s *gr_info)
 	}
 }
 
-/* 
- This is an optimized DCT from Jeff Tsay's maplay 1.2+ package.
- Saved one multiplication by doing the 'twiddle factor' stuff
- together with the window mul. (MH)
-
- This uses Byeong Gi Lee's Fast Cosine Transform algorithm, but the
- 9 point IDCT needs to be reduced further. Unfortunately, I don't
- know how to do that, because 9 is not an even number. - Jeff.
-
- ****************************************************************
-
- 9 Point Inverse Discrete Cosine Transform
-
- This piece of code is Copyright 1997 Mikko Tommila and is freely usable
- by anybody. The algorithm itself is of course in the public domain.
-
- Again derived heuristically from the 9-point WFTA.
-
- The algorithm is optimized (?) for speed, not for small rounding errors or
- good readability.
-
- 36 additions, 11 multiplications
-
- Again this is very likely sub-optimal.
-
- The code is optimized to use a minimum number of temporary variables,
- so it should compile quite well even on 8-register Intel x86 processors.
- This makes the code quite obfuscated and very difficult to understand.
-
- References:
- [1] S. Winograd: "On Computing the Discrete Fourier Transform",
-     Mathematics of Computation, Volume 32, Number 141, January 1978,
-     Pages 175-199
-*/
-
-/*------------------------------------------------------------------*/
-/*                                                                  */
-/*    Function: Calculation of the inverse MDCT                     */
-/*                                                                  */
-/*------------------------------------------------------------------*/
 
 #define MACRO(v)						\
 do {								\
@@ -1536,9 +1422,6 @@ void mpg123_dct36(real * inbuf, real * o1, real * o2, real * wintab, real * tsbu
 	}
 }
 
-/*
- * new DCT12
- */
 static void dct12(real * in, real * rawout1, real * rawout2, register real * wi, register real * ts)
 {
 
@@ -1555,7 +1438,7 @@ do {						\
 						\
 	in2 *= COS6_1;				\
 	in3 *= COS6_1;				\
-} while (0) 
+} while (0)
 
 #define DCT12_PART2()				\
 do {						\
@@ -1693,9 +1576,6 @@ do {						\
 	}
 }
 
-/*
- * III_hybrid
- */
 static void III_hybrid(real fsIn[SBLIMIT][SSLIMIT],
 		       real tsOut[SSLIMIT][SBLIMIT], int ch,
 		       struct gr_info_s *gr_info, struct frame *fr)
@@ -1754,13 +1634,10 @@ static void III_hybrid(real fsIn[SBLIMIT][SSLIMIT],
 	}
 }
 
-/*
- * main layer3 handler
- */
 int mpg123_do_layer3(struct frame *fr)
 {
 	int gr, ch, ss;
-	int scalefacs[2][39];	/* max 39 for short[13][3] mode, mixed: 38, long: 22 */
+	int scalefacs[2][39];
 	struct III_sideinfo sideinfo;
 	int stereo = fr->stereo;
 	int single = fr->single;
@@ -1769,11 +1646,11 @@ int mpg123_do_layer3(struct frame *fr)
 	int stereo1, granules;
 
 	if (stereo == 1)
-	{			/* stream is mono */
+	{
 		stereo1 = 1;
 		single = 0;
 	}
-	else if (single >= 0)	/* stream is stereo, but force to mono */
+	else if (single >= 0)
 		stereo1 = 1;
 	else
 		stereo1 = 2;
@@ -1858,7 +1735,7 @@ int mpg123_do_layer3(struct frame *fr)
 						register real *in0 = (real *) hybridIn[0],
 							*in1 = (real *) hybridIn[1];
 						for (i = 0; i < SSLIMIT * gr_info->maxb; 	     i++, in0++)
-							*in0 = (*in0 + *in1++);	/* *0.5 done by pow-scale */
+							*in0 = (*in0 + *in1++);
 					}
 					break;
 				case 1:

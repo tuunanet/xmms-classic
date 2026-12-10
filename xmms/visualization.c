@@ -61,10 +61,10 @@ void vis_playback_start(void)
 {
 	GList *node = vp_data->enabled_list;
 	VisPlugin *vp;
-	
+
 	if(vp_data->playback_started)
 		return;
-	
+
 	while(node)
 	{
 		vp = node->data;
@@ -79,11 +79,11 @@ void vis_playback_stop(void)
 {
 	GList *node = vp_data->enabled_list;
 	VisPlugin *vp;
-	
+
 	if(!vp_data->playback_started)
 		return;
 
-	
+
 	while(node)
 	{
 		vp = node->data;
@@ -192,7 +192,7 @@ static void calc_mono_pcm(gint16 dest[2][512], gint16 src[2][512], gint nch)
 {
 	gint i;
 	gint16 *d, *sl, *sr;
-	
+
 	if(nch == 1)
 		memcpy(dest[0], src[0], 512 * sizeof(gint16));
 	else
@@ -212,12 +212,12 @@ static void calc_freq(gint16 *dest, gint16 *src)
 	static fft_state *state = NULL;
 	gfloat tmp_out[257];
 	gint i;
-	
+
 	if(!state)
 		state = fft_init();
 
 	fft_perform(src,tmp_out,state);
-	
+
 	for(i = 0; i < 256; i++)
 		dest[i] = ((gint)sqrt(tmp_out[i + 1])) >> 8;
 }
@@ -226,7 +226,7 @@ static void calc_mono_freq(gint16 dest[2][256], gint16 src[2][512], gint nch)
 {
 	gint i;
 	gint16 *d, *sl, *sr, tmp[512];
-	
+
 	if(nch == 1)
 		calc_freq(dest[0], src[0]);
 	else
@@ -251,7 +251,7 @@ static void calc_stereo_freq(gint16 dest[2][256], gint16 src[2][512], gint nch)
 	else
 		memcpy(dest[1], dest[0], 256 * sizeof(gint16));
 }
-	
+
 void vis_send_data(gint16 pcm_data[2][512], int nch, int length)
 {
 	GList *node = vp_data->enabled_list;
@@ -330,7 +330,6 @@ void vis_send_data(gint16 pcm_data[2][512], int nch, int length)
 	{
 		if (cfg.player_shaded && cfg.player_visible)
 		{
-			/* VU */
 			gint vu ,val;
 
 			if (!stereo_pcm_calced)
@@ -363,19 +362,16 @@ void vis_send_data(gint16 pcm_data[2][512], int nch, int length)
 		}
 		else
 		{
-			/* Spectrum analyzer */
-			/* 76 values */
 			const int long_xscale[] =
 			{0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,
 			 19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,
 			 35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,
 			 52,53,54,55,56,57,58,61,66,71,76,81,87,93,100,107,
 			 114,122,131,140,150,161,172,184,255};
-			/* 20 values */
 			const int short_xscale[] =
 			        {0,1,2,3,4,5,6,7,8,11,15,20,27,
 			         36,47,62,82,107,141,184,255};
-			const double y_scale = 3.60673760222; /* 20.0 / log(256) */
+			const double y_scale = 3.60673760222;
 			const int *xscale;
 			gint j, y, max;
 
@@ -414,9 +410,8 @@ void vis_send_data(gint16 pcm_data[2][512], int nch, int length)
 			}
 		}
 	}
-	else  /* (cfg.vis_type == VIS_SCOPE) */
+	else
 	{
-		/* Osciloscope */
 		gint pos, step;
 
 		if (!mono_pcm_calced)

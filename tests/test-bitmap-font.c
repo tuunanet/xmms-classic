@@ -1,12 +1,3 @@
-/*
- * Tests for the in-process bitmap font module (xmms-gtk4-nki, ADR-0002).
- *
- * Expected values come from two independent sources of truth:
- *  - fixture BDF: worked examples computed from the BDF spec by hand;
- *  - installed PCF fonts: literals measured against the X server
- *    (XLoadQueryFont / XTextWidth / XDrawString on Xvfb), the same
- *    server the golden baselines were captured from.
- */
 #include <glib.h>
 #include <gtk/gtk.h>
 #include <string.h>
@@ -15,7 +6,6 @@
 
 #include "../xmms/bitmapfont.h"
 
-/* Hand-worked BDF fixture: 6x12 cell, three glyphs with distinct ink. */
 static const gchar fixture_bdf[] =
 	"STARTFONT 2.1\n"
 	"FONT -test-fixed-medium-r-normal--12-110-75-75-c-60-iso10646-1\n"
@@ -96,19 +86,15 @@ static void write_fixture(void)
 	g_assert_no_error(err);
 	g_assert_true(ok);
 
-	/* The loader prepends XMMS_FONT_PATH to the X11 font
-	 * directories, so the fixture is visible to every test. */
 	g_setenv("XMMS_FONT_PATH", dir, TRUE);
 }
 
-/* ---- fixture BDF: worked examples ---- */
 
 static void test_bdf_metrics(void)
 {
 	BitmapFont *font = bitmap_font_load(fixture_xlfd);
 
 	g_assert_nonnull(font);
-	/* FONT_ASCENT / FONT_DESCENT, also max over the cell metrics. */
 	g_assert_cmpint(bitmap_font_ascent(font), ==, 10);
 	g_assert_cmpint(bitmap_font_descent(font), ==, 2);
 	bitmap_font_free(font);
@@ -119,7 +105,6 @@ static void test_bdf_widths(void)
 	BitmapFont *font = bitmap_font_load(fixture_xlfd);
 
 	g_assert_nonnull(font);
-	/* Fixed 6px cell: every glyph advances 6. */
 	g_assert_cmpint(bitmap_font_text_width(font, "A"), ==, 6);
 	g_assert_cmpint(bitmap_font_text_width(font, "AB"), ==, 12);
 	g_assert_cmpint(bitmap_font_text_width_bytes(font, "AB", 2), ==, 12);
@@ -127,9 +112,6 @@ static void test_bdf_widths(void)
 	bitmap_font_free(font);
 }
 
-/* The A glyph, placed from the BDF by hand: cell rows 3..9 hold the
- * ink (cell ascent 10 minus ink ascent 7), columns are the high
- * nibble of each BDF row shifted by BBX xoff=1. */
 static const gchar *fixture_a_rows[12] = {
 	"......", "......", "......", "....#.",
 	"...#..", "..#...", "..#...", "..###.",
@@ -162,8 +144,6 @@ static void test_bdf_draw_pixels(void)
 		for (col = 0; col < 6; col++) {
 			guint32 px;
 			memcpy(&px, data + row * stride + col * 4, 4);
-			/* opaque white ink on an opaque black ground:
-			 * read the RGB bytes, not the (always set) alpha */
 			if ((px & 0xffffff) != 0) {
 				ink++;
 				g_assert_cmpint(fixture_a_rows[row][col], ==, '#');
@@ -177,7 +157,6 @@ static void test_bdf_draw_pixels(void)
 	bitmap_font_free(font);
 }
 
-/* ---- installed PCF fonts: literals measured against the X server ---- */
 
 #define XLFD_DEFAULT \
 	"-misc-fixed-medium-r-semicondensed--12-110-75-75-c-60-iso10646-1"
@@ -193,14 +172,12 @@ static void test_bdf_draw_pixels(void)
 	"-misc-fixed-medium-r-semicondensed--24-220-75-75-c-60-iso10646-1"
 #define XLFD_SCALED_24_LATIN1 \
 	"-misc-fixed-medium-r-semicondensed--24-220-75-75-c-60-iso8859-1"
-/* XMMS_DEFAULT_PLAYLIST_FONT from util.h, without pulling util.h in */
 #define XLFD_DEFAULT_FONTSET XLFD_DEFAULT "," XLFD_DEFAULT_LATIN1
 
 static void test_pcf_default_metrics(void)
 {
 	BitmapFont *font = bitmap_font_load(XLFD_DEFAULT);
 
-	/* XLoadQueryFont/XTextWidth on Xvfb. */
 	g_assert_nonnull(font);
 	g_assert_cmpint(bitmap_font_ascent(font), ==, 10);
 	g_assert_cmpint(bitmap_font_descent(font), ==, 2);
@@ -211,7 +188,6 @@ static void test_pcf_default_metrics(void)
 
 static void test_pcf_fixed_alias(void)
 {
-	/* fonts.alias resolves "fixed" to the 13px semicondensed. */
 	BitmapFont *font = bitmap_font_load("fixed");
 
 	g_assert_nonnull(font);
@@ -222,8 +198,6 @@ static void test_pcf_fixed_alias(void)
 
 static void test_ladder_90_percent(void)
 {
-	/* The X server scaled 6x12 down by the point-size ratio:
-	 * floor(10 * 99/110) = 9, floor(2 * 99/110) = 1. */
 	BitmapFont *font = bitmap_font_load(XLFD_SCALED_90);
 
 	g_assert_nonnull(font);
@@ -235,7 +209,6 @@ static void test_ladder_90_percent(void)
 
 static void test_ladder_25_percent(void)
 {
-	/* floor(10 * 28/110) = 2, floor(2 * 28/110) = 0. */
 	BitmapFont *font = bitmap_font_load(XLFD_SCALED_25);
 
 	g_assert_nonnull(font);
@@ -246,9 +219,6 @@ static void test_ladder_25_percent(void)
 
 static void test_ladder_refuses_24px(void)
 {
-	/* The server refused to scale semicondensed requests past 21px,
-	 * which is what routes the 200%/300% default ladder into the
-	 * HiDPI snap instead of a 24px bitmap. */
 	g_assert_null(bitmap_font_load(XLFD_SCALED_24_ISO10646));
 	g_assert_null(bitmap_font_load(XLFD_SCALED_24_LATIN1));
 }
@@ -268,8 +238,6 @@ static void test_default_fontset_chain(void)
 {
 	BitmapFont *font = bitmap_font_load(XLFD_DEFAULT_FONTSET);
 
-	/* Both entries resolve; metrics come from the primary, and the
-	 * stream-title quote is reachable through the chain. */
 	g_assert_nonnull(font);
 	g_assert_cmpint(bitmap_font_ascent(font), ==, 10);
 	g_assert_cmpint(bitmap_font_text_width(font, "XMMS GTK2"), ==, 54);
@@ -304,12 +272,6 @@ static void test_utf8_and_bytes_width_agree(void)
 	bitmap_font_free(font);
 }
 
-/*
- * The parity oracle: the module must paint exactly the pixels X
- * painted with the same font - the reference build drew playlist rows
- * through XDrawString, so any placement or bit-order drift here would
- * break byte-identical golden captures.
- */
 static void test_x_server_parity(void)
 {
 	static const gchar *texts[] = { "Ag", "XMMS GTK2", "playlist|1|3:45" };

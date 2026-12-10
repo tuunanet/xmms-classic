@@ -50,20 +50,10 @@ GtkWidget *mainwin, *mainwin_url_window = NULL, *mainwin_dir_browser = NULL;
 GtkWidget *mainwin_jtt = NULL, *mainwin_jtf = NULL, *mainwin_qm = NULL;
 GMenu *mainwin_options_menu, *mainwin_songname_menu, *mainwin_vis_menu;
 GMenu *mainwin_general_menu;
-/* The player's 1x composition surface and the GtkDrawingArea that paints
- * it at the skin scale. */
 cairo_surface_t *mainwin_bg = NULL;
 static GtkWidget *mainwin_area = NULL;
-/* Scale the DoubleSize toggle switches to when turned on: the startup
- * decision, or 2x when startup was 1x. */
 static gint skin_scale_target = 2;
-/* Set by read_config() when ~/.xmms/config did not exist; main()
- * finalizes the first-run window layout once the startup scale is
- * known. */
 static gboolean xmms_first_run = FALSE;
-/* Set by read_config() when the config carried a playlist_font_scale;
- * main() seeds the skin-scale-relative default only when it did not, so
- * an explicit value is never overwritten. */
 static gboolean playlist_font_scale_from_config = FALSE;
 
 gboolean mainwin_focus = FALSE;
@@ -100,7 +90,6 @@ static gboolean mainwin_force_redraw = FALSE;
 static gchar *mainwin_title_text = NULL;
 static gboolean mainwin_info_text_locked = FALSE;
 
-/* For x11r5 session management */
 static char **restart_argv;
 static int restart_argc;
 
@@ -168,30 +157,6 @@ enum
 };
 
 void mainwin_general_menu_callback(gpointer cb_data, guint action, GtkWidget * w);
-/* --- GTK4 menu machinery (xmms-gtk4-nt4) ------------------------------
- *
- * Each menu is a GMenu
- * model whose items are GSimpleActions in one group, "mw",
- * util_menu_popup() installs on the window the menu is popped on, so
- * the models resolve their action names through that window's widget
- * hierarchy - the popover may sit on the playlist or the equalizer,
- * not only on the player. Three shapes cover the three
- * item types:
- *
- *   plain item   no state; activation dispatches the item's enum.
- *   <ToggleItem> a stateful boolean action; the handler flips the
- *                state first and dispatches second, so the callback
- *                runs on the new state.
- *   <RadioItem>  one stateful int32 action per group, its state the
- *                selected item's enum; every item of the group carries
- *                its enum as the target, which is what makes
- *                GtkPopoverMenu draw the radio dot (GtkActionHelper:
- *                state plus target = radio, boolean state without
- *                target = check).
- *
- * The four enums and the four mainwin_*_menu_callback() switches carry
- * the menu semantics; only the state is read and written through
- * GAction. */
 
 enum
 {
@@ -199,15 +164,10 @@ enum
 	MAINWIN_MENU_GENERAL
 };
 
-/* Dispatch data of a plain or toggle item: (menu << 16) | item; the
- * four enums all fit below 16 bits. */
 #define MAINWIN_MENU_ITEM(menu, item) \
 	GUINT_TO_POINTER((((guint) (menu)) << 16) | (guint) (item))
 #define MAINWIN_MENU_OF(data) ((guint) GPOINTER_TO_UINT(data) >> 16)
 #define MAINWIN_ITEM_OF(data) ((guint) GPOINTER_TO_UINT(data) & 0xffff)
-/* Menu items address their action with the group prefix; the state
- * helpers below take the bare name, so callers read like the old menu
- * paths did. */
 #define MW(name) "mw." #name
 
 static GSimpleActionGroup *mainwin_menu_actions = NULL;
@@ -249,8 +209,6 @@ static void mainwin_menu_toggle_cb(GSimpleAction * action, GVariant * parameter,
 		on = !g_variant_get_boolean(state);
 		g_variant_unref(state);
 	}
-	/* Flip first and dispatch second, so the callback reads the new
-	 * state. */
 	g_simple_action_set_state(action, g_variant_new_boolean(on));
 	mainwin_menu_dispatch(MAINWIN_MENU_OF(data), MAINWIN_ITEM_OF(data));
 }
@@ -260,9 +218,6 @@ static void mainwin_menu_radio_cb(GSimpleAction * action, GVariant * parameter,
 {
 	if (!parameter)
 		return;
-	/* The parameter is the activated item's enum, which is also the
-	 * group's new state: the indicator and the callback read the
-	 * same value. */
 	g_simple_action_set_state(action,
 				  g_variant_new_int32(g_variant_get_int32(parameter)));
 	mainwin_menu_dispatch(MAINWIN_MENU_OF(data),
@@ -275,10 +230,6 @@ static GAction *mainwin_menu_action(const gchar * name)
 
 	if (!mainwin_menu_actions)
 		return NULL;
-	/* The group holds plain names: util_menu_popup() inserts it with
-	 * the "mw" prefix, and the action muxer strips that prefix off
-	 * the items' "mw.*" ids before the lookup. Registering the full
-	 * id instead made every lookup - and every menu click - miss. */
 	action = g_action_map_lookup_action(G_ACTION_MAP(mainwin_menu_actions),
 					    name);
 	return action;
@@ -303,9 +254,6 @@ void mainwin_menu_set_checked(const gchar * name, gboolean checked)
 {
 	GAction *action = mainwin_menu_action(name);
 
-	/* g_simple_action_set_state() only stores the value: no
-	 * "activate", so no callback runs - safe to re-set an item its
-	 * own callback has just handled. */
 	if (action && G_IS_SIMPLE_ACTION(action))
 		g_simple_action_set_state(G_SIMPLE_ACTION(action),
 					  g_variant_new_boolean(checked));
@@ -335,11 +283,6 @@ static gint mainwin_menu_get_radio(const gchar * name)
 	return value;
 }
 
-/* mainwin_menu_set_checked() is silent (setting a state never
- * activates), so these two dispatch on a change: that is what reaches
- * the handlers on a double-click and on the startup config load. The
- * starting states are the ones build_menus() creates: unchecked
- * toggles and Time Elapsed. */
 static void mainwin_menu_sync(const gchar * name, guint menu, guint item,
 			      gboolean checked)
 {
@@ -359,14 +302,11 @@ static void mainwin_menu_sync_radio(const gchar * name, guint menu, gint value)
 		mainwin_menu_dispatch(menu, (guint) value);
 }
 
-/* Destroy-signal handler: clear a static widget pointer when the
- * widget dies. */
 static void mainwin_widget_destroyed(GtkWidget * widget, gpointer data)
 {
 	*(GtkWidget **) data = NULL;
 }
 
-/* target >= 0 marks a radio item: its enum is the action's target. */
 static void mainwin_menu_append(GMenu * menu, const gchar * label,
 				const gchar * action, gint target)
 {
@@ -385,22 +325,11 @@ static void mainwin_menu_add(const gchar * name, guint menu, guint item,
 {
 	GSimpleAction *action;
 
-	/* Call sites pass MW(...) ("mw.*"), but the group is inserted
-	 * with the "mw" prefix, so the muxer strips it off the item ids
-	 * and looks up the plain name - see mainwin_menu_action(). */
 	if (!strncmp(name, "mw.", 3))
 		name += 3;
 
 	if (state_type)
 	{
-		/* g_simple_action_new_stateful() takes (name,
-		 * parameter_type, state): the state seed defines the
-		 * state's type, and an int32 seed on a boolean action
-		 * poisons every later set_state() - GLib keeps the int32
-		 * and get_checked() reads FALSE forever, which made the
-		 * startup sync dispatch DoubleSize with FALSE and undo the
-		 * autoscaled start. Check items activate with no parameter;
-		 * radios take the selected item's enum as theirs. */
 		GVariant *seed;
 		const GVariantType *parameter_type = NULL;
 
@@ -430,8 +359,6 @@ static void mainwin_menu_add_toggle(const gchar * name, guint menu, guint item)
 			 G_VARIANT_TYPE_BOOLEAN, FALSE);
 }
 
-/* A radio group shares one action; MAINWIN_MENU_ITEM() carries the menu
- * only, the item enum arrives with the activation's target. */
 static void mainwin_menu_add_radio(const gchar * name, guint menu, gint initial)
 {
 	mainwin_menu_add(name, menu, 0,
@@ -445,9 +372,6 @@ static void mainwin_build_menus(void)
 
 	mainwin_menu_actions = g_simple_action_group_new();
 
-	/* Options: prefs/skin/reload, playback toggles, the time
-	 * radios, the window toggles - separated as the entry table's
-	 * "<Separator>" rows were. */
 	menu = g_menu_new();
 	mainwin_menu_append(menu, _("Preferences"), MW(opt-prefs), -1);
 	mainwin_menu_append(menu, _("Skin Browser"), MW(opt-skin), -1);
@@ -516,7 +440,6 @@ static void mainwin_build_menus(void)
 	mainwin_menu_add_toggle(MW(opt-easy-move), MAINWIN_MENU_OPTIONS,
 				MAINWIN_OPT_EASY_MOVE);
 
-	/* Song name (right-click on the title box) */
 	menu = g_menu_new();
 	mainwin_menu_append(menu, _("File Info"), MW(song-file-info), -1);
 	mainwin_menu_append(menu, _("Jump To File"), MW(song-jump-to-file), -1);
@@ -537,8 +460,6 @@ static void mainwin_build_menus(void)
 	mainwin_menu_add_toggle(MW(song-autoscroll), MAINWIN_MENU_SONGNAME,
 				MAINWIN_SONGNAME_SCROLL);
 
-	/* Visualization: every "<Branch>" becomes a labelled submenu,
-	 * every "<RadioItem>" group one stateful action. */
 	menu = g_menu_new();
 
 	branch = g_menu_new();
@@ -650,9 +571,6 @@ static void mainwin_build_menus(void)
 			 MAINWIN_VIS_PLUGINS,
 			 G_CALLBACK(mainwin_menu_plain_cb), NULL, 0);
 
-	/* General: the toplevel menu, with Options and Visualization
-	 * attached as the two "<Item>" entries whose submenu the old
-	 * code set after creation. */
 	menu = g_menu_new();
 	mainwin_menu_append(menu, _("About XMMS"), MW(gen-about), -1);
 
@@ -775,27 +693,15 @@ static void mainwin_build_menus(void)
 			 MAINWIN_GENERAL_EXIT,
 			 G_CALLBACK(mainwin_menu_plain_cb), NULL, 0);
 
-	/* The models address the group by name, so the group has to be
-	 * reachable from wherever util_menu_popup() parents the
-	 * popover; it installs it on that window on every pop. */
 	util_menu_set_action_group("mw", G_ACTION_GROUP(mainwin_menu_actions));
 }
 
-/* --- Menu accelerators -------------------------------------------------
- * A GtkShortcutController on the window carries every menu key
- * whenever the player has focus, one shortcut per entry-table
- * accelerator. Plain and toggle items are
- * activated by name - that flips the state and dispatches, exactly like
- * a click; radio items carry their enum as the activation's target.
- *
- * <Control>E is registered twice, as the entry table listed it for Time
- * Elapsed and for Easy Move; both are kept in table order. */
 
 typedef struct
 {
 	const gchar *accel;
 	const gchar *action;
-	gint target;		/* >= 0: radio item activated with it */
+	gint target;
 } MainwinAccel;
 
 static const MainwinAccel mainwin_accelerators[] =
@@ -846,7 +752,6 @@ static gboolean mainwin_accelerator_cb(GtkWidget * widget, GVariant * args,
 
 	if (!mainwin_menu_actions)
 		return TRUE;
-	/* The table carries MW(...) ids; the group holds plain names. */
 	if (!strncmp(name, "mw.", 3))
 		name += 3;
 	g_action_group_activate_action(G_ACTION_GROUP(mainwin_menu_actions),
@@ -874,8 +779,6 @@ static void mainwin_install_accelerators(void)
 		if (!gtk_accelerator_parse(mainwin_accelerators[i].accel,
 					    &key, &mods))
 			continue;
-		/* gtk_shortcut_new() and add_shortcut() both consume
-		 * their arguments (transfer full). */
 		gtk_shortcut_controller_add_shortcut(shortcuts,
 						     gtk_shortcut_new(
 							     gtk_keyval_trigger_new(key, mods),
@@ -902,10 +805,6 @@ static void make_xmms_dir(void)
 	g_free(filename);
 }
 
-/* First run: ~/.xmms/config does not exist yet, so create it right
- * away with the seeded skin-scale keys. make_xmms_dir() must run first
- * because read_config() executes before main() creates ~/.xmms.
- * save_config() fills in the remaining keys on exit. */
 static void write_first_run_config(const gchar *filename)
 {
 	ConfigFile *cfgfile;
@@ -1094,19 +993,9 @@ static void read_config(void)
 	}
 	else
 	{
-		/* First run: seed the skin-scale defaults and create the
-		 * config file immediately, so the first write already
-		 * pins DoubleSize on every display (skin_scale=1.5
-		 * rounds up to 2x). Existing configs are never touched
-		 * here; save_config() adds the remaining keys on exit. */
 		cfg.doublesize = 1;
 		cfg.skin_autoscale = TRUE;
 		cfg.skin_scale = XMMS_DEFAULT_SKIN_SCALE;
-		/* Classic first-run arrangement: equalizer docked to the
-		 * right of the player, the playlist spanning their
-		 * combined width below. The offsets are 1x-relative to
-		 * the player; first_run_layout() centers the group once
-		 * the startup scale is known. */
 		cfg.equalizer_visible = TRUE;
 		cfg.playlist_visible = TRUE;
 		cfg.playlist_width = XMMS_FIRST_RUN_PLAYLIST_WIDTH;
@@ -1135,8 +1024,6 @@ static void read_config(void)
 	{
 		g_free(cfg.playlist_font);
 		cfg.playlist_font = g_strdup(XMMS_DEFAULT_PLAYLIST_FONT);
-		/* 90 shipped as the default scale with the interim font;
-		 * move it to the native-size default along with the font. */
 		if (cfg.playlist_font_scale == XMMS_INTERIM_PLAYLIST_FONT_SCALE)
 			cfg.playlist_font_scale = XMMS_DEFAULT_PLAYLIST_FONT_SCALE;
 	}
@@ -1156,7 +1043,6 @@ static void read_config(void)
 	}
 	if (cfg.gentitle_format == NULL)
 		cfg.gentitle_format = g_strdup("%p - %t");
-	/* Migrate the old automatic OSS default when this system has no OSS device. */
 	if (output_plugin_is_unavailable_oss(cfg.outputplugin))
 	{
 		gchar *alsa_plugin = output_plugin_find_alsa(plugin_dir_list[0]);
@@ -1176,10 +1062,6 @@ static void read_config(void)
 #elif defined(sun)
 		cfg.outputplugin = g_strdup_printf("%s/%s/libSolaris.so", PLUGIN_DIR, plugin_dir_list[0]);
 #else
-		/*
-		 * FIXME: This implisitly means the output plugin that is first
-		 * in the alphabet will be used (usually the disk writer plugin)
-		 */
 		cfg.outputplugin = g_strdup("");
 #endif
 	}
@@ -1237,7 +1119,6 @@ void save_config(void)
 	xmms_cfg_write_boolean(cfgfile, "xmms", "sort_jump_to_file", cfg.sort_jump_to_file);
 	xmms_cfg_write_boolean(cfgfile, "xmms", "smooth_title_scroll", cfg.smooth_title_scroll);
 	xmms_cfg_write_boolean(cfgfile, "xmms", "use_backslash_as_dir_delimiter", cfg.use_backslash_as_dir_delimiter);
-	/*  dock_get_widget_pos(mainwin, &cfg.player_x, &cfg.player_y); */
 	xmms_cfg_write_int(cfgfile, "xmms", "player_x", cfg.player_x);
 	xmms_cfg_write_int(cfgfile, "xmms", "player_y", cfg.player_y);
 	xmms_cfg_write_boolean(cfgfile, "xmms", "player_shaded", cfg.player_shaded);
@@ -1259,7 +1140,6 @@ void save_config(void)
 	xmms_cfg_write_int(cfgfile, "xmms", "vis_refresh_rate", cfg.vis_refresh);
 	xmms_cfg_write_int(cfgfile, "xmms", "analyzer_falloff", cfg.analyzer_falloff);
 	xmms_cfg_write_int(cfgfile, "xmms", "peaks_falloff", cfg.peaks_falloff);
-	/*  dock_get_widget_pos(playlistwin, &cfg.playlist_x, &cfg.playlist_y); */
 	xmms_cfg_write_int(cfgfile, "xmms", "playlist_x", cfg.playlist_x);
 	xmms_cfg_write_int(cfgfile, "xmms", "playlist_y", cfg.playlist_y);
 	xmms_cfg_write_int(cfgfile, "xmms", "playlist_width", cfg.playlist_width);
@@ -1273,7 +1153,6 @@ void save_config(void)
 	xmms_cfg_write_boolean(cfgfile, "xmms", "mainwin_use_xfont", cfg.mainwin_use_xfont);
 	xmms_cfg_write_string(cfgfile, "xmms", "mainwin_font", cfg.mainwin_font);
 	xmms_cfg_write_int(cfgfile, "xmms", "playlist_position", get_playlist_position());
-	/*  dock_get_widget_pos(equalizerwin, &cfg.equalizer_x, &cfg.equalizer_y); */
 	xmms_cfg_write_int(cfgfile, "xmms", "equalizer_x", cfg.equalizer_x);
 	xmms_cfg_write_int(cfgfile, "xmms", "equalizer_y", cfg.equalizer_y);
 	xmms_cfg_write_int(cfgfile, "xmms", "snap_distance", cfg.snap_distance);
@@ -1365,18 +1244,11 @@ gchar *xmms_get_gentitle_format(void)
 
 void mainwin_set_always_on_top(gboolean always)
 {
-	/* The argument is not read: the menurow's flag drives the sync,
-	 * whose handler applies the value to the config, the menurow
-	 * and the WM hint. */
 	mainwin_menu_sync("opt-always-on-top", MAINWIN_MENU_OPTIONS,
 			  MAINWIN_OPT_ALWAYS,
 			  mainwin_menurow->mr_always_selected);
 }
 
-/* XRaiseWindow stacks without the focus
- * change gtk_window_present() makes, which is what the handlers
- * rely on (the window is raised from a button press that has already
- * focused it). */
 static void mainwin_raise_widget(GtkWidget * widget)
 {
 	GdkSurface *surface;
@@ -1389,11 +1261,6 @@ static void mainwin_raise_widget(GtkWidget * widget)
 
 void mainwin_set_shape_mask(void)
 {
-	/* The A1 raster from skin_get_mask() is the window's region;
-	 * GTK4 has no shape API, so dock_apply_shape_mask()
-	 * puts the region on the X window. Until the skin is loaded
-	 * (or the window has no surface) the region stays the default X
-	 * shape. */
 	if (!cfg.player_visible || cfg.show_wm_decorations)
 		return;
 	dock_apply_shape_mask(mainwin,
@@ -1408,16 +1275,6 @@ typedef struct
 	gint x, y, w, h;
 } DockGeom;
 
-/* Re-dock FOLLOWER across a scale change when it was flush docked to
- * LEADER before it.  dock_resize() only keeps windows docked directly
- * to the one being resized, so rescaling a docked chain (player ->
- * equalizer -> playlist) detaches or overlaps later windows: every step
- * recomputes docking from the intermediate geometry.  (fx, fy) is the
- * follower's pre-rescale position; (fw, fh) its post-rescale size.  On
- * success the follower's new position is stored in (fx, fy).  All leader
- * dimensions are computed from the skin geometry rather than read back
- * from the X server, because window resizes land asynchronously and a
- * mid-transition read returns stale dimensions. */
 static gboolean dock_resnap_pair(GtkWidget *follower, gint *fx, gint *fy,
 				 gint fw, gint fh,
 				 const DockGeom *leader_old,
@@ -1447,13 +1304,6 @@ static gboolean dock_resnap_pair(GtkWidget *follower, gint *fx, gint *fy,
 	return TRUE;
 }
 
-/* Re-snap the docked skinned windows after a whole-group rescale.  The
- * leader chain is player -> equalizer -> playlist; the playlist falls
- * back to the player when it was not docked to the equalizer.  The main
- * window anchors the group; every other window keeps its pre-rescale
- * position relative to its leader's new edge.  The playlist rescales
- * with the group (it always follows the player's scale), so its new
- * size is computed the same way as the other windows. */
 static void resnap_dock_group(const DockGeom *main_old, const DockGeom *eq_old,
 			      const DockGeom *pl_old, gboolean eq_resized)
 {
@@ -1503,8 +1353,6 @@ void set_doublesize(gboolean ds)
 	else
 		height = 116;
 
-	/* Positions come from the dock bookkeeping (synchronous); sizes
-	 * are computed because X resizes land asynchronously. */
 	dock_get_widget_pos(mainwin, &main_old.x, &main_old.y);
 	main_old.w = 275 * old_scale;
 	main_old.h = height * old_scale;
@@ -1519,17 +1367,12 @@ void set_doublesize(gboolean ds)
 		dock_resize(dock_window_list, mainwin, 275 * new_scale, height * new_scale);
 	else
 		dock_resize(dock_window_list, mainwin, 275, height);
-	/* Apply the shape mask only after the resize: XWayland compositors
-	 * (mutter) keep the pre-resize shape region if the mask changes
-	 * while the window still has its old size, which makes a doubled
-	 * window render cropped to the previous mask. */
 	mainwin_set_shape_mask();
 	draw_main_window(TRUE);
 
 	if (eq_resized)
 		equalizerwin_set_scale(cfg.doublesize);
 
-	/* The playlist always follows the player's scale. */
 	playlistwin_set_scale();
 
 	resnap_dock_group(&main_old, &eq_old, &pl_old, eq_resized);
@@ -1537,8 +1380,6 @@ void set_doublesize(gboolean ds)
 
 void mainwin_set_shade(gboolean shaded)
 {
-	/* mainwin_menu_sync() dispatches on a change, and that is what
-	 * makes the titlebar double-click and the shade button work. */
 	mainwin_menu_sync("opt-main-shade", MAINWIN_MENU_OPTIONS,
 			  MAINWIN_OPT_WS, shaded);
 }
@@ -1591,9 +1432,6 @@ void mainwin_set_shade_menu_cb(gboolean shaded)
 		mainwin_shade->pb_ny = mainwin_shade->pb_py = 18;
 	}
 
-	/* After dock_shade() resized the window (see set_doublesize()):
-	 * XWayland compositors keep the pre-resize shape region when the
-	 * mask changes before the resize. */
 	mainwin_set_shape_mask();
 	draw_main_window(TRUE);
 }
@@ -1645,9 +1483,6 @@ void mainwin_vis_set_analyzer_type(AnalyzerType mode)
 
 void mainwin_vis_set_type(VisType mode)
 {
-	/* Checking the radio item stores the mode and clears the
-	 * analyzer, which is the point of the call (mainwin_press and
-	 * playlistwin_press cycle the mode with it). */
 	mainwin_menu_sync_radio("vis-mode", MAINWIN_MENU_VIS, mode);
 }
 
@@ -1685,8 +1520,6 @@ void mainwin_minimize_cb(void)
 	surface = gtk_native_get_surface(GTK_NATIVE(mainwin));
 	if (!surface)
 		return;
-	/* Iconifying is XIconifyWindow on the native surface: there is
-	 * no toolkit iconify. */
 	XIconifyWindow(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()),
 		       GDK_SURFACE_XID(surface),
 		       DefaultScreen(GDK_DISPLAY_XDISPLAY(gdk_display_get_default())));
@@ -1711,8 +1544,6 @@ void mainwin_quit_cb(void)
 	playlist_clear();
 	cleanup_plugins();
 	sm_cleanup();
-	/* The cleanup above is all teardown there is; exit() ends the
-	 * process. */
 	exit(0);
 }
 
@@ -1770,9 +1601,6 @@ void draw_main_window(gboolean force)
 					       cfg.player_shaded ? 14 : 116, scale);
 		else
 		{
-			/* Only the widgets that actually redrew recompose
-			 * their rect; everything else in the surface is
-			 * already current. */
 			wl = mainwin_wlist;
 			while (wl)
 			{
@@ -1946,22 +1774,12 @@ void mainwin_clear_song_info(void)
 
 void mainwin_disable_seekbar(void)
 {
-	/*
-	 * We dont call draw_main_window() here so this will not
-	 * remove them visually.  It will only prevent us from sending
-	 * any seek calls to the input plugin before the input plugin
-	 * calls ->set_info().
-	 */
 	hide_widget(mainwin_position);
 	hide_widget(mainwin_sposition);
 }
 
 void mainwin_release(GtkWidget * widget, WidgetEvent * event, gpointer callback_data)
 {
-	/* Nothing to release: nothing was grabbed in mainwin_press()
-	 * and there is no public grab API; there is no gdk_flush()
-	 * equivalent either - GDK has no client-side request queue to
-	 * flush. See widget.c for the full grab note. */
 
 	if (dock_is_moving(mainwin))
 	{
@@ -1977,11 +1795,6 @@ void mainwin_release(GtkWidget * widget, WidgetEvent * event, gpointer callback_
 
 void mainwin_motion(GtkWidget * widget, WidgetEvent * event, gpointer callback_data)
 {
-	/* A drag always uses the newest pointer position, which comes
-	 * from asking GDK where the pointer is at this moment: the queue
-	 * belongs to GDK, and reading it with XCheckTypedEvent would
-	 * steal events GDK has not dispatched yet. x_root/y_root are
-	 * recomputed with it so they stay consistent. */
 	widget_event_update_pointer(widget, event);
 
 	event->x /= util_to_logical_scale(cfg.doublesize + 1);
@@ -2023,9 +1836,6 @@ static gboolean inside_sensitive_widgets(gint x, gint y)
 		inside_widget(x, y, mainwin_about));
 }
 
-/* Mouse wheel events arrive as GDK scroll events (the X
- * wheel buttons never surface as button presses): vertical adjusts
- * the volume, horizontal seeks. */
 static gboolean mainwin_scroll_event(GtkWidget * widget,
 				     WidgetEvent * event,
 				     gpointer callback_data)
@@ -2060,23 +1870,12 @@ static gboolean mainwin_scroll_event(GtkWidget * widget,
 
 void mainwin_press(GtkWidget * widget, WidgetEvent * event, gpointer callback_data)
 {
-	/*
-	 * A hack to make doublesize transparent to callbacks.
-	 * We should make a copy of this data instead of
-	 * tampering with the data we get from gtk+
-	 *
-	 * GTK4 reports positions in logical pixels while the widget
-	 * list is laid out in 1x skin pixels, so the divisor is the
-	 * logical size of one skin pixel - not the skin scale itself,
-	 * which only agrees with it at surface scale 1.
-	 */
 	event->x /= util_to_logical_scale(cfg.doublesize + 1);
 	event->y /= util_to_logical_scale(cfg.doublesize + 1);
 
 	if ((event->button == 4 || event->button == 5) &&
 	    event->n_press == 1)
 	{
-		/* Handle mouse wheel events */
 		int d = cfg.mouse_change;
 		if (event->button == 5)
 			d *= -1;
@@ -2087,7 +1886,6 @@ void mainwin_press(GtkWidget * widget, WidgetEvent * event, gpointer callback_da
 	    event->n_press == 1 &&
 	    playlist_get_current_length() != -1)
 	{
-		/* Horizontal scrolling seeks */
 		int d = cfg.mouse_change * 1000;
 		if (event->button == 6)
 			d *= -1;
@@ -2147,12 +1945,6 @@ void mainwin_press(GtkWidget * widget, WidgetEvent * event, gpointer callback_da
 		}
 		else
 		{
-			/*
-			 * Pop up the main menu a few pixels down.
-			 * This will avoid that anything is selected
-			 * if one right-clicks to focus the window
-			 * without raising it.
-			 */
 			util_menu_popup(mainwin_general_menu,
 					event->x_root, event->y_root + 2);
 		}
@@ -2171,11 +1963,6 @@ void mainwin_press(GtkWidget * widget, WidgetEvent * event, gpointer callback_da
 		}
 
 	}
-	/* Inside the window GTK4's implicit pointer-focus grab keeps
-	 * motion and release arriving while the button is held outside
-	 * the widget, and xmms's drags move the window under the
-	 * pointer (there is no public grab API). See widget.c for the
-	 * residual. */
 }
 
 void mainwin_focus_in(GtkWidget * widget, WidgetEvent * event, gpointer callback_data)
@@ -2241,8 +2028,6 @@ void mainwin_jump_to_time_cb(GtkWidget * widget, GtkWidget * entry)
 	guint min = 0, sec = 0, params, time;
 	gchar timestr[6];
 
-	/* g_strlcpy, not strcpy: the entry can hold more than the six
-	 * bytes of timestr. */
 	g_strlcpy(timestr, gtk_editable_get_text(GTK_EDITABLE(entry)),
 		  sizeof(timestr));
 
@@ -2279,8 +2064,6 @@ void mainwin_jump_to_time(void)
 
 	mainwin_jtt = gtk_window_new();
 	gtk_window_set_title(GTK_WINDOW(mainwin_jtt), _("Jump to time"));
-	/* Only the resizable flag ever mattered; the dialog is not
-	 * user-resizable. */
 	gtk_window_set_resizable(GTK_WINDOW(mainwin_jtt), FALSE);
 	gtk_window_set_transient_for(GTK_WINDOW(mainwin_jtt), GTK_WINDOW(mainwin));
 	g_signal_connect(mainwin_jtt, "destroy",
@@ -2320,8 +2103,6 @@ void mainwin_jump_to_time(void)
 	label = gtk_label_new(timestr);
 	gtk_box_append(GTK_BOX(hbox_total), label);
 
-	/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END is a centered,
-	 * spaced button row in GTK4. */
 	bbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 	gtk_widget_set_halign(bbox, GTK_ALIGN_END);
 	gtk_widget_set_hexpand(bbox, TRUE);
@@ -2347,26 +2128,6 @@ void mainwin_jump_to_time(void)
 	gtk_widget_grab_focus(time_entry);
 }
 
-/* --- The jump-to-file and queue-manager lists --------------------------
- *
- * Both lists are GtkListBoxes with
- * two labels per row - the queue number right-aligned over a fixed
- * width, the title taking the rest, which is what the two clist
- * columns looked like. Row data, selection and focus come from:
- *
- *   row data      the playlist (or queue) position, stored on the row
- *                 as pos + 1, because GINT_TO_POINTER(0) is NULL and
- *                 position 0 is the first track;
- *   selection     GTK_SELECTION_BROWSE meant "one row is always
- *                 selected"; that is GTK_SELECTION_SINGLE plus an
- *                 explicit selection after every rebuild;
- *   focus_row     the selected row's position;
- *   sort          cfg.sort_jump_to_file sorts the collected matches
- *                 before the rows are built, because GtkListBox has no
- *                 sort function (GtkSortListModel would be a
- *                 different model);
- *   row-move      the Move up/Move down buttons are the reorder
- *                 path. */
 
 typedef struct
 {
@@ -2384,7 +2145,6 @@ static void mainwin_list_entry_free(gpointer data)
 	g_free(entry);
 }
 
-/* Row data: pos + 1, so 0 still means "no row". */
 static gint mainwin_list_row_pos(GtkListBoxRow * row)
 {
 	if (!row)
@@ -2424,7 +2184,6 @@ static GtkScrolledWindow *mainwin_list_scrolled(GtkListBox * list)
 	return ancestor ? GTK_SCROLLED_WINDOW(ancestor) : NULL;
 }
 
-/* Keep the selection on screen, centred in the viewport. */
 static void mainwin_list_scroll_into_view(GtkListBox * list)
 {
 	GtkScrolledWindow *scroll;
@@ -2498,8 +2257,6 @@ static void mainwin_jump_to_file_row_selected(GtkListBox * list,
 	mainwin_jtf_set_qbtn_label(list, GTK_WIDGET(cb_data));
 }
 
-/* row-activated is a double click or Return - both of which used to
- * arrive as select_row with n_press == 2 or a Return keypress. */
 static void mainwin_jump_to_file_row_activated(GtkListBox * list,
 					       GtkListBoxRow * row,
 					       gpointer cb_data)
@@ -2526,8 +2283,6 @@ static gboolean mainwin_jump_to_file_keypress_cb(GtkWidget * widget,
 	return FALSE;
 }
 
-/* A "page" is ten rows: GtkListBox does not expose a visible page
- * height to scroll by. */
 #define MAINWIN_LIST_PAGE 10
 
 static gboolean mainwin_jump_to_file_entry_keypress_cb(GtkWidget * widget,
@@ -2567,8 +2322,6 @@ static gboolean mainwin_jump_to_file_entry_keypress_cb(GtkWidget * widget,
 		case GDK_KEY_BackSpace:
 		case GDK_KEY_Delete:
 			if (strlen(gtk_editable_get_text(GTK_EDITABLE(widget))) == 0)
-				/* Optimization: Ignore delete keys if
-				 * the string already is empty */
 				stop = TRUE;
 			break;
 		default:
@@ -2621,17 +2374,13 @@ static void mainwin_jump_to_file_edit_real(GtkWidget * widget,
 	key = g_strdup(gtk_editable_get_text(GTK_EDITABLE(widget)));
 	clist = GTK_LIST_BOX(userdata);
 
-	/* The row the rebuild has to keep selected: the one that held
-	 * the selection, as clist->focus_row did. */
 	gint row_to_select = -1;
 	gint prev_focus = -1;
 
 	prev_focus = mainwin_list_row_pos(gtk_list_box_get_selected_row(clist));
 
-	/* lowercase the key string */
 	g_strdown(key);
 
-	/* Chop the key string into ' '-separeted key words */
 	for (ptr = key; nw < 20; ptr = strchr(ptr, ' '))
 	{
 		if (!ptr)
@@ -2668,25 +2417,10 @@ static void mainwin_jump_to_file_edit_real(GtkWidget * widget,
 		else
 			title = filename;
 
-		/*
-		 * Optimize a little since the delay when beginning to
-		 * type is annoying.  We'll drop through if the key is
-		 * zero length, and if it is a single letter, we'll
-		 * take a shortcut and use strchr. This'll save us
-		 * from constructing the lowercased song name to
-		 * compare.
-		 *
-		 * These (admittedly ugly) hacks help noticeably.
-		 *
-		 * A further optimization would be to save the
-		 * lowercased versions of the filenames rather than
-		 * constructing them everytime. This'd take memory, so
-		 * I won't do it this time.
-		 */
 
-		if (nw == 0 ||                           /* zero char key */
-		    (nw == 1 && words[0][0] == '\0') ||  /* zero char key */
-		    (nw == 1 && strlen(words[0]) == 1 && /* one char key */
+		if (nw == 0 ||
+		    (nw == 1 && words[0][0] == '\0') ||
+		    (nw == 1 && strlen(words[0]) == 1 &&
 		     ((title && (strchr(title, tolower(words[0][0])) ||
 		      strchr(title, toupper(words[0][0])))) ||
 		      strchr(filename, tolower(words[0][0])) ||
@@ -2698,9 +2432,6 @@ static void mainwin_jump_to_file_edit_real(GtkWidget * widget,
 		{
 			char song[256];
 
-			/* Cook up a lowercased string that contains
-			 * the filename and the (possible) title
-			 */
 			for (ptr = (char *) title, i = 0; ptr && *ptr && i < 254;
 			     i++, ptr++)
 				song[i] = tolower(*ptr);
@@ -2708,9 +2439,6 @@ static void mainwin_jump_to_file_edit_real(GtkWidget * widget,
 				song[i] = tolower(*ptr);
 			song[i] = '\0';
 
-			/* Compare the key words to the string - if
-			 * all the words match, add to the clist
-			 */
 			match = mainwin_jump_to_file_match(song, words, nw);
 		}
 
@@ -2735,8 +2463,6 @@ static void mainwin_jump_to_file_edit_real(GtkWidget * widget,
 
 	PL_UNLOCK();
 
-	/* Sort the collected matches before the rows exist - there is
-	 * no in-place row sort. */
 	if (cfg.sort_jump_to_file)
 		g_ptr_array_sort(entries, mainwin_list_entry_compare);
 
@@ -2748,9 +2474,6 @@ static void mainwin_jump_to_file_edit_real(GtkWidget * widget,
 
 		row = mainwin_list_row_new(entry->queue, entry->title,
 					   entry->pos);
-		/* gtk_list_box_append() sinks the row's floating
-		 * reference, so the array keeps a borrowed pointer and
-		 * must not free it. */
 		gtk_list_box_append(clist, GTK_WIDGET(row));
 		if (entry->pos == prev_focus)
 			row_to_select = i;
@@ -2802,10 +2525,6 @@ static void mainwin_jump_to_file_queue_toggle(gint pos, gpointer userdata)
 
 	playlist_queue_position(pos);
 	if (strlen(gtk_editable_get_text(edit)) > 0) {
-		/*
-		 * XXX: It might be a good idea to add a setting such as
-		 *		cfg.reset_search_on_queue or something and check for it here.
-		 */
 		gtk_editable_delete_text(edit, 0, -1);
 	} else {
 		mainwin_jump_to_file_clist_refresh(GTK_WIDGET(edit), clist);
@@ -2830,8 +2549,6 @@ static void mainwin_jump_to_file_queue_cb(GtkButton * widget, gpointer userdata)
 static void mainwin_jump_to_file_cleanup(GtkWidget * window, gpointer userdata)
 {
 	mainwin_widget_destroyed(window, &window);
-	/* Free memory allocated for edit_clist_qlist_and_queue
-	   in mainwin_jump_to_file  */
 	g_free(userdata);
 }
 
@@ -2839,11 +2556,6 @@ static void mainwin_jump_to_file(void)
 {
 	GtkWidget *vbox, *scrollwin, *clist, *sep, *bbox, *jump, *queue, *cancel, *edit, *search_label, *hbox;
 	GtkListBox *list;
-	/*
-	 * This little bugger is because I need all these widgets in some of
-	 * the signal handlers. It will be freed when the window
-	 * is destroyed. Better solutions are very much welcomed.
-	 */
 	GtkWidget **edit_clist_qlist_and_queue = g_malloc(sizeof(GtkWidget *)*4);
 
 	mainwin_jtf = gtk_window_new();
@@ -2864,8 +2576,6 @@ static void mainwin_jump_to_file(void)
 
 	queue = gtk_button_new_with_label(_("Queue"));
 
-	/* The two clist columns: a right-aligned queue number over a
-	 * fixed width, then the title. */
 	clist = gtk_list_box_new();
 	list = GTK_LIST_BOX(clist);
 	gtk_list_box_set_selection_mode(list, GTK_SELECTION_SINGLE);
@@ -2889,8 +2599,6 @@ static void mainwin_jump_to_file(void)
 	gtk_widget_set_margin_start(edit, 3);
 	gtk_widget_set_margin_end(edit, 3);
 
-	/* looks messy putting them down here, but edit isn't
-	   defined until just above */
 	edit_clist_qlist_and_queue[0] = edit;
 	edit_clist_qlist_and_queue[1] = clist;
 	edit_clist_qlist_and_queue[2] = NULL;
@@ -2934,7 +2642,6 @@ static void mainwin_jump_to_file(void)
 			 G_CALLBACK(mainwin_jump_to_file_row_activated), NULL);
 	widget_connect_key(clist, mainwin_jump_to_file_keypress_cb, NULL);
 
-	/* Initial read of playlist (will take care of locking by itself) */
 	mainwin_jump_to_file_edit_cb(GTK_WIDGET(edit), clist);
 
 	gtk_list_box_select_row(list,
@@ -2957,8 +2664,6 @@ static void mainwin_queue_manager_select_row_cb(GtkListBox * list,
 	mainwin_jtf_set_qbtn_label(clist, queue);
 }
 
-/* Double click or Return on a search result queues it, as select_row
- * with n_press == 2 used to. */
 static void mainwin_queue_manager_activate_cb(GtkListBox * list,
 					      GtkListBoxRow * row,
 					      gpointer cb_data)
@@ -3064,9 +2769,6 @@ static void mainwin_queue_manager_queue_refresh(GtkWidget * widget,
 			title = filename;
 
 		tmp_buf = g_strdup_printf("%i", pos + 1);
-		/* Row data is the queue index, which is what the
-		 * Move up/Move down/Remove handlers read; the queue
-		 * index is also the row index. */
 		row = mainwin_list_row_new(tmp_buf, title, pos);
 		g_free(tmp_buf);
 		gtk_list_box_append(qlist, GTK_WIDGET(row));
@@ -3085,7 +2787,6 @@ static void mainwin_queue_manager_queue_refresh(GtkWidget * widget,
 							     row_to_select) :
 				gtk_list_box_get_row_at_index(qlist, 0));
 
-	/* make sure we don't scroll out of the list */
 	if (scroll)
 	{
 		adjustment = gtk_scrolled_window_get_vadjustment(scroll);
@@ -3106,13 +2807,10 @@ static void mainwin_queue_manager_reorder_real(GtkListBox * widget,
 	GtkListBox *clist = GTK_LIST_BOX(data[1]);
 	GtkListBox *qlist = GTK_LIST_BOX(data[2]);
 
-	/* move and adjust qlist selection accordingly */
 	playlist_queue_move(arg1, arg2);
 	gtk_list_box_select_row(qlist,
 				gtk_list_box_get_row_at_index(qlist, arg2));
-	/* refresh qlist */
 	mainwin_queue_manager_queue_refresh(GTK_WIDGET(widget), qlist);
-	/* refresh clist */
 	mainwin_jump_to_file_clist_refresh(GTK_WIDGET(edit), clist);
 }
 
@@ -3179,8 +2877,6 @@ static gboolean mainwin_queue_manager_qlist_keypress_cb(GtkWidget * widget,
 		gtk_window_destroy(GTK_WINDOW(mainwin_qm));
 		return TRUE;
 	}
-	/* Delete removes the queued row; Return does nothing here -
-	 * there is no row-move binding. */
 	if (event->keyval == GDK_KEY_Delete)
 	{
 		mainwin_queue_manager_remove_cb(widget, userdata);
@@ -3192,11 +2888,6 @@ static gboolean mainwin_queue_manager_qlist_keypress_cb(GtkWidget * widget,
 void mainwin_queue_manager(void)
 {
 	GtkWidget *bigbox, *lbox, *vbox, *qscrollwin, *scrollwin, *qlist, *clist, *qsep, *sep, *bbox, *qbox, *queue, *cancel, *edit, *queue_label, *search_label, *hbox, *move_up, *move_down, *remove;
-	/*
-	 * This little bugger is because I need all these widgets in some of
-	 * the signal handlers. It will be freed when the window
-	 * is destroyed. Better solutions are very much welcomed.
-	 */
 	GtkWidget **edit_clist_qlist_and_queue = g_malloc(sizeof(GtkWidget *)*4);
 
 	mainwin_qm = gtk_window_new();
@@ -3284,7 +2975,6 @@ void mainwin_queue_manager(void)
 	gtk_editable_set_editable(GTK_EDITABLE(edit), TRUE);
 	g_signal_connect(edit, "changed",
 			 G_CALLBACK(mainwin_jump_to_file_edit_cb), clist);
-	/* For updating the queue when people press enter */
 	g_signal_connect(edit, "changed",
 			 G_CALLBACK(mainwin_queue_manager_queue_refresh), qlist);
 	widget_connect_key(edit, mainwin_queue_manager_entry_keypress_cb,
@@ -3294,8 +2984,6 @@ void mainwin_queue_manager(void)
 	gtk_widget_set_margin_start(edit, 3);
 	gtk_widget_set_margin_end(edit, 3);
 
-	/* looks messy putting them down here, but edit isn't
-	   defined until just above */
 	edit_clist_qlist_and_queue[0] = edit;
 	edit_clist_qlist_and_queue[1] = clist;
 	edit_clist_qlist_and_queue[2] = qlist;
@@ -3337,7 +3025,6 @@ void mainwin_queue_manager(void)
 			 mainwin_qm);
 	gtk_window_set_default_widget(GTK_WINDOW(mainwin_qm), queue);
 
-	/* Initial read of playlist and queue */
 	mainwin_jump_to_file_edit_cb(GTK_WIDGET(edit), clist);
 	mainwin_queue_manager_queue_refresh(GTK_WIDGET(clist), qlist);
 
@@ -3351,34 +3038,16 @@ void mainwin_queue_manager(void)
 	gtk_widget_grab_focus(edit);
 }
 
-/* Records the player's root position. The resize adapter and the
- * ConfigureNotify branch of mainwin_xevent both call it; the hook is what
- * a plain WM move reaches, since GTK4 has no move notification of its
- * own. */
 void mainwin_record_position(void)
 {
 	if (!gtk_widget_get_visible(mainwin))
 		return;
-	/* The root origin is what gets recorded: the screen viewport
-	 * offset a desk-relative origin would subtract is zero on a
-	 * viewport-less desktop - the call the decorated and
-	 * undecorated branches both make. */
 	widget_surface_root_origin(mainwin, &cfg.player_x, &cfg.player_y);
 }
 
 static gboolean mainwin_configure(GtkWidget * window, WidgetEvent *event, gpointer data)
 {
-	/* Fires on resize only: a plain WM move arrives through the
-	 * ConfigureNotify branch of mainwin_xevent. Both paths record
-	 * through mainwin_record_position(). */
 	mainwin_record_position();
-	/* The skin shape is applied while the window still exists at an
-	 * intermediate size (real_show runs before the map-time grow
-	 * lands), and XWayland derives the surface region from the rects
-	 * it sees then; mutter keeps that pre-resize region, which crops
-	 * the player to its top-left quarter. Re-applying once the
-	 * resize has landed refreshes the region at the final size, the
-	 * after-resize principle set_doublesize documents. */
 	mainwin_set_shape_mask();
 	return FALSE;
 }
@@ -3390,8 +3059,6 @@ static void mainwin_paint(GtkDrawingArea *area, cairo_t *cr, gint width,
 			     util_to_logical_scale(cfg.doublesize + 1));
 }
 
-/* Queues the whole player for display: the window paints its
- * composition surface rather than relying on X's background pixmap. */
 void mainwin_queue_redraw(void)
 {
 	widget_queue_draw_area(mainwin_area, 0, 0, 275,
@@ -3399,9 +3066,6 @@ void mainwin_queue_redraw(void)
 			       cfg.doublesize + 1);
 }
 
-/* Recomposes the player background over one 1x rect and queues it. The vis
- * strips draw over the background surface, so clearing them means putting
- * the skin back; they reach this through WidgetClearCb. */
 static void mainwin_restore_background(gint x, gint y, gint width, gint height)
 {
 	cairo_t *cr;
@@ -3419,7 +3083,6 @@ static void mainwin_restore_background(gint x, gint y, gint width, gint height)
 			       cfg.doublesize + 1);
 }
 
-/* The toplevel's X window, or None while it has no surface. */
 static Window toplevel_xid(GtkWidget *w)
 {
 	GdkSurface *surface;
@@ -3440,15 +3103,6 @@ static gboolean mainwin_xevent(GdkDisplay *display, gpointer xevent_data, gpoint
 	{
 		Window moved = xevent->xconfigure.window;
 
-		/* GTK4 has no move notification: the configure adapters
-		 * fire on resize only (GtkDrawingArea::resize), so a plain
-		 * WM move would never reach the handlers that record
-		 * cfg.*_x/y. This StructureNotify hook is what records
-		 * them. The event is only the trigger: the position comes
-		 * from widget_surface_root_origin(), the
-		 * parent-independent root translation the resize path
-		 * uses as well, because x/y in the event are
-		 * parent-relative under a reparenting WM. */
 		if (mainwin && toplevel_xid(mainwin) == moved)
 			mainwin_record_position();
 		else if (playlistwin && toplevel_xid(playlistwin) == moved)
@@ -3460,9 +3114,6 @@ static gboolean mainwin_xevent(GdkDisplay *display, gpointer xevent_data, gpoint
 	return FALSE;
 }
 
-/* Installs the X event hook (mainwin_xevent) once, from
- * mainwin_create_gtk(); mainwin_recreate() runs that again and must not
- * connect the signal twice. */
 void mainwin_xevent_init(void)
 {
 	static gboolean installed = FALSE;
@@ -3474,11 +3125,6 @@ void mainwin_xevent_init(void)
 	g_signal_connect(display, "xevent", G_CALLBACK(mainwin_xevent), NULL);
 }
 
-/* Dropping on the player replaces the playlist and starts playing, which
- * is what the old "drag-data-received" handler did with
- * selection_data->data. The payload arrives as a GValue; xmms_drop_text()
- * turns it back into the newline-separated URL list that
- * playlist_ins_url_string() already understands. */
 static gboolean mainwin_drop(GtkDropTarget * target, const GValue * value,
 			     gdouble x, gdouble y, gpointer user_data)
 {
@@ -3529,9 +3175,6 @@ void mainwin_url_ok_clicked(GtkWidget * w, GtkWidget * entry)
 	if (raw && *raw)
 	{
 		playlist_clear();
-		/* gtk_entry_get_text() handed back the entry's own
-		 * buffer, which g_strstrip() edited in place; the GTK4
-		 * accessor is const, so strip a copy. */
 		text = g_strdup(raw);
 		g_strstrip(text);
 		if (strstr(text, ":/") == NULL && text[0] != '/')
@@ -3623,9 +3266,6 @@ void mainwin_repeat_pushed(gboolean toggled)
 
 void mainwin_advance_pushed(gboolean toggled)
 {
-	/* there isn't really an advance button, but it's easier to handle
-	   the advance command in the same way as the shuffle and repeat cases
-	   if we pretend that there is. */
 	mainwin_menu_sync("opt-npa", MAINWIN_MENU_OPTIONS, MAINWIN_OPT_NPA,
 			  toggled);
 }
@@ -3749,7 +3389,7 @@ void mainwin_adjust_balance_motion(gint b)
 		tmp = g_strdup_printf(_("BALANCE: CENTER"));
 		input_set_volume(v, v);
 	}
-	else /* (b > 0) */
+	else
 	{
 		tmp = g_strdup_printf(_("BALANCE: %d%% RIGHT"), b);
 		input_set_volume((int) rint(((100 - b) / 100.0) * v), v);
@@ -3830,8 +3470,6 @@ void mainwin_set_balance_diff(gint diff)
 
 void mainwin_show(gboolean show)
 {
-	/* Setting the menu state is silent, so the show/hide work runs
-	 * here. */
 	mainwin_menu_set_checked("gen-show-main", show);
 	if (show)
 		mainwin_real_show();
@@ -3857,10 +3495,6 @@ void mainwin_real_show(void)
 			dock_set_uposition(mainwin, cfg.player_x, cfg.player_y);
 		return;
 	}
-	/* The window is mapped and raised; the shape half is
-	 * xmms-gtk4-gh9's, like mainwin_set_shape_mask(). No startup
-	 * guard is needed: mapping a mapped window is a no-op, so the
-	 * first call from main() costs nothing. */
 	gtk_widget_show(mainwin);
 	draw_main_window(TRUE);
 	mainwin_raise_widget(mainwin);
@@ -3868,17 +3502,12 @@ void mainwin_real_show(void)
 
 void mainwin_real_hide(void)
 {
-/*  	if (!cfg.player_visible) */
-/*  		return; */
 
 	if (cfg.player_shaded)
 	{
 		svis_clear_data(mainwin_svis);
 		vis_clear_data(playlistwin_vis);
 	}
-	/* Both branches unmap the window (there is no shape API to
-	 * leave an invisible mapped window behind); applying the real
-	 * rasters is xmms-gtk4-gh9's. */
 	gtk_widget_hide(mainwin);
 	mainwin_vis_set_active_vis(MAINWIN_VIS_ACTIVE_PLAYLISTWIN);
 	cfg.player_visible = FALSE;
@@ -4155,8 +3784,6 @@ void mainwin_mr_release(MenuRowItem i)
 {
 	WidgetEvent event;
 
-	/* Ask GDK where the pointer is now, the same way the drag
-	 * handlers do. */
 	memset(&event, 0, sizeof(event));
 	widget_event_update_pointer(mainwin, &event);
 
@@ -4265,7 +3892,7 @@ void read_volume(gint when)
 				}
 				else if (vr == vl)
 					tmp = g_strdup_printf(_("BALANCE: CENTER"));
-				else /* (vl < vr) */
+				else
 				{
 					tmp = g_strdup_printf(_("BALANCE: %d%% RIGHT"), b);
 				}
@@ -4280,11 +3907,6 @@ void read_volume(gint when)
 			mainwin_set_volume_slider(v);
 			equalizerwin_set_volume_slider(v);
 
-			/*
-			 * Don't change the balance slider if the volume has been
-			 * set to zero.  The balance can be anything, and our best
-			 * guess is what is was before.
-			 */
 			if (v > 0)
 			{
 				balance = b;
@@ -4312,11 +3934,6 @@ void create_popups(void)
 {
 	mainwin_build_menus();
 
-	/* Initial states, read from the config: mainwin_menu_sync()
-	 * dispatches wherever the config differs from the default, so
-	 * the shuffle button, the WM hints and a shaded startup get
-	 * applied. The defaults are the states build_menus() starts
-	 * from: unchecked toggles and Time Elapsed. */
 	mainwin_menu_sync("opt-shuffle", MAINWIN_MENU_OPTIONS,
 			  MAINWIN_OPT_SHUFFLE, cfg.shuffle);
 	mainwin_menu_sync("opt-repeat", MAINWIN_MENU_OPTIONS,
@@ -4365,9 +3982,6 @@ void create_popups(void)
 				MAINWIN_VIS_PFALLOFF_SLOWEST + cfg.peaks_falloff);
 }
 
-/* The window icon in increasing sizes, published as _NET_WM_ICON so that
- * panels pick a size-matched rendition instead of upscaling the 16x16
- * pixmap the legacy WM hints carry. Created once, smallest first. */
 
 static GList *mainwin_icon_pixbufs (void)
 {
@@ -4389,7 +4003,6 @@ static GList *mainwin_icon_pixbufs (void)
 	return pixbufs;
 }
 
-/* Scales one colour channel into a TrueColor visual's mask layout. */
 static unsigned long mainwin_visual_channel(unsigned char value, unsigned long mask)
 {
 	unsigned long remaining = mask;
@@ -4410,8 +4023,6 @@ static unsigned long mainwin_visual_channel(unsigned char value, unsigned long m
 	return ((unsigned long) value * ((1UL << bits) - 1) / 255) << shift;
 }
 
-/* _NET_WM_ICON: one CARDINAL32 block per size - width, height, then
- * width*height pixels in 0xAARRGGBB order (EWMH). */
 static void mainwin_set_net_wm_icon(Display *dpy, Window xwin)
 {
 	GList *node;
@@ -4453,10 +4064,6 @@ static void mainwin_set_net_wm_icon(Display *dpy, Window xwin)
 	g_array_free(data, TRUE);
 }
 
-/* The legacy icon path: KWM_WIN_ICON (icon + mask drawable pair) and
- * the WM_HINTS icon pixmap/mask pair. The mini icon's XPM has no
- * "None" colour, so its mask is solid; a transparent pixel would clear
- * the bit. */
 static void mainwin_set_legacy_icons(Display *dpy, Window xwin)
 {
 	static Pixmap icon_pixmap = None;
@@ -4514,8 +4121,6 @@ static void mainwin_set_legacy_icons(Display *dpy, Window xwin)
 			XDestroyImage(image);
 		}
 
-		/* Depth-1 mask, X11 bitmap order: first pixel of a byte is
-		 * the most significant bit. */
 		{
 			gint row_bytes = (width + 7) / 8;
 			gchar *bits = g_malloc0(row_bytes * height);
@@ -4562,8 +4167,6 @@ static void mainwin_set_legacy_icons(Display *dpy, Window xwin)
 	}
 }
 
-/* Writes the explicit icon properties on the native surface; FALSE when
- * the window has no X11 surface. */
 static gboolean mainwin_write_icons(GtkWidget *win)
 {
 	GdkSurface *surface;
@@ -4581,12 +4184,6 @@ static gboolean mainwin_write_icons(GtkWidget *win)
 	return TRUE;
 }
 
-/* Last writer wins: GTK4 rewrites WM_HINTS as part of mapping - with
- * the icon-name renditions when an icon name is set, clearing the icon
- * hints otherwise (verified against GTK 4.22.4: the map signal handlers
- * already see GTK4's write) - so the app re-applies its icons after
- * every map. _NET_WM_ICON comes back too: GTK4 does not republish it at
- * map, but re-applying keeps both properties in the app's hands. */
 static void mainwin_map_icons(GtkWidget *win, gpointer data)
 {
 	(void) data;
@@ -4595,12 +4192,6 @@ static void mainwin_map_icons(GtkWidget *win, gpointer data)
 
 static void mainwin_set_icon (GtkWidget *win)
 {
-	/* gtk_window_set_icon_name() publishes GTK4's own 12-rendition
-	 * _NET_WM_ICON synchronously from the setter (not at map time,
-	 * and it does not republish at map/hide/show), so it runs first
-	 * and the explicit 5-icon property written next is the last
-	 * writer before the map (tests/test-app-icon). The map handler
-	 * re-applies both after GTK4's map-time WM_HINTS write. */
 	gtk_window_set_icon_name(GTK_WINDOW(win), PACKAGE);
 	mainwin_write_icons(win);
 	g_signal_connect(win, "map", G_CALLBACK(mainwin_map_icons), NULL);
@@ -4704,21 +4295,13 @@ static void mainwin_create_gtk(void)
 {
 	mainwin = gtk_window_new();
 	dock_window_list = dock_add_window(dock_window_list, mainwin);
-	/* Only the resizable flag ever mattered: the player window is
-	 * not user-resizable - its own drag resizes it. The drawing
-	 * area below paints its content. */
 	gtk_window_set_resizable(GTK_WINDOW(mainwin), FALSE);
 	gtk_window_set_title(GTK_WINDOW(mainwin), "XMMS");
 	if (!cfg.show_wm_decorations)
 		gtk_window_set_decorated(GTK_WINDOW(mainwin), FALSE);
 
-	/* No event-mask call: controllers receive their events
-	 * regardless. */
 	if (cfg.player_x != -1 && cfg.save_window_position)
 		dock_set_uposition(mainwin, cfg.player_x, cfg.player_y);
-	/* The player window renders through one GtkDrawingArea: widgets
-	 * compose into mainwin_bg at 1x and this scales it to the skin
-	 * scale on paint. */
 	mainwin_area = gtk_drawing_area_new();
 	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(mainwin_area),
 				       mainwin_paint, NULL, NULL);
@@ -4726,9 +4309,6 @@ static void mainwin_create_gtk(void)
 
 	gtk_widget_realize(mainwin);
 
-	/* WM_CLASS goes on as a direct Xlib hint here:
-	 * "XMMS_Player"/"xmms"; the launcher's StartupWMClass=xmms
-	 * matches on it. */
 	{
 		GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(mainwin));
 
@@ -4750,11 +4330,6 @@ static void mainwin_create_gtk(void)
 
 	g_signal_connect(mainwin, "destroy", G_CALLBACK(mainwin_destroy),
 			 NULL);
-	/* The WidgetEvent adapters (widget.c) sit on the window in bubble
-	 * phase, so events targeted at the drawing area reach them. The
-	 * configure adapter hangs on the drawing area because the size
-	 * comes from GtkDrawingArea::resize. mainwin_xevent_init()
-	 * installs the X event hook that records plain window moves. */
 	widget_connect_click(mainwin, mainwin_press, mainwin_release, NULL);
 	widget_connect_motion(mainwin, mainwin_motion, NULL);
 	widget_connect_scroll(mainwin, mainwin_scroll_event, NULL);
@@ -4778,9 +4353,6 @@ void mainwin_recreate(void)
 {
 	g_signal_handlers_disconnect_by_func(mainwin, mainwin_destroy, NULL);
 	dock_window_list = g_list_remove(dock_window_list, mainwin);
-	/* Any menu popover is a child of a window and dies with it;
-	 * util.c tracks its popover through a weak pointer, so the next
-	 * pop builds a fresh one on the new window. */
 	gtk_window_destroy(GTK_WINDOW(mainwin));
 	mainwin_create_gtk();
 	mainwin_set_shape_mask();
@@ -4790,8 +4362,6 @@ void mainwin_recreate(void)
 
 void set_timer_mode(TimerMode mode)
 {
-	/* The radio state is the item's enum, so convert the TimerMode
-	 * on the way in. */
 	mainwin_menu_sync_radio("opt-timer", MAINWIN_MENU_OPTIONS,
 				mode == TIMER_ELAPSED ? MAINWIN_OPT_TELAPSED :
 				MAINWIN_OPT_TREMAINING);
@@ -4819,8 +4389,6 @@ static void output_failed(void)
 	}
 	else
 	{
-		/* XRaiseWindow stacks without the focus change
-		 * gtk_window_present() makes. */
 		GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(infobox));
 
 		if (surface)
@@ -4841,9 +4409,6 @@ gint idle_func(gpointer data)
 
 	if (get_input_playing())
 	{
-		/* No lock is taken around the drawing and socket calls
-		 * this timer makes: GTK4 has no GDK lock
-		 * (xmms-gtk4-9hg). */
 		vis_playback_start();
 		time = input_get_time();
 		if (time == -1)
@@ -4922,10 +4487,6 @@ gint idle_func(gpointer data)
 
 			if (!cfg.timer_minutes_only)
 			{
-				/*
-				 * Show the time in the format HH:MM when we
-				 * have more than 100 minutes.
-				 */
 				if (t >= 100 * 60)
 					t /= 60;
 				number_set_number(mainwin_10min_num, t / 600);
@@ -4935,10 +4496,6 @@ gint idle_func(gpointer data)
 			}
 			else
 			{
-				/*
-				 * Show the time in the format MMM:SS when
-				 * cfg.timer_minutes_only = TRUE.
-				 */
 				if ( ((t/(100*60)) % 10) > 0 )
 				{
 					number_set_number(mainwin_minus_num, (t / (100 * 60)) % 10);
@@ -5048,60 +4605,40 @@ void display_usage(void)
 			  "Options:\n"
 			  "--------\n"));
 	fprintf(stderr, "\n  -h, --help			");
-	/* I18N: -h, --help switch */
 	fprintf(stderr, _("Display this text and exit."));
 	fprintf(stderr, "\n  -n, --session			");
-	/* I18N: -n, --session switch */
 	fprintf(stderr, _("Select XMMS session (Default: 0)"));
 	fprintf(stderr, "\n  -r, --rew			");
-	/* I18N: -r, --rew switch */
 	fprintf(stderr, _("Skip backwards in playlist"));
 	fprintf(stderr, "\n  -p, --play			");
-	/* I18N: -p, --play switch */
 	fprintf(stderr, _("Start playing current playlist"));
 	fprintf(stderr, "\n  -u, --pause			");
-	/* I18N: -u, --pause switch */
 	fprintf(stderr, _("Pause current song"));
 	fprintf(stderr, "\n  -s, --stop			");
-	/* I18N: -s, --stop switch */
 	fprintf(stderr, _("Stop current song"));
 	fprintf(stderr, "\n  -t, --play-pause		");
-	/* I18N: -t, --play-pause switch */
 	fprintf(stderr, _("Pause if playing, play otherwise"));
 	fprintf(stderr, "\n  -f, --fwd			");
-	/* I18N: -f, --fwd switch */
 	fprintf(stderr, _("Skip forward in playlist"));
 	fprintf(stderr, "\n  -e, --enqueue			");
-	/* I18N: -e, --enqueue switch */
 	fprintf(stderr, _("Don't clear the playlist"));
 	fprintf(stderr, "\n  -Q, --queue			");
-	/* I18N: -Q, --queue switch */
 	fprintf(stderr, _("Add file(s) to playlist and queue"));
 	fprintf(stderr, "\n\n  -S, --toggle-shuffle%-10s", _("[=SWITCH]"));
-	/* I18N: -S, --toggle-shuffle switch */
 	fprintf(stderr, _("Toggle the 'shuffle' flag."));
-	/* I18N: Only "SWITCH" may be translated */
 	fprintf(stderr, "\n  -R, --toggle-repeat%-11s", _("[=SWITCH]"));
-	/* I18N: -R, --toggle-repeat switch */
 	fprintf(stderr, _("Toggle the 'repeat' flag."));
-	/* I18N: Only "SWITCH" may be translated */
 	fprintf(stderr, "\n  -A, --toggle-advance%-10s", _("[=SWITCH]"));
-	/* I18N: -A, --toggle-advance switch */
 	fprintf(stderr, _("Toggle the 'no playlist advance' flag."));
 	fprintf(stderr, "\n\n  ");
-	/* I18N: "on" and "off" is not translated. */
 	fprintf(stderr, _("SWITCH may be either 'on' or 'off'\n"));
 	fprintf(stderr, "\n  -m, --show-main-window	");
-	/* I18N: -m, --show-main-window switch */
 	fprintf(stderr, _("Show the main window."));
 	fprintf(stderr, "\n  -i, --sm-client-id		");
-	/* I18N: -i, --sm-client-id switch */
 	fprintf(stderr, _("Previous session ID"));
 	fprintf(stderr, "\n  -v, --version			");
-	/* I18N: -v, --version switch */
 	fprintf(stderr, _("Print version number and exit."));
 	fprintf(stderr, "\n  -q, --quit			");
-	/* I18N: -q, --quit switch */
 	fprintf(stderr, _("Close remote session."));
 	fprintf(stderr, "\n\n");
 	fprintf(stderr, "Report bugs to http://bugs.xmms.org\n");
@@ -5274,10 +4811,6 @@ void handle_cmd_line_options(struct cmdlineopt *opt, gboolean remote)
 		 			xmms_remote_toggle_shuffle(opt->session);
 			}
 			else
-				/*
-				 * I18N: "on" and "off" is not
-				 * translated.
-				 */
 				fprintf(stderr, _("Value '%s' not understood, "
 						  "must be either 'on' or "
 						  "'off'.\n"), opt->shuffle);
@@ -5347,12 +4880,6 @@ void segfault_handler(int sig)
 	exit(1);
 }
 
-/* The probe asks the WM where it puts a window: shaped to nothing so it
- * never shows, requested at (0,0), then read back. GTK4 has no
- * configure-event to hang the answer on, so check_pposition() watches
- * the window's position on the X server instead - the same fact
- * pposition_configure() read from the configure event. A WM that left
- * the probe anywhere but (0,0) is what pposition_broken records. */
 void check_pposition(void)
 {
 	GtkWidget *window;
@@ -5378,9 +4905,6 @@ void check_pposition(void)
 	xwin = GDK_SURFACE_XID(surface);
 	root = gdk_x11_display_get_xrootwindow(display);
 
-	/* The request the WM has to honour: placed at (0,0), 1x1, without
-	 * decorations, under a WM_CLASS placement rules can match - the
-	 * class goes through XSetClassHint. */
 	XMoveWindow(dpy, xwin, 0, 0);
 	gtk_window_set_default_size(GTK_WINDOW(window), 1, 1);
 	gtk_window_set_decorated(GTK_WINDOW(window), FALSE);
@@ -5388,15 +4912,11 @@ void check_pposition(void)
 	class_hint.res_class = "xmms";
 	XSetClassHint(dpy, xwin, &class_hint);
 
-	/* An empty bounding shape keeps the probe invisible. */
 	XShapeCombineRectangles(dpy, xwin, ShapeBounding, 0, 0, NULL, 0,
 				ShapeSet, Unsorted);
 
 	gtk_widget_show(window);
 
-	/* Bounded settle loop: process the main context and watch the
-	 * position land. No WM (or one that honours (0,0)) means the
-	 * probe never moves and pposition_broken stays FALSE. */
 	deadline = g_get_monotonic_time() + G_USEC_PER_SEC / 4;
 	while (g_get_monotonic_time() < deadline)
 	{
@@ -5418,31 +4938,16 @@ void check_pposition(void)
 
 static void enable_x11r5_session_management(int argc, char **argv)
 {
-	/*
-	 * X11R5 Session Management
-	 *
-	 * Most of xmms' options does not make sense when we are
-	 * restarted, so we drop them all.
-	 */
 
 	restart_argc = 1;
 	restart_argv = g_malloc(sizeof (char *));
 	restart_argv[0] = g_strdup(argv[0]);
 
-	/* The X11R5 restart command goes out through the native surface. */
 	XSetCommand(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()),
 		    GDK_SURFACE_XID(gtk_native_get_surface(GTK_NATIVE(mainwin))),
 		    restart_argv, restart_argc);
 }
 
-/* Startup skin scale for this session, or 0 when no decision signal
- * exists. An explicit skin_scale coefficient (>= 1) in the config
- * overrides every automatic signal; otherwise the strongest automatic
- * signal (display resolution vs. Xft.dpi) decides, and only when
- * skin_autoscale has not opted out. */
-/* gdk_screen_width()/gdk_screen_height() are gone; the primary
- * monitor's geometry is the screen size the startup scale decisions
- * were made from. */
 static void mainwin_screen_size(gint * width, gint * height)
 {
 	GdkDisplay *display;
@@ -5480,12 +4985,6 @@ static gint startup_skin_scale(void)
 	return 0;
 }
 
-/* First run: center the window group on the screen. The player
- * anchors the group in device pixels; the equalizer and playlist
- * offsets seeded by read_config() are 1x-relative to the player, and
- * the autoscaled-start resnap places them flush at the startup scale
- * (player + equalizer on top, playlist spanning their combined width
- * below). */
 static void first_run_layout(gint scale)
 {
 	gint width, height, x, y;
@@ -5523,11 +5022,8 @@ int main(int argc, char **argv)
 	textdomain(PACKAGE);
 #endif
 
-	signal(SIGPIPE, SIG_IGN); /* for controlsocket.c */
+	signal(SIGPIPE, SIG_IGN);
 	signal(SIGSEGV, segfault_handler);
-	/* Threads are already initialised on any GLib this build can
-	 * ship against (g_thread_init() has been a no-op since GLib
-	 * 2.32 and libglib does not export it at all). */
 	setlocale(LC_ALL, "");
 
 	parse_cmd_line(argc, argv, &options);
@@ -5561,10 +5057,6 @@ int main(int argc, char **argv)
 	if (geteuid() == 0)
 		setuid(getuid());
 
-	/* The UI drives Xlib directly (raise, iconify, hints, dock), so
-	 * restrict GDK to the X11 backend: in a Wayland session GTK would
-	 * otherwise open a Wayland display and every one of those calls
-	 * would get no X connection to work with. */
 	gdk_set_allowed_backends("x11");
 
 	if (!gtk_init_check())
@@ -5585,32 +5077,12 @@ int main(int argc, char **argv)
 	if (options.quit)
 		return 0;
 
-	/* Skin art is decoded straight into ARGB32 surfaces; there is no
-	 * default visual or colormap setup step. */
-
-	/* No toolkit version check runs here: configure refuses to
-	 * build against anything older than GTK 4.10. */
 
 	check_wm_hints();
 	check_pposition();
 
 	sm_client_id = sm_init(argc, argv, options.previous_session_id);
-	/* The SM client id is set through the X11 backend. */
 	gdk_x11_set_sm_client_id(sm_client_id);
-	/* Adopt the scale the display calls for: either the resolution
-	 * is well above the QHD baseline (e.g. a 32" 4K panel) or
-	 * Xft.dpi reports a desktop scale that the compositor leaves
-	 * XWayland unscaled for (GNOME/mutter). When a decision signal
-	 * exists it is authoritative in both directions — a scale of 2
-	 * doubles the windows before creation exactly like the
-	 * persisted DoubleSize startup path, and a scale of 1 clears a
-	 * stale doublesize=TRUE saved by an earlier doubled session.
-	 * Only with no signal at all (skin_autoscale=FALSE and no
-	 * skin_scale override) is the persisted bit honored unchanged.
-	 * skin_autoscale=FALSE opts out of the automatic signals
-	 * persistently (e.g. under KWin, which already upscales X11
-	 * clients), while an explicit skin_scale coefficient wins over
-	 * both. Done before window creation. */
 	scale = startup_skin_scale();
 	if (scale > 0)
 	{
@@ -5618,13 +5090,9 @@ int main(int argc, char **argv)
 		if (scale >= 2)
 			skin_autoscaled = TRUE;
 	}
-	/* A config that has never set playlist_font_scale gets the value
-	 * that keeps the font on its native rung for whatever scale this
-	 * display picked. An explicit value is the user's and stays. */
 	if (!playlist_font_scale_from_config)
 		cfg.playlist_font_scale =
 			util_playlist_font_scale_for_skin_scale(cfg.doublesize + 1);
-	/* The DoubleSize toggle switches between 1x and this scale. */
 	skin_scale_target = (cfg.doublesize >= 1) ? cfg.doublesize + 1 : 2;
 	if (xmms_first_run)
 		first_run_layout(cfg.doublesize + 1);
@@ -5636,10 +5104,6 @@ int main(int argc, char **argv)
 	equalizerwin_create();
 	if (skin_autoscaled)
 	{
-		/* Saved positions and sizes are consistent at 1x; the
-		 * windows just came up doubled.  Reconstruct the 1x
-		 * geometry as the pre-rescale state so the dock chain
-		 * starts flush at the doubled scale. */
 		DockGeom main_old, eq_old, pl_old;
 
 		main_old.x = cfg.player_x;
@@ -5690,9 +5154,6 @@ int main(int argc, char **argv)
 	playlist_start_get_info_thread();
 
 	enable_x11r5_session_management(argc, argv);
-	/* The loop runs the default main context; nothing ever returns
-	 * from it: every exit path goes through mainwin_quit_cb() ->
-	 * exit(). */
 	{
 		GMainLoop *loop = g_main_loop_new(NULL, FALSE);
 

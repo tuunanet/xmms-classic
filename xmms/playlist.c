@@ -53,7 +53,6 @@ struct devino {
 
 static GList *find_playlist_position_list(void)
 {
-	/* Caller should hold playlist-mutex */
 	if (!playlist_position)
 	{
 		if (cfg.shuffle)
@@ -67,9 +66,8 @@ static GList *find_playlist_position_list(void)
 
 static void play_queued(void)
 {
-	/* Caller should hold playlist-mutex */
 	GList *temp = queued_list;
-	
+
 	playlist_position = queued_list->data;
 	queued_list = g_list_remove_link(queued_list, queued_list);
 	g_list_free_1(temp);
@@ -79,7 +77,7 @@ void playlist_clear(void)
 {
 	GList *node;
 	PlaylistEntry *entry;
-	
+
 	if (get_input_playing())
 		input_stop();
 
@@ -115,22 +113,13 @@ void playlist_clear(void)
 
 void playlist_delete_node(GList *node, gboolean *set_info_text, gboolean *restart_playing)
 {
-	/* Caller should hold playlist mutex */
 	PlaylistEntry *entry = node->data;
 	GList *playing_song = NULL;
 	GList *queued_song = NULL;
 
-	/*
-	 * We call g_list_find manually here because
-	 * we don't want an item in the shuffle_list
-	 */
 	if (playlist_position)
 		playing_song = g_list_find(playlist, playlist_position);
 
-	/*
-	 * Remove the song from the queue first if it is there, so
-	 * that that we avoid trying to play it again
-	 */
 	if ((queued_song = g_list_find(queued_list, entry)) != NULL)
 	{
 		queued_list = g_list_remove_link(queued_list, queued_song);
@@ -156,7 +145,6 @@ void playlist_delete_node(GList *node, gboolean *set_info_text, gboolean *restar
 			playlist_position = playing_song->prev->data;
 		else
 			playlist_position = NULL;
-		/* Make sure the entry did not disappear under us */
 		if (g_list_index(get_playlist(), entry) == -1)
 			return;
 	}
@@ -179,7 +167,7 @@ void playlist_delete_index(glong index)
 {
 	gboolean restart_playing = FALSE, set_info_text = FALSE;
 	GList *node;
-	
+
 	PL_LOCK();
 	if (!playlist)
 	{
@@ -241,7 +229,7 @@ void playlist_delete_filenames(GList *filenames)
 			mainwin_clear_song_info();
 	}
 	else if (set_info_text)
-		mainwin_set_info_text();	
+		mainwin_set_info_text();
 }
 
 void playlist_delete(gboolean crop)
@@ -263,7 +251,7 @@ void playlist_delete(gboolean crop)
 		node = next;
 	}
 	PL_UNLOCK();
-	
+
 	playlistwin_update_list();
 	if (restart_playing)
 	{
@@ -273,7 +261,7 @@ void playlist_delete(gboolean crop)
 			mainwin_clear_song_info();
 	}
 	else if (set_info_text)
-		mainwin_set_info_text();	
+		mainwin_set_info_text();
 }
 
 static void __playlist_ins_with_info(char *filename, long pos, char* title, int len)
@@ -322,22 +310,8 @@ void playlist_ins(char * filename, long pos)
 
 	if (!ispl && !input_check_file(filename))
 	{
-		/*
-		 * Some files (typically produced by some cgi-scripts)
-		 * don't have the correct extension.  Try to recognize
-		 * these files by looking at their content.  We only
-		 * check for http entries since it does not make sense
-		 * to have file entries in a playlist fetched from the
-		 * net.
-		 */
 		struct stat stat_buf;
-	    
-		/*
-		 * Some strange people put fifo's with the .mp3 extension,
-		 * so we need to make sure it's a real file.  This is not
-		 * supposed to be for security, else we'd open then do
-		 * fstat()
-		 */
+
 		if (!stat(filename, &stat_buf) && S_ISREG(stat_buf.st_mode))
 		{
 			char buf[64], *p;
@@ -490,7 +464,7 @@ guint playlist_ins_dir(char *path, long pos, gboolean background)
 	list = g_list_sort(list, playlist_sort_str_by_path_cmpfunc);
 
 	g_hash_table_foreach_remove(htab, devino_destroy, NULL);
-	
+
 	node = list;
 	while (node)
 	{
@@ -561,18 +535,11 @@ void playlist_play(void)
 	if (get_playlist_length() == 0)
 		return;
 
-	/* If the user wants a skin randomly selected on play */
 	if (cfg.random_skin_on_play)
 	{
-		/* Get the current skin list */
 		scan_skins();
-		/* If there are entries */
 		if (g_list_length(skinlist)) {
-			/* Get a random value to select the skin to use */
 			int randval = (gint)(random() / (RAND_MAX + 1.0) * (g_list_length(skinlist) + 1));
-			/* If the random value is 0, use the default skin */
-			/* Otherwise subtract 1 from the random value and */
-			/* select the skin */
 			if (randval == 0)
 				load_skin(NULL);
 			else
@@ -582,8 +549,6 @@ void playlist_play(void)
 				load_skin(skin->path);
 			}
 		}
-		/* Call scan_skins() again to make sure skin selector */
-		/* is up to date */
 		scan_skins();
 	}
 
@@ -611,7 +576,7 @@ void playlist_play(void)
 
 	if (!filename)
 		return;
-	
+
 	input_play(filename);
 
 	if (input_get_time() != -1)
@@ -685,10 +650,9 @@ void playlist_next(void)
 		PL_UNLOCK();
 		return;
 	}
-	
+
 	if (get_input_playing())
 	{
-		/* We need to stop before changing playlist_position */
 		PL_UNLOCK();
 		input_stop();
 		PL_LOCK();
@@ -725,7 +689,7 @@ void playlist_prev(void)
 {
 	GList *plist_pos_list;
 	gboolean restart_playing = FALSE;
-	
+
 	PL_LOCK();
 	if (!playlist)
 	{
@@ -743,13 +707,12 @@ void playlist_prev(void)
 
 	if (get_input_playing())
 	{
-		/* We need to stop before changing playlist_position */
 		PL_UNLOCK();
 		input_stop();
 		PL_LOCK();
 		restart_playing = TRUE;
 	}
-	
+
 	plist_pos_list = find_playlist_position_list();
 	if (g_list_previous(plist_pos_list))
 		playlist_position = plist_pos_list->prev->data;
@@ -891,7 +854,7 @@ void playlist_queue_move(int oldpos, int newpos)
 	queued_list = g_list_insert(queued_list, tmp->data, newpos);
 	g_list_free_1 (tmp);
 	PL_UNLOCK();
-	
+
 	playlistwin_update_list();
 }
 
@@ -914,7 +877,7 @@ void playlist_set_position(int pos)
 {
 	GList *node;
 	gboolean restart_playing = FALSE;
-	
+
 	PL_LOCK();
 	if (!playlist)
 	{
@@ -928,10 +891,9 @@ void playlist_set_position(int pos)
 		PL_UNLOCK();
 		return;
 	}
-	
+
 	if (get_input_playing())
 	{
-		/* We need to stop before changing playlist_position */
 		PL_UNLOCK();
 		input_stop();
 		PL_LOCK();
@@ -950,10 +912,6 @@ void playlist_set_position(int pos)
 		playlistwin_update_list();
 	}
 
-	/*
-	 * Regenerate the shuffle list when the user set a position
-	 * manually
-	 */
 	playlist_generate_shuffle_list();
 }
 
@@ -1009,13 +967,12 @@ int get_playlist_length(void)
 	PL_LOCK();
 	retval = __get_playlist_length();
 	PL_UNLOCK();
-	
+
 	return retval;
 }
 
 static int __get_playlist_length(void)
 {
-	/* Caller should hold playlist_mutex */
 	if (playlist)
 		return(g_list_length(playlist));
 	return 0;
@@ -1037,10 +994,6 @@ char *playlist_get_info_text(void)
 	else
 		title = g_basename(playlist_position->filename);
 
-	/*
-	 * If the user don't want numbers in the playlist, don't
-	 * display them in other parts of XMMS
-	 */
 
 	if (cfg.show_numbers_in_pl)
 		numbers = g_strdup_printf("%d. ", __get_playlist_position() + 1);
@@ -1073,7 +1026,7 @@ char *playlist_get_info_text(void)
 				*(tmp++) = *(tmp2++);
 			*tmp = '\0';
 		}
-	
+
 	return text;
 }
 
@@ -1119,7 +1072,7 @@ gboolean playlist_save(char *filename, gboolean is_pls)
 			if (entry->title && cfg.use_pl_metadata)
 			{
 				int seconds;
-				
+
 				if (entry->length > 0)
 					seconds = (entry->length) / 1000;
 				else
@@ -1175,7 +1128,7 @@ static void playlist_load_ins_file(char *filename, char *playlist_name,
 static void parse_extm3u_info(char *info, char **title, int *length)
 {
 	char *str;
-	
+
 	*title = NULL;
 	*length = -1;
 
@@ -1183,7 +1136,7 @@ static void parse_extm3u_info(char *info, char **title, int *length)
 		return;
 
 	g_return_if_fail(strlen(info) >= 8);
-	
+
 	*length = atoi(info + 8);
 	if (*length <= 0)
 		*length = -1;
@@ -1223,7 +1176,7 @@ static guint playlist_load_ins(char * filename, long pos)
 	if (ext && !strcasecmp(ext, ".pls"))
 	{
 		int noe, i;
-		
+
 		line = read_ini_string(filename, "playlist", "NumberOfEntries");
 		if (line == NULL)
 			return 0;
@@ -1259,11 +1212,6 @@ static guint playlist_load_ins(char * filename, long pos)
 		return entries;
 	}
 
-	/*
-	 * Seems like an m3u.  Maybe we should do some sanity checking
-	 * here?  If someone accidentally selects something else, we
-	 * will try to read it.
-	 */
 
 	if ((file = fopen(filename, "r")) == NULL)
 		return 0;
@@ -1281,13 +1229,13 @@ static guint playlist_load_ins(char * filename, long pos)
 		while (line[strlen(line) - 1] == '\r' ||
 		       line[strlen(line) - 1] == '\n')
 			line[strlen(line) - 1] = '\0';
-		
+
 		if (!strncmp(line, "#EXTM3U", 8))
 		{
 			extm3u = TRUE;
 			continue;
 		}
-		
+
 		if (extm3u && !strncmp(line, "#EXTINF:", 8))
 		{
 			if (ext_info)
@@ -1295,7 +1243,7 @@ static guint playlist_load_ins(char * filename, long pos)
 			ext_info = g_strdup(line);
 			continue;
 		}
-		
+
 		if (line[0] == '#')
 		{
 			if (ext_info)
@@ -1305,7 +1253,7 @@ static guint playlist_load_ins(char * filename, long pos)
 			}
 			continue;
 		}
-		
+
 		if (extm3u)
 		{
 			if (cfg.use_pl_metadata)
@@ -1313,13 +1261,13 @@ static guint playlist_load_ins(char * filename, long pos)
 			g_free(ext_info);
 			ext_info = NULL;
 		}
-		
+
 		playlist_load_ins_file(line, filename, pos, ext_title, ext_len);
-		
+
 		g_free(ext_title);
 		ext_title = NULL;
 		ext_len = -1;
-		
+
 		entries++;
 		if (pos >= 0)
 			pos++;
@@ -1334,19 +1282,16 @@ static guint playlist_load_ins(char * filename, long pos)
 
 GList *get_playlist(void)
 {
-	/* Caller should hold playlist_mutex */
 	return playlist;
 }
 
 GList *get_queue(void)
 {
-	/* Caller should hold playlist_mutex */
 	return queued_list;
-} 
+}
 
 int __get_playlist_position(void)
 {
-	/* Caller should hold playlist_mutex */
 	if (playlist && playlist_position)
 		return g_list_index(playlist, playlist_position);
 	return 0;
@@ -1368,7 +1313,7 @@ char * playlist_get_filename(int pos)
 	char *ret;
 	PlaylistEntry *entry;
 	GList *node;
-	
+
 	PL_LOCK();
 	if (!playlist)
 	{
@@ -1382,7 +1327,7 @@ char * playlist_get_filename(int pos)
 		return NULL;
 	}
 	entry = node->data;
-	
+
 	ret = g_strdup(entry->filename);
 	PL_UNLOCK();
 
@@ -1410,7 +1355,7 @@ char * playlist_get_songtitle(int pos)
 	entry = node->data;
 
 	filename = g_strdup(entry->filename);
-	
+
 	if (entry->title == NULL && entry->length == -1)
 	{
 		if (playlist_get_info_entry(entry))
@@ -1437,7 +1382,7 @@ int playlist_get_songtime(int pos)
 	int retval = -1;
 	PlaylistEntry *entry;
 	GList *node;
-	
+
 	PL_LOCK();
 	if (!playlist)
 	{
@@ -1534,9 +1479,6 @@ static int playlist_sort_str_by_path_cmpfunc(gconstpointer pa, gconstpointer pb)
 	posa = strrchr(a, '/');
 	posb = strrchr(b, '/');
 
-	/*
-	 * Sort directories before files
-	 */
 	if (posa && posb && (posa - a != posb - b))
 	{
 		int len, ret = 0;
@@ -1572,7 +1514,7 @@ static int playlist_sort_by_date_cmpfunc(PlaylistEntry * a, PlaylistEntry * b)
 {
 	struct stat buf;
 	time_t modtime;
-	
+
 	if (!lstat(a->filename, &buf))
 	{
 		modtime = buf.st_mtime;
@@ -1605,10 +1547,6 @@ static GList* playlist_sort_selected(GList *list, GCompareFunc cmpfunc)
 	GList *temp_list = NULL;
 	GList *index_list = NULL;
 
-	/*
-	 * We take all the selected entries out of the playlist,
-	 * sort them, and then put them back in again.
-	 */
 
 	list1 = g_list_last(list);
 
@@ -1625,12 +1563,12 @@ static GList* playlist_sort_selected(GList *list, GCompareFunc cmpfunc)
 		}
 		list1 = list2;
 	}
-	
+
 	if (cmpfunc)
 		temp_list = g_list_sort(temp_list, cmpfunc);
 	else
 		temp_list = playlist_shuffle_list(temp_list);
-		
+
 	list1 = temp_list;
 	list2 = index_list;
 
@@ -1657,7 +1595,7 @@ static GList* playlist_sort_selected(GList *list, GCompareFunc cmpfunc)
 
 void playlist_sort_selected_by_title(void)
 {
-	PL_LOCK();	
+	PL_LOCK();
 	playlist = playlist_sort_selected(playlist, (GCompareFunc) playlist_sort_by_title_cmpfunc);
 	PL_UNLOCK();
 }
@@ -1692,12 +1630,6 @@ void playlist_reverse(void)
 
 static GList *playlist_shuffle_list(GList *list)
 {
-	/* Caller should hold playlist mutex */
-	/*
-	 * Note that this doesn't make a copy of the original list.
-	 * The pointer to the original list is not valid after this
-	 * fuction is run.
-	 */
 	int len = g_list_length(list);
 	int i, j;
 	GList *node, **ptrs;
@@ -1710,7 +1642,7 @@ static GList *playlist_shuffle_list(GList *list)
 	for (node = list, i = 0; i < len; node = g_list_next(node), i++)
 		ptrs[i] = node;
 
-	j = (int)(random() / (RAND_MAX + 1.0) * len); 
+	j = (int)(random() / (RAND_MAX + 1.0) * len);
 	list = ptrs[j];
 	ptrs[j]->next = NULL;
 	ptrs[j] = ptrs[0];
@@ -1777,7 +1709,7 @@ int playlist_get_num_selected(void)
 	PL_UNLOCK();
 	return num;
 }
-	
+
 
 static void playlist_generate_shuffle_list(void)
 {
@@ -1788,7 +1720,6 @@ static void playlist_generate_shuffle_list(void)
 
 static void __playlist_generate_shuffle_list(void)
 {
-	/* Caller should hold playlist mutex */
 
 	GList *node;
 
@@ -1800,7 +1731,7 @@ static void __playlist_generate_shuffle_list(void)
 
 	if (!cfg.shuffle || !playlist)
 		return;
-	
+
 	shuffle_list = playlist_shuffle_list(g_list_copy(playlist));
 
 	if (playlist_position)
@@ -1816,7 +1747,7 @@ void playlist_fileinfo(int pos)
 {
 	char *path = NULL;
 	GList *node;
-	
+
 	PL_LOCK();
 	if ((node = g_list_nth(get_playlist(), pos)) != NULL)
 	{
@@ -1835,7 +1766,7 @@ void playlist_fileinfo_current(void)
 {
 	char *path = NULL;
 	PL_LOCK();
-	
+
 	if (get_playlist() && playlist_position)
 		path = g_strdup(playlist_position->filename);
 	PL_UNLOCK();
@@ -1848,11 +1779,6 @@ void playlist_fileinfo_current(void)
 
 static gboolean playlist_get_info_entry(PlaylistEntry *entry)
 {
-	/*
-	 * Caller need to hold playlist mutex.
-	 * Note that this function temporarily drops the playlist mutex.
-	 * If it returns false, the entry might no longer be valid.
-	 */
 	char *temp_filename, *temp_title;
 	int temp_length;
 
@@ -1860,7 +1786,6 @@ static gboolean playlist_get_info_entry(PlaylistEntry *entry)
 	temp_title = NULL;
 	temp_length = -1;
 
-	/* We don't want to lock the playlist while reading info */
 	PL_UNLOCK();
 	input_get_song_info(temp_filename, &temp_title, &temp_length);
 	PL_LOCK();
@@ -1869,11 +1794,9 @@ static gboolean playlist_get_info_entry(PlaylistEntry *entry)
 	if (!temp_title && temp_length == -1)
 		return FALSE;
 
-	/* Make sure entry is still around */
 	if (g_list_index(get_playlist(), entry) == -1)
 		return FALSE;
 
-	/* entry is still around */
 	entry->title = temp_title;
 	entry->length = temp_length;
 
@@ -1899,8 +1822,6 @@ static void *playlist_get_info_func(void *arg)
 				if (!playlist_get_info_entry(entry))
 				{
 					if (g_list_index(get_playlist(), entry) == -1)
-						/* Entry disapeared while we
-						   looked it up.  Restart. */
 						node = get_playlist();
 				}
 				else if (entry->title || entry->length != -1)
@@ -1928,7 +1849,7 @@ static void *playlist_get_info_func(void *arg)
 				xmms_usleep(1000000);
 				continue;
 			}
-			
+
 			for (node = g_list_nth(get_playlist(), playlistwin_get_toprow());
 			     node && playlistwin_item_visible(g_list_position(get_playlist(), node));
 			     node = g_list_next(node))
@@ -1940,8 +1861,6 @@ static void *playlist_get_info_func(void *arg)
 				if (!playlist_get_info_entry(entry))
 				{
 					if (g_list_index(get_playlist(), entry) == -1)
-						/* Entry disapeared while we
-						   looked it up.  Restart. */
 						node = g_list_nth(get_playlist(), playlistwin_get_toprow());
 				}
 				else if (entry->title || entry->length != -1)
@@ -1997,28 +1916,25 @@ void playlist_start_get_info_scan(void)
 
 void playlist_remove_dead_files(void)
 {
-	/* FIXME? Does virtual directories work well? */
 	GList *node, *next_node, *temp = NULL;
 	PlaylistEntry *entry;
 	gboolean list_changed = FALSE;
-	
+
 	PL_LOCK();
 	node = playlist;
 	while (node)
 	{
-		/* A dead file is a file that is not readable. */
 		next_node = g_list_next(node);
 		entry = node->data;
 
 		if (entry && entry->filename &&
-		    !strstr(entry->filename, "://") && /* Don't kill URL's */
+		    !strstr(entry->filename, "://") &&
 		    ((temp = input_scan_dir(entry->filename)) == NULL) &&
 		    access(entry->filename, R_OK))
 		{
 			gboolean set_info_text = FALSE, restart_playing = FALSE;
 			if (entry == playlist_position && get_input_playing())
 			{
-				/* Don't remove the currently playing song */
 				node = next_node;
 				continue;
 			}
@@ -2047,12 +1963,12 @@ void playlist_get_total_time(gulong *total_time, gulong *selection_time, gboolea
 {
 	GList *list;
 	PlaylistEntry *entry;
-	
+
 	*total_time = 0;
 	*selection_time = 0;
 	*total_more = FALSE;
 	*selection_more = FALSE;
-	
+
 	PL_LOCK();
 	list = get_playlist();
 	while (list)
@@ -2077,7 +1993,7 @@ void playlist_get_total_time(gulong *total_time, gulong *selection_time, gboolea
 void playlist_select_all(gboolean set)
 {
 	GList *list;
-	
+
 	PL_LOCK();
 	list = get_playlist();
 	while (list)
@@ -2092,7 +2008,7 @@ void playlist_select_all(gboolean set)
 void playlist_select_invert_all(void)
 {
 	GList *list;
-	
+
 	PL_LOCK();
 	list = get_playlist();
 	while (list)
@@ -2120,7 +2036,7 @@ gboolean playlist_select_invert(int num)
 
 	return retv;
 }
-	
+
 
 void playlist_select_range(int min, int max, gboolean sel)
 {
@@ -2164,8 +2080,6 @@ gboolean playlist_read_info_selection(void)
 			if (!playlist_get_info_entry(entry))
 			{
 				if (g_list_index(get_playlist(), entry) == -1)
-					/* Entry disapeared while we
-					   looked it up.  Restart. */
 					node = get_playlist();
 			}
 		}

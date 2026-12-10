@@ -17,12 +17,6 @@
  * Boston, MA 02111-1307, USA.
  */
 
-/*
- * Modified by the GTK+ Team and others 1997-1999.  See the AUTHORS
- * file for a list of people on the GTK+ Team.  See the ChangeLog
- * files for a list of changes.  These files are distributed with
- * GTK+ at ftp://ftp.gtk.org/pub/gtk/.
- */
 
 #ifndef XMMS_ENTRY_H
 #define XMMS_ENTRY_H
@@ -33,10 +27,9 @@
 
 #ifdef __cplusplus
 extern "C" {
-#endif /* __cplusplus */
+#endif
 
 
-/* TODO rename */
 typedef void (*XmmsGtkTextFunction) (GtkEditable *editable, guint32 time_);
 
 
@@ -66,7 +59,7 @@ gint xmms_entry_word_position(const gchar *text, gint position, gboolean forward
 
 #ifdef __cplusplus
 }
-#endif /* __cplusplus */
+#endif
 
 
-#endif /* __GTK_ENTRY_H__ */
+#endif

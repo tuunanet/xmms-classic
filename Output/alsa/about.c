@@ -1,6 +1,6 @@
 /*  XMMS - ALSA output plugin
  *    Copyright (C) 2001-2003 Matthieu Sozeau <mattam@altern.org>
- * 
+ *
  *  This program is free software; you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
  *  the Free Software Foundation; either version 2 of the License, or
@@ -17,15 +17,10 @@
  */
 
 #include "alsa.h"
-/* <xmms/util.h> declares util_dialog_keypress_cb() with WidgetEvent,
- * so the header that defines it has to come first - the way xmms.h
- * orders widget.h before util.h (widget.h's Atom field needs Xlib). */
 #include <X11/Xlib.h>
 #include <xmms/widget.h>
 #include <xmms/util.h>
 
-/* gtk_widget_destroyed() is gone in GTK4: clear the static pointer
- * when the dialog dies so About can open again. */
 static void alsa_about_destroyed(GtkWidget * widget, gpointer data)
 {
 	*(GtkWidget **) data = NULL;
@@ -37,7 +32,7 @@ void alsa_about(void)
 
 	if (dialog != NULL)
 		return;
-	
+
 	dialog = xmms_show_message(
 		_("About ALSA Driver"),
 		_("XMMS ALSA Driver\n\n "

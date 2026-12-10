@@ -9,10 +9,6 @@
 struct xmms_convert_buffers;
 
 struct xmms_convert_buffers* xmms_convert_buffers_new(void);
-/*
- * Free the data assosiated with the buffers, without destroying the
- * context.  The context can be reused.
- */
 void xmms_convert_buffers_free(struct xmms_convert_buffers* buf);
 void xmms_convert_buffers_destroy(struct xmms_convert_buffers* buf);
 

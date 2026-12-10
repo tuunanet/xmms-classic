@@ -20,8 +20,6 @@
 #ifndef PLAYLISTWIN_H
 #define PLAYLISTWIN_H
 
-/* The playlist window always follows the player's skin scale; its
- * config dimensions stay in 1x coordinates. */
 #define PLAYLIST_SCALE (cfg.doublesize + 1)
 #define PLAYLIST_WIDTH (cfg.playlist_width * PLAYLIST_SCALE)
 #define PLAYLIST_HEIGHT ((cfg.playlist_shaded ? 14 : cfg.playlist_height) * PLAYLIST_SCALE)
@@ -42,9 +40,6 @@ void playlistwin_show(gboolean show);
 void playlistwin_real_show(void);
 void playlistwin_real_hide(void);
 void playlistwin_queue_redraw(void);
-/* Records cfg.playlist_x/y from the window's root position; called from
- * the resize adapter and from the ConfigureNotify hook in mainwin_xevent
- * (a plain WM move has no other notification under GTK4). */
 void playlistwin_record_position(void);
 void playlistwin_scroll(int num);
 void playlistwin_vis_disable(void);

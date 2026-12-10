@@ -71,17 +71,10 @@ void eqgraph_draw(Widget * w)
 	gint i, y, ymin, ymax, py = 0;
 	gfloat x[] = {0, 11, 23, 35, 47, 59, 71, 83, 97, 109}, yf[10];
 
-	/*
-	 * This avoids the init_spline() function to be inlined.
-	 * Inlining the function caused troubles when compiling with
-	 * `-O' (at least on FreeBSD).
-	 */
 	void (*__init_spline)(gfloat *, gfloat *, gint, gfloat *) =
 	    init_spline;
 
 	cr = cairo_create(eg->eg_widget.parent);
-	/* The spline is a run of single pixels; X drew them without
-	 * antialiasing, so keep cairo's coverage binary too. */
 	cairo_set_antialias(cr, CAIRO_ANTIALIAS_NONE);
 
 	skin_draw_pixmap(cr, SKIN_EQMAIN,

@@ -4,8 +4,6 @@
 
 #include "../Input/mpg123/mpg123.h"
 
-/* Header decoding assigns these playback functions, but duration scanning does
- * not decode audio. */
 int mpg123_do_layer1(struct frame *fr)
 {
 	return 0;
@@ -52,7 +50,6 @@ static void test_duration_scans_headerless_vbr_frames(void)
 		write_mpeg1_layer3_frame(file, i % 2 ? 13 : 1);
 	rewind(file);
 
-	/* MPEG-1 Layer III at 48 kHz carries 24 ms per frame. */
 	g_assert_cmpint(mpg123_get_file_duration(file), ==, 240);
 
 	fclose(file);

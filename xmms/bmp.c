@@ -1,7 +1,7 @@
 /*  XMMS - Cross-platform multimedia player
  *  Copyright (C) 1998-2002  Peter Alm, Mikael Alm, Olle Hallnas,
  *                           Thomas Nilsson and 4Front Technologies
- *  Copyright (C) 1999-2002  Haavard Kvaalen		 
+ *  Copyright (C) 1999-2002  Haavard Kvaalen
  *
  *  This program is free software; you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -89,7 +89,6 @@ static void get_shift(guint32 v, int *r, int *l)
 	*r = find_first_set(v);
 	*l = 0;
 	w = find_last_set(v, *r);
-	/* Limit to 8 bits */
 	if (w > 8)
 		*r += w - 8;
 	else
@@ -108,13 +107,6 @@ static void read_32b_rgb(guint8 *input, int input_size, guint8 *output,
 			 guint32 w, guint32 h, struct bitfieldmask *mask);
 
 
-/* Copies the decoded 24-bit RGB buffer into an opaque ARGB32 image
- * surface. read_*b_rgb() already emit rows top-down, which is the order
- * cairo wants, and CAIRO_FORMAT_ARGB32 is native-endian premultiplied --
- * alpha is opaque here, so the components are stored verbatim. The old
- * gdk_draw_rgb_image(..., GDK_RGB_DITHER_MAX, ...) only dithered on
- * 8-bit pseudocolor visuals, so TrueColor output was a straight copy
- * too. */
 static cairo_surface_t *surface_from_rgb(const guint8 * data, guint32 w, guint32 h)
 {
 	cairo_surface_t *surface;
@@ -169,10 +161,10 @@ cairo_surface_t *read_bmp(gchar * filename)
 	if (!read_le_long(file, &offset) ||
 	    !read_le_long(file, &headSize))
 		goto failure;
-	if (headSize == 12) /* BITMAPCOREINFO */
+	if (headSize == 12)
 	{
 		guint16 tmpw, tmph, dummy;
-		
+
 		if (!read_le_short(file, &tmpw) ||
 		    !read_le_short(file, &tmph) ||
 		    !read_le_short(file, &dummy) ||
@@ -183,10 +175,10 @@ cairo_surface_t *read_bmp(gchar * filename)
 		imgsize = size - offset;
 		comp = BI_RGB;
 	}
-	else if (headSize == 40) /* BITMAPINFO */
+	else if (headSize == 40)
 	{
 		guint16 tmp;
-		
+
 		if (!read_le_long(file, &w) ||
 		    !read_le_long(file, &h) ||
 		    !read_le_short(file, &tmp) ||
@@ -234,7 +226,6 @@ cairo_surface_t *read_bmp(gchar * filename)
 		}
 	}
 	fseek(file, offset, SEEK_SET);
-	/* verify buffer size */
 	if (!h || !w ||
 	    w > (((UINT32_MAX - 3) / 3) / h) ||
 	    h > (((UINT32_MAX - 3) / 3) / w)) {
@@ -242,7 +233,7 @@ cairo_surface_t *read_bmp(gchar * filename)
 		fclose(file);
 		return NULL;
 	}
-	data = g_malloc0((w * 3 * h) + 3);	/* +3 is just for safety */
+	data = g_malloc0((w * 3 * h) + 3);
 	buffer = g_malloc(imgsize);
 	fread(buffer, imgsize, 1, file);
 
@@ -292,7 +283,7 @@ static void read_1b_rgb(guint8 *input, gint input_size, guint8 *output, guint32 
 	guint8 *output_ptr = output + ((h - 1) * w * 3);
 	gint padding = (4 - ((w + 7) / 8) % 4) & 3;
 	gint x, y, i;
-	
+
 	for (y = 0; y < h; y++)
 	{
 		for (x = 0; x < w && input < input_end;)
@@ -306,7 +297,7 @@ static void read_1b_rgb(guint8 *input, gint input_size, guint8 *output, guint32 
 			}
 		}
 		input += padding;
-		output_ptr -= w * 6;        /* Back up two scanlines */
+		output_ptr -= w * 6;
 	}
 }
 
@@ -327,7 +318,6 @@ static void read_4b_rle(guint8 *input, guint32 compr_size, guint8 *output, guint
 		byte = *(input_ptr++);
 		if (byte)
 		{
-			/* "Encoded mode" */
 			num = byte;
 			byte = *(input_ptr++);
 			col1 = byte & 0xF;
@@ -353,7 +343,6 @@ static void read_4b_rle(guint8 *input, guint32 compr_size, guint8 *output, guint
 			switch (byte)
 			{
 				case 0:
-					/* End of line */
 					x = 0;
 					y++;
 					output_ptr = output + ((h - y - 1) * w * 3) + (x * 3);
@@ -361,11 +350,9 @@ static void read_4b_rle(guint8 *input, guint32 compr_size, guint8 *output, guint
 						output_ptr = output_end;
 					break;
 				case 1:
-					/* End of bitmap */
 					at_end = 1;
 					break;
 				case 2:
-					/* Delta */
 					x += *(input_ptr++);
 					y += *(input_ptr++);
 					output_ptr = output + ((h - y - 1) * w * 3) + (x * 3);
@@ -373,10 +360,6 @@ static void read_4b_rle(guint8 *input, guint32 compr_size, guint8 *output, guint
 						output_ptr = output_end;
 					break;
 				default:
-					/*
-					 * "Absolute mode"
-					 *  non RLE encoded
-					 */
 					num = byte;
 					for (j = 0; j < num; j++)
 					{
@@ -404,7 +387,6 @@ static void read_4b_rle(guint8 *input, guint32 compr_size, guint8 *output, guint
 							output_ptr = output_end;
 					}
 
-					/* Skip padding */
 					if ((num & 3) == 1 || (num & 3) == 2)
 						input_ptr++;
 					break;
@@ -419,7 +401,7 @@ static void read_4b_rgb(guint8 *input, gint input_size, guint8 *output, guint32 
 	guint8 *output_ptr = output + ((h - 1) * w * 3);
 	gint padding = ((((w + 7) / 8) * 8) - w) / 2;
 	guint x, y;
-	
+
 	for (y = 0; y < h; y++)
 	{
 		for (x = 0; x < w && input < input_end; x+=2)
@@ -432,13 +414,13 @@ static void read_4b_rgb(guint8 *input, gint input_size, guint8 *output, guint32 
 
 			if (x + 1 == w)
 				break;
-			
+
 			*output_ptr++ = palette[byte & 0xF].rgbRed;
 			*output_ptr++ = palette[byte & 0xF].rgbGreen;
 			*output_ptr++ = palette[byte & 0xF].rgbBlue;
 		}
 		input += padding;
-		output_ptr -= w * 6;        /* Back up two scanlines */
+		output_ptr -= w * 6;
 	}
 }
 
@@ -459,14 +441,13 @@ static void read_8b_rle(guint8 *input, guint32 compr_size, guint8 *output, guint
 		byte = *(input_ptr++);
 		if (byte)
 		{
-			/* "Encoded mode" */
 			num = byte;
 			byte = *(input_ptr++);
 			for (j = 0; j < num; j++)
 			{
 				if (x >= w)
 					break;
-				
+
 				*output_ptr++ = palette[byte].rgbRed;
 				*output_ptr++ = palette[byte].rgbGreen;
 				*output_ptr++ = palette[byte].rgbBlue;
@@ -482,7 +463,6 @@ static void read_8b_rle(guint8 *input, guint32 compr_size, guint8 *output, guint
 			byte = *(input_ptr++);
 			switch (byte)
 			{
-				/* End of line */
 				case 0:
 					x = 0;
 					y++;
@@ -491,11 +471,9 @@ static void read_8b_rle(guint8 *input, guint32 compr_size, guint8 *output, guint
 						output_ptr = output_end;
 					break;
 				case 1:
-					/* End of bitmap */
 					at_end = 1;
 					break;
 				case 2:
-					/* Delta */
 					x += *(input_ptr++);
 					y += *(input_ptr++);
 					output_ptr = output + ((h - y - 1) * w * 3) + (x * 3);
@@ -503,32 +481,27 @@ static void read_8b_rle(guint8 *input, guint32 compr_size, guint8 *output, guint
 						output_ptr = output_end;
 					break;
 				default:
-					/*
-					 * "Absolute mode"
-					 *  non RLE encoded
-					 */
 					num = byte;
 					for (j = 0; j < num; j++)
 					{
 						byte = *(input_ptr++);
-						
+
 						if (x >= w)
 						{
 							input_ptr += num - j;
 							break;
 						}
-						
+
 						*output_ptr++ = palette[byte].rgbRed;
 						*output_ptr++ = palette[byte].rgbGreen;
 						*output_ptr++ = palette[byte].rgbBlue;
 						x++;
-						
+
 						if (output_ptr > output_end)
 							output_ptr = output_end;
 
 					}
 
-					/* Skip padding */
 					if (num & 1)
 						input_ptr++;
 					break;
@@ -589,7 +562,7 @@ static void read_16b_rgb(guint8 *input, int input_size, guint8 *output, guint32 
 			*output_ptr++ = ((rgb16 & mask->g) >> gsr) << gsl;
 			*output_ptr++ = ((rgb16 & mask->b) >> bsr) << bsl;
 		}
-		output_ptr -= w * 6; /* Back up two scanlines */
+		output_ptr -= w * 6;
 		input += padding;
 	}
 }
@@ -601,7 +574,7 @@ static void read_24b_rgb(guint8 *input, gint input_size, guint8 *output, guint32
 	gint padding = (4 - ((w * 3) % 4)) & 3;
 	guint8 r, g, b;
 	guint x, y;
-	
+
 	for (y = 0; y < h; y++)
 	{
 		for (x = 0; x < w && input < (input_end - 2); x++)

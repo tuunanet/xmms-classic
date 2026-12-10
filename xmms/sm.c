@@ -30,11 +30,6 @@ static SmcConn smc_conn = NULL;
 static IceConn ice_conn;
 static char *session_id;
 
-/* The ICE and SM callbacks run on the main context through the fd
- * source installed in sm_init(), so they are already on the thread that
- * talks to GDK: GTK2's GDK_THREADS_ENTER/LEAVE pair around them had no
- * work left to do and GTK4 deleted the lock entirely (xmms-gtk4-9hg's
- * note in idle_func). */
 static void sm_save_yourself(SmcConn c, SmPointer p, int save_type, Bool shutdown,
 			     int interact_style, Bool fast)
 {
@@ -55,9 +50,6 @@ static void sm_die(SmcConn c, SmPointer arg)
 	mainwin_quit_cb();
 }
 
-/* gdk_input_add()/GdkInputCondition were deleted with the rest of the
- * GDK2 event API; g_unix_fd_add_full() watches the ICE connection's fd
- * with the same readiness condition. */
 static gboolean ice_handler(gint source, GIOCondition condition, gpointer data)
 {
 	IceProcessMessages(data, NULL, NULL);
@@ -131,7 +123,7 @@ const char * sm_init(int argc, char **argv, const char *previous_session_id)
 		props[0] = &program_prop;
 		props[1] = &userid_prop;
 		props[2] = &restart_prop;
-		props[3] = &clone_prop;                
+		props[3] = &clone_prop;
 
 		SmcSetProperties(smc_conn, sizeof(props) / sizeof(props[0]),
 				 (SmProp **)&props);

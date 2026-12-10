@@ -1,9 +1,3 @@
-
-/*
- * This does the same as getbits.c but with defines to
- * force inlining
- */
-
 #define mpg123_backbits(nob)			\
 do {						\
 	bsi.bitindex    -= nob;			\

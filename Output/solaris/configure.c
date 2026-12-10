@@ -6,31 +6,23 @@
 
 static GtkWidget *configure_win;
 
-/* Audio device tab widgets */
 static GtkWidget *audio_device_option;
 static GtkWidget *audio_device_always_audiodev;
 
 static GtkWidget *port_chk_speaker, *port_chk_headphones, *port_chk_lineout;
 
-/* buffer size tab widgets */
 static GtkWidget *buffer_pre_spin, *buffer_size_spin;
 
 static gchar *audio_device;
 
-/* The device path behind each row of the audio-device GtkDropDown,
- * parallel to the GtkStringList scan_devices() builds. The array is
- * never freed: audio_device and sun_cfg.audio_device keep pointing
- * into it, the way the GTK2 option menu items' data used to leak with
- * the menu. */
 static GPtrArray *audio_device_paths = NULL;
 
-/* configure_write(); Write configuration to file */
 static void configure_write()
 {
 	ConfigFile *cfgfile;
 
 	cfgfile = xmms_cfg_open_default_file();
-	
+
 	xmms_cfg_write_string(cfgfile, "Sun", "audio_device", sun_cfg.audio_device);
 	xmms_cfg_write_int(cfgfile, "Sun", "always_use_audiodev", sun_cfg.always_audiodev );
 	xmms_cfg_write_int(cfgfile, "Sun", "buffer_size", sun_cfg.buffer_size);
@@ -42,7 +34,6 @@ static void configure_write()
 	xmms_cfg_free(cfgfile);
 }
 
-/* Handler for "APPLY"/"OK" buttons */
 static void configure_win_apply_cb(GtkWidget *w, gpointer data)
 {
 	sun_cfg.audio_device = audio_device;
@@ -62,8 +53,6 @@ static void configure_win_audio_dev_cb(GtkWidget *widget, gchar *device)
 	audio_device = device;
 }
 
-/* notify::selected on the audio-device GtkDropDown: the row's device
- * path is what each GTK2 option menu item's activate used to carry. */
 static void configure_win_audio_dev_selected(GtkDropDown *dropdown,
 					     GParamSpec *pspec, gpointer data)
 {
@@ -83,10 +72,8 @@ static gchar * device_name(gchar *file_name)
 	gchar *name = NULL;
 	gchar *ctl_name;
 
-	/* Use the ctl device to prevent a lock on any device being
-	   used by another process; also for CD output */
 	ctl_name = g_strconcat(file_name, "ctl", NULL);
-  
+
 	fd = open(ctl_name, O_RDONLY);
 	g_free(ctl_name);
 	if (fd != -1)
@@ -101,9 +88,6 @@ static gchar * device_name(gchar *file_name)
 	return name;
 }
 
-/* The /dev/sound scan fills a GtkStringList behind the device
- * GtkDropDown (GTK2 option menu's menu items become rows); returns the
- * row matching default_name, like the old menu index. */
 static gint scan_devices(gchar *type, GtkDropDown *dropdown,
 			 gchar *default_name)
 {
@@ -123,7 +107,6 @@ static gint scan_devices(gchar *type, GtkDropDown *dropdown,
 	if (! default_device)
 		default_device = "/dev/audio";
 
-	/* Check first the default audio device. */
 	name = device_name (default_device);
 	if (name)
 	{
@@ -133,13 +116,12 @@ static gint scan_devices(gchar *type, GtkDropDown *dropdown,
 		g_ptr_array_add(audio_device_paths,
 				g_strdup(default_device));
 		g_free(name);
-		
+
 		if (default_name && strcmp (default_name, default_device) == 0)
 			default_index = menu_index;
 		menu_index ++;
 	}
 
-	/* Scan up to ten devices. */
 	for (index = 0; index < 10; index ++)
 	{
 		gchar *devname = g_strdup_printf("/dev/sound/%d", index);
@@ -182,11 +164,8 @@ void abuffer_configure(void)
 
 	configure_win = gtk_window_new();
 	gtk_window_set_title(GTK_WINDOW(configure_win), _("Configure Solaris driver"));
-	/* gtk_window_set_policy(FALSE, FALSE, FALSE): GTK4 only keeps
-	 * the grow half as gtk_window_set_resizable(). */
 	gtk_window_set_resizable(GTK_WINDOW(configure_win), FALSE);
 
-	/* The window's container border width moves onto its child. */
 	vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
 	gtk_widget_set_margin_start(vbox, 10);
 	gtk_widget_set_margin_end(vbox, 10);
@@ -199,9 +178,6 @@ void abuffer_configure(void)
 	gtk_widget_set_hexpand(notebook, TRUE);
 	gtk_widget_set_vexpand(notebook, TRUE);
 
-	/********************/
-	/* Audio device tab */
-	/********************/
 	audio_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
 	gtk_widget_set_margin_start(audio_vbox, 5);
 	gtk_widget_set_margin_end(audio_vbox, 5);
@@ -219,8 +195,6 @@ void abuffer_configure(void)
 	gtk_frame_set_child(GTK_FRAME(audio_device_frame),
 			  audio_device_box);
 
-	/* GTK2 option menu becomes a GtkDropDown; notify::selected
-	 * replaces each menu item's "activate". */
 	audio_device_option = gtk_drop_down_new(NULL, NULL);
 	gtk_box_append(GTK_BOX(audio_device_box), audio_device_option);
 	gtk_widget_set_hexpand(audio_device_option, TRUE);
@@ -229,10 +203,6 @@ void abuffer_configure(void)
 				     GTK_DROP_DOWN(audio_device_option),
 				     sun_cfg.audio_device);
 	audio_device = sun_cfg.audio_device;
-	/* set_history() used to activate the item; select before the
-	 * connect below so the initial display keeps audio_device at
-	 * the configured value, and show the first row when the
-	 * configured device is not in the list (GTK2's default). */
 	n_rows = g_list_model_get_n_items(
 		G_LIST_MODEL(gtk_drop_down_get_model(
 			GTK_DROP_DOWN(audio_device_option))));
@@ -253,7 +223,7 @@ void abuffer_configure(void)
 	gtk_box_append(GTK_BOX(audio_device_box), audio_device_always_audiodev);
 
 	port_frame = gtk_frame_new(_("Output ports:"));
-	
+
 	gtk_box_append(GTK_BOX(audio_vbox), port_frame);
 
 	port_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL,0);
@@ -271,19 +241,12 @@ void abuffer_configure(void)
 	gtk_box_append(GTK_BOX(port_vbox), port_chk_headphones);
 	gtk_box_append(GTK_BOX(port_vbox), port_chk_speaker);
 
-	/*
-	 * Set buttons to correct state
-	 * First, get current state of buttons in case they've been changed by
-	 * eg audiocontrol
-	 */
 	if (abuffer_isopen())
 		abuffer_update_dev();
 
-	/* gtk_toggle_button_set_state() becomes
-	 * gtk_check_button_set_active(). */
 	gtk_check_button_set_active(GTK_CHECK_BUTTON(port_chk_lineout),
 				    !!(sun_cfg.channel_flags & AUDIO_LINE_OUT));
-	gtk_check_button_set_active(GTK_CHECK_BUTTON(port_chk_headphones), 
+	gtk_check_button_set_active(GTK_CHECK_BUTTON(port_chk_headphones),
 				    !!(sun_cfg.channel_flags & AUDIO_HEADPHONE));
 	gtk_check_button_set_active(GTK_CHECK_BUTTON(port_chk_speaker),
 				    !!(sun_cfg.channel_flags & AUDIO_SPEAKER));
@@ -300,8 +263,6 @@ void abuffer_configure(void)
 	buffer_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 	gtk_frame_set_child(GTK_FRAME(buffer_frame), buffer_vbox);
 
-	/* gtk_table_new(1, 2, TRUE) + attach_defaults becomes a
-	 * homogeneous grid with the same column/row coordinates. */
 	buffer_table = gtk_grid_new();
 	gtk_grid_set_row_homogeneous(GTK_GRID(buffer_table), TRUE);
 	gtk_grid_set_column_homogeneous(GTK_GRID(buffer_table), TRUE);
@@ -317,10 +278,9 @@ void abuffer_configure(void)
 	gtk_box_append(GTK_BOX(buffer_size_box), buffer_size_label);
 	buffer_size_adj = gtk_adjustment_new(sun_cfg.buffer_size, 100, 10000, 100, 100, 100);
 	buffer_size_spin = gtk_spin_button_new(buffer_size_adj, 8, 0);
-	/* gtk_widget_set_usize() becomes set_size_request(). */
 	gtk_widget_set_size_request(buffer_size_spin, 60, -1);
 	gtk_box_append(GTK_BOX(buffer_size_box), buffer_size_spin);
-    
+
 	buffer_pre_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 	gtk_grid_attach(GTK_GRID(buffer_table), buffer_pre_box, 1, 0, 1, 1);
 	buffer_pre_label = gtk_label_new(_("Pre-buffer (percent):"));
@@ -332,32 +292,26 @@ void abuffer_configure(void)
 
 	gtk_notebook_append_page(GTK_NOTEBOOK(notebook), buffer_frame, gtk_label_new(_("Buffering")));
 
-	/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END becomes a
-	 * homogeneous box aligned to the end of the window. */
 	bbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 	gtk_box_set_homogeneous(GTK_BOX(bbox), TRUE);
 	gtk_widget_set_halign(bbox, GTK_ALIGN_END);
 	gtk_box_append(GTK_BOX(vbox), bbox);
-    
+
 	ok = gtk_button_new_with_label(_("OK"));
 	g_signal_connect(ok, "clicked", G_CALLBACK(configure_win_apply_cb), NULL);
 	g_signal_connect_swapped(ok, "clicked",
 				 G_CALLBACK(gtk_window_destroy), configure_win);
 	gtk_box_append(GTK_BOX(bbox), ok);
-	/* GTK2 flagged the buttons GTK_CAN_DEFAULT and grabbed one;
-	 * GTK4 has one default widget per window. */
 	gtk_window_set_default_widget(GTK_WINDOW(configure_win), ok);
 
 	apply = gtk_button_new_with_label(_("Apply"));
 	g_signal_connect(apply, "clicked", G_CALLBACK(configure_win_apply_cb), NULL);
 	gtk_box_append(GTK_BOX(bbox), apply);
-	
+
 	cancel = gtk_button_new_with_label(_("Cancel"));
 	g_signal_connect_swapped(cancel, "clicked",
 				 G_CALLBACK(gtk_window_destroy), configure_win);
 	gtk_box_append(GTK_BOX(bbox), cancel);
-	
-	/* Children are visible by default in GTK4; present() replaces
-	 * gtk_widget_show_all(). */
+
 	gtk_window_present(GTK_WINDOW(configure_win));
 }

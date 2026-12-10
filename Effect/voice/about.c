@@ -20,8 +20,6 @@
 #include "voice.h"
 
 
-/* gtk_widget_destroyed() is gone in GTK4: clear the static pointer
- * when the dialog dies so About can open again. */
 static void voice_about_destroyed(GtkWidget * widget, gpointer data)
 {
 	*(GtkWidget **) data = NULL;
@@ -30,10 +28,10 @@ static void voice_about_destroyed(GtkWidget * widget, gpointer data)
 void voice_about(void)
 {
 	static GtkWidget *dialog;
-	
+
 	if (dialog != NULL)
 		return;
-	
+
 	dialog = xmms_show_message(
 		_("About Voice Removal Plugin"),
 		_("XMMS Voice Removal Plugin\n\n"

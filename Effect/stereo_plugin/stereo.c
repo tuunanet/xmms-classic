@@ -15,7 +15,7 @@ EffectPlugin stereo_ep =
 {
 	NULL,
 	NULL,
-	NULL, /* Description */
+	NULL,
 	init,
 	NULL,
 	about,
@@ -29,8 +29,6 @@ static const char *about_text = N_("Extra Stereo Plugin\n\n"
 static GtkWidget *conf_dialog = NULL;
 static gfloat value;
 
-/* gtk_widget_destroyed() is gone in GTK4: clear the static pointer
- * when the dialog dies so the entry point can open it again. */
 static void stereo_dialog_destroyed(GtkWidget * widget, gpointer data)
 {
 	*(GtkWidget **) data = NULL;
@@ -55,7 +53,7 @@ static void init(void)
 static void about(void)
 {
 	static GtkWidget *about_dialog = NULL;
-	
+
 	if (about_dialog != NULL)
 		return;
 
@@ -67,9 +65,6 @@ static void about(void)
 			 &about_dialog);
 }
 
-/* The OK/Cancel/Apply slots receive the intensity adjustment; GTK2
- * passed &adjustment->value (a gfloat back then), GTK4 reads it
- * through gtk_adjustment_get_value(). */
 static void conf_ok_cb(GtkButton * button, gpointer data)
 {
 	ConfigFile *cfg;
@@ -110,8 +105,6 @@ static void configure(void)
 	gtk_box_append(GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(conf_dialog))),
 		       label);
 
-	/* gtk_hbox_new(FALSE, 10) + pack padding 10 becomes a box with
-	 * the spacing inside and margins on the child. */
 	hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
 	gtk_widget_set_margin_start(hbox, 10);
 	gtk_widget_set_margin_end(hbox, 10);
@@ -121,19 +114,12 @@ static void configure(void)
 		       hbox);
 
 	adjustment = gtk_adjustment_new(value, 0.0, 15.0 + 1.0, 0.1, 1.0, 1.0);
-	/* gtk_hscale_new(adj) becomes gtk_scale_new(); children are
-	 * visible by default in GTK4, so gtk_widget_show() is gone. */
 	scale = gtk_scale_new(GTK_ORIENTATION_HORIZONTAL, adjustment);
 	gtk_box_append(GTK_BOX(hbox), scale);
 
-	/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END becomes the dialog's
-	 * own action area through gtk_dialog_add_button(); the callbacks
-	 * now receive the adjustment itself instead of &value. */
 	button = gtk_dialog_add_button(GTK_DIALOG(conf_dialog), _("OK"),
 				       GTK_RESPONSE_OK);
 	g_signal_connect(button, "clicked", G_CALLBACK(conf_ok_cb), adjustment);
-	/* GTK2 flagged the buttons GTK_CAN_DEFAULT and grabbed one;
-	 * GTK4 has one default widget per window. */
 	gtk_window_set_default_widget(GTK_WINDOW(conf_dialog), button);
 
 	button = gtk_dialog_add_button(GTK_DIALOG(conf_dialog), _("Cancel"),
@@ -160,7 +146,7 @@ static int mod_samples(gpointer *d, gint length, AFormat afmt, gint srate, gint 
 		return length;
 
 	mul = value;
-	
+
 	for (i = 0; i < length / 2; i += 2)
 	{
 		avg = (data[i] + data[i + 1]) / 2;

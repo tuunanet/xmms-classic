@@ -20,9 +20,6 @@
 void xmms_drop_dest_set(GtkWidget *widget, GCallback drop_cb)
 {
 	GtkDropTarget *target;
-	/* GDK_TYPE_FILE_LIST expands to gdk_file_list_get_type() under
-	 * GTK4, so the type list cannot be a file-scope constant; as an
-	 * automatic it is initialised at runtime. */
 	GType drop_types[XMMS_DROP_N_GTYPES] = { GDK_TYPE_FILE_LIST,
 						G_TYPE_STRING };
 

@@ -50,24 +50,10 @@ struct format_info {
 };
 
 
-/*
- * The format of the data from the input plugin
- * This will never change during a song. 
- */
 struct format_info input;
 
-/*
- * The format we get from the effect plugin.
- * This will be different from input if the effect plugin does
- * some kind of format conversion.
- */
 struct format_info effect;
 
-/*
- * The format of the data we actually send to the soundcard.
- * This might be different from effect if we need to resample or do
- * some other format conversion.
- */
 struct format_info output;
 
 
@@ -161,7 +147,7 @@ static void oss_setup_format(AFormat fmt, int rate, int nch)
 	output.bps = oss_calc_bitrate(output.format.oss, output.frequency,
 				      output.channels);
 }
-	
+
 
 gint oss_get_written_time(void)
 {
@@ -256,17 +242,17 @@ static void oss_write_audio(gpointer data, int length)
 	AFormat new_format;
 	int new_frequency, new_channels;
 	EffectPlugin *ep;
-	
+
 	new_format = input.format.xmms;
 	new_frequency = input.frequency;
 	new_channels = input.channels;
-	
+
 	ep = get_current_effect_plugin();
 	if(effects_enabled() && ep && ep->query_format)
 	{
 		ep->query_format(&new_format,&new_frequency,&new_channels);
 	}
-	
+
 	if (new_format != effect.format.xmms ||
 	    new_frequency != effect.frequency ||
 	    new_channels != effect.channels)
@@ -550,7 +536,7 @@ void *oss_loop(void *arg)
 					cnt = MIN(length,buffer_size-rd_index);
 					oss_write_audio(buffer + rd_index, cnt);
 					rd_index=(rd_index+cnt)%buffer_size;
-					length-=cnt;				
+					length-=cnt;
 				}
 				if (!oss_used())
 					ioctl(fd, SNDCTL_DSP_POST, 0);
@@ -563,11 +549,6 @@ void *oss_loop(void *arg)
 		{
 			do_pause = FALSE;
 			paused = TRUE;
-			/*
-			 * We lose some data here that is sent to the
-			 * soundcard, but not yet played.  I don't
-			 * think this is worth fixing.
-			 */
 			ioctl(fd, SNDCTL_DSP_RESET, 0);
 		}
 		else if (unpause && paused)
@@ -583,11 +564,6 @@ void *oss_loop(void *arg)
 
 		if (flush != -1)
 		{
-			/*
-			 * This close and open is a work around of a
-			 * bug that exists in some drivers which cause
-			 * the driver to get fucked up by a reset
-			 */
 
 			ioctl(fd, SNDCTL_DSP_RESET, 0);
 #ifndef __FreeBSD__
@@ -620,10 +596,6 @@ void oss_set_audio_params(void)
 	ioctl(fd, SNDCTL_DSP_RESET, 0);
 	frag = (NFRAGS << 16) | fragsize;
 	ioctl(fd, SNDCTL_DSP_SETFRAGMENT, &frag);
-	/*
-	 * Set the stream format.  This ioctl() might fail, but should
-	 * return a format that works if it does.
-	 */
 	ioctl(fd, SNDCTL_DSP_SETFMT, &output.format.oss);
 	if (ioctl(fd, SNDCTL_DSP_SETFMT, &output.format.oss) == -1)
 		g_warning("SNDCTL_DSP_SETFMT ioctl failed: %s",
@@ -646,12 +618,7 @@ void oss_set_audio_params(void)
 		oss_get_convert_func(output.format.oss,
 				     oss_get_format(effect.format.xmms));
 
-	/*
-	 * Stupid hack to find out if the driver support selects, some
-	 * drivers won't work properly without a select and some won't
-	 * work with a select :/
-	 */
-	
+
 	tv.tv_sec = 0;
 	tv.tv_usec = 50000;
 	FD_ZERO(&set);
@@ -689,9 +656,9 @@ gint oss_open(AFormat fmt, gint rate, gint nch)
 	input.bps = oss_calc_bitrate(oss_get_format(fmt), rate, nch);
 
 	oss_setup_format(fmt, rate, nch);
-	
+
 	realtime = xmms_check_realtime_priority();
-	
+
 	if(!realtime)
 	{
 		buffer_size = (oss_cfg.buffer_size * input.bps) / 1000;

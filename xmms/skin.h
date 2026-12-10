@@ -42,17 +42,11 @@ typedef enum
 
 typedef struct
 {
-	/* ARGB32 image surface, 1x skin coordinates. `pixmap' is the
-	 * loaded skin's BMP, `def_pixmap' the embedded default art used
-	 * when the file is missing; both replace GdkPixmap. */
 	cairo_surface_t *pixmap, *def_pixmap;
-	/* The real size of the surface */
 	gint width, height;
-	/* The size of the surface from the current skin,
-	   which might be smaller */
 	gint current_width, current_height;
 } SkinPixmap;
-	
+
 
 typedef struct
 {
@@ -78,10 +72,6 @@ typedef struct
 	GdkRGBA *pledit_normalbg, def_pledit_normalbg;
 	GdkRGBA *pledit_selectedbg, def_pledit_selectedbg;
 	guchar vis_color[24][3];
-	/* Shape masks indexed by skin scale (1 .. XMMS_SKIN_MAX_SCALE;
-	 * slot 0 unused). CAIRO_FORMAT_A1 keeps the 1-bit raster the
-	 * region.txt polygons fill, so the X11 port can read the region
-	 * straight out of the surface data. */
 	cairo_surface_t *def_mask[XMMS_SKIN_MAX_SCALE + 1];
 	cairo_surface_t *def_mask_shade[XMMS_SKIN_MAX_SCALE + 1];
 	cairo_surface_t *mask_main[XMMS_SKIN_MAX_SCALE + 1];
@@ -101,15 +91,9 @@ cairo_surface_t *skin_get_mask(MaskIndex mi, gint scale, gboolean shaded);
 GdkRGBA *get_skin_color(SkinColorIndex si);
 void get_skin_viscolor(guchar vis_color[24][3]);
 int skin_get_id(void);
-/* The single funnel behind essentially all skin art. `cr' must be at the
- * identity transform (1x skin coordinates); the blit is a pure integer
- * translation, so the result is an exact pixel copy of the old
- * gdk_draw_pixmap() path. */
 void skin_draw_pixmap(cairo_t *cr, SkinIndex si,
 		      gint xsrc, gint ysrc, gint xdest, gint ydest,
 		      gint width, gint height);
-/* Fills `colors' with the equalizer spline strip read from eqmain.bmp as
- * 0xRRGGBB values. */
 void skin_get_eq_spline_colors(guint32 (*colors)[19]);
 
 #endif

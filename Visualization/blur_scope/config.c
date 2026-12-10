@@ -8,13 +8,9 @@
 
 static GtkWidget *configure_win = NULL;
 static GtkWidget *vbox, *options_frame, *options_vbox;
-/* GtkColorSelection is gone; the colour is picked in a
- * GtkColorDialogButton (GTK 4.10). */
 static GtkWidget *options_colorpicker;
 static GtkWidget *bbox, *ok, *cancel;
 
-/* gtk_widget_destroyed(): clear the static pointer when the window
- * dies. */
 static void configure_destroyed(GtkWidget * widget, gpointer data)
 {
 	*(GtkWidget **) data = NULL;
@@ -33,10 +29,10 @@ static void color_changed(GtkWidget *w, gpointer data)
 
 static void configure_ok(GtkWidget *w, gpointer data)
 {
-	ConfigFile *cfg;	
+	ConfigFile *cfg;
 	gchar *filename;
-	
-	
+
+
 	filename = g_strconcat(g_get_home_dir(), "/.xmms/config", NULL);
 	cfg = xmms_cfg_open_file(filename);
 	if (!cfg)
@@ -70,14 +66,8 @@ void bscope_configure (void)
 	color.alpha = 1.0;
 
 	configure_win = gtk_window_new();
-	/* gtk_container_set_border_width() has no GTK4 equivalent: the
-	 * margins live on the child. */
 	gtk_window_set_title(GTK_WINDOW(configure_win), _("Color Entry"));
-	/* gtk_window_set_policy(FALSE, FALSE, FALSE) becomes
-	 * gtk_window_set_resizable(FALSE). */
 	gtk_window_set_resizable(GTK_WINDOW(configure_win), FALSE);
-	/* GTK_WIN_POS_MOUSE has no GTK4 equivalent: GTK4 removed window
-	 * positioning, so the window manager places this dialog. */
 	g_signal_connect(configure_win, "destroy",
 			 G_CALLBACK(configure_destroyed), &configure_win);
 
@@ -100,13 +90,8 @@ void bscope_configure (void)
 	gtk_widget_set_margin_bottom(options_vbox, 5);
 
 	color_dialog = gtk_color_dialog_new();
-	/* gtk_color_dialog_button_new() takes the caller's reference to
-	 * the dialog: it is released when the button is disposed. */
 	options_colorpicker = gtk_color_dialog_button_new(color_dialog);
 	gtk_color_dialog_button_set_rgba(GTK_COLOR_DIALOG_BUTTON(options_colorpicker), &color);
-	/* Connected after the initial value is set, exactly as GTK2
-	 * connected "color_changed" after gtk_color_selection_set_color(),
-	 * so opening the dialog does not rewrite bscope_cfg.color. */
 	g_signal_connect(options_colorpicker, "notify::rgba",
 			 G_CALLBACK(color_changed), NULL);
 
@@ -116,8 +101,6 @@ void bscope_configure (void)
 
 	gtk_box_append(GTK_BOX(vbox), options_frame);
 
-	/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END becomes a
-	 * homogeneous box aligned to the end of the window. */
 	bbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 	gtk_box_set_homogeneous(GTK_BOX(bbox), TRUE);
 	gtk_widget_set_halign(bbox, GTK_ALIGN_END);
@@ -127,17 +110,15 @@ void bscope_configure (void)
 	g_signal_connect(ok, "clicked",
 			   G_CALLBACK(configure_ok), NULL);
 	gtk_box_append(GTK_BOX(bbox), ok);
-	/* GTK2 flagged each button GTK_CAN_DEFAULT and grabbed OK;
-	 * GTK4 has one default widget per window. */
 	gtk_window_set_default_widget(GTK_WINDOW(configure_win), ok);
-	
+
 
 	cancel = gtk_button_new_with_label(_("Cancel"));
 	g_signal_connect(cancel, "clicked",
 			   G_CALLBACK(configure_cancel),
 			   GUINT_TO_POINTER(bscope_cfg.color));
 	gtk_box_append(GTK_BOX(bbox), cancel);
-	
+
 	gtk_window_set_child(GTK_WINDOW(configure_win), vbox);
 	gtk_window_present(GTK_WINDOW(configure_win));
 }

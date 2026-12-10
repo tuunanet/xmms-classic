@@ -1,6 +1,5 @@
-
-/* 
- * Mpeg Layer-1,2,3 audio decoder 
+/*
+ * Mpeg Layer-1,2,3 audio decoder
  * ------------------------------
  * copyright (c) 1995,1996,1997 by Michael Hipp, All rights reserved.
  * See also 'README'
@@ -92,8 +91,6 @@ int mpg123_synth_1to1(real * bandPtr, int channel, unsigned char *out, int *pnt)
 	int bo1;
 	int i = 0;
 
-/*  if(param.equalizer)
-   do_equalizer(bandPtr,channel); */
 
 	if (!channel)
 	{

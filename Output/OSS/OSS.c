@@ -22,7 +22,7 @@ OutputPlugin oss_op =
 {
 	NULL,
 	NULL,
-	NULL, /* Description */
+	NULL,
 	oss_init,
 	oss_about,
 	oss_configure,
