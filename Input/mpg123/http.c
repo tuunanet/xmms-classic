@@ -910,14 +910,6 @@ static int udp_check_for_data(int sock)
 			g_free (title);
 		}
 
-#if 0
-		else if (strstr(lines[i], "x-audiocast-streamlength") != NULL)
-		{
-			if (atoi(valptr) != -1)
-				mpg123_ip.set_info(NULL, atoi(valptr), mpg123_bitrate * 1000, mpg123_frequency, mpg123_stereo);
-		}
-#endif
-				
 		else if (strstr(lines[i], "x-audiocast-streammsg") != NULL)
 		{
 			/*  mpg123_ip.set_info(title, -1, mpg123_bitrate * 1000, mpg123_frequency, mpg123_stereo); */
@@ -926,18 +918,6 @@ static int udp_check_for_data(int sock)
 			g_message("Stream_message: %s", valptr);
 		}
 
-#if 0
-		/* Use this to direct your webbrowser.. yeah right.. */
-		else if (strstr(lines[i], "x-audiocast-streamurl") != NULL)
-		{
-			if (lasturl && g_strcmp (valptr, lasturl))
-			{
-				c_message (stderr, "Song URL: %s\n", valptr);
-				g_free (lasturl);
-				lasturl = g_strdup (valptr);
-			}
-		}
-#endif
 		else if (strstr(lines[i], "x-audiocast-udpseqnr:") != NULL)
 		{
 			gchar obuf[60];

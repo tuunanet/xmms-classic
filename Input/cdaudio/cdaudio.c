@@ -691,10 +691,6 @@ static void drive_get_volume(int *l, int *r)
 		*l = (100 * vol.channel0) / 255;
 		*r = (100 * vol.channel1) / 255;
 	}
-#if 0
-	else if (cdda_playing.fd != -1)
-		g_message("CDROMVOLREAD failed");
-#endif
 #else
 	*l = volume_left;
 	*r = volume_right;

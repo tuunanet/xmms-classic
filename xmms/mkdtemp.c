@@ -41,11 +41,6 @@
 
 #ifndef HAVE_MKDTEMP
 
-#if 0
-static const char rcsid[] =
-  "$FreeBSD: /c/ncvs/src/lib/libc/stdio/mktemp.c,v 1.20 2000/11/10 23:27:55 kris Exp $";
-#endif
-
 #include <sys/stat.h>
 #include <sys/time.h>
 #include <errno.h>

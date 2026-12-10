@@ -20,7 +20,9 @@ for XMMS GTK4.
   (`gdk_set_allowed_backends("x11")`) instead of leaving the choice to GTK, so
   a bare `./xmms/xmms` runs from a Wayland session with no `GDK_BACKEND` or
   `WAYLAND_DISPLAY` prefix. Without it a bare launch in a Wayland session
-  opened a Wayland display and crashed in the Xlib startup paths.
+  opened a Wayland display and crashed in the Xlib startup paths. The
+  `wmxmms` dock pins the same backend, so it no longer opens a Wayland
+  display either and breaks its Xlib drawing.
 - First-launch `playlist_font_scale` is now derived from the startup skin
   scale instead of always being 100: 100 at 1x, 50 at 2x, 34 at 3x. The ladder
   percent is `playlist_font_scale * PLAYLIST_SCALE` and the row rectangle is
@@ -39,6 +41,18 @@ for XMMS GTK4.
   Pixel parity for the three skinned windows is gated by
   `tests/test-golden-parity` against the committed baselines
   ([ADR-0003](docs/adr/0003-remove-gtk2-reference-harness.md)).
+
+### Removed
+- Dead code left behind by the port and by upstream: the no-op
+  `util_dump_menu_rc()`/`util_read_menu_rc()` pair and its call sites, unused
+  locals (`scale`, `mx`/`my`, `numsongs`, `prefswin_audio_odropdown`), the
+  never-called `input_add_vis()` and header declarations that are never
+  defined anywhere (`input_get_vis()`, `input_update_vis_plugin()`), the
+  duplicated `input_get_vis_type()` declaration, 37 always-false `#if 0`
+  blocks across the tree (including the vendored mpg123 input plugin), the
+  always-false `if (0 && hint_move_resize_available())` branches in the
+  main-window and equalizer press handlers, and the dead
+  `X Multimedia System` desktop-comment string in `main.c`.
 
 ### Fixed
 - Skinned window sizes on scaled X11 displays: `gtk_window_set_default_size()`

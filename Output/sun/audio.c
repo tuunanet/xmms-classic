@@ -199,13 +199,6 @@ void sun_setparams(void)
 
 	sun_convert = sun_get_convert_func(output.format.sun,
 					   sun_format(effect.format.xmms));
-#if 0
-	if (sun_convert != NULL)
-	{
-		g_warning("audio conversion (output=0x%x effect=0x%x)",
-		    output.format.sun, sun_format(effect.format.xmms));
-	}
-#endif
 }
 
 static inline void sun_bufused(void)
