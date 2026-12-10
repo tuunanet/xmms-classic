@@ -890,6 +890,12 @@ int main(int argc, char **argv)
 	textdomain(PACKAGE);
 #endif
 
+	/* The dock draws and positions through Xlib (XShape, the root
+	 * window), so restrict GDK to the X11 backend the way xmms does:
+	 * on Wayland GTK would otherwise open a Wayland display and every
+	 * one of those calls would get no X connection to work with. */
+	gdk_set_allowed_backends("x11");
+
 	gtk_init();
 
 	while ((c = getopt_long(argc, argv, "hg:s:c:i:ntv", lopt, NULL)) != -1)
