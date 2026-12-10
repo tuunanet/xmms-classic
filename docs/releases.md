@@ -151,7 +151,7 @@ version, and publish it through this same process.
   the details); never commit a broad `autoreconf` diff.
 - On `gh` 2.46, `gh pr edit` can fail with a retired GraphQL field; update a
   pull request body through the REST API instead
-  (`gh api -X PATCH repos/tuunanet/xmms-classic/pulls/<n> -F body=@file.md`).
+  (`gh api -X PATCH repos/xmms-classic/xmms-classic/pulls/<n> -F body=@file.md`).
 
 ## Implementation references
 

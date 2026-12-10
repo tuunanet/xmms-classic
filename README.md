@@ -94,7 +94,7 @@ XF86VidMode path for fullscreen visualization. The build works without either.
 ### Build and run
 
 ```sh
-git clone https://github.com/tuunanet/xmms-classic.git
+git clone https://github.com/xmms-classic/xmms-classic.git
 cd xmms-classic
 ./configure
 make -j"$(nproc)"
@@ -155,7 +155,7 @@ lintian. Besides the build requirements it needs `debhelper`, `dpkg-dev` and
 
 A GitHub Release carries the same two packages for Linux Mint 22.3 and Ubuntu
 26.04 on amd64, the source archive and a `SHA256SUMS` file. See the
-[releases page](https://github.com/tuunanet/xmms-classic/releases) and the
+[releases page](https://github.com/xmms-classic/xmms-classic/releases) and the
 [release process](docs/releases.md).
 
 ## Usage
@@ -257,7 +257,7 @@ together and where to start reading.
 ## Contributing
 
 Report bugs and request features in the
-[issue tracker](https://github.com/tuunanet/xmms-classic/issues). Do not post
+[issue tracker](https://github.com/xmms-classic/xmms-classic/issues). Do not post
 exploit details there; [SECURITY.md](SECURITY.md) explains how to report a
 vulnerability privately.
 
