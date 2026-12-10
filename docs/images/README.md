@@ -21,7 +21,7 @@ license text is included in this repository as [`COPYING`](../../COPYING).
 
 ## `app-icon.png`
 
-Application icon of XMMS GTK4: silver headphones on a black tile. The master
+Application icon of XMMS Classic: silver headphones on a black tile. The master
 is [`xmms/app-icon.png`](../../xmms/app-icon.png); every rendition the player,
 its visualization plugins, and `wmxmms` display, and every themed launcher
 icon in `packaging/icons/hicolor/`, is generated from it.

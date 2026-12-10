@@ -1,7 +1,7 @@
 Source: xmms
 Section: sound
 Priority: optional
-Maintainer: XMMS GTK4 contributors <47913151+tuunanet@users.noreply.github.com>
+Maintainer: XMMS Classic contributors <47913151+tuunanet@users.noreply.github.com>
 Build-Depends:
  cppcheck,
  debhelper-compat (= 13),
@@ -18,7 +18,7 @@ Build-Depends:
  xvfb,
  zlib1g-dev
 Standards-Version: 4.7.2
-Homepage: https://github.com/tuunanet/xmms-gtk4
+Homepage: https://github.com/tuunanet/xmms-classic
 Rules-Requires-Root: no
 
 Package: xmms
@@ -26,7 +26,7 @@ Architecture: any
 Depends: ${misc:Depends}, ${shlibs:Depends}, xfonts-base
 Recommends: unzip
 Description: classic skinnable audio player
- XMMS GTK4 is a maintained preservation fork of XMMS 1.2.11, ported to the
+ XMMS Classic is a maintained preservation fork of XMMS 1.2.11, ported to the
  GTK4 toolkit. It keeps the classic skinnable interface and plugin
  architecture usable on current Linux and BSD systems while retaining
  historical runtime identifiers.
@@ -42,6 +42,6 @@ Depends:
  libgtk-4-dev (>= 4.10),
  xmms (= ${binary:Version}),
  ${misc:Depends}
-Description: development files for XMMS GTK4 plugins
+Description: development files for XMMS Classic plugins
  Headers, static and shared-library linker files, xmms-config, and the Autoconf
  macro required to build compatible XMMS plugins.
