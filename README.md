@@ -2,12 +2,6 @@
 
 > A preservation fork of XMMS 1.2.11 for modern Linux systems.
 
-> [!IMPORTANT]
-> This project is **not actively maintained**. Issues and pull requests may not
-> be reviewed. If you want to continue developing XMMS GTK4, please fork this
-> repository and maintain your own open-source fork under the terms of the
-> [GPL-2.0-or-later license](COPYING).
-
 ![License](https://img.shields.io/badge/license-GPL--2.0--or--later-blue)
 ![Language](https://img.shields.io/badge/language-C-555555)
 ![Toolkit](https://img.shields.io/badge/toolkit-GTK4-729fcf)
@@ -29,243 +23,280 @@ plugin architecture for input, output, effect, general, and visualization
 plugins. It supports MP3, Ogg Vorbis, WAV, module formats (MOD, XM, S3M, IT and
 others via libmikmod), CD audio, and HTTP/Icecast/Shoutcast streaming.
 
-XMMS GTK4 is based on the last upstream release, **XMMS 1.2.11**, and
-currently uses a **GTK4 / GLib2** port of the original GTK1 codebase so that
-it continues to compile and run on contemporary Linux distributions.
-The `xmms` executable, source-package name, configuration paths, and plugin
-interfaces retain their historical identifiers for compatibility.
+XMMS GTK4 builds the last upstream release, XMMS 1.2.11 from 2007, on GTK 4 and
+GLib 2 in place of the original GTK1, so the classic player keeps working on
+current systems. The player, playlist and equalizer windows are painted from
+WinAmp 2.x skins; GTK 4 supplies the windows, the input events and the stock
+dialogs. The historical names are kept on purpose. The binary is `xmms`, the
+configuration lives in `~/.xmms/config`, and plugins implement the classic XMMS
+plugin interfaces.
 
----
-
-## Project lineage and credits
-
-This is **not** the original XMMS project. Upstream development ended with the
-1.2.11 release in 2007, and the original `xmms.org` website is no longer
-online. This fork received a compatibility and preservation update in 2026,
-but it is no longer actively maintained.
-
-Repository history falls into three periods:
-
-1. The original XMMS authors and contributors developed XMMS from 1997 to 2007.
-2. Oleg Pudeyev imported XMMS 1.2.11 into Git in 2015 and created the initial
-   GTK2 / GLib2 port in the original [`p/xmms-gtk4` repository](https://github.com/p/xmms-gtk4).
-3. Maintenance work in 2026 focused on compatibility and preservation alongside
-   other independent XMMS forks and related projects.
-
-The 2026 maintenance work included:
-
-- A compatibility and preservation pass on the **GTK2** code base,
-  completed before the port below
-- Porting the player from GTK2 to **GTK4**, verified pixel-for-pixel against
-  a frozen GTK2 reference build (the comparison harness has since been
-  removed; [ADR-0003](docs/adr/0003-remove-gtk2-reference-harness.md))
-- Fixing **GCC 15** build blockers and modern compiler warnings
-- Defaulting audio output to **ALSA** on modern Linux (OSS as a legacy option)
-- Fixing plugin discovery and ALSA playback and volume behavior
-- Maintaining regression tests, source distributions, documentation, and
-  GitHub project infrastructure
-
-The goal is preservation and modernization: keeping a piece of desktop
-multimedia history usable on today's systems.
-
-**Original creators:**
-
-- Peter Alm — main programming
-- Håvard Kvålen — additional programming
-- Thomas Nilsson — homepage, graphics, documentation & support
-- Olle Hällnäs — documentation & support
-
-Many additional contributors shaped XMMS over the years. The full credited
-list is preserved in [CONTRIBUTORS.md](CONTRIBUTORS.md). See also the
-[changelog](CHANGELOG.md) and git history for fuller attribution.
-
-> ℹ️ The original `http://www.xmms.org` website, its bug tracker
-> (`bugs.xmms.org`), and the historical `@xmms.org` contact addresses are no
-> longer active. This repository is preserved as a historical and technical
-> resource, not as an active support channel.
-
----
+The player runs on GTK's X11 backend because the UI calls Xlib directly to
+raise, iconify and dock its windows. On Wayland that means XWayland. XMMS
+selects the backend itself, so no `GDK_BACKEND` setting is needed.
 
 ## Features
 
-- Skinnable WinAmp 2.x-compatible interface (`.wsz`, zip, tar archives)
-- Plugin system: Input, Output, Effect, General, Visualization
-- Supported formats: MP1/2/3, Ogg Vorbis, WAV, MOD/XM/S3M/IT/… (via libmikmod), CD audio
-- Streaming: HTTP, Icecast, Shoutcast (1.0/1.1) with title streaming
-- Graphic equalizer with WinAmp EQF preset import/export
-- Playlist editor with queue manager, jump-to-file, and sort options
-- Visualization: blur scope, OpenGL spectrum analyzer, simple spectrum
-- Doublesize, winshade, and dock-app (Window Maker / GNOME / AfterStep) modes
+- WinAmp 2.x skins, loaded from a directory or from a `.wsz`, `.zip`, `.tar`,
+  `.tar.gz`, `.tgz` or `.tar.bz2` archive
+- MPEG layer 1/2/3 audio, Ogg Vorbis, WAV, tracker modules through libmikmod,
+  CD audio, and HTTP, Icecast and Shoutcast streams
+- A 10-band equalizer with preamp, auto-load presets, and WinAmp preset import
+  and export
+- A playlist editor with a queue manager, jump-to-file and sorting, saved as
+  `.m3u`
+- Windowshade mode, which collapses a window to its title bar, and 1x, 2x and 3x
+  skin scaling for high-DPI displays
+- Windows that snap to each other and to the screen edges
+- Remote control from the command line or over a Unix socket, and `wmxmms`, a
+  dock app for Window Maker
+- A plugin API for all five plugin types, with headers, `xmms-config` and an
+  `xmms.m4` Autoconf macro for building your own
+- Interface translations for 55 locales
 
-The complete feature list is in the [user manual](docs/manual.md#5-features).
-
----
-
-## Installing a release package
-
-The manual **Linux packages and release** GitHub Actions workflow builds native
-x86-64 packages in independently pinned Linux Mint 22.3 Zena and Ubuntu 26.04
-Resolute userspaces. It requires a matching annotated `vVERSION` tag on `main`.
-After both target builds install and smoke-test their packages, the workflow
-creates a draft GitHub Release containing:
-
-- `xmms_VERSION-1.linuxmint22.3_amd64.deb` and
-  `libxmms-dev_VERSION-1.linuxmint22.3_amd64.deb`;
-- `xmms_VERSION-1.ubuntu26.04_amd64.deb` and
-  `libxmms-dev_VERSION-1.ubuntu26.04_amd64.deb`;
-- the matching source archive and `release-notes.md`;
-- target-specific package checksum and metadata files;
-- `RELEASE-METADATA.txt`; and
-- `SHA256SUMS` covering every release asset except itself.
-
-Download the draft assets, verify them, and install the package pair matching
-your distribution:
-
-```sh
-sha256sum --check SHA256SUMS
-
-# Linux Mint 22.3
-sudo apt install \
-  ./xmms_1.2.12-1.linuxmint22.3_amd64.deb \
-  ./libxmms-dev_1.2.12-1.linuxmint22.3_amd64.deb
-
-# Ubuntu 26.04
-sudo apt install \
-  ./xmms_1.2.12-1.ubuntu26.04_amd64.deb \
-  ./libxmms-dev_1.2.12-1.ubuntu26.04_amd64.deb
-```
-
-The optional `libxmms-dev` package contains headers and linker files for plugin
-development. Review and test the draft before a maintainer publishes it. Do
-not install a package labelled for a different distribution target.
-
----
+The [user manual](docs/manual.md#5-features) has the full list.
 
 ## Building from source
 
-XMMS uses the GNU Autotools build system. This repository ships a pre-generated
-`configure` script, so a from-tarball build is straightforward.
+The build uses GNU Autotools. `configure` and the generated `Makefile.in` files
+are checked in, so a fresh clone builds without `autoreconf`.
 
 ### Requirements
 
-**Required:**
+To build the player you need GCC, `make`, `pkg-config`, GTK 4 ≥ 4.10 with
+GLib ≥ 2.0, zlib and the X11 development libraries.
 
-- A C compiler (GCC or Clang)
-- `pkg-config`
-- **GTK 4 ≥ 4.10** and **GLib ≥ 2.0**
-- POSIX threads (`pthread`)
-- `zlib`
+Several plugins are optional at build time, and `configure` skips each one when
+its dependency is missing:
 
-**Optional (enable additional plugins):**
+- ALSA development files enable the ALSA output plugin. Install them even if
+  you skip the rest, because ALSA is the preferred output on Linux.
+- libvorbis ≥ 1.0 enables the Ogg Vorbis input plugin.
+- libmikmod ≥ 3.1.5 enables the tracker-module input plugin.
+- OpenGL enables the OpenGL spectrum analyzer.
+- esound ≥ 0.2.8 enables the eSound output plugin, a legacy option.
 
-- `libmikmod` ≥ 3.1.5 — module format support (MOD, XM, S3M, IT, …)
-- `libvorbis` — Ogg Vorbis input plugin
-- OpenGL (`libGL` or Mesa) — OpenGL spectrum analyzer visualization
-- ALSA development headers — ALSA output plugin (recommended on Linux)
-- ESD development headers — eSound output plugin (legacy)
-- OSS / Sun audio — platform output plugins
+At run time the player needs an X11 display, which on Wayland means XWayland.
+Zipped skins need `unzip`, tar skins need `tar`, and the default bitmap fonts
+come from the `xfonts-base` package on Debian-based systems.
 
-### Build
+On Debian, Ubuntu and Linux Mint this installs all of it:
 
 ```sh
-./configure
-make -j"$(nproc)"
-make check
+sudo apt install build-essential pkg-config gettext libgtk-4-dev zlib1g-dev \
+  libsm-dev libxxf86vm-dev libasound2-dev libvorbis-dev libmikmod-dev \
+  libgl-dev xfonts-base
 ```
 
-`make check` runs the regression suite. The file-browser tests require an X11
-display; in a headless environment, run `xvfb-run --auto-servernum make check`
-instead. To install system-wide (default prefix `/usr/local`):
+`libsm-dev` turns on X11 session management and `libxxf86vm-dev` the
+XF86VidMode path for fullscreen visualization. The build works without either.
+
+### Build and run
+
+```sh
+git clone https://github.com/tuunanet/xmms-gtk4.git
+cd xmms-gtk4
+./configure
+make -j"$(nproc)"
+./xmms/xmms
+```
+
+The last command starts the player from the build tree. It loads the plugins
+from the build tree as well, so nothing needs installing first. The summary at
+the end of the `configure` output lists the plugins it will build.
+
+### Install
 
 ```sh
 sudo make install
 ```
 
-This installs the `xmms` binary to `<prefix>/bin` and plugins to
-`<prefix>/lib/xmms/`.
+This puts `xmms`, `wmxmms` and `xmms-config` in `<prefix>/bin`, the plugins in
+`<prefix>/lib/xmms/`, the `libxmms` library in `<prefix>/lib` with its headers
+in `<prefix>/include/xmms`, and the man pages and translations under
+`<prefix>/share`. Only the Debian package installs a desktop entry and icons.
 
-After installing the Debian package build dependencies, build and verify
-binary packages from the current source with:
+Without `--prefix`, `configure` installs under `/usr/local`, unless it finds an
+installed `xmms` on the `PATH` and takes that installation's prefix instead.
+The `Install path:` line at the end of its output says which.
+
+### Configure options
+
+| Option | Effect |
+| --- | --- |
+| `--prefix=PATH` | Install under `PATH` |
+| `--disable-esd` | Skip the eSound output plugin |
+| `--disable-oss` | Skip the OSS output plugin |
+| `--disable-vorbis` | Skip the Ogg Vorbis input plugin |
+| `--disable-mikmod` | Skip the tracker-module input plugin |
+| `--disable-opengl` | Skip the OpenGL spectrum analyzer |
+| `--enable-one-plugin-dir` | Put all plugins in one directory instead of one per type |
+| `--disable-user-plugin-dir` | Ignore plugins in `~/.xmms/Plugins` |
+| `--with-cdda-device=PATH` | Default CD-ROM device for the CD audio plugin |
+| `--with-dev-dsp=PATH` | OSS audio device, `/dev/dsp` by default |
+| `--with-dev-mixer=PATH` | OSS mixer device, `/dev/mixer` by default |
+| `--enable-ipv6` | Enable IPv6 support |
+| `--enable-simd` | Use 3DNow! and MMX on x86 |
+
+`./configure --help` lists the rest.
+
+## Debian packages
+
+`make deb` builds two unsigned packages in `deb-artifacts/`:
+
+- `xmms` contains the player, its plugins, the `wmxmms` dock app, the desktop
+  entry and icons, the man pages and the translations.
+- `libxmms-dev` contains the headers, `xmms-config` and the `xmms.m4` Autoconf
+  macro for building plugins.
+
+The build runs the test suite under Xvfb and checks both packages with
+lintian. Besides the build requirements it needs `debhelper`, `dpkg-dev` and
+`lintian`. It never uses `sudo`.
+
+A GitHub Release carries the same two packages for Linux Mint 22.3 and Ubuntu
+26.04 on amd64, the source archive and a `SHA256SUMS` file. See the
+[releases page](https://github.com/tuunanet/xmms-gtk4/releases) and the
+[release process](docs/releases.md).
+
+## Usage
+
+### Command line
 
 ```sh
-make deb
+xmms                    # start the player
+xmms *.mp3              # replace the playlist with these files and play them
+xmms -e ~/music/*.ogg   # add these files to the running player's playlist
+xmms -t                 # toggle play and pause on the running player
+xmms -q                 # quit the running player
 ```
 
-The unsigned `xmms` and `libxmms-dev` packages are written to
-`deb-artifacts/`. The target does not use `sudo` or install dependencies.
+When XMMS is already running, a new `xmms` process passes its files and
+options to that instance over the control socket and exits. `xmms --help`
+lists every option and `man xmms` describes them.
 
-### Useful `configure` options
+The `z`, `x`, `c`, `v` and `b` keys select previous, play, pause, stop and
+next. The manual has the [full key list](docs/manual.md#311-key-bindings).
 
-| Option | Description |
+### Skins
+
+Put a skin in `~/.xmms/Skins/` and pick it in the skin browser (`Alt+S`). XMMS
+also looks in `<prefix>/share/xmms/Skins` and in each directory named by the
+`SKINSDIR` environment variable. The
+[skin format reference](docs/architecture/skins.md) lists every file a skin can
+contain.
+
+## Bundled plugins
+
+| Type | Plugins |
 | --- | --- |
-| `--prefix=PATH` | Installation prefix (default `/usr/local`) |
-| `--disable-opengl` | Disable the OpenGL visualization plugin |
-| `--disable-vorbis` | Disable the Ogg Vorbis input plugin |
-| `--disable-mikmod` | Disable the MikMod input plugin |
-| `--enable-one-plugin-dir` | Use a single plugin directory |
-| `--disable-user-plugin-dir` | Disable per-user plugin directory |
-| `--with-dev-dsp=PATH` | Path to OSS DSP device (default `/dev/dsp`) |
-| `--with-dev-mixer=PATH` | Path to OSS mixer device (default `/dev/mixer`) |
+| [Input](docs/manual.md#361-input-plugins) | MPEG layer 1/2/3, WAV, tone generator, CD audio (needs CD-ROM headers), Ogg Vorbis (libvorbis), tracker modules (libmikmod) |
+| [Output](docs/manual.md#362-output-plugins) | ALSA (libasound), OSS (needs an OSS device), Disk Writer, eSound (esound), Solaris (Solaris), BSD Sun (NetBSD and OpenBSD) |
+| [Effect](docs/manual.md#363-effect-plugins) | Echo, Extra Stereo, Voice Removal |
+| [General](docs/manual.md#364-general-plugins) | IRman Control, Joystick Control (needs Linux joystick headers), Song Change |
+| [Visualization](docs/manual.md#365-visualization-plugins) | Blur Scope, Simple Spectrum Analyzer, OpenGL Spectrum Analyzer (OpenGL) |
 
-Run `./configure --help` for the full list.
+The manual describes what each plugin does.
 
----
+## Development
 
-## Documentation
+### Tests and static analysis
 
-- **[User manual](docs/manual.md)** — the complete XMMS manual (controls,
-  playlist editor, equalizer, preferences, and every bundled plugin),
-  converted from the original `README`.
-- **[Keyboard shortcuts](docs/manual.md#311-key-bindings)** — full key binding
-  reference.
-- **[Architecture](docs/architecture/README.md)** — UI, processing pipeline,
-  plugins, external control, playlist/streaming, build/test, and skin format.
-- **[CHANGELOG.md](CHANGELOG.md)** — curated release history for this fork.
-- **[Release process](docs/releases.md)** — release preparation, validation
-  gates, version tags, package builds, and draft GitHub Releases.
-- **[CONTRIBUTORS.md](CONTRIBUTORS.md)** — original project credits and later
-  maintenance attribution.
-- **[Upstream history](docs/history/README.md)** — archived release notes,
-  detailed changelog, GTK1-era FAQ, and developer TODO list from 1997–2007.
-- **[CONTRIBUTING.md](CONTRIBUTING.md)** — archived development workflow and
-  technical guidance for downstream forks.
-- **[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)** — participation and enforcement
-  standards.
-- **[SECURITY.md](SECURITY.md)** — supported versions and vulnerability
-  reporting guidance.
+```sh
+make check                              # needs an X display
+xvfb-run --auto-servernum make check    # on a headless machine
+make lint                               # Cppcheck
+```
 
----
+Most tests are small GLib test programs built from a few source files. The
+end-to-end tests start the real binary on a private Xvfb display, and
+`tests/test-golden-parity` compares the player, playlist and equalizer windows
+at 1x, 2x and 3x, shaded and unshaded, against the PNGs in `tests/baselines/`.
+
+On Debian-based systems the suite needs these packages, and `make lint` needs
+`cppcheck`:
+
+```sh
+sudo apt install xvfb xauth x11-utils xfonts-base libxtst-dev cppcheck
+```
+
+### Project layout
+
+```
+xmms/            the player: skinned windows, playlist and plugin code
+libxmms/         libxmms: remote-control client API and shared helpers
+Input/           input plugins, one directory per plugin
+Output/          output plugins
+Effect/          effect plugins
+General/         general plugins
+Visualization/   visualization plugins
+wmxmms/          the Window Maker dock app
+tests/           the regression suite behind make check
+packaging/       Debian packaging and the desktop entry
+tools/           deb build, release and lint helpers
+docs/            user manual, architecture notes, release process
+```
+
+The [architecture notes](docs/architecture/README.md) explain how the pieces fit
+together and where to start reading.
+
+### Documentation
+
+- [User manual](docs/manual.md): controls, playlist editor, equalizer,
+  preferences, plugins and command-line options
+- [Architecture](docs/architecture/README.md): UI, audio pipeline, plugin
+  system, remote control, playlist and streaming, build and tests
+- [Skin format reference](docs/architecture/skins.md): what a skin can contain
+- [Changelog](CHANGELOG.md)
+- [Release process](docs/releases.md)
+- [Contributing guide](CONTRIBUTING.md) and
+  [coding standards](docs/STANDARDS.md)
+- [Security policy](SECURITY.md)
+- [Contributors](CONTRIBUTORS.md) and [code of conduct](CODE_OF_CONDUCT.md)
+- [Architecture decision records](docs/adr/)
+
+## Contributing
+
+Report bugs and request features in the
+[issue tracker](https://github.com/tuunanet/xmms-gtk4/issues). Do not post
+exploit details there; [SECURITY.md](SECURITY.md) explains how to report a
+vulnerability privately.
+
+Before you open a pull request, build with `./configure --disable-esd` and
+`make -j"$(nproc)"` and run `make check`. User-visible changes belong under
+`Unreleased` in [CHANGELOG.md](CHANGELOG.md), and a change to the UI or to
+audio playback needs a manual test described in the request.
+
+Building rewrites the tracked translation catalogs in `po/`. Unless you edited
+a translation on purpose, restore them with `git checkout HEAD -- po/` before
+committing. [CONTRIBUTING.md](CONTRIBUTING.md) covers the remaining
+conventions, including how to edit the checked-in Autotools files without
+running `autoreconf`.
 
 ## Related projects
 
-These independent projects also preserve or reinterpret the classic XMMS and
-Winamp experience using modern technologies. They are not affiliated with this
-repository and have different compatibility goals.
+Two independent projects cover the same ground with different goals. Neither
+is affiliated with this repository.
 
-- **[xubamp](https://github.com/hec-ovi/xubamp)** — a from-scratch Rust
-  reimplementation of the classic Winamp 2.9x player for Ubuntu 26.04, using
-  native Wayland and PipeWire while supporting classic `.wsz` skins.
-- **[XMMS Resuscitated](https://gitlab.com/cschalle/xmms-resuscitated)** — a
-  modern XMMS reimplementation built with GTK 4 and GStreamer, preserving
-  Winamp 2.x skin compatibility and providing Flatpak releases.
+- [XMMS Resuscitated](https://gitlab.com/cschalle/xmms-resuscitated) rebuilds
+  XMMS on GTK 4 and GStreamer and ships as a Flatpak.
+- [xubamp](https://github.com/hec-ovi/xubamp) is a from-scratch Rust
+  reimplementation of Winamp 2.9x for Wayland and PipeWire.
 
----
+## Lineage and credits
 
-## Continuing the project
+XMMS was created in 1997. Upstream development ended with version 1.2.11 in
+2007, and the original `xmms.org` website and bug tracker are offline.
 
-This repository is not actively maintained and is not currently accepting
-contributions through its issue and pull-request workflow.
+- Peter Alm: main programming
+- Håvard Kvålen: additional programming
+- Thomas Nilsson: homepage and graphics
+- Olle Hällnäs: support and documentation
 
-If you want to continue the work, use GitHub's **Fork** action (or clone and
-republish the repository), maintain your own open-source fork, and clearly
-identify it as an independent project. The existing
-[contribution guide](CONTRIBUTING.md) is retained as a reference for building,
-testing, and developing the codebase.
-
----
+This repository is not the original XMMS project.
+[CONTRIBUTORS.md](CONTRIBUTORS.md) has the full credits.
 
 ## License
 
-XMMS is free software licensed under the
-**GNU General Public License version 2 or later** ([COPYING](COPYING)). It is
-provided “as is,” without warranty of any kind.
+GPL-2.0-or-later. The full text is in [COPYING](COPYING), and contributions
+are made under the same license. The screenshot above is licensed identically;
+see [docs/images/README.md](docs/images/README.md).
