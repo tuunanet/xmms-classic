@@ -1791,7 +1791,6 @@ static void __playlist_generate_shuffle_list(void)
 	/* Caller should hold playlist mutex */
 
 	GList *node;
-	int numsongs;
 
 	if (shuffle_list)
 	{
@@ -1803,7 +1802,6 @@ static void __playlist_generate_shuffle_list(void)
 		return;
 	
 	shuffle_list = playlist_shuffle_list(g_list_copy(playlist));
-	numsongs = g_list_length(shuffle_list);
 
 	if (playlist_position)
 	{

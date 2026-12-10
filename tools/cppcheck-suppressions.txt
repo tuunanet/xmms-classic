@@ -1,5 +1,6 @@
 # Reviewed XMMS GTK2 legacy diagnostics.
-# Generated against the supported Cppcheck profile; CI on Ubuntu 24.04 is authoritative.
+# Generated against the supported Cppcheck profile; Ubuntu 24.04's packaged
+# Cppcheck is authoritative.
 # Format: diagnostic-id:relative/path.c:line
 # Keep suppressions narrow; new diagnostics must fail the lint gate.
 
@@ -13,10 +14,10 @@ readdirCalled:Input/cdaudio/cddb.c:511 # legacy portability (Cppcheck 2.13)
 resourceLeak:Input/cdaudio/http.c:71 # legacy error
 uninitvar:Input/cdaudio/http.c:80 # legacy warning
 memleak:Input/cdaudio/http.c:188 # legacy error
-invalidPointerCast:Input/mpg123/decode_i386.c:205 # legacy portability
-invalidPointerCast:Input/mpg123/decode_i386.c:219 # legacy portability
-invalidPointerCast:Input/mpg123/decode_i386.c:245 # legacy portability
-invalidPrintfArgType_uint:Input/mpg123/getbits.c:69 # legacy warning
+invalidPointerCast:Input/mpg123/decode_i386.c:156 # legacy portability
+invalidPointerCast:Input/mpg123/decode_i386.c:170 # legacy portability
+invalidPointerCast:Input/mpg123/decode_i386.c:196 # legacy portability
+invalidPrintfArgType_uint:Input/mpg123/getbits.c:54 # legacy warning
 memleak:Input/mpg123/id3_frame.c:325 # legacy error
 shiftNegativeLHS:Input/mpg123/layer1.c:96 # legacy portability
 shiftNegativeLHS:Input/mpg123/layer1.c:100 # legacy portability
@@ -83,7 +84,7 @@ invalidPrintfArgType_sint:xmms/fft.c:246 # legacy warning
 readdirCalled:xmms/playlist.c:444 # legacy portability (Cppcheck 2.13)
 readdirCalled:xmms/pluginenum.c:402 # legacy portability (Cppcheck 2.13)
 readdirCalled:xmms/pluginenum.c:424 # legacy portability (Cppcheck 2.13)
-invalidPrintfArgType_uint:xmms/prefswin.c:1524 # legacy warning
+invalidPrintfArgType_uint:xmms/prefswin.c:1521 # legacy warning
 memleak:xmms/skin.c:721 # legacy error
 memleak:xmms/skin.c:723 # legacy error
 readdirCalled:xmms/skinwin.c:160 # legacy portability (Cppcheck 2.13)
