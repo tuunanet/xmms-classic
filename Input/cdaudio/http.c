@@ -18,7 +18,6 @@
  *  Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
  */
 
-/* FIXME: We need to have *one* place in xmms where you configure proxies */
 
 #include "http.h"
 
@@ -110,21 +109,18 @@ gint http_read_line(gint sock, gchar * buf, gint size)
 
 gint http_read_first_line(gint sock, gchar * buf, gint size)
 {
-	/* Skips the HTTP-header, if there is one, and reads the first line into buf.
-	   Returns number of bytes read. */
-	
+
 	gint i;
-	/* Skip the HTTP-header */
 	if ((i = http_read_line(sock, buf, size)) < 0)
 		return -1;
-	if (!strncmp(buf, "HTTP", 4)) /* Check to make sure its not HTTP/0.9 */
+	if (!strncmp(buf, "HTTP", 4))
 	{
 		while (http_read_line(sock, buf, size) > 0)
-			/* nothing */;
+			 ;
 		if ((i = http_read_line(sock, buf, size)) < 0)
 			return -1;
 	}
-	
+
 	return i;
 }
 
@@ -134,20 +130,17 @@ gchar * http_get(gchar * url)
 	gchar *gs, *gc, *turl = url;
 	gint sock, n, bsize, port = 0;
 
-	/* Skip past ``http://'' part of URL */
 	if ( !strncmp(turl, "http:", 5) ) {
 		turl += 5;
 		if ( !strncmp(turl, "//", 2) )
 			turl += 2;
 	}
 
-	/* If path starts with a '/', we are referring to localhost */
 	if ( turl[0] == '/' )
 		server = "localhost";
 	else
 		server = turl;
 
-	/* Check if URL contains port specification */
 	gc = strchr(turl, ':');
 	gs = strchr(turl, '/');
 
@@ -158,17 +151,12 @@ gchar * http_get(gchar * url)
 	if ( port == 0 )
 		port = 80;
 
-	/* Make sure that server string is null terminated. */
 	if ( gs )
 		*gs = '\0';
 
 
-	/*
-	 * Now, open connection to server.
-	 */
 	sock = http_open_connection(server, port);
 
-	/* Repair the URL string that we broke earlier on */
 	if ( gs )
 		*gs = '/';
 	if ( gc && *gc == '\0' )
@@ -177,20 +165,13 @@ gchar * http_get(gchar * url)
 	if ( sock == 0 )
 		return NULL;
 
-	/*
-	 * Send query to socket.
-	 */
 	getstr = g_strdup_printf("GET %s HTTP/1.0\r\n\r\n", gs ? gs : "/");
-/*  	getstr = g_strdup_printf("GET %s HTTP/1.0\r\n\r\n", url ? url : "/"); */
 
 	if ( write(sock, getstr, strlen(getstr)) == -1 ) {
 		http_close_connection(sock);
 		return NULL;
 	}
-	
-	/*
-	 * Start receiving result.
-	 */
+
 	bsize = 4096;
 	bptr = buf = g_malloc(bsize);
 
@@ -211,8 +192,5 @@ gchar * http_get(gchar * url)
  Done:
 	http_close_connection(sock);
 
-	/*
-	 * Return result buffer to caller.
-	 */
 	return buf;
 }

@@ -1,16 +1,7 @@
-/*
- * about.c
- *
- * Dialog box for when user clicks on 'about' button
- *
- */
-
 #include "Sun.h"
 #include "xmms/i18n.h"
 #include "libxmms/util.h"
 
-/* gtk_widget_destroyed() is gone in GTK4: clear the static pointer
- * when the dialog dies so About can open again. */
 static void about_sun_destroyed(GtkWidget * widget, gpointer data)
 {
 	*(GtkWidget **) data = NULL;

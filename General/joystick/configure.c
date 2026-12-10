@@ -1,9 +1,8 @@
-
 /*  Joystick plugin for xmms by Tim Ferguson (timf@dgs.monash.edu.au
  *                                  http://www.dgs.monash.edu.au/~timf/) ...
- *  14/12/2000 - patched to allow 5 or more buttons to be used (Justin Wake <justin@globalsoft.com.au>) 
+ *  14/12/2000 - patched to allow 5 or more buttons to be used (Justin Wake <justin@globalsoft.com.au>)
  *  XMMS is Copyright (C) 1998-2000  Peter Alm, Mikael Alm, Olle Hallnas, Thomas Nilsson and 4Front Technologies
- *  
+ *
  *  This program is free software; you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
  *  the Free Software Foundation; either version 2 of the License, or
@@ -29,12 +28,6 @@ static char *menu_txt[] =
 	N_("Repeat"), N_("Alternate"), N_("Nothing")
 };
 
-/* ---------------------------------------------------------------------- */
-/* One command chooser: a GtkDropDown over a GtkStringList, where the
- * selected position is the item's "cmd" value. GTK2 read that value
- * back from the menu item's object data when the option menu changed;
- * the list position is the same number. An out-of-range position reads
- * back as 0, the value GTK2 produced when no menu item was active. */
 static gint joyconf_selected(GtkWidget * dropdown)
 {
 	guint position = gtk_drop_down_get_selected(GTK_DROP_DOWN(dropdown));
@@ -42,7 +35,6 @@ static gint joyconf_selected(GtkWidget * dropdown)
 	return (position < num_menu_txt) ? (gint) position : 0;
 }
 
-/* ---------------------------------------------------------------------- */
 static void set_joy_config(void)
 {
 	int i;
@@ -61,7 +53,6 @@ static void set_joy_config(void)
 	}
 }
 
-/* ---------------------------------------------------------------------- */
 static void joyconf_ok_cb(GtkWidget * w, gpointer data)
 {
 	set_joy_config();
@@ -72,7 +63,6 @@ static void joyconf_ok_cb(GtkWidget * w, gpointer data)
 	gtk_window_destroy(GTK_WINDOW(joyconf_mainwin));
 }
 
-/* ---------------------------------------------------------------------- */
 static void joyconf_cancel_cb(GtkWidget * w, gpointer data)
 {
 	joyapp_read_config();
@@ -81,23 +71,16 @@ static void joyconf_cancel_cb(GtkWidget * w, gpointer data)
 	gtk_window_destroy(GTK_WINDOW(joyconf_mainwin));
 }
 
-/* ---------------------------------------------------------------------- */
 static void joyconf_apply_cb(GtkWidget * w, gpointer data)
 {
 	set_joy_config();
 }
 
-/* ---------------------------------------------------------------------- */
-/* gtk_widget_destroyed(): clear the static pointer when the window dies. */
 static void joyconf_destroyed(GtkWidget * widget, gpointer data)
 {
 	*(GtkWidget **) data = NULL;
 }
 
-/* One command chooser: a GtkDropDown over the translated command list,
- * preselected at @history. GTK2 built a menu of items carrying their
- * "cmd" value in the object data, attached it to a chooser widget and
- * then set the history; the position in the list is the same value. */
 static GtkWidget *joyconf_new_dropdown(gint history)
 {
 	GtkStringList *strings;
@@ -108,11 +91,6 @@ static GtkWidget *joyconf_new_dropdown(gint history)
 	for (i = 0; i < num_menu_txt; i++)
 		gtk_string_list_append(strings, _(menu_txt[i]));
 
-	/* Hand the list over with set_model() and then drop our
-	 * reference - the pattern xmms/prefswin.c uses. Passing the
-	 * model straight to gtk_drop_down_new() and unreffing it after
-	 *wards crashed GTK 4.22.4 when the widget was disposed (seen in
-	 * a scratch probe, /tmp/opencode/). */
 	dropdown = gtk_drop_down_new(NULL, NULL);
 	gtk_drop_down_set_model(GTK_DROP_DOWN(dropdown), G_LIST_MODEL(strings));
 	g_object_unref(strings);
@@ -123,7 +101,6 @@ static GtkWidget *joyconf_new_dropdown(gint history)
 	return dropdown;
 }
 
-/* ---------------------------------------------------------------------- */
 void joy_configure(void)
 {
 	static const guint dir_rows[4] = {0, 2, 1, 1};
@@ -142,16 +119,8 @@ void joy_configure(void)
 		g_signal_connect(joyconf_mainwin, "destroy",
 				 G_CALLBACK(joyconf_destroyed), &joyconf_mainwin);
 		gtk_window_set_title(GTK_WINDOW(joyconf_mainwin), _("XMMS Joystick Configuration"));
-		/* gtk_window_set_policy(FALSE, FALSE, FALSE) becomes
-		 * gtk_window_set_resizable(FALSE). */
 		gtk_window_set_resizable(GTK_WINDOW(joyconf_mainwin), FALSE);
-		/* GTK_WIN_POS_MOUSE has no GTK4 equivalent: GTK4 removed
-		 * window positioning, so the window manager places this
-		 * dialog. */
-		/* gtk_container_set_border_width() has no GTK4 equivalent:
-		 * the margins live on the child. */
 
-		/* -------------------------------------------------- */
 		hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
 		gtk_widget_set_margin_start(hbox, 10);
 		gtk_widget_set_margin_end(hbox, 10);
@@ -183,12 +152,9 @@ void joy_configure(void)
         gtk_widget_set_vexpand(box2, TRUE);
         gtk_widget_set_hexpand(box2, TRUE);
 
-		/* -------------------------------------------------- */
 		frame = gtk_frame_new(_("Devices:"));
 		gtk_box_append(GTK_BOX(box), frame);
 
-		/* gtk_table_new(3, 2, FALSE) + attach_defaults becomes a
-		 * grid. */
 		table = gtk_grid_new();
 		gtk_widget_set_margin_start(table, 5);
 		gtk_widget_set_margin_end(table, 5);
@@ -198,10 +164,7 @@ void joy_configure(void)
 		gtk_grid_set_row_spacing(GTK_GRID(table), 5);
 		gtk_grid_set_column_spacing(GTK_GRID(table), 5);
 
-		/* ------------------------------ */
 		label = gtk_label_new(_("Joystick 1:"));
-		/* gtk_misc_set_alignment() has no GTK4 equivalent on
-		 * non-label widgets; GtkLabel uses xalign/yalign. */
 		gtk_label_set_xalign(GTK_LABEL(label), 1.0);
 		gtk_grid_attach(GTK_GRID(table), label, 0, 0, 1, 1);
 
@@ -210,7 +173,6 @@ void joy_configure(void)
 		gtk_editable_set_text(GTK_EDITABLE(dev_entry1), joy_cfg.device_1);
 		gtk_grid_attach(GTK_GRID(table), dev_entry1, 1, 0, 1, 1);
 
-		/* ------------------------------ */
 		label = gtk_label_new(_("Joystick 2:"));
 		gtk_label_set_xalign(GTK_LABEL(label), 1.0);
 		gtk_grid_attach(GTK_GRID(table), label, 0, 1, 1, 1);
@@ -220,7 +182,6 @@ void joy_configure(void)
 		gtk_editable_set_text(GTK_EDITABLE(dev_entry2), joy_cfg.device_2);
 		gtk_grid_attach(GTK_GRID(table), dev_entry2, 1, 1, 1, 1);
 
-		/* ------------------------------ */
 		label = gtk_label_new(_("Sensitivity (10-32767):"));
 		gtk_label_set_xalign(GTK_LABEL(label), 1.0);
 		gtk_grid_attach(GTK_GRID(table), label, 0, 2, 1, 1);
@@ -231,12 +192,7 @@ void joy_configure(void)
 		gtk_editable_set_text(GTK_EDITABLE(sens_entry), buf);
 		gtk_grid_attach(GTK_GRID(table), sens_entry, 1, 2, 1, 1);
 
-		/* ------------------------------ */
 
-		/* -------------------------------------------------- */
-		/* The four "directional" slots and their alternates are
-		 * read into hist_val[] first: the GtkDropDown history is
-		 * fixed when the widget is created. */
 		hist_val[0] = joy_cfg.up;
 		hist_val[1] = joy_cfg.down;
 		hist_val[2] = joy_cfg.left;
@@ -254,7 +210,6 @@ void joy_configure(void)
 							    joy_cfg.button_cmd[j - 8]);
 		}
 
-		/* -------------------------------------------------- */
 		frame = gtk_frame_new(_("Directionals:"));
 		gtk_box_append(GTK_BOX(box), frame);
 		dir_pack = gtk_grid_new();
@@ -274,7 +229,6 @@ void joy_configure(void)
 		}
 
 
-		/* -------------------------------------------------- */
 		frame = gtk_frame_new(_("Directionals (alternate):"));
 		gtk_box_append(GTK_BOX(box), frame);
 		dir_pack = gtk_grid_new();
@@ -294,7 +248,6 @@ void joy_configure(void)
 		}
 
 
-		/* -------------------------------------------------- */
 		frame = gtk_frame_new(_("Buttons:"));
 		gtk_box_append(GTK_BOX(box2), frame);
 
@@ -305,8 +258,6 @@ void joy_configure(void)
 		gtk_widget_set_margin_bottom(table, 5);
 		gtk_grid_set_row_spacing(GTK_GRID(table), 5);
 		gtk_grid_set_column_spacing(GTK_GRID(table), 5);
-		/* gtk_table_new(..., TRUE) made rows and columns
-		 * homogeneous. */
 		gtk_grid_set_row_homogeneous(GTK_GRID(table), TRUE);
 		gtk_grid_set_column_homogeneous(GTK_GRID(table), TRUE);
 		gtk_frame_set_child(GTK_FRAME(frame), table);
@@ -324,11 +275,6 @@ void joy_configure(void)
 		}
 
 
-		/* -------------------------------------------------- */
-
-		/* -------------------------------------------------- */
-		/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END becomes a
-		 * homogeneous box aligned to the end of the window. */
 		box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 		gtk_box_set_homogeneous(GTK_BOX(box), TRUE);
 		gtk_widget_set_halign(box, GTK_ALIGN_END);
@@ -337,8 +283,6 @@ void joy_configure(void)
 		button = gtk_button_new_with_label(_("OK"));
 		g_signal_connect(button, "clicked", G_CALLBACK(joyconf_ok_cb), NULL);
 		gtk_box_append(GTK_BOX(box), button);
-		/* GTK2 flagged each button GTK_CAN_DEFAULT and grabbed OK;
-		 * GTK4 has one default widget per window. */
 		gtk_window_set_default_widget(GTK_WINDOW(joyconf_mainwin), button);
 
 		button = gtk_button_new_with_label(_("Cancel"));
@@ -349,7 +293,6 @@ void joy_configure(void)
 		g_signal_connect(button, "clicked", G_CALLBACK(joyconf_apply_cb), NULL);
 		gtk_box_append(GTK_BOX(box), button);
 
-		/* -------------------------------------------------- */
 		gtk_window_present(GTK_WINDOW(joyconf_mainwin));
 	}
 }

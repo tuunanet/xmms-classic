@@ -1,20 +1,3 @@
-/* Golden-image parity gate for the three skinned windows: capture
- * main/playlist/equalizer at skin scales 1x, 2x and 3x, shaded and
- * unshaded, from a live XMMS instance on a private Xvfb with a
- * default-only configuration (epic xmms-gtk4-pzb decision D5: no
- * custom fonts, mainwin_use_xfont off), and compare every capture
- * byte for byte against the committed PNG baselines in
- * tests/baselines/.
- *
- * The binary under test is the current build (xmms/xmms): every capture
- * is compared byte for byte against the committed baseline, so any
- * pixel drift fails the gate and names every window/scale/shade that
- * differs. A binary that is absent or fails to show its windows is
- * skipped with a clear message instead of failing.
- *
- * Regenerate the baselines with:
- *   ./test-golden-parity --capture <xmms-binary> <output-dir>
- * (see docs/architecture/build-and-test.md). */
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 #include <gdk-pixbuf/gdk-pixbuf.h>
@@ -34,13 +17,11 @@
 #define GOLDEN_BASELINE_DIR "baselines"
 #endif
 
-/* Large enough for the 3x layouts placed by write_config(). */
 #define SCREEN_GEOMETRY "1920x1440x24"
 #define WINDOW_WAIT_ATTEMPTS 150
 #define WINDOW_WAIT_DELAY_US 20000
 #define SETTLE_ATTEMPTS 100
 #define SETTLE_DELAY_US 50000
-/* Window-shade height in 1x skin pixels, for all three windows. */
 #define SHADED_HEIGHT 14
 
 static GQuark golden_error_quark(void)
@@ -50,10 +31,10 @@ static GQuark golden_error_quark(void)
 
 typedef struct
 {
-	const gchar *id;    /* file name component */
-	const gchar *title; /* X window title */
+	const gchar *id;
+	const gchar *title;
 	guint base_width;
-	guint base_height; /* unshaded, 1x */
+	guint base_height;
 } GoldenWindow;
 
 static const GoldenWindow golden_windows[] = {
@@ -64,8 +45,8 @@ static const GoldenWindow golden_windows[] = {
 
 typedef struct
 {
-	const gchar *label;      /* "1x" */
-	const gchar *scale_text; /* config value */
+	const gchar *label;
+	const gchar *scale_text;
 	gfloat scale;
 	gboolean shaded;
 } GoldenCombo;
@@ -83,8 +64,6 @@ static const GoldenCombo golden_combos[] = {
 #define GOLDEN_COMBO_COUNT G_N_ELEMENTS(golden_combos)
 #define GOLDEN_IMAGE_COUNT (GOLDEN_WINDOW_COUNT * GOLDEN_COMBO_COUNT)
 
-/* One capture run: 18 images, each either captured or carrying the
- * reason it could not be. */
 typedef struct
 {
 	const gchar *binary;
@@ -126,7 +105,6 @@ static void expected_size(const GoldenWindow *window, const GoldenCombo *combo,
 			    window->base_height) * combo->scale);
 }
 
-/* ---------- child / Xvfb plumbing (same pattern as test-app-icon) ---- */
 
 typedef struct
 {
@@ -167,12 +145,9 @@ static void terminate_child(GPid child)
 static void x11_displayfd_child_setup(gpointer data)
 {
 	dup2(GPOINTER_TO_INT(data), 3);
-	/* Take the child down with the test process, so an aborted
-	 * run cannot leak an Xvfb instance. */
 	prctl(PR_SET_PDEATHSIG, SIGKILL);
 }
 
-/* Same, for the spawned XMMS instance (no fd juggling needed). */
 static void golden_child_setup(gpointer data)
 {
 	(void) data;
@@ -205,7 +180,6 @@ static gboolean start_xvfb(const gchar *geometry, GPid *xvfb_pid_out,
 	}
 	close(fds[1]);
 
-	/* Xvfb writes the display number once it accepts connections. */
 	while (length < (gssize) sizeof(buffer) - 1)
 	{
 		gssize got = read(fds[0], buffer + length, 1);
@@ -226,7 +200,6 @@ static gboolean start_xvfb(const gchar *geometry, GPid *xvfb_pid_out,
 	return TRUE;
 }
 
-/* ---------- window discovery and settling --------------------------- */
 
 static Window find_mapped_window(Display *display, Window window,
 				 const gchar *title)
@@ -262,8 +235,6 @@ static Window find_mapped_window(Display *display, Window window,
 	return match;
 }
 
-/* Waits for a mapped window by title, giving up early when the
- * spawned instance has already exited. */
 static Window wait_for_window(Display *display, const gchar *title,
 			      GoldenLaunch *launch)
 {
@@ -284,9 +255,6 @@ static Window wait_for_window(Display *display, const gchar *title,
 	return window;
 }
 
-/* Waits until the window reports the expected geometry on two
- * consecutive reads, so GTK's incremental geometry application never
- * races the capture. */
 static gboolean wait_for_geometry(Display *display, Window window,
 				  guint expect_w, guint expect_h,
 				  guint *got_w, guint *got_h)
@@ -324,20 +292,13 @@ static gboolean wait_for_geometry(Display *display, Window window,
 	return FALSE;
 }
 
-/* Settle policy for the capture loop, extracted so the decision can be
- * tested without X (see /golden-parity/settle-policy). A frame is
- * accepted only once SETTLE_MIN_RUN consecutive identical reads have
- * accumulated whose run spans at least SETTLE_MIN_STABLE_US: two reads
- * 50 ms apart proved too short under distcheck load, where a window
- * still painting its first frame sat "stable" in the blank state and
- * the capture raced the paint (main-2x-normal, 115952/127600 pixels). */
 #define SETTLE_MIN_RUN 4
 #define SETTLE_MIN_STABLE_US (650 * 1000)
 
 typedef struct
 {
-	guint run;           /* consecutive identical frames incl. current */
-	gint64 run_start_us; /* monotonic time of the run's first frame */
+	guint run;
+	gint64 run_start_us;
 }
 GoldenSettle;
 
@@ -354,9 +315,6 @@ static void golden_settle_reset(GoldenSettle *settle)
 	settle->run_start_us = 0;
 }
 
-/* Feeds the next observed frame to the policy: changed=TRUE for a
- * frame that differs from the previous one (which restarts the run),
- * FALSE for a repeat. */
 static GoldenSettleDecision golden_settle_step(GoldenSettle *settle,
 					       gboolean changed,
 					       gint64 now_us)
@@ -374,8 +332,6 @@ static GoldenSettleDecision golden_settle_step(GoldenSettle *settle,
 	return GOLDEN_SETTLE_HOLD;
 }
 
-/* Reads the window until the settle policy accepts a frame, so a
- * window that is still painting or animating is never captured. */
 static XImage *capture_settled_image(Display *display, Window window,
 				     guint width, guint height,
 				     GError **error)
@@ -440,8 +396,6 @@ static XImage *capture_settled_image(Display *display, Window window,
 	return NULL;
 }
 
-/* Extracts one colour channel from a packed pixel, scaling to 8 bits
- * for any channel width. */
 static guchar pixel_channel(unsigned long pixel, unsigned long mask)
 {
 	unsigned int shift, bits, value;
@@ -493,7 +447,6 @@ static GdkPixbuf *ximage_to_pixbuf(XImage *image)
 	return pixbuf;
 }
 
-/* ---------- launching the instance under test ----------------------- */
 
 static gboolean write_config(const gchar *home, const GoldenCombo *combo,
 			     GError **error)
@@ -504,10 +457,6 @@ static gboolean write_config(const gchar *home, const GoldenCombo *combo,
 	gchar *content;
 	gboolean written;
 
-	/* Default configuration plus only the keys that select the
-	 * capture condition: no custom fonts (D5), explicit scale so
-	 * the ambient display cannot rescale the windows, detached
-	 * positions so no dock snap can move them. */
 	content = g_strdup_printf("[xmms]\n"
 				  "skin_scale=%s\n"
 				  "skin_autoscale=FALSE\n"
@@ -551,8 +500,6 @@ static gboolean launch_xmms(const gchar *binary, const gchar *home,
 	launch->reaped = FALSE;
 	launch->status = 0;
 
-	/* HOME and TMPDIR isolate the config, playlist and remote
-	 * control socket; the locale pins the window titles. */
 	environment = g_get_environ();
 	environment = g_environ_setenv(environment, "HOME", home, TRUE);
 	environment = g_environ_setenv(environment, "TMPDIR", home, TRUE);
@@ -560,8 +507,6 @@ static gboolean launch_xmms(const gchar *binary, const gchar *home,
 				       TRUE);
 	environment = g_environ_setenv(environment, "LC_ALL", "C", TRUE);
 	environment = g_environ_setenv(environment, "LANG", "C", TRUE);
-	/* Pin X11: a Wayland session would hide the windows from the
-	 * X11 probes below. */
 	environment = g_environ_setenv(environment, "GDK_BACKEND", "x11",
 				       TRUE);
 	environment = g_environ_unsetenv(environment, "GTK_PATH");
@@ -610,8 +555,6 @@ static void record_combo_error(GoldenCapture *capture, guint combo_index,
 		capture->errors[image_index] = g_strdup(message);
 }
 
-/* Runs one (scale, shade) combination: write the config, launch the
- * binary, capture all three windows, tear the instance down. */
 static void capture_combo(Display *display, const gchar *binary,
 			  guint combo_index, GoldenCapture *capture)
 {
@@ -640,8 +583,6 @@ static void capture_combo(Display *display, const gchar *binary,
 		return;
 	}
 
-	/* Flush any teardown errors from the previous instance before
-	 * arming the recorder for this one. */
 	XSync(display, False);
 	unexpected_x_error = 0;
 
@@ -744,8 +685,6 @@ static void capture_combo(Display *display, const gchar *binary,
 		g_free(message);
 	}
 
-	/* Skip the kill when the instance already exited (and was
-	 * reaped) during the window waits: its pid may be recycled. */
 	if (!launch_exited(&launch))
 		terminate_child(launch.pid);
 	g_spawn_close_pid(launch.pid);
@@ -792,58 +731,38 @@ static void free_capture(GoldenCapture *capture)
 	capture->attempted = FALSE;
 }
 
-/* ---------- build-side gate ---------------------------------------- */
 
-/* The settle policy away from X: a scripted frame sequence replays the
- * distcheck capture race - a window whose first paint lands after two
- * identical blank reads 50 ms apart - and the policy must keep holding
- * until the painted content has itself been stable for the required
- * span. With the pre-hardening policy (accept on the second identical
- * read) this fails: the stale blank frame is accepted. The step calls
- * sit in locals so the asserts only ever compare values (cppcheck's
- * assertWithSideEffect). */
 static void run_settle_policy_test(void)
 {
 	GoldenSettle settle;
 	GoldenSettleDecision decision;
-	gint64 t = 1000000; /* arbitrary monotonic origin, 1x 50 ms step */
+	gint64 t = 1000000;
 	guint i;
 
 	golden_settle_reset(&settle);
-	/* First frame (whatever it shows) starts the run. */
 	decision = golden_settle_step(&settle, TRUE, t);
 	g_assert_cmpint(decision, ==, GOLDEN_SETTLE_HOLD);
-	/* The race: identical blank reads 50 ms apart must not settle. */
 	decision = golden_settle_step(&settle, FALSE, t + 50 * 1000);
 	g_assert_cmpint(decision, ==, GOLDEN_SETTLE_HOLD);
-	/* Keep holding while the blank run is younger than the stable
-	 * span, however many identical reads it has produced. */
 	for (i = 2; i <= 8; i++)
 	{
 		decision = golden_settle_step(&settle, FALSE,
 					      t + i * 50 * 1000);
 		g_assert_cmpint(decision, ==, GOLDEN_SETTLE_HOLD);
 	}
-	/* The paint lands: a change restarts the run no matter how long
-	 * the previous one was. */
 	t += 9 * 50 * 1000;
 	decision = golden_settle_step(&settle, TRUE, t);
 	g_assert_cmpint(decision, ==, GOLDEN_SETTLE_HOLD);
-	/* Painted content must survive the full stable span before it
-	 * is accepted: hold for every step shorter than 650 ms. */
 	for (i = 1; i <= 12; i++)
 	{
 		decision = golden_settle_step(&settle, FALSE,
 					      t + i * 50 * 1000);
 		g_assert_cmpint(decision, ==, GOLDEN_SETTLE_HOLD);
 	}
-	/* 13 steps x 50 ms = 650 ms: accept now. */
 	decision = golden_settle_step(&settle, FALSE, t + 13 * 50 * 1000);
 	g_assert_cmpint(decision, ==, GOLDEN_SETTLE_ACCEPT);
 }
 
-/* The libtool wrapper is a shell script; the linked executable sits
- * in .libs/ beside it. Returns the ELF image to inspect, or NULL. */
 static gchar *linked_binary_path(const gchar *path)
 {
 	gchar *contents = NULL;
@@ -868,10 +787,7 @@ static gchar *linked_binary_path(const gchar *path)
 	return elf;
 }
 
-/* ---------- comparison --------------------------------------------- */
 
-/* Compares two RGB images byte for byte and reports how many pixels
- * differ and where the first one is. Returns TRUE when identical. */
 static gboolean pixel_diff(GdkPixbuf *baseline, GdkPixbuf *capture,
 			   guint *differing, guint *first_x, guint *first_y)
 {
@@ -913,10 +829,6 @@ static gboolean pixel_diff(GdkPixbuf *baseline, GdkPixbuf *capture,
 	return equal;
 }
 
-/* Compares the build's full capture set against the baselines and
- * reports every differing image before failing, so a single run shows
- * the whole blast radius. GLib aborts a run on the first failed test,
- * hence all 18 comparisons live in one test case. */
 static void run_parity_test(void)
 {
 	const GoldenCapture *capture = &build_capture;
@@ -942,8 +854,6 @@ static void run_parity_test(void)
 		g_free(message);
 		return;
 	}
-	/* The libtool wrapper script can exist while the ELF it wraps
-	 * does not; skip instead of failing. */
 	elf = linked_binary_path(binary);
 	if (!elf)
 		reason = g_strdup_printf("the linked executable for %s is "
@@ -967,8 +877,6 @@ static void run_parity_test(void)
 		if (capture->errors[index])
 			capture_errors++;
 	}
-	/* A binary that never shows a single window yields nothing to
-	 * compare: skip with its capture error instead of failing all 18. */
 	if (capture_errors == GOLDEN_IMAGE_COUNT)
 	{
 		g_test_skip(capture->errors[0]);
@@ -1057,7 +965,6 @@ static void run_parity_test(void)
 		g_test_fail();
 }
 
-/* ---------- registration and main ---------------------------------- */
 
 static void register_tests(void)
 {
@@ -1066,8 +973,6 @@ static void register_tests(void)
 	g_test_add_func("/golden-parity/current-build", run_parity_test);
 }
 
-/* Regenerates baselines: captures all 18 images from the given binary
- * and writes them as PNGs into the given directory. */
 static int run_capture_mode(int argc, char **argv)
 {
 	GoldenCapture capture;
@@ -1157,9 +1062,6 @@ int main(int argc, char **argv)
 	build_capture.binary = XMMS_BINARY;
 	register_tests();
 
-	/* Self-host the X server: the capture run spawns real XMMS
-	 * instances, so owning the server keeps the run deterministic
-	 * regardless of how the caller provides a display. */
 	xvfb_available = start_xvfb(SCREEN_GEOMETRY, &xvfb_pid, &xvfb_display);
 
 	result = g_test_run();

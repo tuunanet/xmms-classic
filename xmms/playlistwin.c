@@ -20,32 +20,18 @@
 #include "xmms.h"
 #include "libxmms/dirbrowser.h"
 #include "libxmms/util.h"
-/* XClassHint / XSetWMProperties: WM_CLASS goes on as direct Xlib. */
 #include <X11/Xutil.h>
 
 GtkWidget *playlistwin;
 static GtkWidget *playlistwin_url_window = NULL;
-/* Menus (xmms-gtk4-trq): each menu is a
- * GMenu model; every item activates through its own GSimpleAction in
- * one group inserted on the window, and menu items enable through
- * g_simple_action_set_enabled(). Menus pop as
- * GtkPopoverMenu anchored on a one-pixel rect at the pointer - there is
- * no absolute menu positioning, so a menu opens beside the pointer
- * instead of with its top-left exactly on it (menus are outside the D4
- * pixel gate). */
 static GSimpleActionGroup *playlistwin_menu_actions;
 static GMenu *playlistwin_sort_menu, *playlistwin_sub_menu;
 static GMenu *playlistwin_popup_menu, *playlistwin_save_menu;
-/* One asynchronous GtkFileDialog at a time. */
 static GtkFileDialog *playlistwin_save_filesel, *playlistwin_load_filesel;
 static GtkWidget *playlistwin_sort_popover, *playlistwin_sub_popover;
 static GtkWidget *playlistwin_popup_popover;
-/* Row under the right-click, stored before the menu pops; 0 means
- * "via accelerator". */
 static gint playlistwin_popup_pos;
 
-/* The playlist's 1x composition surface and the GtkDrawingArea that
- * paints it at the skin scale. */
 static cairo_surface_t *playlistwin_bg;
 static GtkWidget *playlistwin_area = NULL;
 static int playlistwin_resizing, playlistwin_resize_x, playlistwin_resize_y;
@@ -102,11 +88,6 @@ static void playlistwin_pop_menu(GtkWidget ** slot, GMenu * model,
 static void playlistwin_paint(GtkDrawingArea *area, cairo_t *cr, gint width,
 			      gint height, gpointer data)
 {
-	/* The skin scale applied here is the rectangle half of the
-	 * playlist double-scaling; playlist_list_set_font()'s
-	 * percent = scale * PLAYLIST_SCALE is the font half. Both are
-	 * pinned by tests/test-playlist-font-scale.c and the golden
-	 * baselines. */
 	widget_surface_paint(cr, playlistwin_bg,
 			     util_to_logical_scale(cfg.doublesize + 1));
 }
@@ -266,11 +247,6 @@ void playlistwin_update_list(void)
 
 static void playlistwin_create_mask(void)
 {
-	/* GTK4 windows are never shaped, so the default X shape (a
-	 * full-window 1-bit rectangle, a no-op whenever the window is not
-	 * shaped smaller) is exactly what this window needs. Applying real
-	 * shapes (the A1 rasters in skin.c) is xmms-gtk4-gh9's; this is
-	 * where playlistwin's would go. */
 }
 
 void playlistwin_set_shade_menu_cb(gboolean shaded)
@@ -315,8 +291,6 @@ static void playlistwin_shade_toggle(void)
 
 static void playlistwin_set_shade(gboolean shaded)
 {
-	/* Setting the menu state is silent, so the shade work runs here
-	 * (the same split equalizerwin_set_shade() takes). */
 	mainwin_menu_set_checked("opt-playlist-shade", shaded);
 	playlistwin_set_shade_menu_cb(shaded);
 }
@@ -327,8 +301,6 @@ void playlistwin_raise(void)
 
 	if (!cfg.playlist_visible)
 		return;
-	/* XRaiseWindow stacks without the focus change
-	 * gtk_window_present() makes. */
 	surface = gtk_native_get_surface(GTK_NATIVE(playlistwin));
 	if (surface)
 		XRaiseWindow(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()),
@@ -337,9 +309,6 @@ void playlistwin_raise(void)
 
 static void playlistwin_release(GtkWidget * widget, WidgetEvent * event, gpointer callback_data)
 {
-	/* While the playlist popup is up it owns the interaction (it
-	 * polls the button itself, see playlist_popup.c); a release that
-	 * lands here closes it the same way. */
 	if (playlist_popup_open())
 	{
 		playlist_popup_destroy();
@@ -352,8 +321,6 @@ static void playlistwin_release(GtkWidget * widget, WidgetEvent * event, gpointe
 	event->x /= util_to_logical_scale(cfg.doublesize + 1);
 	event->y /= util_to_logical_scale(cfg.doublesize + 1);
 
-	/* Nothing to ungrab or flush here: see mainwin_release and
-	 * widget.c for the grab note. */
 	if (playlistwin_resizing)
 		playlistwin_resizing = FALSE;
 	else if (dock_is_moving(playlistwin))
@@ -479,7 +446,6 @@ static void playlistwin_resize(int width, int height)
 
 static gboolean playlistwin_resize_handler(gpointer data)
 {
-	/* GDK_THREADS_ENTER/LEAVE are gone: GTK4 has no GTK lock. */
 	playlistwin_resize(playlistwin_resizeq.w, playlistwin_resizeq.h);
 
 	playlistwin_resizeq.w = -1;
@@ -500,8 +466,6 @@ static void playlistwin_queue_resize(int width, int height)
 
 static void playlistwin_motion(GtkWidget * widget, WidgetEvent * event, gpointer callback_data)
 {
-	/* The popup's grab used to swallow this motion; the popup tracks
-	 * the pointer itself now (playlist_popup.c). */
 	if (playlist_popup_open())
 		return;
 
@@ -512,10 +476,6 @@ static void playlistwin_motion(GtkWidget * widget, WidgetEvent * event, gpointer
 	{
 		playlistwin_resize(event->x + playlistwin_resize_x,
 				   event->y + playlistwin_resize_y);
-		/* The window is undecorated on this path, and
-		 * gtk_window_set_default_size both applies the size here
-		 * and keeps GTK's idea of it current (verified: it resizes
-		 * a mapped window). */
 		util_set_default_window_size(GTK_WINDOW(playlistwin),
 					     PLAYLIST_WIDTH, PLAYLIST_HEIGHT);
 		playlistwin_create_mask();
@@ -531,13 +491,8 @@ static void playlistwin_motion(GtkWidget * widget, WidgetEvent * event, gpointer
 		handle_motion_cb(playlistwin_wlist, widget, event);
 		draw_playlist_window(FALSE);
 	}
-	/* There is no motion backlog to discard: every dispatched motion
-	 * carries its own coordinates, so the drag converges on the same
-	 * final position. */
 }
 
-/* Destroy-signal handler: clear a static widget pointer when the
- * widget dies. */
 static void playlistwin_widget_destroyed(GtkWidget *widget, gpointer data)
 {
 	*(GtkWidget **) data = NULL;
@@ -549,12 +504,10 @@ static void playlistwin_show_filebrowser(void)
 	if (filebrowser != NULL)
 		return;
 
-	/* util_create_filebrowser() (util.c) presents itself. */
 	filebrowser = util_create_filebrowser(FALSE);
 	g_signal_connect(filebrowser, "destroy",
 			 G_CALLBACK(playlistwin_widget_destroyed), &filebrowser);
 }
-
 
 
 static void playlistwin_url_ok_clicked(GtkWidget * w, GtkWidget * entry)
@@ -562,8 +515,6 @@ static void playlistwin_url_ok_clicked(GtkWidget * w, GtkWidget * entry)
 	const char *text;
 	char *temp, *stripped;
 
-	/* gtk_editable_get_text() returns the editable's own (const)
-	 * buffer, so strip a copy. */
 	text = gtk_editable_get_text(GTK_EDITABLE(entry));
 	if (text && *text)
 	{
@@ -621,10 +572,6 @@ static void playlistwin_show_dirbrowser(void)
 
 static void playlistwin_fileinfo(void)
 {
-	/*
-	 * Show the first selected file, or the
-	 * current file if nothing is selected
-	 */
 	GList *list = playlist_get_selected();
 	if (list != NULL)
 	{
@@ -635,8 +582,6 @@ static void playlistwin_fileinfo(void)
 		playlist_fileinfo_current();
 }
 
-/* gtk_widget_set_sensitive() on a menu item becomes
- * g_simple_action_set_enabled() on the item's action. */
 static void playlistwin_menu_set_sensitive(const gchar *name,
 					   gboolean sensitive)
 {
@@ -718,12 +663,7 @@ static void playlistwin_check_overwrite_response(GtkDialog *dialog,
 		if (!playlist_save(data->filename, data->pls))
 			playlistwin_save_playlist_error(data->filename,
 							data->fsel);
-		/* The GtkFileDialog has already closed by the time the
-		 * save runs, so there is nothing to hide on success. */
 	}
-	/* Free on every path. The filename is ours too:
-	 * g_file_get_path() hands out a fresh string the dialog does not
-	 * own. */
 	g_free(data->filename);
 	g_free(data);
 	gtk_window_destroy(GTK_WINDOW(dialog));
@@ -766,9 +706,6 @@ static void playlistwin_check_overwrite(GtkWidget *filesel, char *filename, int 
 	gtk_widget_show(dialog);
 }
 
-/* Folder to start a playlist file dialog in: playlist_path is usually
- * a directory with a trailing slash (the save/load flows store the
- * directory), but older configs carry the playlist file itself. */
 static GFile *playlistwin_path_folder(const gchar * path)
 {
 	gchar *trimmed;
@@ -793,9 +730,6 @@ static GFile *playlistwin_path_folder(const gchar * path)
 	return folder;
 }
 
-/* The body of the old playlistwin_save_filesel_ok(), with the path
- * handed over by GtkFileDialog's save callback. Takes ownership of
- * filename: the overwrite dialog keeps it until the user answers. */
 static void playlistwin_save_to(char *filename)
 {
 	char *slash;
@@ -853,8 +787,6 @@ static void playlistwin_save_to(char *filename)
 
 	if (stat(filename, &statd) == 0)
 	{
-		/* The overwrite dialog keeps filename until the user
-		 * answers (its response handler frees it). */
 		playlistwin_check_overwrite(playlistwin, filename, pls);
 		return;
 	}
@@ -923,8 +855,6 @@ static void playlistwin_show_sub_misc_menu(void)
 
 	playlistwin_menu_set_sensitive("physically-delete",
 				       playlist_get_num_selected() > 0);
-	/* Ask GDK where the pointer is now (the drag-menu popup owns it
-	 * at this moment). */
 	memset(&event, 0, sizeof(event));
 	widget_event_update_pointer(playlistwin, &event);
 	playlistwin_popup_pos = 0;
@@ -964,10 +894,6 @@ static void playlistwin_save_type_selected(GtkDropDown * dropdown,
 		playlistwin_save_type = selected;
 }
 
-/* Save flow, two steps: GtkFileDialog's chrome cannot be extended, so
- * the type chooser is a small dialog of its own. It reads the
- * playlistwin_save_menu model for its rows, and "Save..." opens the
- * GtkFileDialog. */
 static void playlistwin_save_options_response(GtkDialog * dialog,
 					      gint response, gpointer data)
 {
@@ -1001,10 +927,6 @@ static void playlistwin_show_save_filesel(void)
 	GtkStringList *types;
 	guint i, n, items;
 
-	/*
-	 * I18N: "Save options" here is "options for saving, not "save
-	 * the options"
-	 */
 	dialog = gtk_dialog_new_with_buttons(_("Save options"),
 					     GTK_WINDOW(playlistwin),
 					     GTK_DIALOG_MODAL |
@@ -1013,9 +935,6 @@ static void playlistwin_show_save_filesel(void)
 					     _("_Save..."), GTK_RESPONSE_OK,
 					     NULL);
 
-	/* Flatten playlistwin_save_menu's two sections - "By extension"
-	 * then m3u/pls - into the dropdown's rows; the indexes line up
-	 * with the PLAYLISTWIN_SAVE_* enum. */
 	types = gtk_string_list_new(NULL);
 	n = g_menu_model_get_n_items(G_MENU_MODEL(playlistwin_save_menu));
 	for (i = 0; i < n; i++)
@@ -1073,7 +992,6 @@ static void playlistwin_popup_handler(int item)
 {
 	switch (item)
 	{
-		/* Add button */
 		case ADD_URL:
 			playlistwin_show_add_url_window();
 			break;
@@ -1084,7 +1002,6 @@ static void playlistwin_popup_handler(int item)
 			playlistwin_show_filebrowser();
 			break;
 
-		/* Sub Button */
 		case SUB_MISC:
 			playlistwin_show_sub_misc_menu();
 			break;
@@ -1100,7 +1017,6 @@ static void playlistwin_popup_handler(int item)
 			playlist_delete(FALSE);
 			break;
 
-		/* Select button */
 		case SEL_INV:
 			playlistwin_inverse_selection();
 			break;
@@ -1111,13 +1027,10 @@ static void playlistwin_popup_handler(int item)
 			playlistwin_select_all();
 			break;
 
-		/* Misc button */
 		case MISC_SORT: {
 			WidgetEvent event;
 
 			playlistwin_set_sensitive_sortmenu();
-			/* Ask GDK where the pointer is now (the
-			 * drag-menu popup owns it at this moment). */
 			memset(&event, 0, sizeof(event));
 			widget_event_update_pointer(playlistwin, &event);
 			playlistwin_popup_pos = 0;
@@ -1132,7 +1045,6 @@ static void playlistwin_popup_handler(int item)
 		case MISC_MISCOPTS:
 			break;
 
-		/* Playlist button */
 		case PLIST_NEW:
 			playlist_clear();
 			mainwin_clear_song_info();
@@ -1185,8 +1097,6 @@ static void playlistwin_press(GtkWidget * widget, WidgetEvent * event, gpointer 
 	int xpos, ypos;
 	int scale = cfg.doublesize + 1;
 
-	/* While the playlist popup is up, presses are dropped here; the
-	 * popup owns the interaction until the release. */
 	if (playlist_popup_open())
 		return;
 
@@ -1295,8 +1205,6 @@ static void playlistwin_press(GtkWidget * widget, WidgetEvent * event, gpointer 
 		}
 		else if (event->button == 3)
 		{
-			/* The event already carries the root coordinates,
-			 * so no pointer query is needed. */
 			util_menu_popup(mainwin_vis_menu, event->x_root,
 					event->y_root);
 		}
@@ -1327,10 +1235,6 @@ static void playlistwin_press(GtkWidget * widget, WidgetEvent * event, gpointer 
 	else if (event->button == 3)
 	{
 		if (!inside_widget(event->x, event->y, playlistwin_list))
-			/*
-			 * Pop up the main menu a few pixels down to avoid
-			 * anything to be selected initially.
-			 */
 			util_menu_popup(mainwin_general_menu,
 					event->x_root, event->y_root + 2);
 		else
@@ -1356,24 +1260,17 @@ static void playlistwin_press(GtkWidget * widget, WidgetEvent * event, gpointer 
 					     event->x_root, event->y_root + 5);
 		}
 	}
-	else if (event->button == 4) /* Scrollwheel up */
+	else if (event->button == 4)
 		playlistwin_scroll(-3);
-	else if(event->button == 5) /* Scrollwheel down */
+	else if(event->button == 5)
 		playlistwin_scroll(3);
 	else
 	{
 		handle_press_cb(playlistwin_wlist, widget, event);
 		draw_playlist_window(FALSE);
 	}
-	/* No gdk_pointer_grab(): GTK4.22 has no public grab API, and the
-	 * implicit pointer-focus grab keeps motion and release on this
-	 * window while the button is held. See widget.c. */
 }
 
-/* Mouse wheel events arrive as GDK scroll events (the X
- * wheel buttons 4/5 never surface as button presses): three list rows
- * per notch, and the window-level skinned buttons keep handling clicks
- * as before. */
 static gboolean playlistwin_scroll_event(GtkWidget * widget,
 					 WidgetEvent * event,
 					 gpointer callback_data)
@@ -1407,26 +1304,16 @@ static void playlistwin_focus_out(GtkWidget * widget, WidgetEvent * event, gpoin
 	draw_playlist_window(TRUE);
 }
 
-/* Records cfg.playlist_x/y from the window's root position. The resize
- * adapter and the ConfigureNotify hook in mainwin_xevent both call it;
- * the hook is what a plain WM move reaches. */
 void playlistwin_record_position(void)
 {
 	if (!gtk_widget_get_visible(playlistwin))
 		return;
-	/* The root origin is what gets recorded: the screen viewport
-	 * offset a desk-relative origin would subtract is zero on a
-	 * viewport-less desktop - the call the decorated and
-	 * undecorated branches both make. */
 	widget_surface_root_origin(playlistwin, &cfg.playlist_x,
 				   &cfg.playlist_y);
 }
 
 static gboolean playlistwin_configure(GtkWidget * window, WidgetEvent *event, gpointer data)
 {
-	/* Fires on resize only: a plain WM move arrives through the
-	 * ConfigureNotify branch of mainwin_xevent. Both paths record
-	 * through playlistwin_record_position(). */
 	if (!gtk_widget_get_visible(window))
 		return FALSE;
 
@@ -1446,8 +1333,6 @@ static gboolean playlistwin_configure(GtkWidget * window, WidgetEvent *event, gp
 	return FALSE;
 }
 
-/* Queues the whole playlist for display: the window paints its
- * composition surface. */
 void playlistwin_queue_redraw(void)
 {
 	widget_queue_draw_area(playlistwin_area, 0, 0, cfg.playlist_width,
@@ -1455,9 +1340,6 @@ void playlistwin_queue_redraw(void)
 			       cfg.doublesize + 1);
 }
 
-/* Recomposes the playlist background and queues the rect the vis strip
- * covered; WidgetClearCb is how the strip asks for it. The background is
- * a single skin composition, so recomposing it is the restore. */
 static void playlistwin_restore_background(gint x, gint y, gint width,
 					   gint height)
 {
@@ -1468,11 +1350,8 @@ static void playlistwin_restore_background(gint x, gint y, gint width,
 			       cfg.doublesize + 1);
 }
 
-/* Rebuilds the geometry hints, shape mask, backing pixmap and the
- * embedded vis after the player's scale (Config.doublesize) changes. */
 void playlistwin_set_scale(void)
 {
-	/* Reload the list font so the text tracks the new skin scale. */
 	playlist_list_set_font(cfg.playlist_font, cfg.playlist_font_scale);
 	playlistwin_set_hints();
 	dock_resize(dock_window_list, playlistwin, PLAYLIST_WIDTH, PLAYLIST_HEIGHT);
@@ -1497,17 +1376,6 @@ static void playlistwin_set_hints(void)
 	if (!cfg.show_wm_decorations && !hint_move_resize_available())
 		return;
 
-	/* GTK4 removed gtk_window_set_geometry_hints() (GdkGeometry,
-	 * GDK_HINT_*). The minimum size survives as the widget size
-	 * request, which GTK4 turns into the WM's minimum-size hint.
-	 * Base size, the 25x29 resize increments and the unbounded
-	 * maximum have no GTK4 equivalent - and none are needed to keep
-	 * the size lattice: playlistwin_resize() snaps every configure
-	 * to the 25x29 grid itself, so only the WM's interactive
-	 * feedback loses the stepping. Restoring that would need
-	 * XSetWMNormalHints behind GTK4's back, which GTK4 overwrites on
-	 * the next size change; that is xmms-gtk4-gh9's X11 layer if
-	 * the smoke test asks for it. */
 	min_height = cfg.playlist_shaded ? 14 * scale : 116 * scale;
 	gtk_widget_set_size_request(playlistwin,
 				    util_to_logical(275 * scale),
@@ -1532,8 +1400,6 @@ static void playlistwin_physically_delete_cb(GtkWidget *widget, gpointer data)
 			if (length == 1)
 				message = g_strdup_printf(_("Failed to delete \"%s\": %s."), (char *) selected_list->data, strerror(errno));
 
-			/* The unlink failed, we dont want to remove
-			   the file from the playlist either */
 			selected_list = g_list_remove_link(selected_list, node);
 			g_free(node->data);
 			g_list_free_1(node);
@@ -1563,7 +1429,6 @@ static void playlistwin_physically_delete_response(GtkDialog *dialog,
 		playlistwin_physically_delete_cb(NULL, data);
 	else
 	{
-		/* Nothing else frees it on this path. */
 		g_list_foreach(data, (GFunc) g_free, NULL);
 		g_list_free(data);
 	}
@@ -1581,9 +1446,6 @@ static void playlistwin_physically_delete(void)
 	for (node = get_playlist(); node != NULL; node = g_list_next(node))
 	{
 		PlaylistEntry *entry = node->data;
-		/*
-		 * We do not want to try to unlink url's
-		 */
 		if (entry->selected && !strstr(entry->filename, ":/"))
 			selected_list = g_list_prepend(selected_list,
 						       g_strdup(entry->filename));
@@ -1753,11 +1615,6 @@ static gboolean playlistwin_keypress(GtkWidget * w, WidgetEvent * event, gpointe
 			refresh=FALSE;
 			break;
 		default:
-			/* The three right-click menu accelerators
-			 * (Q, <control>3, <alt>Q): plain windows have no
-			 * accel groups, so match them here. pos 0
-			 * reproduces the NULL popup data the accelerator
-			 * activation passed. */
 			if (keyval == GDK_KEY_3 &&
 			    (event->state & GDK_CONTROL_MASK) &&
 			    !(event->state & GDK_ALT_MASK))
@@ -1821,10 +1678,8 @@ static void playlistwin_draw_frame(void)
 			y = 0;
 		else
 			y = 21;
-		/* Titlebar left corner */
 		skin_draw_pixmap(cr, src, 0, y, 0, 0, 25, 20);
 		c = (w - 150) / 25;
-		/* Titlebar, left and right of the title */
 		for (i = 0; i < c / 2; i++)
 		{
 			skin_draw_pixmap(cr, src, 127, y, (i * 25) + 25, 0, 25, 20);
@@ -1836,30 +1691,23 @@ static void playlistwin_draw_frame(void)
 			skin_draw_pixmap(cr, src, 127, y, (w / 2) + ((c / 2) * 25) + 50, 0, 13, 20);
 		}
 
-		/* Titlebar title */
 		skin_draw_pixmap(cr, src, 26, y, (w / 2) - 50, 0, 100, 20);
-		/* Titlebar, right corner */
 		skin_draw_pixmap(cr, src, 153, y, w - 25, 0, 25, 20);
 
-		/* Left and right side */
 		for (i = 0; i < (h - 58) / 29; i++)
 		{
 			skin_draw_pixmap(cr, src, 0, 42, 0, (i * 29) + 20, 12, 29);
 			skin_draw_pixmap(cr, src, 32, 42, w - 19, (i * 29) + 20, 19, 29);
 		}
-		/* Bottom left corner (menu buttons) */
 		skin_draw_pixmap(cr, src, 0, 72, 0, h - 38, 125, 38);
 		c = (w - 275) / 25;
-		/* Visualization window */
 		if (c >= 3)
 		{
 			c -= 3;
 			skin_draw_pixmap(cr, src, 205, 0, w - 225, h - 38, 75, 38);
 		}
-		/* Bottom blank parts */
 		for (i = 0; i < c; i++)
 			skin_draw_pixmap(cr, src, 179, 0, (i * 25) + 125, h - 38, 25, 38);
-		/* Bottom right corner (playbuttons etc) */
 		skin_draw_pixmap(cr, src, 126, 72, w - 150, h - 38, 150, 38);
 	}
 
@@ -1894,9 +1742,6 @@ void draw_playlist_window(gboolean force)
 					       scale);
 		else
 		{
-			/* Only the widgets that actually redrew recompose
-			 * their rect; everything else in the surface is
-			 * already current. */
 			wl = playlistwin_wlist;
 			while (wl)
 			{
@@ -2029,9 +1874,6 @@ void playlistwin_set_time(int time, int length, TimerMode mode)
 	g_free(text);
 }
 
-/* Dropping on the playlist inserts at the row under the pointer when the
- * drop lands on the list, and appends otherwise - the old
- * "drag-data-received" behaviour, with the same skin-coordinate test. */
 static gboolean playlistwin_drop(GtkDropTarget * target, const GValue * value,
 				 gdouble x, gdouble y, gpointer user_data)
 {
@@ -2041,8 +1883,6 @@ static gboolean playlistwin_drop(GtkDropTarget * target, const GValue * value,
 	if (!text)
 		return FALSE;
 
-	/* GtkDropTarget hands over widget (logical) pixels; the widget
-	 * list is in 1x skin pixels. */
 	x /= util_to_logical_scale(cfg.doublesize + 1);
 	y /= util_to_logical_scale(cfg.doublesize + 1);
 	if (inside_widget(x, y, playlistwin_list))
@@ -2097,9 +1937,6 @@ static void playlistwin_create_widgets(void)
 
 }
 
-/* Middle-click paste: PRIMARY comes from the display's primary
- * clipboard. The result arrives on the main context, so
- * playlist_add_url_string() still runs on the main thread. */
 static void playlistwin_paste_ready(GObject * source, GAsyncResult * res,
 				    gpointer user_data)
 {
@@ -2126,9 +1963,6 @@ static void playlistwin_create_gtk(void)
 
 	playlistwin = gtk_window_new();
 	dock_add_window(dock_window_list, playlistwin);
-	/* Only the resizable flag matters: the undecorated window is not
-	 * user-resizable (our own drag resizes it), the decorated one
-	 * is. The drawing area below paints its content. */
 	gtk_window_set_resizable(GTK_WINDOW(playlistwin),
 				 cfg.show_wm_decorations);
 	if (!cfg.show_wm_decorations)
@@ -2139,11 +1973,7 @@ static void playlistwin_create_gtk(void)
 		dock_set_uposition(playlistwin, cfg.playlist_x, cfg.playlist_y);
 	util_set_default_window_size(GTK_WINDOW(playlistwin),
 				     PLAYLIST_WIDTH, PLAYLIST_HEIGHT);
-	/* No event-mask call: controllers receive their events
-	 * regardless. */
 	gtk_widget_realize(playlistwin);
-	/* WM_CLASS goes on directly (XSetWMProperties), the same
-	 * direct-Xlib route util.c takes for window moves. */
 	surface = gtk_native_get_surface(GTK_NATIVE(playlistwin));
 	if (surface)
 	{
@@ -2160,15 +1990,9 @@ static void playlistwin_create_gtk(void)
 	playlistwin_set_hints();
 	util_set_cursor(playlistwin);
 
-	/* The menu actions live on the window so the popovers below (and
-	 * their submenus) resolve "pl.*" through the widget hierarchy. */
 	gtk_widget_insert_action_group(playlistwin, "pl",
 				       G_ACTION_GROUP(playlistwin_menu_actions));
 
-	/* The WidgetEvent adapters (widget.c) attach to the window in
-	 * bubble phase so events targeted at the drawing area reach them.
-	 * The configure adapter hangs on the drawing area below: the size
-	 * comes from GtkDrawingArea::resize. */
 	widget_connect_close(playlistwin, playlistwin_delete, NULL);
 	widget_connect_click(playlistwin, playlistwin_press, playlistwin_release, NULL);
 	widget_connect_motion(playlistwin, playlistwin_motion, NULL);
@@ -2177,9 +2001,6 @@ static void playlistwin_create_gtk(void)
 	widget_connect_key(playlistwin, playlistwin_keypress, NULL);
 	xmms_drop_dest_set(playlistwin, G_CALLBACK(playlistwin_drop));
 
-	/* The playlist renders through one GtkDrawingArea: widgets compose
-	 * into playlistwin_bg at 1x and this scales it to the skin scale
-	 * on paint. */
 	playlistwin_area = gtk_drawing_area_new();
 	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(playlistwin_area),
 				       playlistwin_paint, NULL, NULL);
@@ -2188,9 +2009,6 @@ static void playlistwin_create_gtk(void)
 	playlistwin_create_mask();
 }
 
-/* --- GTK4 menu machinery -------------------------------------------
- * One GSimpleAction per item, all in the "pl" group inserted on the
- * window; the models below are static for the window's lifetime. */
 
 static void playlistwin_sort_action(GSimpleAction * action,
 				    GVariant * parameter, gpointer data)
@@ -2227,16 +2045,12 @@ static void playlistwin_add_action(const gchar * name, gint value,
 	g_object_unref(action);
 }
 
-/* Sections are how GtkPopoverMenu draws separators (unlabeled section
- * after items = separator line), so each group of items around an old
- * "<Separator>" entry becomes its own section. */
 static void playlistwin_build_menus(void)
 {
 	GMenu *menu, *section, *branch;
 
 	playlistwin_menu_actions = g_simple_action_group_new();
 
-	/* Sort menu: Sort List, Selection, separator, Randomize, Reverse */
 	menu = g_menu_new();
 	branch = g_menu_new();
 	g_menu_append(branch, _("By Title"), "pl.sort-by-title");
@@ -2286,7 +2100,6 @@ static void playlistwin_build_menus(void)
 	playlistwin_add_action("sort-reverse", PLAYLISTWIN_SORT_REVERSE,
 			       (GCallback) playlistwin_sort_action);
 
-	/* Remove > Misc submenu */
 	menu = g_menu_new();
 	g_menu_append(menu, _("Remove Dead Files"), "pl.remove-dead-files");
 	g_menu_append(menu, _("Physically Delete Files"),
@@ -2299,8 +2112,6 @@ static void playlistwin_build_menus(void)
 			       PLAYLISTWIN_PHYSICALLY_DELETE,
 			       (GCallback) playlistwin_sub_action);
 
-	/* Right-click menu: info/queue items, separator, Add, Remove,
-	 * Selection, Sort (the sort model), Playlist */
 	menu = g_menu_new();
 	g_menu_append(menu, _("View File Info"), "pl.view-file-info");
 	g_menu_append(menu, _("Queue - Unqueue"), "pl.queue");
@@ -2380,8 +2191,6 @@ static void playlistwin_build_menus(void)
 	playlistwin_add_action("plist-new", PLIST_NEW,
 			       (GCallback) playlistwin_popup_action);
 
-	/* Save-dialog file type menu: the model the save dialog's
-	 * GtkDropDown reads its rows from (s9m). */
 	menu = g_menu_new();
 	section = g_menu_new();
 	g_menu_append(section, _("By extension"), "pl.save-by-extension");
@@ -2400,12 +2209,6 @@ static void playlistwin_build_menus(void)
 			       (GCallback) playlistwin_save_action);
 }
 
-/* Pop (or re-pop) one of the window's menus as a GtkPopoverMenu
- * anchored on a one-pixel rect at the pointer. GTK4 has no absolute
- * menu positioning, so the menu lands adjacent to the pointer rather
- * than with its top-left exactly on it; the popover is created once per
- * menu and reused (its lifetime is the drawing area's - recreate clears
- * the statics). */
 static void playlistwin_pop_menu(GtkWidget ** slot, GMenu * model,
 				 gint x_root, gint y_root)
 {
@@ -2443,8 +2246,6 @@ void playlistwin_create(void)
 void playlistwin_recreate(void)
 {
 	dock_window_list = g_list_remove(dock_window_list, playlistwin);
-	/* The popovers are children of the old drawing area and die with
-	 * it; create_gtk() clears the statics below. */
 	playlistwin_sort_popover = NULL;
 	playlistwin_sub_popover = NULL;
 	playlistwin_popup_popover = NULL;
@@ -2455,8 +2256,6 @@ void playlistwin_recreate(void)
 
 void playlistwin_show(gboolean show)
 {
-	/* Setting the menu state is silent, so the show/hide work runs
-	 * here (the same split equalizerwin_show() takes). */
 	mainwin_menu_set_checked("gen-show-playlist", show);
 	if (show)
 		playlistwin_real_show();
@@ -2493,21 +2292,17 @@ void playlistwin_real_hide(void)
 
 static void playlistwin_popup_menu_callback(gpointer cb_data, guint action, GtkWidget * w)
 {
-	/* The right-click handler stores the row under the cursor here
-	 * before popping, and 0 means the accelerator path. */
 	int pos = playlistwin_popup_pos;
 	switch (action)
 	{
 		case MISC_FILEINFO:
 			if (pos == 0)
-				/* We got here via an accelerator */
 				playlistwin_fileinfo();
 			else if (pos != -1)
 				playlist_fileinfo(pos - 1);
 			break;
 		case MISC_QUEUE:
 			if (pos == 0 || (pos != -1 && playlist_is_position_selected(pos - 1)))
-				/* We got here via an accelerator or by right-clicking on a selection */
 				playlist_queue_selected();
 			else if (pos != -1)
 				playlist_queue_position(pos - 1);

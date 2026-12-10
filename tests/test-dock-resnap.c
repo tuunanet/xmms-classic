@@ -1,8 +1,3 @@
-/* End-to-end regression test for the docked-window layout across HiDPI
- * autoscale and DoubleSize toggles: the three skinned windows in a
- * vertical dock chain must stay flush in every state — at an autoscaled
- * start (windows come up doubled from 1x saved positions) and across
- * Ctrl+D toggles. */
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
 #include <X11/extensions/XTest.h>
@@ -21,8 +16,6 @@
 #define WINDOW_WAIT_ATTEMPTS 100
 #define WINDOW_WAIT_DELAY_US 20000
 
-/* Vertical dock chain used by every case: player at (20,20), equalizer
- * flush below it, playlist flush below the equalizer (1x geometry). */
 #define VERTICAL_CHAIN_CONFIG \
 	"[xmms]\n" \
 	"player_x=20\n" \
@@ -36,8 +29,6 @@
 	"playlist_visible=TRUE\n" \
 	"equalizer_visible=TRUE\n"
 
-/* Same vertical chain, started at the 3x scale via a skin_scale
- * override on a private screen large enough for the 3x stack. */
 #define TRIPLE_CHAIN_CONFIG \
 	"[xmms]\n" \
 	"player_x=20\n" \
@@ -119,8 +110,6 @@ typedef struct
 	gint x, y, width, height;
 } WindowBox;
 
-/* Waits until position and size of all three windows have stopped
- * changing, then returns the final boxes. */
 static void wait_for_settled_layout(Display *display, Window main_window,
 				    Window eq_window, Window playlist_window,
 				    WindowBox *main_box, WindowBox *eq_box,
@@ -171,11 +160,6 @@ static void send_ctrl_d(Display *display, Window window)
 {
 	KeyCode control, d;
 
-	/* XSendEvent'ed key events never reach GDK, so the accel chain
-	 * (mw.opt-double-size) never fires and the toggle silently does
-	 * nothing - the same reason drag_playlist_resize_grip() injects
-	 * pointer input through XTEST. Fake the key on the focused
-	 * window instead. */
 	XSetInputFocus(display, window, RevertToParent, CurrentTime);
 	control = XKeysymToKeycode(display, XK_Control_L);
 	d = XKeysymToKeycode(display, XK_d);
@@ -218,7 +202,6 @@ static void write_resource_manager(Display *display, const gchar *value)
 	XSync(display, False);
 }
 
-/* Stops a spawned child (XMMS or Xvfb) reliably on tear-down. */
 static void terminate_child(GPid child)
 {
 	gint status = 0;
@@ -239,15 +222,11 @@ static void terminate_child(GPid child)
 	g_spawn_close_pid(child);
 }
 
-/* Duplicates the pipe write end onto fd 3 for Xvfb's -displayfd. */
 static void x11_displayfd_child_setup(gpointer data)
 {
 	dup2(GPOINTER_TO_INT(data), 3);
 }
 
-/* Spawns a private Xvfb with the given screen geometry; on success the
- * caller receives the pid and a display name (":N") that the server
- * picked via -displayfd. Returns FALSE when Xvfb is unavailable. */
 static gboolean start_xvfb(const gchar *geometry, GPid *xvfb_pid,
 			   gchar **display_name)
 {
@@ -274,7 +253,6 @@ static gboolean start_xvfb(const gchar *geometry, GPid *xvfb_pid,
 	}
 	close(fds[1]);
 
-	/* Xvfb writes the display number once it accepts connections. */
 	while (length < (gssize) sizeof(buffer) - 1)
 	{
 		gssize got = read(fds[0], buffer + length, 1);
@@ -338,10 +316,6 @@ static void write_config(const gchar *home, const gchar *content)
 	g_free(directory);
 }
 
-/* Spawns XMMS with an isolated HOME and Xft.dpi injected, waits for the
- * three windows and the layout to settle, measures everything and
- * restores the RESOURCE_MANAGER property. display_name selects the X
- * server (NULL = ambient display). */
 static void launch_and_measure_on(const gchar *display_name,
 				  const gchar *config_content,
 				  const gchar *dpi,
@@ -378,8 +352,6 @@ static void launch_and_measure_on(const gchar *display_name,
 				       TRUE);
 	environment = g_environ_setenv(environment, "TMPDIR", runtime_directory,
 				       TRUE);
-	/* Pin X11: a Wayland session would hide the windows from the
-	 * X11 probes below. */
 	environment = g_environ_setenv(environment, "GDK_BACKEND", "x11",
 				       TRUE);
 	if (display_name)
@@ -422,8 +394,6 @@ static void launch_and_measure(const gchar *config_content, const gchar *dpi,
 			      eq_out, playlist_out, runtime_dir_out);
 }
 
-/* Injects the drag through XTEST so the server routes it like real
- * pointer input (XSendEvent'ed button events never reach GDK). */
 static void drag_playlist_resize_grip(Display *display, Window playlist_window)
 {
 	Window root = DefaultRootWindow(display);
@@ -437,10 +407,6 @@ static void drag_playlist_resize_grip(Display *display, Window playlist_window)
 	XTranslateCoordinates(display, playlist_window, root, 0, 0,
 			      &win_x, &win_y, &child_return);
 
-	/* Grab point: bottom-right grip; device coords chosen divisible
-	 * by the scale so the logical coordinates are integral. Drag
-	 * +150x+87 device pixels = one +50x+29 logical quantized step
-	 * (300x232 -> 350x261, i.e. 1050x783 at 3x). */
 	XTestFakeMotionEvent(display, screen, win_x + (gint) win_w - 12,
 			     win_y + (gint) win_h - 12, CurrentTime);
 	XTestFakeButtonEvent(display, Button1, True, CurrentTime);
@@ -479,9 +445,6 @@ static void assert_flush_doubled_stack(const WindowBox *main_box,
 				       const WindowBox *eq_box,
 				       const WindowBox *playlist_box)
 {
-	/* Doubled player at (20,20); equalizer flush below it; playlist
-	 * flush below the equalizer, doubled too (it follows the
-	 * player's scale). */
 	g_assert_cmpint(main_box->x, ==, 20);
 	g_assert_cmpint(main_box->y, ==, 20);
 	g_assert_cmpint(main_box->width, ==, 550);
@@ -520,8 +483,6 @@ static void assert_flush_triple_stack(const WindowBox *main_box,
 				       const WindowBox *eq_box,
 				       const WindowBox *playlist_box)
 {
-	/* Triple player at (20,20); equalizer flush below it; playlist
-	 * flush below the equalizer, still 1x sized. */
 	g_assert_cmpint(main_box->x, ==, 20);
 	g_assert_cmpint(main_box->y, ==, 20);
 	g_assert_cmpint(main_box->width, ==, 825);
@@ -565,8 +526,6 @@ static void test_double_toggle_stays_flush(void)
 			   &playlist_box, &child, &display, &main_window,
 			   &eq_window, &playlist_window, &runtime_directory);
 
-	/* Collapse to 1x and expand again, ending at the same doubled
-	 * state the user reproduces the cropping with. */
 	send_ctrl_d(display, main_window);
 	wait_for_settled_layout(display, main_window, eq_window,
 				playlist_window, &main_box, &eq_box,
@@ -592,8 +551,6 @@ static void test_triple_start_and_toggle_stay_flush(void)
 	Window main_window, eq_window, playlist_window;
 	gchar *runtime_directory, *display_name = NULL;
 
-	/* The 3x stack (825x348 windows plus a 900x696 playlist) needs
-	 * more than the ambient Xvfb screen provides. */
 	if (!start_xvfb("2560x1440x24", &xvfb_pid, &display_name))
 	{
 		g_test_skip("Xvfb is not available");
@@ -606,8 +563,6 @@ static void test_triple_start_and_toggle_stay_flush(void)
 	g_assert_cmpint(unexpected_x_error, ==, 0);
 	assert_flush_triple_stack(&main_box, &eq_box, &playlist_box);
 
-	/* The DoubleSize toggle switches between 1x and the session
-	 * target (3x here); both ends of the cycle must stay flush. */
 	send_ctrl_d(display, main_window);
 	wait_for_settled_layout(display, main_window, eq_window,
 				playlist_window, &main_box, &eq_box,
@@ -635,8 +590,6 @@ static void test_playlist_drag_resize_stays_flush_at_triple_scale(void)
 	Window main_window, eq_window, playlist_window;
 	gchar *runtime_directory, *display_name = NULL;
 
-	/* The 3x stack plus the drag's downward growth needs more than
-	 * the ambient Xvfb screen provides. */
 	if (!start_xvfb("2560x1600x24", &xvfb_pid, &display_name))
 	{
 		g_test_skip("Xvfb is not available");
@@ -649,10 +602,6 @@ static void test_playlist_drag_resize_stays_flush_at_triple_scale(void)
 	g_assert_cmpint(unexpected_x_error, ==, 0);
 	assert_flush_triple_stack(&main_box, &eq_box, &playlist_box);
 
-	/* Drag the resize grip one 1x step (50x29 = 150x87 device
-	 * pixels at 3x). The window must end at the fully scaled size
-	 * (1050x783, quantized from 350x261 logical), not clipped to a
-	 * 1x width, and stay flush below the equalizer. */
 	drag_playlist_resize_grip(display, playlist_window);
 	wait_for_settled_layout(display, main_window, eq_window,
 				playlist_window, &main_box, &eq_box,
@@ -686,11 +635,6 @@ int main(int argc, char **argv)
 	g_test_add_func("/dock-resnap/playlist-drag-resize-at-triple-scale",
 			test_playlist_drag_resize_stays_flush_at_triple_scale);
 
-	/* Self-host the X server: the suite spawns real XMMS instances
-	 * against the ambient display (plus private screens for the
-	 * scaled cases), so owning the ambient server keeps the run
-	 * deterministic regardless of how the caller provides a
-	 * display. */
 	if (!start_xvfb("1280x1024x24", &xvfb_pid, &xvfb_display))
 	{
 		g_print("Xvfb is not available; skipping the e2e suite\n");

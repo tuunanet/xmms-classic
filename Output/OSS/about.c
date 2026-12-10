@@ -19,8 +19,6 @@
 #include "OSS.h"
 #include "libxmms/util.h"
 
-/* gtk_widget_destroyed() is gone in GTK4: clear the static pointer
- * when the dialog dies so About can open again. */
 static void oss_about_destroyed(GtkWidget * widget, gpointer data)
 {
 	*(GtkWidget **) data = NULL;
@@ -32,7 +30,7 @@ void oss_about(void)
 
 	if (dialog != NULL)
 		return;
-	
+
 	dialog = xmms_show_message(
 		_("About OSS Driver"),
 		_("XMMS OSS Driver\n\n "

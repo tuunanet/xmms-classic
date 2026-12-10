@@ -67,21 +67,12 @@ void xmms_fullscreen_modelist_free(GSList * modes)
 	return;
 }
 
-#else /* XF86VIDMODE */
+#else
 
 #include <X11/extensions/xf86vmode.h>
 #include <X11/extensions/xf86vmstr.h>
-/* Only the XF86VIDMODE branch sleeps: keeping libxmms/util.h here lets
- * the stub build compile without it. */
 #include "libxmms/util.h"
 
-/* The GdkWindow calls these functions made were deleted with GDK2: the
- * window's X id now comes from the native surface, and the grabs,
- * unmaps, moves and override-redirect flips have no GTK4 equivalent, so
- * they go straight to Xlib - the same translation dock.c and hints.c
- * take. This branch is preprocessed out where XF86VIDMODE is absent
- * (including this build machine), so it is ported but not compile-checked
- * here. */
 static Display *fullscreen_display(void)
 {
 	return GDK_DISPLAY_XDISPLAY(gdk_display_get_default());
@@ -96,7 +87,6 @@ static Window fullscreen_xid(GtkWidget *win)
 	return GDK_SURFACE_XID(surface);
 }
 
-/* The X server's size and root position of the window. */
 static void fullscreen_geometry(GtkWidget *win, gint * x, gint * y,
 				gint * width, gint * height)
 {
@@ -319,20 +309,14 @@ gboolean xmms_fullscreen_enter(GtkWidget * win, gint * w, gint * h)
 			*w = fwin->display->modes[close]->hdisplay;
 			*h = fwin->display->modes[close]->vdisplay;
 
-			/* Save the old position/size */
 			fullscreen_geometry(fwin->window, &fwin->ox, &fwin->oy,
 					    &fwin->owidth, &fwin->oheight);
 
-			/* Move it. */
 			XMoveResizeWindow(fullscreen_display(),
 					  fullscreen_xid(fwin->window), 0, 0,
 					  fwin->display->modes[close]->hdisplay,
 					  fwin->display->modes[close]->vdisplay);
 
-			/* Tell the WM not to mess with this window (no more
-			 * decor). gdk_window_set_override_redirect() is
-			 * gone; X11 still has it, and the window is
-			 * unmapped across the flip, as it was under GDK2. */
 			XUnmapWindow(fullscreen_display(),
 				     fullscreen_xid(fwin->window));
 			{
@@ -346,18 +330,9 @@ gboolean xmms_fullscreen_enter(GtkWidget * win, gint * w, gint * h)
 			XMapWindow(fullscreen_display(),
 				   fullscreen_xid(fwin->window));
 
-			/*
-			 * XXX: HACK
-			 * Something is ungrabbing the pointer shortly
-			 * after the above unmap/override_redirect=TRUE/map
-			 * is done.  I don't know what at this time, only
-			 * that it's not XMMS, and that it's very very evil.
-			 */
 			XFlush(fullscreen_display());
 			xmms_usleep(50000);
 
-			/* Steal the keyboard/mouse */
-			/* XXX: FIXME, use timeouts.. */
 			for (t = 0; t < 10; t++)
 			{
 				dummy = XGrabPointer(fullscreen_display(),
@@ -382,7 +357,6 @@ gboolean xmms_fullscreen_enter(GtkWidget * win, gint * w, gint * h)
 				      GrabModeAsync, GrabModeAsync,
 				      CurrentTime);
 
-			/* Do the video mode switch.. */
 			XF86VidModeSwitchToMode(fwin->display->display,
 						DefaultScreen(fwin->display->display),
 						fwin->display->modes[close]);
@@ -412,11 +386,9 @@ void xmms_fullscreen_leave(GtkWidget * win)
 
 	if (fwin->is_full && fwin->display->is_full)
 	{
-		/* Release our grabs */
 		XUngrabPointer(fullscreen_display(), CurrentTime);
 		XUngrabKeyboard(fullscreen_display(), CurrentTime);
 
-		/* Let the WM manage this window again */
 		XUnmapWindow(fullscreen_display(),
 			     fullscreen_xid(fwin->window));
 		{
@@ -430,7 +402,6 @@ void xmms_fullscreen_leave(GtkWidget * win)
 		XMapWindow(fullscreen_display(),
 			   fullscreen_xid(fwin->window));
 
-		/* Restore size/position */
 		XMoveResizeWindow(fullscreen_display(),
 				  fullscreen_xid(fwin->window),
 				  fwin->ox, fwin->oy,
@@ -519,7 +490,6 @@ void xmms_fullscreen_cleanup(GtkWidget * win)
 				if (windows[i]->display == display)
 					goto unlock_return;
 			}
-			/* bugger all, kill the display */
 			for (i = 0; displays[i]; i++)
 			{
 				if (displays[i] == display)
@@ -566,4 +536,4 @@ void xmms_fullscreen_modelist_free(GSList * modes)
 	g_slist_free(modes);
 }
 
-#endif /* XF86VIDMODE */
+#endif

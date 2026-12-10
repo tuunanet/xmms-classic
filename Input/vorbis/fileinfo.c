@@ -40,8 +40,6 @@
 
 #include "vorbis.h"
 #include "vcedit.h"
-/* X11 before xmms/widget.h: WidgetEvent carries an Atom, and GTK4's
- * gtk.h no longer drags in the Xlib types GTK2's did. */
 #include <X11/Xlib.h>
 #include "xmms/widget.h"
 #include "xmms/util.h"
@@ -53,7 +51,6 @@ static struct vte_struct {
 
 static void fail(gchar *error);
 
-/* gtk_entry_new_with_max_length(): GTK4 kept the limit on GtkEntry. */
 static GtkWidget *vorbis_fileinfo_entry_new(gint max_length);
 static void save_cb(GtkWidget * w, gpointer data);
 static void remove_cb(GtkWidget * w, gpointer data);
@@ -80,7 +77,6 @@ static GtkWidget *replaygain_label, *audiophilegain_label, *peak_label;
 static GtkWidget *filename_entry, *tag_frame, *vendor_label;
 
 
-/* From mpg123.c, as no standardized Ogg Vorbis genres exists. */
 static const gchar *vorbis_genres[] =
 {
 	N_("Blues"), N_("Classic Rock"), N_("Country"), N_("Dance"),
@@ -158,10 +154,6 @@ static char** add_tag(char **list, char *label, char *tag)
 	g_strstrip(tag);
 	if (strlen(tag) == 0)
 		tag = NULL;
-	/*
-	 * There can be several tags with the same label.  We clear
-	 * them all.
-	 */
 	while (*ptr != NULL)
 	{
 		if (!g_strncasecmp(reallabel, *ptr, strlen(reallabel)))
@@ -181,7 +173,7 @@ static char** add_tag(char **list, char *label, char *tag)
 				for (str = ptr; *str; str++)
 					*str = *(str + 1);
 			}
-			
+
 		}
 		else
 			ptr++;
@@ -221,7 +213,7 @@ static void fail(char *error)
 {
 	char *errorstring;
 	errorstring = g_strdup_printf(_("An error occurred:\n%s"), error);
-	
+
 	xmms_show_message(_("Error!"), errorstring, _("OK"), FALSE, NULL, NULL);
 
 	g_free(errorstring);
@@ -244,7 +236,7 @@ static void save_cb(GtkWidget * w, gpointer data)
 
 	if (!g_strncasecmp(vte.filename, "http://", 7))
 		return;
-	
+
 	state = vcedit_new_state();
 
 	pthread_mutex_lock(&vf_mutex);
@@ -257,9 +249,9 @@ static void save_cb(GtkWidget * w, gpointer data)
 	comment = vcedit_comments(state);
 
 	comment_list = get_comment_list(comment);
-	
+
 	vorbis_comment_clear(comment);
-	
+
 	track_name = gtk_editable_get_text(GTK_EDITABLE(title_entry));
 	performer = gtk_editable_get_text(GTK_EDITABLE(performer_entry));
 	album_name = gtk_editable_get_text(GTK_EDITABLE(album_entry));
@@ -304,9 +296,9 @@ static void save_cb(GtkWidget * w, gpointer data)
 	add_list(comment, comment_list);
 	g_strfreev(comment_list);
 
-	if (close_files(state) < 0) 
+	if (close_files(state) < 0)
 		fail(_("Failed to modify tag"));
-	
+
 close:
 	vcedit_clear(state);
 	pthread_mutex_unlock(&vf_mutex);
@@ -334,7 +326,7 @@ static void remove_cb(GtkWidget * w, gpointer data)
 
 	vorbis_comment_clear(comment);
 
-	if (close_files(state) < 0) 
+	if (close_files(state) < 0)
 		fail(_("Failed to modify tag"));
 
 close:
@@ -387,7 +379,7 @@ static gint close_files(vcedit_state *state)
 	int retval = 0, ofh;
 	char *tmpfn;
 	FILE* out;
-	
+
 	tmpfn = g_strdup_printf("%s.XXXXXX", vte.filename);
 
 	if ((ofh = mkstemp(tmpfn)) < 0)
@@ -441,13 +433,11 @@ static void label_set_text(GtkWidget * label, char *str, ...)
 	g_free(tempstr);
 }
 
-/* gtk_widget_destroyed(): clear the static window pointer when it dies. */
 static void file_info_destroyed(GtkWidget * widget, gpointer data)
 {
 	*(GtkWidget **) data = NULL;
 }
 
-/***********************************************************************/
 
 void vorbis_file_info_box(char *fn)
 {
@@ -468,7 +458,7 @@ void vorbis_file_info_box(char *fn)
 
 	g_free(vte.filename);
 	vte.filename = g_strdup(fn);
-	
+
 	if (!window)
 	{
 		GtkWidget *info_frame, *info_box;
@@ -483,8 +473,6 @@ void vorbis_file_info_box(char *fn)
 		widget_connect_key(window, util_dialog_keypress_cb, NULL);
 
 		vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
-		/* gtk_container_border_width() has no GTK4 equivalent: the
-		 * margins live on the child. */
 		gtk_widget_set_margin_start(vbox, 10);
 		gtk_widget_set_margin_end(vbox, 10);
 		gtk_widget_set_margin_top(vbox, 10);
@@ -493,7 +481,7 @@ void vorbis_file_info_box(char *fn)
 
 		filename_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 		xmms_box_pack_start(GTK_BOX(vbox), filename_hbox, FALSE, 0);
-		
+
 		label = gtk_label_new(_("Filename:"));
 		xmms_box_pack_start(GTK_BOX(filename_hbox), label, FALSE, 0);
 		filename_entry = gtk_entry_new();
@@ -502,7 +490,7 @@ void vorbis_file_info_box(char *fn)
 
 		hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
 		xmms_box_pack_start(GTK_BOX(vbox), hbox, FALSE, 0);
-		
+
 		left_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
 		xmms_box_pack_start(GTK_BOX(hbox), left_vbox, FALSE, 0);
 
@@ -515,7 +503,7 @@ void vorbis_file_info_box(char *fn)
 		gtk_widget_set_margin_top(table, 5);
 		gtk_widget_set_margin_bottom(table, 5);
 		gtk_frame_set_child(GTK_FRAME(tag_frame), table);
-		
+
 		label = gtk_label_new(_("Title:"));
 		gtk_label_set_xalign(GTK_LABEL(label), 1);
 		gtk_label_set_yalign(GTK_LABEL(label), 0.5);
@@ -524,7 +512,7 @@ void vorbis_file_info_box(char *fn)
 		gtk_widget_set_margin_top(label, 5);
 		gtk_widget_set_margin_bottom(label, 5);
 		gtk_grid_attach(GTK_GRID(table), label, 0, 0, 1, 1);
-		
+
 		title_entry = gtk_entry_new();
 				gtk_widget_set_hexpand(title_entry, TRUE);
 		gtk_widget_set_vexpand(title_entry, TRUE);
@@ -542,7 +530,7 @@ void vorbis_file_info_box(char *fn)
 		gtk_widget_set_margin_top(label, 5);
 		gtk_widget_set_margin_bottom(label, 5);
 		gtk_grid_attach(GTK_GRID(table), label, 0, 1, 1, 1);
-		
+
 		performer_entry = gtk_entry_new();
 				gtk_widget_set_hexpand(performer_entry, TRUE);
 		gtk_widget_set_vexpand(performer_entry, TRUE);
@@ -560,7 +548,7 @@ void vorbis_file_info_box(char *fn)
 		gtk_widget_set_margin_top(label, 5);
 		gtk_widget_set_margin_bottom(label, 5);
 		gtk_grid_attach(GTK_GRID(table), label, 0, 2, 1, 1);
-		
+
 		album_entry = gtk_entry_new();
 				gtk_widget_set_hexpand(album_entry, TRUE);
 		gtk_widget_set_vexpand(album_entry, TRUE);
@@ -606,7 +594,7 @@ void vorbis_file_info_box(char *fn)
 		gtk_widget_set_margin_top(date_entry, 5);
 		gtk_widget_set_margin_bottom(date_entry, 5);
 		gtk_grid_attach(GTK_GRID(table), date_entry, 1, 4, 1, 1);
-		
+
 		label = gtk_label_new(_("Track number:"));
 		gtk_label_set_xalign(GTK_LABEL(label), 1);
 		gtk_label_set_yalign(GTK_LABEL(label), 0.5);
@@ -615,7 +603,7 @@ void vorbis_file_info_box(char *fn)
 		gtk_widget_set_margin_top(label, 5);
 		gtk_widget_set_margin_bottom(label, 5);
 		gtk_grid_attach(GTK_GRID(table), label, 2, 4, 1, 1);
-		
+
 		tracknumber_entry = vorbis_fileinfo_entry_new(4);
 		gtk_widget_set_size_request(tracknumber_entry, 20, -1);
 				gtk_widget_set_hexpand(tracknumber_entry, TRUE);
@@ -634,12 +622,7 @@ void vorbis_file_info_box(char *fn)
 		gtk_widget_set_margin_top(label, 5);
 		gtk_widget_set_margin_bottom(label, 5);
 		gtk_grid_attach(GTK_GRID(table), label, 0, 5, 1, 1);
-		
-		/* gtk_combo_new(): GTK4 dropped GtkCombo and its entry
-		 * completion is stranded on the removed GtkTreeModel, so the
-		 * genre field is a plain entry - it was always editable, and
-		 * save_cb reads its text the same way. vorbis_genres[] below
-		 * still documents the standard genre set. */
+
 		genre_combo = gtk_entry_new();
 				gtk_widget_set_hexpand(genre_combo, TRUE);
 		gtk_widget_set_vexpand(genre_combo, TRUE);
@@ -845,13 +828,11 @@ void vorbis_file_info_box(char *fn)
 		gtk_grid_attach(GTK_GRID(table), rg_album_peak_entry, 3, 14, 1, 1);
 
 
-		/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END becomes a
-		 * homogeneous box aligned to end of the frame. */
 		bbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 		gtk_box_set_homogeneous(GTK_BOX(bbox), TRUE);
 		gtk_widget_set_halign(bbox, GTK_ALIGN_END);
 		xmms_box_pack_start(GTK_BOX(left_vbox), bbox, FALSE, 0);
-		
+
 		save_button = gtk_button_new_with_label(_("Save"));
 		g_signal_connect(save_button, "clicked",
 				 G_CALLBACK(save_cb), NULL);
@@ -891,7 +872,7 @@ void vorbis_file_info_box(char *fn)
 		gtk_label_set_justify(GTK_LABEL(avgbitrate_label),
 				      GTK_JUSTIFY_LEFT);
 		xmms_box_pack_start(GTK_BOX(info_box), avgbitrate_label, FALSE, 0);
-		
+
 		rate_label = gtk_label_new("");
 		gtk_label_set_xalign(GTK_LABEL(rate_label), 0);
 		gtk_label_set_yalign(GTK_LABEL(rate_label), 0);
@@ -918,7 +899,7 @@ void vorbis_file_info_box(char *fn)
 		gtk_label_set_justify(GTK_LABEL(filesize_label),
 				      GTK_JUSTIFY_LEFT);
 		xmms_box_pack_start(GTK_BOX(info_box), filesize_label, FALSE, 0);
-	
+
 		vendor_label = gtk_label_new("");
 		gtk_label_set_xalign(GTK_LABEL(vendor_label), 0);
 		gtk_label_set_yalign(GTK_LABEL(vendor_label), 0);
@@ -946,9 +927,7 @@ void vorbis_file_info_box(char *fn)
 		gtk_label_set_justify(GTK_LABEL(peak_label),
 				      GTK_JUSTIFY_LEFT);
 		xmms_box_pack_start(GTK_BOX(info_box), peak_label, FALSE, 0);
-		
-		/* GTK2 flagged Save GTK_CAN_DEFAULT and grabbed it; GTK4 has
-		 * one default widget per window. */
+
 		gtk_window_set_default_widget(GTK_WINDOW(window), save_button);
 		gtk_window_present(GTK_WINDOW(window));
 	} else
@@ -957,7 +936,7 @@ void vorbis_file_info_box(char *fn)
 	if (!g_strncasecmp(vte.filename, "http://", 7))
 		gtk_widget_set_sensitive(tag_frame, FALSE);
 	else
-		gtk_widget_set_sensitive(tag_frame, TRUE);		
+		gtk_widget_set_sensitive(tag_frame, TRUE);
 
 	gtk_label_set_text(GTK_LABEL(bitrate_label), "");
 	gtk_label_set_text(GTK_LABEL(avgbitrate_label), "");
@@ -995,7 +974,7 @@ void vorbis_file_info_box(char *fn)
 				rate = 0;
 				channels = 0;
 			}
-	
+
 			time = ov_time_total(&vf, -1);
 			minutes = time / 60;
 			seconds = time % 60;
@@ -1033,28 +1012,26 @@ void vorbis_file_info_box(char *fn)
 	if (*rg_track_gain == '\0')
 	{
 		g_free(rg_track_gain);
-		rg_track_gain = get_comment(comment, "rg_radio"); /* Old */
+		rg_track_gain = get_comment(comment, "rg_radio");
 	}
 	rg_album_gain = get_comment(comment, "replaygain_album_gain");
 	if (*rg_album_gain == '\0')
 	{
 		g_free(rg_album_gain);
-		rg_album_gain = get_comment(comment, "rg_audiophile"); /* Old */
+		rg_album_gain = get_comment(comment, "rg_audiophile");
 	}
 	rg_track_peak = get_comment(comment, "replaygain_track_peak");
 	if (*rg_track_peak == '\0')
 	{
 		g_free(rg_track_peak);
-		rg_track_peak = get_comment(comment, "rg_peak"); /* Old */
+		rg_track_peak = get_comment(comment, "rg_peak");
 	}
-	rg_album_peak = get_comment(comment, "replaygain_album_peak"); /* Old had no album peak */
+	rg_album_peak = get_comment(comment, "replaygain_album_peak");
 
-	/* ov_clear closes the file */
 	if (clear_vf)
 		ov_clear(&vf);
 	pthread_mutex_unlock(&vf_mutex);
 
-	/* Fill it all in .. */
 	gtk_editable_set_text(GTK_EDITABLE(title_entry), track_name);
 	gtk_editable_set_text(GTK_EDITABLE(performer_entry), performer);
 	gtk_editable_set_text(GTK_EDITABLE(album_entry), album_name);
@@ -1092,7 +1069,6 @@ void vorbis_file_info_box(char *fn)
 	gtk_window_set_title(GTK_WINDOW(window), tmp);
 	g_free(tmp);
 
-	/* Cleanup .. */
 
 	g_free(track_name);
 	g_free(performer);

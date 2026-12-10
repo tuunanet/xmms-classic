@@ -44,9 +44,6 @@ static void textbox_draw(Widget * w)
 		cr = cairo_create(tb->tb_widget.parent);
 		src = tb->tb_pixmap;
 
-		/* The strip wraps: the tail from the current offset first,
-		 * then the head, exactly as the two gdk_draw_pixmap()
-		 * calls did. */
 		cw = tb->tb_pixmap_width - tb->tb_offset;
 		if (cw > tb->tb_widget.width)
 			cw = tb->tb_widget.width;
@@ -162,10 +159,6 @@ void textbox_set_text(TextBox * tb, gchar * text)
 {
         lock_widget(tb);
 
-	/* Bitmap display filter (see util_filter_text): applies to
-	 * both the skin-font and X-font paths, so typographic
-	 * punctuation draws as its ASCII counterpart instead of
-	 * garbage cells. */
 	text = util_filter_text(text ? text : "");
 	if (tb->tb_text)
 	{
@@ -184,13 +177,6 @@ void textbox_set_text(TextBox * tb, gchar * text)
 	draw_widget(tb);
 }
 
-/*
- * The mainwin_use_xfont path (default off): paint the text through
- * the in-process bitmap font instead of X's clip-masked gradient
- * lines. Same two passes as the reference - background gradient,
- * glyph mask, foreground gradient through the mask - so the pixmap
- * content matches what gdk_draw_text produced.
- */
 static void textbox_generate_xfont_pixmap(TextBox * tb, gchar *pixmaptext)
 {
 	gint i, h;
@@ -380,11 +366,6 @@ static void textbox_generate_pixmap(TextBox * tb)
 		cairo_surface_destroy(tb->tb_pixmap);
 	tb->tb_pixmap = NULL;
 
-	/*
-	 * Don't reset the offset if only text after the last '(' has
-	 * changed.  This is a hack to avoid visual noice on vbr files
-	 * where we guess the length.
-	 */
 	if (!(tb->tb_pixmap_text && strrchr(tb->tb_text, '(') &&
 	      !strncmp(tb->tb_pixmap_text, tb->tb_text,
 		       strrchr(tb->tb_text, '(') - tb->tb_text)))
@@ -393,17 +374,13 @@ static void textbox_generate_pixmap(TextBox * tb)
 	g_free(tb->tb_pixmap_text);
 	tb->tb_pixmap_text = g_strdup(tb->tb_text);
 
-	/*
-	 * wl is the number of (partial) letters visible. Only makes
-	 * sense when using skinned font.
-	 */
 
 	wl = tb->tb_widget.width / 5;
 	if (wl * 5 != tb->tb_widget.width)
 		wl++;
 
 	length = strlen(tb->tb_text);
-	
+
 	tb->tb_is_scrollable = FALSE;
 
 	if (textbox_should_scroll(tb))
@@ -419,7 +396,7 @@ static void textbox_generate_pixmap(TextBox * tb)
 
 		pixmaptext = g_strconcat(tb->tb_pixmap_text, padchars , NULL);
 		g_free(padchars);
-		length += pad;		
+		length += pad;
 	}
 	else
 		pixmaptext = g_strdup(tb->tb_pixmap_text);
@@ -519,11 +496,10 @@ void textbox_set_xfont(TextBox *tb, gboolean use_xfont, gchar *fontname)
 	tb->tb_font = NULL;
 	tb->tb_widget.y = tb->tb_nominal_y;
 	tb->tb_widget.height = tb->tb_nominal_height;
-	
-	/* Make sure the pixmap is regenerated */
+
 	g_free(tb->tb_pixmap_text);
 	tb->tb_pixmap_text = NULL;
-	
+
 	if (!use_xfont || strlen(fontname) == 0)
 		return;
 	tb->tb_font = util_font_load(fontname);

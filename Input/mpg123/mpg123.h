@@ -1,8 +1,3 @@
-/*
- * mpg123 defines 
- * used source: musicout.h from mpegaudio package
- */
-
 #ifndef __MPG123_H__
 #define __MPG123_H__
 
@@ -55,7 +50,7 @@ enum {
 };
 
 struct id3v1tag_t {
-	char tag[3]; /* always "TAG": defines ID3v1 tag 128 bytes before EOF */
+	char tag[3];
 	char title[30];
 	char artist[30];
 	char album[30];
@@ -90,7 +85,7 @@ typedef struct
 	double tpf;
 	float eq_mul[576];
 	gboolean output_audio, first_frame, network_stream;
-	guint32 filesize;	/* Filesize without junk */
+	guint32 filesize;
 }
 PlayerInfo;
 
@@ -135,7 +130,7 @@ struct frame
 	int copyright;
 	int original;
 	int emphasis;
-	int framesize;		/* computed framesize */
+	int framesize;
 	int synth_type;
 };
 
@@ -174,7 +169,6 @@ struct bitstream_info
 
 extern struct bitstream_info bsi;
 
-/* ------ Declarations from "http.c" ------ */
 
 extern int mpg123_http_open(char *url);
 int mpg123_http_read(gpointer data, gint length);
@@ -183,7 +177,6 @@ char *mpg123_http_get_title(char * url);
 int mpg123_http_get_length(void);
 void mpg123_http_seek(long pos);
 
-/* ------ Declarations from "common.c" ------ */
 extern unsigned int mpg123_get1bit(void);
 extern unsigned int mpg123_getbits(int);
 extern unsigned int mpg123_getbits_fast(int);

@@ -5,7 +5,6 @@ struct EffectPluginData
 {
 	GList *effect_list;
 	GList *enabled_list;
-	/* FIXME: Needed? */
 	gboolean playing;
 	gboolean paused;
 };

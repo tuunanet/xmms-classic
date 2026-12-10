@@ -24,7 +24,6 @@
 #include <string.h>
 #include <stdio.h>
 
-/* URL-decode a file: URL path, return NULL if it's not what we expect */
 char *xmms_urldecode_path(char *encoded_path)
 {
 	char *tmp, *cur, *ext;
@@ -45,11 +44,6 @@ char *xmms_urldecode_path(char *encoded_path)
 		cur = ext + 2;
 		if (!sscanf(ext, "%2x", &realchar))
 		{
-			/*
-			 * Assume it is a literal '%'.  Several file
-			 * managers send unencoded file: urls on on
-			 * drag and drop.
-			 */
 			realchar = '%';
 			cur -= 2;
 		}
@@ -58,6 +52,6 @@ char *xmms_urldecode_path(char *encoded_path)
 	strcat(tmp, cur);
 	strcpy(encoded_path, tmp);
 	g_free(tmp);
-	
+
 	return encoded_path;
 }

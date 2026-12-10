@@ -18,53 +18,6 @@
 #ifndef WIDGET_H
 #define	WIDGET_H
 
-/* ---------------------------------------------------------------------------
- * Event layer: WidgetEvent (xmms-gtk4-9hg)
- *
- * Every handler in xmms/ takes one shared WidgetEvent rather than a
- * struct per event kind, filled in by the adapters below. The fields
- * are exactly the ones handlers read:
- *
- *   type        WidgetEventType - which adapter produced the event
- *               (WIDGET_EVENT_PRESS/RELEASE/MOTION/SCROLL/KEY/FOCUS_IN/
- *               FOCUS_OUT/CONFIGURE/DELETE). Handlers never compare
- *               it against GDK_* constants; the press/double-press
- *               distinction is n_press.
- *   n_press     GtkGestureClick click count: 1 = single press, 2 = double
- *               press. Replaces event->n_press == 2.
- *   button      mouse button (1/2/3), from the click gesture.
- *   x, y        coordinates in window pixels, before the handlers divide
- *               them by the skin scale - the same space GdkEventButton.x
- *               had, so the doublesize math is untouched.
- *   x_root, y_root  root (screen) coordinates. GTK4 dropped x_root/y_root
- *               from its events; the adapters translate (x, y) through the
- *               X root window (XTranslateCoordinates), which is exact on
- *               X11 - the only backend this tree targets.
- *   time        event timestamp (GdkEvent.time), for menu popups.
- *   state       modifier state at event time (GdkEvent.state).
- *   keyval      GDK_KEY_* keysym for key events.
- *   direction   GdkScrollDirection for scroll events. SMOOTH scroll is
- *               passed through untouched, which is how the handlers keep
- *               ignoring touchpad smoothing.
- *   width,height window size for configure events (GtkDrawingArea::resize).
- *
- * error_code is deliberately absent: it belongs to XErrorEvent (the X11
- * error handler in tests/), never to a widget event.
- *
- * The adapters wire GTK4's controllers to those fields so callback bodies
- * stay as they are:
- *
- *   widget_connect_click     GtkGestureClick "pressed"/"released"
- *   widget_connect_motion    GtkEventControllerMotion "motion"
- *   widget_connect_scroll    GtkEventControllerScroll "scroll"
- *   widget_connect_key       GtkEventControllerKey "key-pressed"
- *   widget_connect_focus     GtkEventControllerFocus "enter"/"leave"
- *   widget_connect_configure GtkDrawingArea::resize (gives width/height)
- *   widget_connect_close     GtkWindow::close-request (delete-event)
- *
- * Controllers are attached to the toplevel in bubble phase, so events
- * targeted at the window's GtkDrawingArea reach them.
- * ------------------------------------------------------------------------- */
 
 typedef enum
 {
@@ -114,23 +67,12 @@ void widget_connect_configure(GtkWidget * area, WidgetEventReturnCb cb,
 			      gpointer data);
 void widget_connect_close(GtkWidget * widget, WidgetCloseCb cb, gpointer data);
 
-/* Newest pointer position for a motion event: GDK owns the event
- * queue, so the "use the newest coordinates" behaviour comes from
- * asking GDK where the pointer is now. Overwrites
- * x, y, x_root and y_root. */
 void widget_event_update_pointer(GtkWidget * widget, WidgetEvent * event);
 
-/* Root coordinates of a widget's surface origin (X11 translate of (0,0)).
- * Used by the window-position handlers. */
 void widget_surface_root_origin(GtkWidget * widget, gint * x, gint * y);
 
 typedef struct _Widget
 {
-	/* The owning window's composition surface: an ARGB32 image surface
-	 * holding the window at 1x skin coordinates. Widgets draw into it
-	 * with a cairo context created from it (cairo_create(parent)) and
-	 * the window's GtkDrawingArea scales it on paint; there is no
-	 * GdkGC any more. */
 	cairo_surface_t *parent;
 	gint x, y, width, height, visible;
 	void (*button_press_cb) (GtkWidget *, WidgetEvent *, gpointer);
@@ -160,18 +102,10 @@ void unlock_widget(void *w);
 void lock_widget_list(GList * wlist);
 void unlock_widget_list(GList * wlist);
 
-/* Window rendering contract: each skinned window owns one 1x ARGB32
- * surface (Widget.parent) plus a GtkDrawingArea. Widgets compose into the
- * surface in skin coordinates; the draw callback paints it scaled by the
- * skin scale. */
 void widget_surface_paint(cairo_t *cr, cairo_surface_t *surface, gdouble scale);
 void widget_queue_draw_area(GtkWidget *area, gint x, gint y, gint width,
 			    gint height, gint scale);
 
-/* Restores the owning window's background over one 1x rect and queues that
- * rect for display. Widgets that compose over the window background (the
- * vis strips) carry a pointer to their window's implementation so they can
- * undo themselves; the window sets it when it creates the widget. */
 typedef void (*WidgetClearCb) (gint x, gint y, gint width, gint height);
 
 cairo_surface_t *widget_surface_snapshot(cairo_surface_t *surface, gint x,

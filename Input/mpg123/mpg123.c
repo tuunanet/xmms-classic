@@ -134,20 +134,20 @@ static void set_synth_functions(struct frame *fr)
 
 #ifdef USE_SIMD
 	fr->dct36 = funcs_dct36[0];
-   
+
 	if (CPU_HAS_3DNOW() && !p8 &&
-	    (mpg123_cfg.default_synth == SYNTH_3DNOW || 
+	    (mpg123_cfg.default_synth == SYNTH_3DNOW ||
 	     mpg123_cfg.default_synth == SYNTH_AUTO))
 	{
-		fr->synth = funcs[3][ds]; /* 3DNow! optimized synth_1to1() */
-		fr->dct36 = funcs_dct36[1]; /* 3DNow! optimized dct36() */
+		fr->synth = funcs[3][ds];
+		fr->dct36 = funcs_dct36[1];
 		fr->synth_type = SYNTH_3DNOW;
 	}
 	else if (CPU_HAS_MMX() && !p8 &&
 		 (mpg123_cfg.default_synth == SYNTH_MMX ||
 		  mpg123_cfg.default_synth == SYNTH_AUTO))
 	{
-		fr->synth = funcs[2][ds]; /* MMX optimized synth_1to1() */
+		fr->synth = funcs[2][ds];
 		fr->synth_type = SYNTH_MMX;
 	}
 #endif
@@ -216,7 +216,6 @@ static void init(void)
 	mpg123_getcpuflags(&cpu_fflags, &cpu_efflags);
 }
 
-/* needed for is_our_file() */
 static int read_n_bytes(FILE * file, guint8 * buf, int n)
 {
 
@@ -254,18 +253,7 @@ static guint16 read_wav_id(char *filename)
 		goto out;
 	do
 	{
-		/*
-		 * We'll be looking for the fmt-chunk which comes
-		 * before the data-chunk
-		 */
 
-		/*
-		 * A chunk consists of an header identifier (4 bytes),
-		 * the length of the chunk (4 bytes), and the
-		 * chunkdata itself, padded to be an even number of
-		 * bytes.  We'll skip all chunks until we find the
-		 * "data"-one which could contain mpeg-data
-		 */
 		if (seek != 0)
 			if (fseek(file, seek, SEEK_CUR) != 0)
 				goto out;
@@ -274,7 +262,6 @@ static guint16 read_wav_id(char *filename)
 		if (!(read_n_bytes(file, buf, 4)))
 			goto out;
 		seek = convert_to_long(buf);
-		/* Has to be even (padding) */
 		seek += (seek % 2);
 		if (seek >= 2 && !strncmp(head, "fmt ", 4))
 		{
@@ -283,10 +270,6 @@ static guint16 read_wav_id(char *filename)
 				goto out;
 			wavid = buf[0] | buf[1] << 8;
 			seek -= 2;
-			/*
-			 * we could go on looking for other things,
-			 * but all we wanted was the wavid
-			 */
 			fclose(file);
 			return wavid;
 		}
@@ -319,13 +302,13 @@ static int is_our_file(char *filename)
 	guint16 wavid;
 
 	if (!strncasecmp(filename, "http://", 7))
-	{			/* We assume all http:// (except those ending in .ogg) are mpeg -- why do we do that? */
+	{
 		ext = strrchr(filename, '.');
-		if (ext) 
+		if (ext)
 		{
-			if (!strncasecmp(ext, ".ogg", 4)) 
+			if (!strncasecmp(ext, ".ogg", 4))
 				return FALSE;
-			if (!strncasecmp(ext, ".rm", 3) || 
+			if (!strncasecmp(ext, ".rm", 3) ||
 			    !strncasecmp(ext, ".ra", 3)  ||
 			    !strncasecmp(ext, ".rpm", 4)  ||
 			    !strncasecmp(ext, ".fla", 4)  ||
@@ -349,7 +332,7 @@ static int is_our_file(char *filename)
 		{
 			wavid = read_wav_id(filename);
 			if (wavid == 85 || wavid == 80)
-			{	/* Microsoft says 80, files say 85... */
+			{
 				return TRUE;
 			}
 		}
@@ -365,7 +348,6 @@ static void play_frame(struct frame *fr)
 	if (fr->error_protection)
 	{
 		bsi.wordpointer += 2;
-		/*  mpg123_getbits(16); */	/* skip crc */
 	}
 	if(!fr->do_layer(fr))
 	{
@@ -389,13 +371,6 @@ const char *mpg123_get_id3_genre(unsigned char genre_code)
 	return "";
 }
 
-/*
- * Function extname (filename)
- *
- *    Return pointer within filename to its extenstion, or NULL if
- *    filename has no extension.
- *
- */
 static gchar *extname(const char *filename)
 {
 	gchar *ext = strrchr(filename, '.');
@@ -406,12 +381,6 @@ static gchar *extname(const char *filename)
 	return ext;
 }
 
-/*
- * Function id3v1_to_id3v2 (v1, v2)
- *
- *    Convert ID3v1 tag `v1' to ID3v2 tag `v2'.
- *
- */
 struct id3v2tag_t* mpg123_id3v1_to_id3v2(struct id3v1tag_t *v1)
 {
 	char *year;
@@ -422,12 +391,11 @@ struct id3v2tag_t* mpg123_id3v1_to_id3v2(struct id3v1tag_t *v1)
 	v2->album = g_strstrip(g_strndup(v1->album, 30));
 	v2->comment = g_strstrip(g_strndup(v1->u.v1_0.comment, 30));
 	v2->genre = g_strstrip(g_strdup(mpg123_get_id3_genre(v1->genre)));
-	
+
 	year = g_strndup(v1->year, 4);
 	v2->year = atoi(year);
 	g_free(year);
 
-	/* Check for v1.1 tags. */
 	if (v1->u.v1_1.__zero == 0)
 		v2->track_number = v1->u.v1_1.track_number;
 	else
@@ -443,13 +411,6 @@ static char* mpg123_getstr(char* str)
 	return NULL;
 }
 
-/*
- * Function mpg123_format_song_title (tag, filename)
- *
- *    Create song title according to `tag' and/or `filename' and
- *    return it.  The title must be subsequently freed using g_free().
- *
- */
 char *mpg123_format_song_title(struct id3v2tag_t *tag, char *filename)
 {
 	char *ret = NULL, *path, *temp;
@@ -482,12 +443,9 @@ char *mpg123_format_song_title(struct id3v2tag_t *tag, char *filename)
 
 	if (!ret)
 	{
-		/*
-		 * Format according to filename.
-		 */
 		ret = g_strdup(g_basename(filename));
 		if (extname(ret) != NULL)
-			*(extname(ret) - 1) = '\0';	/* removes period */
+			*(extname(ret) - 1) = '\0';
 	}
 
 	return ret;
@@ -523,13 +481,6 @@ static char* id3v2_get_text(struct id3_tag *id3d, int id)
 	return c;
 }
 
-/*
- * Function mpg123_get_id3v2 (id3d, tag)
- *
- *    Get desired contents from the indicated id3tag and store it in
- *    `tag'. 
- *
- */
 struct id3v2tag_t* mpg123_id3v2_get(struct id3_tag *id3d)
 {
 	struct id3v2tag_t *tag = g_malloc0(sizeof (struct id3v2tag_t));
@@ -559,15 +510,6 @@ void mpg123_id3v2_destroy(struct id3v2tag_t* tag)
 }
 
 
-/*
- * Function get_song_title (fd, filename)
- *
- *    Get song title of file.  File position of `fd' will be
- *    clobbered.  `fd' may be NULL, in which case `filename' is opened
- *    separately.  The returned song title must be subsequently freed
- *    using g_free().
- *
- */
 static gchar *get_song_title(FILE * fd, char *filename)
 {
 	FILE *file = fd;
@@ -579,9 +521,6 @@ static gchar *get_song_title(FILE * fd, char *filename)
 		struct id3v1tag_t id3v1tag;
 		struct id3v2tag_t *id3tag;
 
-		/*
-		 * Try reading ID3v2 tag.
-		 */
 		if (!mpg123_cfg.disable_id3v2)
 		{
 			fseek(file, 0, SEEK_SET);
@@ -595,9 +534,6 @@ static gchar *get_song_title(FILE * fd, char *filename)
 			}
 		}
 
-		/*
-		 * Try reading ID3v1 tag.
-		 */
 		if (!id3 && (fseek(file, -1 * sizeof (id3v1tag), SEEK_END) == 0) &&
 		    (fread(&id3v1tag, 1, sizeof (id3v1tag), file) == sizeof (id3v1tag)) &&
 		    (strncmp(id3v1tag.tag, "TAG", 3) == 0))
@@ -608,16 +544,10 @@ static gchar *get_song_title(FILE * fd, char *filename)
 		}
 
 		if (!fd)
-			/*
-			 * File was opened in this function.
-			 */
 			fclose(file);
 	}
 
 	if (ret == NULL)
-		/*
-		 * Unable to get ID3 tag.
-		 */
 		ret = mpg123_format_song_title(NULL, filename);
 
 	return ret;
@@ -644,7 +574,7 @@ static int head_read(FILE *f, guint32 *head)
 		return FALSE;
 	*head = tmp[0] << 24 | tmp[1] << 16 | tmp[2] << 8 | tmp[3];
 	return TRUE;
-}	
+}
 
 static int head_shift(FILE *f, guint32 *head)
 {
@@ -654,50 +584,32 @@ static int head_shift(FILE *f, guint32 *head)
 		return FALSE;
 	*head |= tmp[0];
 	return TRUE;
-}	
+}
 
-/*
- * Check if we are at the beginning of a id3v2 tag and skip it if we
- * are.  Returns FALSE on error.
- */
 
 static int skip_id3v2(FILE *f, guint32 head)
 {
 	guint32 id3v2size;
 	guint8 tmp[6];
-	
+
 	if (!((head & 0xffffff00) == (('I' << 24) | ('D' << 16) | ('3' << 8))))
 		return TRUE;
 
 	if (fread(tmp, 1, 6, f) != 6)
 		return FALSE;
-		
+
 	id3v2size = ID3_GET_SIZE28(tmp[2], tmp[3], tmp[4], tmp[5]);
 
 	if (tmp[1] & 0x10)
-		/* Footer */
 		id3v2size += 10;
-	/* Let this fseek fail silently and continue parsing the file */
 	fseek(f, id3v2size, SEEK_CUR);
 	return TRUE;
 }
 
 
-/*
- * Locate the first frame in a file and return a 'struct frame'.  If
- * 'buffer' is non null, there will be allocated memory and the first
- * frame will be read into it.
- *
- * Returns TRUE on success and zero on failure.
- */
 gboolean mpg123_get_first_frame(FILE *fh, struct frame *frm, guint8 **buffer)
 {
 	guint32 h, h2;
-	/*
-	 * Mask of things that we don't expect to change between
-	 * frames.  This includes: MPEG version, layer, sample rate
-	 * and channel mode.
-	 */
 	guint32 mask = 0xFFFE0CC0;
 	int skip = 0;
 
@@ -708,7 +620,7 @@ gboolean mpg123_get_first_frame(FILE *fh, struct frame *frm, guint8 **buffer)
 	{
 		int offset;
 		struct frame tmp;
-		
+
 		while (!mpg123_head_check(h) ||
 		       !mpg123_decode_header(frm, h))
 		{
@@ -723,7 +635,7 @@ gboolean mpg123_get_first_frame(FILE *fh, struct frame *frm, guint8 **buffer)
 		offset = frm->framesize;
 		if (fseek(fh, offset, SEEK_CUR) || !head_read(fh, &h2))
 			return FALSE;
-		
+
 		if (fseek(fh, -(offset + 4), SEEK_CUR))
 			return FALSE;
 
@@ -736,7 +648,7 @@ gboolean mpg123_get_first_frame(FILE *fh, struct frame *frm, guint8 **buffer)
 			if (buffer)
 			{
 				*buffer = g_malloc(offset + 4);
-				if (fread(*buffer, 1, offset + 4, fh) != offset + 4 || 
+				if (fread(*buffer, 1, offset + 4, fh) != offset + 4 ||
 				    fseek(fh, -(offset + 4), SEEK_CUR))
 				{
 					g_free(*buffer);
@@ -814,7 +726,6 @@ static guint scan_mapped_song_time(const guint8 *data, long audio_start,
 			((guint32) data[position + 1] << 16) |
 			((guint32) data[position + 2] << 8) |
 			data[position + 3];
-		/* Bits 9-20 contain every field that affects size and time. */
 		struct frame_properties *properties =
 			&cache[(head >> 9) & 0xfff];
 
@@ -843,7 +754,6 @@ static guint scan_song_time(FILE *file, long audio_start, long audio_end)
 	long frame_start;
 
 #ifdef HAVE_MMAP
-	/* Avoid a buffered seek for every MPEG frame on supported systems. */
 	size_t map_length = audio_end;
 	guint8 *data = mmap(NULL, map_length, PROT_READ, MAP_PRIVATE,
 			    fileno(file), 0);
@@ -910,9 +820,6 @@ static void get_song_info(char *filename, char **title_real, int *len_real)
 	(*len_real) = -1;
 	(*title_real) = NULL;
 
-	/*
-	 * TODO: Getting song info from http streams.
-	 */
 	if (strncasecmp(filename, "http://", 7))
 	{
 		if ((file = fopen(filename, "rb")) != NULL)
@@ -945,10 +852,9 @@ static int open_output(struct frame fr)
 static int mpg123_seek(struct frame *fr, xing_header_t *xh, gboolean vbr, int time)
 {
 	int jumped = -1;
-	
+
 	if (xh)
 	{
-		/* Preserve fractions so long tracks do not seek up to 1% early. */
 		gdouble percent = mpg123_seek_percentage(time,
 			mpg123_info->num_frames, mpg123_info->tpf);
 		int byte = mpg123_seek_point(xh, percent);
@@ -978,7 +884,6 @@ static void *decode_loop(void *arg)
 	char *filename = arg;
 	xing_header_t xing_header;
 
-	/* This is used by fileinfo on http streams */
 	mpg123_bitrate = 0;
 
 	mpg123_pcm_sample = g_malloc0(32768);
@@ -1114,7 +1019,7 @@ static void *decode_loop(void *arg)
 							mpg123_info->output_audio = FALSE;
 							continue;
 						}
-						
+
 					}
 				}
 				if(mpg123_freqs[fr.sampling_frequency] != mpg123_frequency || mpg123_stereo != fr.stereo)
@@ -1152,18 +1057,17 @@ static void *decode_loop(void *arg)
 							mpg123_info->output_audio = FALSE;
 							continue;
 						}
-					}					
+					}
 				}
-				
+
 				if (tabsel_123[fr.lsf][fr.lay - 1][fr.bitrate_index] != mpg123_bitrate)
 					mpg123_bitrate = tabsel_123[fr.lsf][fr.lay - 1][fr.bitrate_index];
-				
+
 				if (!disp_count)
 				{
 					disp_count = 20;
 					if (mpg123_bitrate != disp_bitrate)
 					{
-						/* FIXME networks streams */
 						disp_bitrate = mpg123_bitrate;
 						if(!have_xing_header && strncasecmp(filename,"http://",7))
 						{
@@ -1266,10 +1170,6 @@ static int get_time(void)
 		return -1;
 
 	output_time = mpg123_ip.output->output_time();
-	/*
-	 * PipeWire-backed ALSA can remain running after useful audio drains.
-	 * A finite track is complete once decoder EOF reaches its known length.
-	 */
 	if (mpg123_info->eof && mpg123_output_has_finished(
 			mpg123_ip.output->buffer_playing(), output_time,
 			mpg123_length))
@@ -1277,8 +1177,6 @@ static int get_time(void)
 	return output_time;
 }
 
-/* gtk_widget_destroyed() is gone; GtkWidget::destroy survives, so this
- * is its body: clear a static widget pointer when the widget dies. */
 static void aboutbox_destroyed(GtkWidget * widget, gpointer data)
 {
 	*(GtkWidget **) data = NULL;
@@ -1305,7 +1203,7 @@ InputPlugin mpg123_ip =
 {
 	NULL,
 	NULL,
-	NULL, /* Description */
+	NULL,
 	init,
 	aboutbox,
 	mpg123_configure,
@@ -1320,7 +1218,7 @@ InputPlugin mpg123_ip =
 	NULL, NULL, NULL,
 	NULL, NULL, NULL, NULL,
 	get_song_info,
-	mpg123_file_info_box,	/* file_info_box */
+	mpg123_file_info_box,
 	NULL
 };
 

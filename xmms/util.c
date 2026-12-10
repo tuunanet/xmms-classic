@@ -27,16 +27,6 @@
 #endif
 
 
-/*
- * find_file_recursively() by J�rg Schuler Wed, 17 Feb 1999 23:50:52
- * +0100 Placed under GPL version 2 or (at your option) any later
- * version
- */
-/*
- * find <file> in directory <dirname> or subdirectories.  return
- * pointer to complete filename which has to be freed by calling
- * "g_free()" after use. Returns NULL if file could not be found.
- */
 gchar *find_file_recursively(const char *dirname, const char *file)
 {
 	DIR *dir;
@@ -49,27 +39,22 @@ gchar *find_file_recursively(const char *dirname, const char *file)
 
 	while ((dirent = readdir(dir)) != NULL)
 	{
-		/* Don't scan "." and ".." */
 		if (!strcmp(dirent->d_name, ".") ||
 		    !strcmp(dirent->d_name, ".."))
 			continue;
-		/* We need this in order to find out if file is directory */
 		found = g_strconcat(dirname, "/", dirent->d_name, NULL);
 		if (stat(found, &buf) != 0)
 		{
-			/* Error occured */
 			g_free(found);
 			closedir(dir);
 			return NULL;
 		}
 		if (!S_ISDIR(buf.st_mode))
 		{
-			/* Normal file -- maybe just what we are looking for? */
 			if (!strcasecmp(dirent->d_name, file))
 			{
 				if (strlen(found) > FILENAME_MAX)
 				{
-					/* No good! File + path too long */
 					g_free(found);
 					closedir(dir);
 					return NULL;
@@ -86,25 +71,21 @@ gchar *find_file_recursively(const char *dirname, const char *file)
 	rewinddir(dir);
 	while ((dirent = readdir(dir)) != NULL)
 	{
-		/* Don't scan "." and ".." */
 		if (!strcmp(dirent->d_name, ".") ||
 		    !strcmp(dirent->d_name, ".."))
 			continue;
-		/* We need this in order to find out if file is directory */
 		found = g_strconcat(dirname, "/", dirent->d_name, NULL);
 		if (stat(found, &buf) != 0)
 		{
-			/* Error occured */
 			g_free(found);
 			closedir(dir);
 			return NULL;
 		}
 		if (S_ISDIR(buf.st_mode))
 		{
-			/* Found directory -- descend into it */
 			result = find_file_recursively(found, file);
 			if (result != NULL)
-			{	/* Found file there -- exit */
+			{
 				g_free(found);
 				closedir(dir);
 				return result;
@@ -140,7 +121,7 @@ void del_directory(const char *dirname)
 		}
 	}
 	fts_close(fts);
-#else /* !HAVE_FTS_H */
+#else
 	DIR *dir;
 	struct dirent *dirent;
 	char *file;
@@ -161,14 +142,9 @@ void del_directory(const char *dirname)
 		closedir(dir);
 	}
 	rmdir(dirname);
-#endif /* !HAVE_FTS_H */
+#endif
 }
 
-/* The pixel-replication scaler (create_scaled_image) and the indexed
- * frame expander (util_expand_indexed_frame) are gone: each skinned
- * window now owns a 1x ARGB32 surface and its GtkDrawingArea scales it
- * with cairo_scale(), so there is no second, hand-scaled copy of the
- * background to maintain. See widget_surface_paint(). */
 
 static char *read_string(const char *filename, const char *section, const char *key, gboolean comment)
 {
@@ -327,12 +303,6 @@ void util_move_popup_window(GtkWidget *window, gint x, gint y)
 {
 	GdkSurface *surface;
 
-	/* GTK4 dropped gtk_window_move() and offers no other way to place
-	 * a window at absolute coordinates, so this is a direct XMoveWindow
-	 * on the native surface - the same Xlib route the rest of the
-	 * migration takes (see the epic's X11 decision). The callers
-	 * realize first; on an unmapped window XMoveWindow is applied when
-	 * the window maps, which is exactly what gtk_window_move() did. */
 	surface = gtk_native_get_surface(GTK_NATIVE(window));
 	if (!surface)
 		return;
@@ -340,37 +310,11 @@ void util_move_popup_window(GtkWidget *window, gint x, gint y)
 		    GDK_SURFACE_XID(surface), x, y);
 }
 
-/* --- GTK4 menu popups -------------------------------------------------
- *
- * util_menu_popup() replaces util_item_factory_popup[_with_data]().
- * GTK2 popped a GtkItemFactory menu at absolute root coordinates
- * (gtk_menu_popup() + util_menu_position(), which clamped the menu to
- * the screen); GTK4 removed both GtkItemFactory and absolute menu
- * positioning, so the menu is a GMenu model shown by a GtkPopoverMenu.
- *
- * The popover is parented on the toplevel window that contains the
- * requested point, which is the window the menu was opened from: a
- * popover stacks with its parent, so this keeps the menu above the
- * window the user clicked (parenting it to the main window would let
- * the playlist or equalizer cover it). The anchor is a one-pixel rect
- * at the requested root point, translated into that window's
- * coordinates; GTK4 flips and clamps the popover to the screen, which
- * is what util_menu_position() did by hand. GTK4 only lays a popover
- * out when it is shown, so a fresh one is created for every pop -
- * reusing a mapped popover leaves it where it was last shown.
- *
- * Mouse button and event time are gone: a popover takes no button to
- * open with and takes its dismissal timing from GTK itself. */
 
 static GtkWidget *util_menu_popover = NULL;
 static gchar *util_menu_action_prefix = NULL;
 static GActionGroup *util_menu_action_group = NULL;
 
-/* The models address their items as "<prefix>.<name>", and a popover
- * resolves that through the window it is parented on - which is the
- * window the menu was opened from, not necessarily the one that owns
- * the menu. mainwin's menus are popped from all three skinned windows,
- * so the group is installed on whichever window the pop lands on. */
 void util_menu_set_action_group(const gchar * prefix, GActionGroup * group)
 {
 	g_free(util_menu_action_prefix);
@@ -406,9 +350,6 @@ static GtkWidget *util_menu_popup_parent(guint x_root, guint y_root)
 	}
 	g_list_free(windows);
 
-	/* No window under the point (the caller used coordinates of its
-	 * own): fall back to any visible toplevel rather than dropping
-	 * the menu. */
 	return parent ? parent : fallback;
 }
 
@@ -427,10 +368,6 @@ void util_menu_popup(GMenu *menu, guint x_root, guint y_root)
 		gtk_widget_insert_action_group(parent, util_menu_action_prefix,
 					       util_menu_action_group);
 
-	/* The parent owns the popover's only reference, so unparenting
-	 * destroys it - and so does destroying the window it hangs on
-	 * (mainwin_recreate()). A weak pointer keeps the static honest
-	 * either way. */
 	if (util_menu_popover)
 		gtk_widget_unparent(util_menu_popover);
 	util_menu_popover = gtk_popover_menu_new_from_model(G_MENU_MODEL(menu));
@@ -453,13 +390,6 @@ static gint util_find_compare_func(gconstpointer a, gconstpointer b)
 	return strcasecmp(a, b);
 }
 
-/* --- add-URL window ----------------------------------------------------
- *
- * GTK2's GtkCombo (entry plus history dropdown) becomes an entry with
- * a GtkDropDown of the same cfg.url_history beside it. The ok/enqueue
- * callbacks keep the shape the old GtkSignalFunc slots had: called
- * with the button and the URL entry.
- */
 static void util_add_url_callback(GtkWidget * w, GtkWidget * entry)
 {
 	gchar *text;
@@ -479,8 +409,6 @@ static void util_add_url_callback(GtkWidget * w, GtkWidget * entry)
 	}
 }
 
-/* Fills the entry from the history dropdown, then clears the
- * dropdown's selection so the same URL can be picked again. */
 static void util_add_url_history_selected(GtkDropDown * drop,
 					  GParamSpec * pspec, gpointer data)
 {
@@ -512,8 +440,6 @@ GtkWidget * util_create_add_url_window(const gchar * caption,
 
 	win = gtk_window_new();
 	gtk_window_set_title(GTK_WINDOW(win), caption);
-	/* gtk_window_set_position(GTK_WIN_POS_MOUSE) is gone: GTK4
-	 * leaves placement to the window manager. */
 	gtk_window_set_default_size(GTK_WINDOW(win), 400, -1);
 
 	vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
@@ -523,8 +449,6 @@ GtkWidget * util_create_add_url_window(const gchar * caption,
 	gtk_widget_set_margin_bottom(vbox, 10);
 	gtk_window_set_child(GTK_WINDOW(win), vbox);
 
-	/* The old GtkCombo paired the entry with a dropdown of
-	 * cfg.url_history; the dropdown sits beside the entry now. */
 	url_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 	entry = gtk_entry_new();
 	gtk_widget_set_hexpand(entry, TRUE);
@@ -560,7 +484,6 @@ GtkWidget * util_create_add_url_window(const gchar * caption,
 
 	if (enqueue_func)
 	{
-		/* I18N: "Enqueue" here means "Add to playlist" */
 		enqueue = gtk_button_new_with_label(_("Enqueue"));
 		g_signal_connect(enqueue, "clicked",
 				 G_CALLBACK(util_add_url_callback), entry);
@@ -574,23 +497,10 @@ GtkWidget * util_create_add_url_window(const gchar * caption,
 				 G_CALLBACK(gtk_window_destroy), win);
 	gtk_box_append(GTK_BOX(bbox), cancel);
 
-	/* GTK2 flagged the buttons GTK_CAN_DEFAULT and grabbed ok;
-	 * GTK4 has one default widget per window. */
 	gtk_window_set_default_widget(GTK_WINDOW(win), ok);
 	return win;
 }
 
-/* --- file browser ------------------------------------------------------
- *
- * GTK2's GtkFileSelection is gone, and GTK4's GtkFileDialog cannot
- * carry the "Add selected files" / "Add all files in directory"
- * buttons or list a directory an input plugin has hijacked (the CDDA
- * case the old filebrowser_changed() served), so the browser is a
- * plain window: a path entry, a directory list, a file list and the
- * buttons. What GtkFileSelection answered through its internals -
- * current directory, selection, typed path - is read back from these
- * widgets instead.
- */
 
 typedef struct
 {
@@ -598,7 +508,7 @@ typedef struct
 	GtkWidget *path_entry;
 	GtkWidget *dir_list;
 	GtkWidget *file_list;
-	gchar *current_dir;	/* always ends in '/' (root stays "/") */
+	gchar *current_dir;
 	gboolean play_button;
 }
 UtilFileBrowser;
@@ -619,8 +529,6 @@ static void filebrowser_free(gpointer data)
 	g_free(fb);
 }
 
-/* The path the entry and the listings work from: non-empty, with one
- * trailing slash so row paths are a plain concatenation. */
 static gchar *filebrowser_normalize_dir(const gchar * path)
 {
 	gchar *dir;
@@ -636,8 +544,6 @@ static gchar *filebrowser_normalize_dir(const gchar * path)
 	return dir;
 }
 
-/* Parent of a normalized directory: "/a/b/" -> "/a/", "/a/" -> "/",
- * "/" -> "/". */
 static gchar *filebrowser_parent_dir(const gchar * dir)
 {
 	gchar *parent, *slash;
@@ -655,7 +561,6 @@ static gchar *filebrowser_parent_dir(const gchar * dir)
 		slash[1] = '\0';
 		return parent;
 	}
-	/* A single-component relative directory: the parent of cwd. */
 	g_free(parent);
 	return g_strdup("../");
 }
@@ -686,10 +591,6 @@ static void filebrowser_clear_list(GtkListBox * list)
 	}
 }
 
-/* Repopulate both listings from the current directory. An input plugin
- * (the CDDA plugin) can hijack the directory: its entries replace the
- * file listing, with "./" and "../" as the only rows in the directory
- * list - the same rows GtkFileSelection showed in that case. */
 static void filebrowser_changed(UtilFileBrowser * fb)
 {
 	GList *virtual_entries, *dirs = NULL, *files = NULL, *node;
@@ -741,9 +642,6 @@ static void filebrowser_changed(UtilFileBrowser * fb)
 		}
 		g_dir_close(dir);
 	}
-	/* Sorted like the GtkFileSelection listing was; the paths share
-	 * the current directory as a prefix, so sorting them sorts the
-	 * names. */
 	dirs = g_list_sort(dirs, util_find_compare_func);
 	files = g_list_sort(files, util_find_compare_func);
 	for (node = dirs; node; node = g_list_next(node))
@@ -769,9 +667,6 @@ static void filebrowser_changed(UtilFileBrowser * fb)
 	g_list_free_full(files, g_free);
 }
 
-/* GTK2's odd "empty current directory reads as a directory" contract,
- * kept so the ok handlers skip instead of acting on nothing: an empty
- * path or a real directory is a directory. */
 gboolean util_filebrowser_is_dir(const gchar * path)
 {
 	struct stat buf;
@@ -791,8 +686,6 @@ static void filebrowser_navigate(UtilFileBrowser * fb, const gchar * path)
 	filebrowser_changed(fb);
 }
 
-/* Clearing the entry refreshed the listing in GtkFileSelection; keep
- * that, and let "activate" do the navigation. */
 static void filebrowser_entry_changed(GtkEditable * entry, gpointer data)
 {
 	UtilFileBrowser *fb = filebrowser_from_window(data);
@@ -816,8 +709,6 @@ static void filebrowser_entry_activated(GtkEntry * entry, gpointer data)
 		filebrowser_navigate(fb, text);
 }
 
-/* Add the selected files (or, with nothing selected, a typed file
- * path, as GtkFileSelection did) and remember where they came from. */
 static void filebrowser_add_files(UtilFileBrowser * fb)
 {
 	GList *rows, *node;
@@ -870,9 +761,6 @@ static void filebrowser_add(GtkWidget * w, gpointer data)
 
 	if (!gtk_list_box_get_selected_row(GTK_LIST_BOX(fb->file_list)))
 	{
-		/* Nothing selected: act on a typed file path and do
-		 * nothing while the entry names a directory, like the
-		 * old ok handler did. */
 		text = gtk_editable_get_text(GTK_EDITABLE(fb->path_entry));
 		if (!text || !*text || util_filebrowser_is_dir(text))
 			return;
@@ -911,7 +799,6 @@ static void filebrowser_dir_activated(GtkListBox * list, GtkListBoxRow * row,
 		filebrowser_navigate(fb, path);
 }
 
-/* Double-clicking a file was the ok button in GtkFileSelection. */
 static void filebrowser_file_activated(GtkListBox * list,
 				       GtkListBoxRow * row, gpointer data)
 {
@@ -950,8 +837,6 @@ GtkWidget * util_create_filebrowser(gboolean play_button)
 	fb = g_new0(UtilFileBrowser, 1);
 	fb->play_button = play_button;
 	fb->window = gtk_window_new();
-	/* Before any signal can fire: the handlers resolve the window
-	 * back to this struct through the data key. */
 	g_object_set_data_full(G_OBJECT(fb->window), FILEBROWSER_WINDOW_KEY,
 			       fb, filebrowser_free);
 	gtk_window_set_title(GTK_WINDOW(fb->window),
@@ -1048,14 +933,6 @@ GtkWidget * util_create_filebrowser(gboolean play_button)
 	return fb->window;
 }
 
-/*
- * Rewrite a fully-specified XLFD with its pixel size (field 7) and point
- * size (field 8, decipoints) scaled to scale/100. The X server derives
- * the actual bitmap size from the point size and resolution, so both
- * fields must move together. Returns NULL when the name is not a fully
- * specified XLFD (an alias such as "fixed" or a wildcard pattern), or
- * when scale is 100; the caller then loads the name unchanged.
- */
 static gchar *util_font_scale_xlfd(const gchar *name, gint scale)
 {
 	gchar **fields;
@@ -1067,12 +944,6 @@ static gchar *util_font_scale_xlfd(const gchar *name, gint scale)
 
 	fields = g_strsplit(name, "-", 0);
 	n_fields = g_strv_length(fields);
-	/*
-	 * A full XLFD starts with a dash and has 14 fields; the
-	 * registry-encoding field may contain dashes, so only require
-	 * the count lower bound. Fields: ""(0) foundry(1) family(2)
-	 * weight(3) slant(4) setwidth(5) add-style(6) pixel(7) point(8).
-	 */
 	if (n_fields < 14 || fields[0][0] != '\0')
 		goto out;
 
@@ -1098,23 +969,6 @@ out:
 	return scaled;
 }
 
-/*
- * playlist_font_scale a first launch should seed for a skin scale.
- *
- * The ladder percent is playlist_font_scale * PLAYLIST_SCALE, and the
- * window paints its 1x composition at PLAYLIST_SCALE again, so the
- * scale reaches the text twice. Keeping the font on its native rung and
- * letting the paint do all the enlarging puts percent in [100,104], the
- * band where the 6x12 default rewrites to a size that still renders its
- * own bitmaps; the smallest playlist_font_scale whose product reaches
- * 100 is the ceiling of 100 / skin_scale. skin_scale here is the
- * integer ladder step (cfg.doublesize + 1, which is PLAYLIST_SCALE), 1,
- * 2 or 3, not the skin_scale config coefficient.
- *
- * So 100 at 1x (percent 100), 50 at 2x (percent 100), 34 at 3x
- * (percent 102). The flat 100 this replaces crossed 200 percent from 2x
- * up, where util_font_snap_default() hands over the 10x20 font and the
- * rows jump to 21px. */
 gint util_playlist_font_scale_for_skin_scale(gint skin_scale)
 {
 	gint scale = MAX(skin_scale, 1);
@@ -1124,12 +978,6 @@ gint util_playlist_font_scale_for_skin_scale(gint skin_scale)
 		     XMMS_MAX_PLAYLIST_FONT_SCALE);
 }
 
-/*
- * Scale a font name, which may be a single XLFD or a comma-separated
- * fontset string. Each XLFD entry scales independently; aliases (e.g.
- * "fixed") pass through unscaled. Returns NULL when nothing changes
- * (scale of 100, or an unscaleable name).
- */
 gchar *util_font_scale_name(const gchar *name, gint scale)
 {
 	gchar **entries;
@@ -1183,14 +1031,6 @@ const gchar *util_font_resolve_default(const gchar *name)
 	return NULL;
 }
 
-/*
- * HiDPI snap for the known defaults. Bitmap XLFDs cannot upscale, so
- * at skin scales of 2x and above the naive rewrite of the 6x12
- * default asks for a 24px semicondensed that no font ships (the
- * family tops out at 13px). The 10x20 fixed font is the largest real
- * bitmap font and exists in both encodings. Custom font strings never
- * snap; their callers retry unscaled instead.
- */
 const gchar *util_font_snap_default(const gchar *canonical, gint scale_percent)
 {
 	if (canonical && !strcmp(canonical, XMMS_DEFAULT_PLAYLIST_FONT) &&
@@ -1199,16 +1039,6 @@ const gchar *util_font_snap_default(const gchar *canonical, gint scale_percent)
 	return NULL;
 }
 
-/*
- * Bitmap display filter: rewrite typographic punctuation that the X11
- * UTF-8 locale conversion folds into ISO8859-1 C1 bytes — where the
- * bitmap fixed fonts' glyphs vary in quality by size (the 10x20 draws
- * U+2019 as a cent-sign-like mark) — into their ASCII counterparts.
- * The skinned UI draws with classic bitmap fixed fonts, so ASCII
- * punctuation is the native look; the underlying strings keep their
- * real characters, this only affects what is drawn. Everything else,
- * including all other valid UTF-8, passes through untouched.
- */
 gchar *util_filter_text(const gchar *text)
 {
 	static const struct
@@ -1216,15 +1046,15 @@ gchar *util_filter_text(const gchar *text)
 		const gchar from[3];
 		const char to;
 	} map[] = {
-		{ "\xe2\x80\x98", '\'' }, /* ‘ */
-		{ "\xe2\x80\x99", '\'' }, /* ’ */
-		{ "\xe2\x80\x9a", ','  }, /* ‚ */
-		{ "\xe2\x80\x9c", '"'  }, /* “ */
-		{ "\xe2\x80\x9d", '"'  }, /* ” */
-		{ "\xe2\x80\x9e", '"'  }, /* „ */
-		{ "\xe2\x80\x93", '-'  }, /* – */
-		{ "\xe2\x80\x94", '-'  }, /* — */
-		{ "\xe2\x88\x92", '-'  }, /* − */
+		{ "\xe2\x80\x98", '\'' },
+		{ "\xe2\x80\x99", '\'' },
+		{ "\xe2\x80\x9a", ','  },
+		{ "\xe2\x80\x9c", '"'  },
+		{ "\xe2\x80\x9d", '"'  },
+		{ "\xe2\x80\x9e", '"'  },
+		{ "\xe2\x80\x93", '-'  },
+		{ "\xe2\x80\x94", '-'  },
+		{ "\xe2\x88\x92", '-'  },
 	};
 	GString *out;
 	const guchar *p;
@@ -1240,7 +1070,7 @@ gchar *util_filter_text(const gchar *text)
 		replaced = FALSE;
 		if (*p == 0xe2 && p[1] && p[2])
 		{
-			if (!memcmp(p, "\xe2\x80\xa6", 3)) /* … */
+			if (!memcmp(p, "\xe2\x80\xa6", 3))
 			{
 				g_string_append(out, "...");
 				p += 2;
@@ -1263,20 +1093,6 @@ gchar *util_filter_text(const gchar *text)
 	return g_string_free(out, FALSE);
 }
 
-/*
- * Load a bitmap font honouring the use_fontsets preference, without
- * any fallback rewriting. Returns NULL when nothing loads; callers
- * decide on fallbacks (snap ladder, unscaled retry, classic "fixed").
- *
- * use_fontsets used to choose between an X core font and an X
- * fontset. Both orders reached the same glyphs in practice: a
- * comma-separated name always ended up in the fontset path (a single
- * XLoadQueryFont cannot carry a comma) and a single name resolved to
- * the same font either way. The in-process loader therefore treats a
- * comma-separated name as a fallback chain unconditionally; the key
- * survives as configuration (epic decision D8) with the same
- * observable behaviour and no more charset-warning noise.
- */
 BitmapFont *util_font_try_load(const gchar *name)
 {
 	if (!name || !*name)
@@ -1289,7 +1105,6 @@ BitmapFont *util_font_load(char *name)
 	BitmapFont *font;
 	const gchar *default_name;
 
-	/* Migrate the historical defaults to the current one. */
 	default_name = util_font_resolve_default(name);
 	font = util_font_try_load(default_name ? default_name : name);
 
@@ -1323,7 +1138,6 @@ void util_set_cursor(GtkWidget *window)
 
 	if (!window)
 	{
-		/* Shutdown: drop the one cursor every window shares. */
 		if (cursor)
 		{
 			g_object_unref(cursor);
@@ -1338,11 +1152,6 @@ void util_set_cursor(GtkWidget *window)
 	gtk_widget_set_cursor(window, cursor);
 }
 
-/* Escape closes a dialog: destroy the window and claim the key; every
- * other key passes through to the dialog's own widgets. Shaped as a
- * WidgetEventReturnCb, so widget_connect_key() takes it directly from
- * the player and from the plugin dialogs that used to keep their own
- * copies of this handler. */
 gboolean util_dialog_keypress_cb(GtkWidget *w, WidgetEvent *event, gpointer data)
 {
 	if (event && event->keyval == GDK_KEY_Escape)
@@ -1354,8 +1163,6 @@ gboolean util_dialog_keypress_cb(GtkWidget *w, WidgetEvent *event, gpointer data
 	return FALSE;
 }
 
-/* Strict Xft.dpi value parse: unusable values fall back to the default
- * 96 DPI instead of triggering HiDPI scaling. */
 gint util_xft_dpi_parse(const gchar *value)
 {
 	gdouble dpi;
@@ -1416,10 +1223,6 @@ gint util_get_xft_dpi(void)
 	return dpi;
 }
 
-/* Continuous size coefficient for a display resolution relative to
- * the QHD baseline, where the classic 1x skinned UI is the accepted
- * default (3840x2160 yields 1.5, 2560x1440 yields 1.0). The tighter
- * axis wins so unusual aspect ratios do not over-scale. */
 gdouble util_skin_coefficient_for_resolution(gint width, gint height)
 {
 	gdouble by_width = width / (gdouble) XMMS_SKIN_BASE_WIDTH;
@@ -1428,9 +1231,6 @@ gdouble util_skin_coefficient_for_resolution(gint width, gint height)
 	return MIN(by_width, by_height);
 }
 
-/* Maps a size coefficient onto an integer skin scale (1x up to
- * XMMS_SKIN_MAX_SCALE), so 1.5 rounds up to 2 and 2.5 to 3;
- * coefficients beyond the renderer cap saturate. */
 gint util_skin_scale_for_coefficient(gdouble coefficient)
 {
 	gint scale = (gint) (coefficient + 0.5);
@@ -1443,10 +1243,6 @@ gint util_skin_scale_for_dpi(gint dpi)
 	return util_skin_scale_for_coefficient(dpi / (gdouble) XMMS_DEFAULT_DPI);
 }
 
-/* Automatic startup scale for a display: the strongest of the
- * display-resolution and Xft.dpi signals decides, so a desktop that
- * reports no (or too low a) DPI still scales up on a framebuffer
- * well above the QHD baseline. */
 gint util_skin_scale_for_display(gint width, gint height, gint dpi)
 {
 	gdouble resolution = util_skin_coefficient_for_resolution(width, height);
@@ -1455,18 +1251,6 @@ gint util_skin_scale_for_display(gint width, gint height, gint dpi)
 	return util_skin_scale_for_coefficient(MAX(resolution, by_dpi));
 }
 
-/* The skin's geometry is device (X) pixels: XResizeWindow, the shape
- * masks and the dock bookkeeping all speak that unit, and it is the unit
- * skin_scale is documented in ("doublesize (550x232)"). GTK4's size and
- * paint APIs take logical pixels instead, smaller by the surface scale
- * factor on a HiDPI display, so handing them the device size makes every
- * window come up that factor too large. At a surface scale of 2,
- * skin_scale=1.5 asks for 550 and gets 1100. Read the factor from the
- * monitor rather than a GdkSurface because the skinned windows set their
- * size before they are realized. Monitor 0 stands in for the surface the
- * window will get, so size, paint and hit testing always divide by one
- * agreed factor; on a mixed-DPI X11 setup a window on another monitor
- * follows the primary one's scale instead of its own. */
 static gint util_device_scale(void)
 {
 	GdkDisplay *display = gdk_display_get_default();
@@ -1487,26 +1271,16 @@ static gint util_device_scale(void)
 	return MAX(scale, 1);
 }
 
-/* Device pixels to the logical pixels GTK4's size APIs expect. Truncates
- * rather than rounding: a window must never come out wider than the
- * shape mask generated for it, or the last column would be left
- * unshaped. */
 gint util_to_logical(gint device_px)
 {
 	return device_px / util_device_scale();
 }
 
-/* Skin scale (1x/2x/3x) as the cairo multiplier that fills a
- * util_to_logical() window from its 1x surface. */
 gdouble util_to_logical_scale(gdouble skin_scale)
 {
 	return skin_scale / util_device_scale();
 }
 
-/* Size for a skinned window, which every caller holds in device pixels.
- * GTK4's size API wants logical pixels, so the conversion happens here
- * rather than at each of the nine call sites, where forgetting it is
- * exactly the bug this function exists to prevent. */
 void util_set_default_window_size(GtkWindow *window, gint device_width,
 				  gint device_height)
 {

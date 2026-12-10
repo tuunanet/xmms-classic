@@ -1,26 +1,3 @@
-
-/*
-   libmikmod for xmms
-
-   Modified mikmod lib 2/1/99 for xmms by J. Nick Koston (BlueDraco)
-
-   Current Version 0.9.9
-
-   Changes: (1) 2/1/99 Inital Build / Release
-   (2) 2/2/99 Psychotron fixed a small problem w/interfacing
-   (3) 2/2/99 Shows Channels in spectrum analyzer
-   (4) 2/2/99 Fixed the infinate loop problem, and the absured channel
-   value problem, removed the mikmod_going stuff
-   (5) 2/2/99 Added back in mikmod_going (it is needed)
-   (6) 2/2/99 Repaired SEGV on playlist goes to next song, bad
-   printf when the mod cannot be loaded and xmms is in repeat mode.
-   Also made the absured channel display code work 
-   (7) 2/5/99 Removed some old useless stuff
-   (8) 2/5/99 Added about -- (doesn't work .. not in xmms yet)
-   (9) 2/8/99 Added configure -- (about and configure work now w/a2)
-
- */
-
 #include "xmms/i18n.h"
 #include "mikmod-plugin.h"
 #include "libxmms/configfile.h"
@@ -44,7 +21,6 @@ static void get_song_info(char *filename, char **title, int *length);
 static void configure();
 static void config_ok(GtkWidget * widget, gpointer data);
 
-/* gtk_widget_destroyed(): clear a static widget pointer when it dies. */
 static void mikmod_widget_destroyed(GtkWidget * widget, gpointer data);
 
 static pthread_t decode_thread;
@@ -52,14 +28,12 @@ static pthread_t decode_thread;
 MIKMODConfig mikmod_cfg;
 extern gboolean mikmod_xmms_audio_error;
 
-/* current module */
 static MODULE *mf = NULL;
 
-/* module parameters */
-static gboolean cfg_extspd = 1;	/* Extended Speed enable */
-static gboolean cfg_panning = 1;	/* DMP panning enable (8xx effects) */
-static gboolean cfg_wrap = 0;	/* auto song-wrapping disable */
-static gboolean cfg_loop = 0;	/* allow module to loop */
+static gboolean cfg_extspd = 1;
+static gboolean cfg_panning = 1;
+static gboolean cfg_wrap = 0;
+static gboolean cfg_loop = 0;
 gboolean mikmod_going = 1;
 
 static GtkWidget *Res_16, *Res_8, *Chan_ST, *Chan_MO;
@@ -75,7 +49,6 @@ static GtkWidget *mikmod_conf_window = NULL, *about_window = NULL;
 static void *play_loop(void *arg);
 static void config_ok(GtkWidget * widget, gpointer data);
 
-/* gtk_widget_destroyed(): clear a static widget pointer when it dies. */
 static void mikmod_widget_destroyed(GtkWidget * widget, gpointer data);
 
 
@@ -93,15 +66,12 @@ static void aboutbox()
 		about_window = gtk_dialog_new();
 		gtk_window_set_title(GTK_WINDOW(about_window), _("About mikmod plugin"));
 		gtk_window_set_resizable(GTK_WINDOW(about_window), FALSE);
-		/* gtk_window_set_position(GTK_WIN_POS_MOUSE) is gone:
-		 * GTK4 leaves placement to the WM. */
 		g_signal_connect(about_window, "destroy",
 				 G_CALLBACK(mikmod_widget_destroyed),
 				 &about_window);
 
 		dialog_vbox1 = gtk_dialog_get_content_area(
 			GTK_DIALOG(about_window));
-		/* window border 10 + old vbox border 5, on the child */
 		gtk_widget_set_margin_start(dialog_vbox1, 15);
 		gtk_widget_set_margin_end(dialog_vbox1, 15);
 		gtk_widget_set_margin_top(dialog_vbox1, 15);
@@ -114,8 +84,6 @@ static void aboutbox()
 		gtk_widget_set_margin_bottom(hbox1, 5);
 		gtk_box_append(GTK_BOX(dialog_vbox1), hbox1);
 
-		/* gtk_pixmap_new()/gdk_pixmap_create_from_xpm_d() are gone;
-		 * the XPM paints opaque, so the mask is not needed. */
 		texture = gdk_texture_new_for_pixbuf(
 			gdk_pixbuf_new_from_xpm_data((const char **) mikmod_xpm));
 		pixmapwid = gtk_image_new_from_paintable(GDK_PAINTABLE(texture));
@@ -128,7 +96,6 @@ static void aboutbox()
 		g_signal_connect_swapped(about_exit, "clicked",
 					 G_CALLBACK(gtk_window_destroy),
 					 about_window);
-		/* the old action area's border, on its one child */
 		gtk_widget_set_margin_start(about_exit, 10);
 		gtk_widget_set_margin_end(about_exit, 10);
 		gtk_widget_set_margin_top(about_exit, 10);
@@ -156,14 +123,6 @@ static void stop(void)
 
 static void seek(int time)
 {
-	/*
-	   We need to seek in pattrens somehow
-	   can't seek by time only by X pattrens on way or the other
-
-	   Player_NextPosition ();
-	   Player_PrevPosition ();
-
-	 */
 	return;
 }
 
@@ -194,8 +153,8 @@ static void init(void)
 
 	ConfigFile *cfg;
 
-	md_device = 0;		/* standard device: autodetect */
-	md_reverb = 0;		/* Reverb (max 15) */
+	md_device = 0;
+	md_reverb = 0;
 
 	mikmod_cfg.mixing_freq = SAMPLE_FREQ_44;
 	mikmod_cfg.volumefadeout = 0;
@@ -229,7 +188,7 @@ static int is_our_file(char *filename)
 
 	tmp = strrchr(filename, '/');
 	ext = strrchr(filename, '.');
-	
+
 	if (ext)
 	{
 		if (!strcasecmp(ext, ".669"))
@@ -320,9 +279,9 @@ static void play_file(char *filename)
 	int channelcnt = 1;
 	int format = FMT_U8;
 	FILE *f;
-	
+
 	gchar *titletemp;
-	
+
 	if(!(f = fopen(filename,"rb")))
 	{
 		mikmod_going = 0;
@@ -336,13 +295,13 @@ static void play_file(char *filename)
 	switch (mikmod_cfg.mixing_freq)
 	{
 		case SAMPLE_FREQ_22:
-			md_mixfreq = 22050;	/* 1:2 mixing freq */
+			md_mixfreq = 22050;
 			break;
 		case SAMPLE_FREQ_11:
-			md_mixfreq = 11025;	/* 1:4 mixing freq */
+			md_mixfreq = 11025;
 			break;
 		default:
-			md_mixfreq = 44100;	/* standard mixing freq */
+			md_mixfreq = 44100;
 			break;
 	}
 
@@ -366,7 +325,7 @@ static void play_file(char *filename)
 		md_mode |= DMODE_INTERP;
 	}
 	md_pansep = mikmod_cfg.def_pansep;
-	
+
 #if (LIBMIKMOD_VERSION > 0x30106)
 	MikMod_Init("");
 #else
@@ -385,19 +344,15 @@ static void play_file(char *filename)
 	mf->fadeout = mikmod_cfg.volumefadeout;
 
 	Player_Start(mf);
-	
+
 	if (mf->volume > uservolume)
 		Player_SetVolume(uservolume);
 
-/* mods are in pattrens .. you need to be able to seek
-   back the forth from pattrens */
 
-	/* We still need to check if we want filename titles */
 	titletemp = get_title(filename);
-        /* Supply the info */
 	mikmod_ip.set_info(titletemp, -1, ((mf->bpm * 1000)), md_mixfreq, channelcnt);
 	free(titletemp);
-	
+
 	pthread_create(&decode_thread, NULL, play_loop, NULL);
 	return;
 
@@ -415,8 +370,8 @@ static void *play_loop(void *arg)
 		}
 
 	}
-	Player_Stop();		/* stop playing */
-	Player_Free(mf);	/* and free the module */
+	Player_Stop();
+	Player_Free(mf);
 
 	mikmod_going = 0;
 	MikMod_Exit();
@@ -436,15 +391,11 @@ static void configure()
 		mikmod_conf_window = gtk_window_new();
 		gtk_window_set_title(GTK_WINDOW(mikmod_conf_window), _("MikMod Configuration"));
 		gtk_window_set_resizable(GTK_WINDOW(mikmod_conf_window), FALSE);
-		/* gtk_window_set_position(GTK_WIN_POS_MOUSE) is gone:
-		 * GTK4 leaves placement to the WM. */
 		g_signal_connect(mikmod_conf_window, "destroy",
 				 G_CALLBACK(mikmod_widget_destroyed),
 				 &mikmod_conf_window);
 
 		vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
-		/* gtk_container_border_width() has no GTK4 equivalent: the
-		 * margins live on the child. */
 		gtk_widget_set_margin_start(vbox, 10);
 		gtk_widget_set_margin_end(vbox, 10);
 		gtk_widget_set_margin_top(vbox, 10);
@@ -467,7 +418,6 @@ static void configure()
 		xmms_box_pack_start(GTK_BOX(hbox1), Resolution_Frame, TRUE, 0);
 
 		vbox4 = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
-		/* the frame's border lives on its child in GTK4 */
 		gtk_widget_set_margin_start(vbox4, 5);
 		gtk_widget_set_margin_end(vbox4, 5);
 		gtk_widget_set_margin_top(vbox4, 5);
@@ -490,7 +440,6 @@ static void configure()
 		xmms_box_pack_start(GTK_BOX(hbox1), Channels_Frame, TRUE, 0);
 
 		vbox5 = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
-		/* the frame's border lives on its child in GTK4 */
 		gtk_widget_set_margin_start(vbox5, 5);
 		gtk_widget_set_margin_end(vbox5, 5);
 		gtk_widget_set_margin_top(vbox5, 5);
@@ -513,7 +462,6 @@ static void configure()
 		xmms_box_pack_start(GTK_BOX(vbox1), Downsample_Frame, TRUE, 0);
 
 		vbox3 = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
-		/* the frame's border lives on its child in GTK4 */
 		gtk_widget_set_margin_start(vbox3, 5);
 		gtk_widget_set_margin_end(vbox3, 5);
 		gtk_widget_set_margin_top(vbox3, 5);
@@ -566,7 +514,7 @@ static void configure()
 		xmms_box_pack_start(GTK_BOX(vbox6), Titles_Check, TRUE, 0);
 		if (mikmod_cfg.filename_titles == 1)
 			gtk_check_button_set_active(GTK_CHECK_BUTTON(Titles_Check), TRUE);
-		
+
 		pansep_label = gtk_label_new(_("Default panning separation"));
 		xmms_box_pack_start(GTK_BOX(vbox6), pansep_label, TRUE, 0);
 
@@ -584,8 +532,6 @@ static void configure()
 		Options_Label = gtk_label_new(_("Options"));
 		gtk_notebook_append_page(GTK_NOTEBOOK(notebook1), vbox6, Options_Label);
 
-		/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END becomes a
-		 * homogeneous box aligned to end of the window. */
 		bbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 		gtk_box_set_homogeneous(GTK_BOX(bbox), TRUE);
 		gtk_widget_set_halign(bbox, GTK_ALIGN_END);
@@ -600,8 +546,6 @@ static void configure()
 					 G_CALLBACK(gtk_window_destroy),
 					 mikmod_conf_window);
 		xmms_box_pack_start(GTK_BOX(bbox), cancel, TRUE, 0);
-		/* GTK2 flagged the buttons GTK_CAN_DEFAULT and grabbed OK;
-		 * GTK4 has one default widget per window. */
 		gtk_window_set_default_widget(GTK_WINDOW(mikmod_conf_window), ok);
 
 
@@ -675,7 +619,7 @@ InputPlugin mikmod_ip =
 {
 	NULL,
 	NULL,
-	NULL, /* Description */
+	NULL,
 	init,
 	aboutbox,
 	configure,
@@ -695,6 +639,6 @@ InputPlugin mikmod_ip =
 	NULL,
 	NULL,
 	get_song_info,
-	NULL,			/* file_info_box */
+	NULL,
 	NULL
 };

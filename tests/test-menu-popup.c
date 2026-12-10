@@ -1,17 +1,4 @@
-/* Menu popups (xmms-gtk4-nt4): util_menu_popup() is the GTK4
- * replacement for gtk_item_factory_popup() - a GMenu shown as a
- * GtkPopoverMenu parented on the window the menu was opened from.
- *
- * The three things the old helper promised and this one has to keep:
- * the menu opens, it opens at the requested root coordinates, and it
- * stays on the screen. The fourth - an item activates its action -
- * only exists because the popover resolves action names through the
- * window it is parented on, which util_menu_set_action_group() sets up
- * on every pop. */
-
 #include <gtk/gtk.h>
-/* widget.h uses X11's Atom and GDK's X11 backend types, exactly as
- * xmms.h includes them before it. */
 #include <gdk/x11/gdkx.h>
 #include <X11/Xlib.h>
 
@@ -25,8 +12,6 @@ static void pump(void)
 {
 	gint i;
 
-	/* The popover is laid out on the frame clock, so give it a few
-	 * frames rather than spinning the context once. */
 	for (i = 0; i < 50; i++)
 	{
 		g_usleep(2000);
@@ -46,12 +31,6 @@ static GtkWidget *find_popover(GtkWidget * window)
 	return NULL;
 }
 
-/* A popover menu item is a GtkModelButton wired to its
- * GtkMenuTrackerItem, not an actionable widget: clicking it runs the
- * tracker, which activates the action through the muxer built from the
- * popover's ancestors - the window util_menu_set_action_group() put the
- * group on. GtkModelButton is private, so the item is found through its
- * label. */
 static GtkWidget *find_labeled_item(GtkWidget * widget, const gchar * label)
 {
 	GtkWidget *child, *found;
@@ -81,9 +60,6 @@ static void assert_on_screen(GtkWidget * popover, const gchar * what)
 	g_test_message("%s: %d,%d %dx%d (screen %dx%d)", what,
 		       allocation.x, allocation.y, allocation.width,
 		       allocation.height, screen_width, screen_height);
-	/* GtkPopover flips and clamps itself to the screen, with a few
-	 * pixels of shadow tolerance - the clamp util_menu_position()
-	 * did by hand in GTK2. */
 	g_assert_cmpint(allocation.x, >=, -8);
 	g_assert_cmpint(allocation.y, >=, -8);
 	g_assert_cmpint(allocation.x + allocation.width, <=, screen_width + 8);
@@ -125,7 +101,6 @@ static void test_popup_stays_on_screen(void)
 	menu = g_menu_new();
 	g_menu_append(menu, _("Test item"), "mw.test");
 
-	/* The far corner: GTK2's util_menu_position() clamped the menu * into the screen from here, and so must the popover. */
 	util_menu_popup(menu, screen_width - 2, screen_height - 2);
 	pump();
 
@@ -172,7 +147,6 @@ static void test_item_activates_its_action(void)
 	g_assert_nonnull(item);
 	g_assert_true(item != popover);
 
-	/* What a click on the item does. */
 	g_signal_emit_by_name(item, "clicked");
 	g_assert_cmpint(activated, ==, 1);
 
@@ -188,8 +162,6 @@ int main(int argc, char **argv)
 	GdkMonitor *monitor;
 	GdkRectangle geometry;
 
-	/* The helpers translate through the X root window, so the test
-	 * has to run on the X11 backend even from a Wayland session. */
 	g_setenv("GDK_BACKEND", "x11", TRUE);
 	gtk_init();
 	g_test_init(&argc, &argv, NULL);

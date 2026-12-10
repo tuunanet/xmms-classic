@@ -105,23 +105,6 @@ void handle_motion_cb(GList * wlist, GtkWidget * widget, WidgetEvent * event)
 	}
 }
 
-/* --------------------------------------------------------------------------
- * GTK4 event adapters
- *
- * Each adapter attaches the controller that delivers one event kind
- * and hands the handler a WidgetEvent (see widget.h for the
- * contract). The GdkEvent pointer that appears below is GTK4's own opaque
- * event, used only to read fields out of it (time, state, position,
- * scroll direction); no handler outside this file ever sees one.
- *
- * There is deliberately no pointer grab in this layer: GTK4.22 has no
- * public grab API (gdk_seat_grab was removed), and inside a window
- * GTK4's implicit pointer-focus grab already routes motion and release to
- * the widget that took the press. xmms's drags keep the window under the
- * pointer, so the events keep arriving; a drag that leaves the window
- * entirely would need an X11 grab (XIGrabDevice, owner_events=False),
- * which belongs to xmms-gtk4-gh9 if manual testing asks for it.
- */
 
 typedef struct
 {
@@ -160,9 +143,6 @@ typedef struct
 }
 WidgetCloseAdapter;
 
-/* Root (screen) coordinates of a point in widget coordinates. GTK4 dropped
- * GdkEvent.x_root/y_root; on X11 the only way back is a coordinate
- * translation through the root window. */
 static void widget_root_coords(GtkWidget * widget, gdouble x, gdouble y,
 			       gdouble * rx, gdouble * ry)
 {
@@ -222,7 +202,6 @@ static void widget_fill_event(WidgetEvent * event, GtkWidget * widget,
 	}
 }
 
-/* --- GtkGestureClick: press and release ------------------------------- */
 
 static void widget_click_pressed(GtkGestureClick * gesture, gint n_press,
 				 gdouble x, gdouble y, gpointer data)
@@ -241,8 +220,6 @@ static void widget_click_pressed(GtkGestureClick * gesture, gint n_press,
 	event.x = x;
 	event.y = y;
 	widget_root_coords(widget, x, y, &event.x_root, &event.y_root);
-	/* GtkGestureClick reports the second click of a double-click as
-	 * n_press == 2. */
 	event.n_press = n_press;
 	event.button = gtk_gesture_single_get_current_button(GTK_GESTURE_SINGLE(gesture));
 
@@ -287,10 +264,6 @@ void widget_connect_click(GtkWidget * widget, WidgetEventCb press,
 	adapter->data = data;
 
 	gesture = gtk_gesture_click_new();
-	/* The default filter delivers only button 1; the handlers branch
-	 * on event->button (mainwin_press, playlistwin_press and
-	 * equalizerwin_press all act on button 3, playlist_popup_release
-	 * ignores the button entirely). 0 = no filter = all buttons. */
 	gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(gesture), 0);
 	g_object_set_data_full(G_OBJECT(gesture), "xmms-widget-adapter",
 			       adapter, g_free);
@@ -303,7 +276,6 @@ void widget_connect_click(GtkWidget * widget, WidgetEventCb press,
 	gtk_widget_add_controller(widget, GTK_EVENT_CONTROLLER(gesture));
 }
 
-/* --- GtkEventControllerMotion ------------------------------------------ */
 
 static void widget_motion_motion(GtkEventControllerMotion * motion,
 				 gdouble x, gdouble y, gpointer data)
@@ -346,7 +318,6 @@ void widget_connect_motion(GtkWidget * widget, WidgetEventCb cb, gpointer data)
 	gtk_widget_add_controller(widget, controller);
 }
 
-/* --- GtkEventControllerScroll ------------------------------------------ */
 
 static gboolean widget_scroll_scroll(GtkEventControllerScroll * scroll,
 				     gdouble dx, gdouble dy, gpointer data)
@@ -363,9 +334,6 @@ static gboolean widget_scroll_scroll(GtkEventControllerScroll * scroll,
 	gev = gtk_event_controller_get_current_event(GTK_EVENT_CONTROLLER(scroll));
 	widget_fill_event(&event, widget, gev, WIDGET_EVENT_SCROLL);
 
-	/* The direction comes from the WidgetEvent, not from dx/dy, so a
-	 * smooth scroll reports GDK_SCROLL_SMOOTH and the handlers ignore
-	 * it. */
 	if (gev)
 		event.direction = gdk_scroll_event_get_direction(gev);
 	else if (dx < 0)
@@ -401,7 +369,6 @@ void widget_connect_scroll(GtkWidget * widget, WidgetEventReturnCb cb,
 	gtk_widget_add_controller(widget, controller);
 }
 
-/* --- GtkEventControllerKey --------------------------------------------- */
 
 static gboolean widget_key_pressed(GtkEventControllerKey * key, guint keyval,
 				   guint keycode, GdkModifierType state,
@@ -446,7 +413,6 @@ void widget_connect_key(GtkWidget * widget, WidgetEventReturnCb cb,
 	gtk_widget_add_controller(widget, controller);
 }
 
-/* --- GtkEventControllerFocus ------------------------------------------- */
 
 static void widget_focus_enter(GtkEventControllerFocus * focus, gpointer data)
 {
@@ -506,7 +472,6 @@ void widget_connect_focus(GtkWidget * widget, WidgetEventCb focus_in,
 	gtk_widget_add_controller(widget, controller);
 }
 
-/* --- GtkDrawingArea::resize: the configure event ------------------------ */
 
 static void widget_configure_resize(GtkDrawingArea * area, gint width,
 				    gint height, gpointer data)
@@ -520,8 +485,6 @@ static void widget_configure_resize(GtkDrawingArea * area, gint width,
 		return;
 
 	widget = GTK_WIDGET(area);
-	/* The size comes from the drawing area, so hand the window back
-	 * to the handler. */
 	root = gtk_widget_get_root(widget);
 	if (root)
 		widget = GTK_WIDGET(root);
@@ -551,7 +514,6 @@ void widget_connect_configure(GtkWidget * area, WidgetEventReturnCb cb,
 			 adapter);
 }
 
-/* --- GtkWindow::close-request: the delete event ------------------------- */
 
 static gboolean widget_close_request(GtkWindow * window, gpointer data)
 {
@@ -580,7 +542,6 @@ void widget_connect_close(GtkWidget * widget, WidgetCloseCb cb, gpointer data)
 			 G_CALLBACK(widget_close_request), adapter);
 }
 
-/* --- The mainwin motion drain ------------------------------------------ */
 
 void widget_event_update_pointer(GtkWidget * widget, WidgetEvent * event)
 {
@@ -622,9 +583,6 @@ void widget_surface_root_origin(GtkWidget * widget, gint * x, gint * y)
 
 void draw_widget_list(GList * wlist, gboolean * redraw, gboolean force)
 {
-	/*
-	 * The widget list should be locked before calling this
-	 */
 
 	GList *wl;
 	Widget *w;
@@ -637,7 +595,6 @@ void draw_widget_list(GList * wlist, gboolean * redraw, gboolean force)
 		if ((w->redraw || force) && w->visible && w->draw)
 		{
 			w->draw(w);
-			/*w->redraw=FALSE; */
 			*redraw = TRUE;
 		}
 		wl = wl->next;
@@ -658,10 +615,7 @@ void widget_list_change_surface(GList * wlist, cairo_surface_t * surface)
 
 void clear_widget_list_redraw(GList * wlist)
 {
-	/*
-	 * The widget list should be locked before calling this
-	 */
-	
+
 	GList *wl;
 	Widget *w;
 
@@ -713,15 +667,11 @@ void widget_surface_paint(cairo_t *cr, cairo_surface_t *surface, gdouble scale)
 	if (!surface || scale <= 0)
 		return;
 
-	/* Widgets compose into the surface from their own contexts; make
-	 * sure those writes are visible before reading them back. */
 	cairo_surface_flush(surface);
 
 	cairo_save(cr);
 	cairo_scale(cr, scale, scale);
 	cairo_set_source_surface(cr, surface, 0, 0);
-	/* Nearest-neighbour sampling, which is what create_scaled_image()
-	 * did by hand before the window owned a drawing area. */
 	cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_NEAREST);
 	cairo_paint(cr);
 	cairo_restore(cr);
@@ -730,11 +680,6 @@ void widget_surface_paint(cairo_t *cr, cairo_surface_t *surface, gdouble scale)
 void widget_queue_draw_area(GtkWidget *area, gint x, gint y, gint width,
 			    gint height, gint scale)
 {
-	/* GTK4 dropped gtk_widget_queue_draw_area()/_region(), so
-	 * invalidation is whole-widget. The rect and scale still record
-	 * which part of the 1x surface changed: that is the granularity
-	 * the composition runs at (only dirty widgets re-render into the
-	 * surface), while the paint itself is a single scaled blit. */
 	(void) x;
 	(void) y;
 	(void) width;
@@ -745,9 +690,6 @@ void widget_queue_draw_area(GtkWidget *area, gint x, gint y, gint width,
 		gtk_widget_queue_draw(area);
 }
 
-/* Copies a 1x rect out of a backing surface so a widget that draws over
- * the window background (the playlist scrollbar thumb) can put it back.
- * The caller owns the returned surface. */
 cairo_surface_t *widget_surface_snapshot(cairo_surface_t *surface, gint x,
 					 gint y, gint width, gint height)
 {
@@ -766,9 +708,6 @@ cairo_surface_t *widget_surface_snapshot(cairo_surface_t *surface, gint x,
 	return snapshot;
 }
 
-/* Paints `src' with its top-left corner at (x, y) of `dest'. Only the
- * source's own extent is written, so the surrounding pixels stay as
- * they were. */
 void widget_surface_blit(cairo_surface_t *dest, cairo_surface_t *src, gint x,
 			 gint y)
 {

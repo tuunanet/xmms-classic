@@ -30,7 +30,6 @@
 #include "libxmms/charset.h"
 
 
-/* Get size of string in bytes including null. */
 guint id3_string_size(guint8 encoding, const char* text)
 {
 	int length = 0;
@@ -54,10 +53,6 @@ guint id3_string_size(guint8 encoding, const char* text)
 	return length;
 }
 
-/* Returns a newly-allocated string in UTF-8. UTF-8 frames pass
- * through; UTF-16 frames decode to UTF-8 regardless of the process
- * locale, matching the ID3v2.3+ write path. ISO-8859-1 frames are
- * passed through byte-for-byte (the historical pipeline). */
 char* id3_string_decode(guint8 encoding, const char* text)
 {
 	switch (encoding)
@@ -76,16 +71,8 @@ char* id3_string_decode(guint8 encoding, const char* text)
 }
 
 
-/*
- * Function id3_get_encoding (frame)
- *
- *    Return text encoding for frame, or -1 if frame does not have any
- *    text encoding.
- *
- */
 gint8 id3_get_encoding(struct id3_frame *frame)
 {
-	/* Type check */
 	if (!id3_frame_is_text(frame) &&
 	    frame->fr_desc->fd_id != ID3_WXXX &&
 	    frame->fr_desc->fd_id != ID3_IPLS &&
@@ -99,7 +86,6 @@ gint8 id3_get_encoding(struct id3_frame *frame)
 	    frame->fr_desc->fd_id != ID3_COMR)
 		return -1;
 
-	/* Check if frame is compressed */
 	if (id3_decompress_frame(frame) == -1)
 		return -1;
 
@@ -107,16 +93,8 @@ gint8 id3_get_encoding(struct id3_frame *frame)
 }
 
 
-/*
- * Function id3_set_encoding (frame, encoding)
- *
- *    Set text encoding for frame.  Return 0 upon success, or -1 if an
- *    error occured.
- *
- */
 int id3_set_encoding(struct id3_frame *frame, gint8 encoding)
 {
-	/* Type check */
 	if (frame->fr_desc->fd_idstr[0] != 'T' &&
 	    frame->fr_desc->fd_id != ID3_WXXX &&
 	    frame->fr_desc->fd_id != ID3_IPLS &&
@@ -130,42 +108,28 @@ int id3_set_encoding(struct id3_frame *frame, gint8 encoding)
 	    frame->fr_desc->fd_id != ID3_COMR)
 		return -1;
 
-	/* Check if frame is compressed */
 	if (id3_decompress_frame(frame) == -1)
 		return -1;
 
-	/* Changing the encoding of frames is not supported yet */
 	if (*(gint8 *) frame->fr_data != encoding)
 		return -1;
 
-	/* Set encoding */
 	*(gint8 *) frame->fr_data = encoding;
 	return 0;
 }
 
 
-/*
- * Function id3_get_text (frame)
- *
- *    Return string contents of frame.
- *
- */
 char *id3_get_text(struct id3_frame *frame)
 {
 	int offset = 0;
-	/* Type check */
 	if (frame->fr_desc->fd_idstr[0] != 'T')
 		return NULL;
 
-	/* Check if frame is compressed */
 	if (id3_decompress_frame(frame) == -1)
 		return NULL;
 
 	if (frame->fr_desc->fd_id == ID3_TXXX)
 	{
-		/*
-		 * This is a user defined text frame.  Skip the description.
-		 */
 		offset = id3_string_size(ID3_TEXT_FRAME_ENCODING(frame),
 					 ID3_TEXT_FRAME_PTR(frame));
 		if (offset >= frame->fr_size)
@@ -177,23 +141,14 @@ char *id3_get_text(struct id3_frame *frame)
 }
 
 
-/*
- * Function id3_get_text_desc (frame)
- *
- *    Get description part of a text frame.
- *
- */
 char *id3_get_text_desc(struct id3_frame *frame)
 {
-	/* Type check */
 	if (frame->fr_desc->fd_idstr[0] != 'T')
 		return NULL;
 
-	/* If predefined text frame, return description. */
 	if (frame->fr_desc->fd_id != ID3_TXXX)
 		return frame->fr_desc->fd_description;
 
-	/* Check if frame is compressed */
 	if (id3_decompress_frame(frame) == -1)
 		return NULL;
 
@@ -202,19 +157,11 @@ char *id3_get_text_desc(struct id3_frame *frame)
 }
 
 
-/*
- * Function id3_get_text_number (frame)
- *
- *    Return string contents of frame translated to a positive
- *    integer, or -1 if an error occured.
- *
- */
 int id3_get_text_number(struct id3_frame *frame)
 {
 	int number = 0;
 	char* number_str;
 
-	/* Check if frame is compressed */
 	if (id3_decompress_frame(frame) == -1)
 		return -1;
 
@@ -231,33 +178,16 @@ int id3_get_text_number(struct id3_frame *frame)
 }
 
 
-/*
- * Function id3_set_text (frame, text)
- *
- *    Set text for the indicated frame (only ISO-8859-1 is currently
- *    supported).  Return 0 upon success, or -1 if an error occured.
- *
- */
 int id3_set_text(struct id3_frame *frame, char *text)
 {
-	/* Type check */
 	if (frame->fr_desc->fd_idstr[0] != 'T')
 		return -1;
 
-	/*
-	 * Release memory occupied by previous data.
-	 */
 	id3_frame_clear_data(frame);
 
-	/*
-	 * Allocate memory for new data.
-	 */
 	frame->fr_raw_size = strlen(text) + 1;
 	frame->fr_raw_data = g_malloc(frame->fr_raw_size + 1);
 
-	/*
-	 * Copy contents.
-	 */
 	*(gint8 *) frame->fr_raw_data = ID3_ENCODING_ISO_8859_1;
 	memcpy((char *) frame->fr_raw_data + 1, text, frame->fr_raw_size);
 
@@ -271,31 +201,17 @@ int id3_set_text(struct id3_frame *frame, char *text)
 }
 
 
-/*
- * Function id3_set_text_number (frame, number)
- *
- *    Set number for the indicated frame (only ISO-8859-1 is currently
- *    supported).  Return 0 upon success, or -1 if an error occured.
- *
- */
 int id3_set_text_number(struct id3_frame *frame, int number)
 {
 	char buf[64];
 	int pos;
 	char *text;
 
-	/* Type check */
 	if (frame->fr_desc->fd_idstr[0] != 'T')
 		return -1;
 
-	/*
-	 * Release memory occupied by previous data.
-	 */
 	id3_frame_clear_data(frame);
 
-	/*
-	 * Create a string with a reversed number.
-	 */
 	pos = 0;
 	while (number > 0 && pos < 64)
 	{
@@ -307,15 +223,9 @@ int id3_set_text_number(struct id3_frame *frame, int number)
 	if (pos == 0)
 		buf[pos++] = '0';
 
-	/*
-	 * Allocate memory for new data.
-	 */
 	frame->fr_raw_size = pos + 1;
 	frame->fr_raw_data = g_malloc(frame->fr_raw_size + 1);
 
-	/*
-	 * Insert contents.
-	 */
 	*(gint8 *) frame->fr_raw_data = ID3_ENCODING_ISO_8859_1;
 	text = (char *) frame->fr_raw_data + 1;
 	while (--pos >= 0)
@@ -340,30 +250,20 @@ gboolean id3_frame_is_text(struct id3_frame *frame)
 	return FALSE;
 }
 
-/*
- * Function id3_get_comment(frame)
- *
- *    Return string contents of a comment frame.
- *
- */
 char *id3_get_comment(struct id3_frame *frame)
 {
 	int offset;
-	/* Type check */
 	if (frame->fr_desc->fd_id != ID3_COMM)
 		return NULL;
 
-	/* Check if frame is compressed */
 	if (id3_decompress_frame(frame) == -1)
 		return NULL;
 
 	if (frame->fr_size < 5)
 		return NULL;
 
-	/* Skip language id */
 	offset = 3;
-	
-	/* Skip the description */
+
 	offset += id3_string_size(ID3_TEXT_FRAME_ENCODING(frame),
 				  ID3_TEXT_FRAME_PTR(frame) + offset);
 	if (offset >= frame->fr_size)

@@ -28,7 +28,7 @@ OutputPlugin sun_op =
 {
 	NULL,
 	NULL,
-	NULL,			/* Description */
+	NULL,
 	sun_init,
 	sun_about,
 	sun_configure,
@@ -62,36 +62,30 @@ void sun_init(void)
 	memset(&audio, 0, sizeof(struct sun_audio));
 
 	cfgfile = xmms_cfg_open_default_file();
-	/* Devices */
 	xmms_cfg_read_string(cfgfile, "sun", "audio_devaudio", &audio.devaudio);
 	xmms_cfg_read_string(cfgfile, "sun",
 			     "audio_devaudioctl", &audio.devaudioctl);
 	xmms_cfg_read_string(cfgfile, "sun", "audio_devmixer", &audio.devmixer);
 
-	/* Buffering */
 	xmms_cfg_read_int(cfgfile, "sun",
 			  "buffer_size", &audio.req_buffer_size);
 	xmms_cfg_read_int(cfgfile, "sun",
 			  "prebuffer_size", &audio.req_prebuffer_size);
 
-	/* Mixer */
 	xmms_cfg_read_string(cfgfile, "sun", "mixer_voldev", &audio.mixer_voldev);
 	xmms_cfg_read_boolean(cfgfile, "sun",
 			      "mixer_keepopen", &audio.mixer_keepopen);
 
 	xmms_cfg_free(cfgfile);
 
-	/* Audio device path */
 	if ((s = getenv("AUDIODEVICE")))
 		audio.devaudio = g_strdup(s);
 	else if (!audio.devaudio || !strcmp("", audio.devaudio))
 		audio.devaudio = g_strdup(SUN_DEV_AUDIO);
 
-	/* Audio control device path */
 	if (!audio.devaudioctl || !strcmp("", audio.devaudioctl))
 		audio.devaudioctl = g_strdup(SUN_DEV_AUDIOCTL);
 
-	/* Mixer device path */
 	if ((s = getenv("MIXERDEVICE")))
 		audio.devmixer = g_strdup(s);
 	else if (!audio.devmixer || !strcmp("", audio.devmixer))
@@ -100,7 +94,6 @@ void sun_init(void)
 	if (!audio.mixer_voldev || !strcmp("", audio.mixer_voldev))
 		audio.mixer_voldev = g_strdup(SUN_DEFAULT_VOLUME_DEV);
 
-	/* Default buffering settings */
 	if (!audio.req_buffer_size)
 		audio.req_buffer_size = SUN_DEFAULT_BUFFER_SIZE;
 	if (!audio.req_prebuffer_size)

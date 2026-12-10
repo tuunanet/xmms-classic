@@ -1,4 +1,3 @@
-
 /*  XMMS - Cross-platform multimedia player
  *  Copyright (C) 1998-2000  Peter Alm, Mikael Alm, Olle Hallnas, Thomas Nilsson and 4Front Technologies
  *
@@ -19,9 +18,6 @@
 #ifndef BMP_H
 #define BMP_H
 
-/* Decodes a Windows BMP into an opaque ARGB32 image surface at 1x skin
- * coordinates. The surface is the storage behind SkinPixmap and every
- * skin blit; it replaces the GdkPixmap read_bmp() used to return. */
 cairo_surface_t *read_bmp(char *file);
 
 #endif

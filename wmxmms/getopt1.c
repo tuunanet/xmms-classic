@@ -26,8 +26,6 @@
 #include "getopt.h"
 
 #if !defined (__STDC__) || !__STDC__
-/* This is a separate conditional since some stdc systems
-   reject `defined (const)'.  */
 #ifndef const
 #define const
 #endif
@@ -35,13 +33,6 @@
 
 #include <stdio.h>
 
-/* Comment out all this code if we are using the GNU C Library, and are not
-   actually compiling the library itself.  This code is part of the GNU C
-   Library, but also included in many other GNU distributions.  Compiling
-   and linking in this code is a waste when using the GNU C library
-   (especially if it is a shared library).  Rather than having every GNU
-   program understand `configure --with-gnu-libc' and omit the object files,
-   it is simpler to just do this in the source for each such file.  */
 
 #define GETOPT_INTERFACE_VERSION 2
 #if !defined (_LIBC) && defined (__GLIBC__) && __GLIBC__ >= 2
@@ -53,8 +44,6 @@
 
 #ifndef ELIDE_CODE
 
-/* This needs to come after some library #include
-   to get __GNU_LIBRARY__ defined.  */
 #ifdef __GNU_LIBRARY__
 #include <stdlib.h>
 #endif
@@ -74,10 +63,6 @@ int
 	return _getopt_internal(argc, argv, options, long_options, opt_index, 0);
 }
 
-/* Like getopt_long, but '-' as well as '--' can indicate a long option.
-   If an option that starts with '-' (not '--') doesn't match a long option,
-   but does match a short option, it is parsed as a short option
-   instead.  */
 
 int
     getopt_long_only(argc, argv, options, long_options, opt_index)
@@ -90,7 +75,7 @@ int
 	return _getopt_internal(argc, argv, options, long_options, opt_index, 1);
 }
 
-#endif /* Not ELIDE_CODE.  */
+#endif
 
 #ifdef TEST
 
@@ -184,4 +169,4 @@ int
 	exit(0);
 }
 
-#endif /* TEST */
+#endif

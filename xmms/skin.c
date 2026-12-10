@@ -69,13 +69,6 @@ static const gint skin_default_viscolor[24][3] =
 	{200, 200, 200}
 };
 
-/* Re-applies the rasters to the toplevels after a skin load - the hook
- * the GTK2 version of this function was. dock_apply_shape_mask() puts
- * the region on the X window, which is what
- * gtk_widget_shape_combine_mask() did through XShape; a window that does
- * not exist yet (the init-time call) is skipped and the shape lands from
- * mainwin_set_shape_mask()/equalizerwin_set_shape_mask() when the window
- * shows (xmms-gtk4-gh9). */
 static void setup_skin_masks(void)
 {
 	if (cfg.show_wm_decorations)
@@ -98,7 +91,6 @@ static cairo_surface_t *create_default_mask(gint w, gint h)
 
 	ret = cairo_image_surface_create(CAIRO_FORMAT_A1, w, h);
 	cr = cairo_create(ret);
-	/* X filled these rectangles and polygons without antialiasing. */
 	cairo_set_antialias(cr, CAIRO_ANTIALIAS_NONE);
 	cairo_set_source_rgba(cr, 1.0, 1.0, 1.0, 1.0);
 	cairo_rectangle(cr, 0, 0, w, h);
@@ -108,12 +100,6 @@ static cairo_surface_t *create_default_mask(gint w, gint h)
 	return ret;
 }
 
-/* Copies a GdkPixbuf into an opaque ARGB32 image surface. This is the
- * one remaining use of gdk-pixbuf in the renderer: it is still the only
- * XPM reader the GTK4 stack ships, and it resolves the "None" and named
- * (GrayN, Green) colours exactly like the XPM library the GdkPixmap path
- * used. Cells marked "None" land on opaque black, which is what the zeroed
- * X pixmap used to show through them. */
 static cairo_surface_t *surface_from_pixbuf(GdkPixbuf * pixbuf)
 {
 	cairo_surface_t *surface;
@@ -154,7 +140,6 @@ static cairo_surface_t *surface_from_pixbuf(GdkPixbuf * pixbuf)
 	return surface;
 }
 
-/* Turns the embedded default-skin XPM data into an ARGB32 image surface. */
 static cairo_surface_t *create_default_pixmap(gchar ** skindata)
 {
 	GdkPixbuf *pixbuf;
@@ -179,9 +164,6 @@ static void load_def_pixmap(SkinPixmap *skinpixmap, gchar **skindata)
 	skinpixmap->height = cairo_image_surface_get_height(skinpixmap->def_pixmap);
 }
 
-/* Reads one pixel of an ARGB32 surface as 0xRRGGBB. Replaces the
- * gdk_image_get()/XQueryColor() pair, which only existed to ask the X
- * server what a stored pixel meant. */
 static guint32 skin_surface_pixel(cairo_surface_t *surface, gint x, gint y)
 {
 	guint8 *data = cairo_image_surface_get_data(surface);
@@ -200,10 +182,6 @@ static glong skin_calc_luminance(guint32 rgb)
 
 static void skin_get_textcolors(cairo_surface_t *text, GdkRGBA *bgc, GdkRGBA *fgc)
 {
-	/*
-	 * Try to extract reasonable background and foreground colors
-	 * from the font pixmap
-	 */
 
 	guint32 bg, fg;
 	gint i;
@@ -215,8 +193,6 @@ static void skin_get_textcolors(cairo_surface_t *text, GdkRGBA *bgc, GdkRGBA *fg
 		return;
 	cairo_surface_flush(text);
 
-	/* Get the first line of text: the last column of the line is
-	 * the middle of the space character, hence the background. */
 	for (i = 0; i < 6; i ++)
 	{
 		guint32 c;
@@ -306,10 +282,6 @@ void init_skins(void)
 
 static guint hex_chars_to_int(gchar c, gchar d)
 {
-	/*
-	 * Converts a value in the range 0x00-0xFF
-	 * to a integer in the range 0-65535
-	 */
 	gchar str[3];
 
 	str[0] = c;
@@ -339,12 +311,6 @@ GdkRGBA *load_skin_color(const gchar * path, const gchar * file, const gchar * s
 				ptr++;
 			len = strlen(ptr);
 
-			/*
-			 * The handling of incomplete values is done this way
-			 * to maximize winamp compatibility. hex_chars_to_int()
-			 * still returns the 16-bit X range, so the components
-			 * are scaled to the 0..1 GdkRGBA range here.
-			 */
 			if (len >= 6)
 			{
 				color->red = hex_chars_to_int(*ptr,
@@ -360,7 +326,7 @@ GdkRGBA *load_skin_color(const gchar * path, const gchar * file, const gchar * s
 			if (len >= 2)
 				color->blue = hex_chars_to_int(*ptr,
 							       *(ptr + 1)) / 65535.0;
-				
+
 
 			g_free(value);
 		}
@@ -393,10 +359,6 @@ static void load_skin_pixmap(SkinPixmap *skinpixmap,
 	skinpixmap->current_height = MIN(h, skinpixmap->height);
 }
 
-/* Rasterizes the region.txt polygons of one window section into a 1-bit
- * CAIRO_FORMAT_A1 surface at the given skin scale. The surface is cleared
- * (bit 0 = clipped away) and the polygons are OR-ed in, exactly as the
- * old gdk_draw_rectangle()/gdk_draw_polygon() pair did on the X pixmap. */
 cairo_surface_t *skin_create_transparent_mask(const gchar * path, const gchar * file, const gchar * section, gint width, gint height, gint scale)
 {
 	gchar *filename;
@@ -420,7 +382,7 @@ cairo_surface_t *skin_create_transparent_mask(const gchar * path, const gchar * 
 		g_free(filename);
 		return NULL;
 	}
-		
+
 	if ((point = read_ini_array(filename, section, "PointList")) == NULL)
 	{
 		g_array_free(num, TRUE);
@@ -430,7 +392,6 @@ cairo_surface_t *skin_create_transparent_mask(const gchar * path, const gchar * 
 
 	mask = cairo_image_surface_create(CAIRO_FORMAT_A1, width, height);
 	cr = cairo_create(mask);
-	/* X filled these polygons with hard edges. */
 	cairo_set_antialias(cr, CAIRO_ANTIALIAS_NONE);
 	cairo_set_source_rgba(cr, 1.0, 1.0, 1.0, 1.0);
 
@@ -511,7 +472,7 @@ void load_skin_viscolor(const gchar * path, const gchar * file)
 		}
 		else
 			break;
-		
+
 	}
 	fclose(f);
 	g_free(filename);
@@ -529,8 +490,6 @@ static void skin_numbers_generate_dash(SkinPixmap *numbers)
 	pixmap = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 108,
 					    numbers->current_height);
 	cr = cairo_create(pixmap);
-	/* The X pixmap this replaces started zeroed, i.e. black, and the
-	 * dash strip only covers part of the 108xN area. */
 	cairo_set_source_rgb(cr, 0.0, 0.0, 0.0);
 	cairo_paint(cr);
 	skin_draw_pixmap(cr, SKIN_NUMBERS,
@@ -652,19 +611,14 @@ static void skin_load_pixmaps(const char *path)
 		skin->mask_eq[i] = skin_create_transparent_mask(path, "region.txt", "Equalizer", 275 * i, 116 * i, i);
 		skin->mask_eq_shade[i] = skin_create_transparent_mask(path, "region.txt", "EqualizerWS", 275 * i, 14 * i, i);
 	}
-	
+
 	load_skin_viscolor(path, "viscolor.txt");
 }
 
-/*
- * escape_shell_chars()
- *
- * Escapes characters that are special to the shell inside double quotes.
- */
 
 static char * escape_shell_chars(const char *string)
 {
-	const char *special = "$`\"\\"; /* Characters to escape */
+	const char *special = "$`\"\\";
 	const char *in = string;
 	char *out, *escaped;
 	int num = 0;
@@ -727,7 +681,7 @@ static char * skin_decompress_skin(const char* path)
 	g_free(tmp);
 	return tempdir;
 }
-	
+
 
 static void _load_skin(const gchar * path, gboolean force)
 {
@@ -954,9 +908,6 @@ void skin_draw_pixmap(cairo_t *cr, SkinIndex si,
 	if (!surface || width <= 0 || height <= 0)
 		return;
 
-	/* Pure integer translation, clipped to the destination rect: at
-	 * the identity transform this copies exactly the pixels
-	 * gdk_draw_pixmap() used to copy, with no filtering. */
 	cairo_save(cr);
 	cairo_rectangle(cr, xdest, ydest, width, height);
 	cairo_clip(cr);

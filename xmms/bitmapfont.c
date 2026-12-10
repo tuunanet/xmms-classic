@@ -16,39 +16,6 @@
  *  along with this program; if not, write to the Free Software
  *  Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
  */
-/*
- * In-process BDF/PCF loader behind bitmapfont.h (ADR-0002).
- *
- * Font discovery mirrors the X server: every directory on the search
- * path contributes its fonts.dir (file -> XLFD) and fonts.alias
- * (name -> XLFD). The path is $XMMS_FONT_PATH (colon separated) when
- * set, prepended to the stock X11 bitmap-font directories.
- *
- * PCF layout notes (validated byte for byte against 6x12/6x13/10x20
- * and a bdftopcf-built fixture):
- *  - the TOC and every section's own format word are little-endian;
- *  - payload word order inside a section follows format bit 2
- *    (1 = most significant byte first), glyph bit order follows bit 3,
- *    and the glyph pad is 1 << (format & 3) bytes per row;
- *  - compressed metrics are a 16-bit count followed by 5-byte records,
- *    each value stored as byte + 0x80;
- *  - the bitmap data fills the tail of the section, after the offset
- *    table and four per-pad size words.
- *
- * When an exact XLFD is absent, the nearest same-family file font is
- * scaled to the requested size: metrics multiply by the point-size
- * ratio, floored - the same integers the X server reported - glyph
- * bitmaps are resampled nearest-neighbour vertically, and advances
- * follow the average-width ratio (identity for every ladder rewrite,
- * which keeps the 6px cell of the default font at any scale, exactly
- * as the server did). The ceiling below reproduces the server's
- * measured refusal boundary - semicondensed requests scaled up to
- * 21px and refused at 22px - so the default ladder at 200% and above
- * still falls through to util_font_snap_default()'s 10x20 HiDPI font.
- * Glyph bitmaps keep their source cell width when the average width
- * changes; only the ladder's fixed-width rewrites are byte-exact, and
- * those are the parity-relevant ones (epic decision D5).
- */
 #include "bitmapfont.h"
 
 #include <math.h>
@@ -59,40 +26,39 @@
 #define BM_MAX_SCALE_PX 21
 
 typedef struct {
-	gchar *xlfd;		/* original case; table key is lower case */
+	gchar *xlfd;
 	gchar *path;
-	gboolean sized;		/* px/pt/avg parsed once */
-	gint px, pt, avg;	/* fields 7/8/12, -1 when not numeric */
-	gchar *family_key;	/* fields 1-6,11,13,14 joined, lower case */
+	gboolean sized;
+	gint px, pt, avg;
+	gchar *family_key;
 } BmFontFile;
 
 typedef struct {
 	gint advance;
-	gint ascent;		/* cell ascent used for baseline placement */
+	gint ascent;
 	gint rowbytes;
 	gint rows;
-	guchar *bits;		/* canonical: col c = bit (7 - c % 8) */
-	cairo_surface_t *surface;	/* lazy A8 mask */
+	guchar *bits;
+	cairo_surface_t *surface;
 } BmGlyph;
 
 typedef struct {
 	gchar *xlfd;
 	gint ascent, descent;
 	gint max_advance;
-	GPtrArray *store;	/* owns every BmGlyph */
-	GHashTable *glyphs;	/* codepoint -> BmGlyph (owned by store) */
+	GPtrArray *store;
+	GHashTable *glyphs;
 } BmEntry;
 
 struct _BitmapFont {
-	GList *entries;		/* BmEntry *, primary first */
+	GList *entries;
 };
 
-/* ---------------- font file index ---------------- */
 
 typedef struct {
-	GHashTable *files;	/* lower(XLFD) -> BmFontFile * */
-	GHashTable *aliases;	/* lower(name) -> target name */
-	GHashTable *family;	/* family_key -> GList of BmFontFile * */
+	GHashTable *files;
+	GHashTable *aliases;
+	GHashTable *family;
 	gboolean built;
 } BmIndex;
 
@@ -114,7 +80,6 @@ static void bm_index_add_dir(const gchar *dir)
 	path = g_build_filename(dir, "fonts.dir", NULL);
 	if (g_file_get_contents(path, &contents, NULL, NULL)) {
 		lines = g_strsplit(contents, "\n", 0);
-		/* line 0 is the entry count; then "file XLFD" */
 		for (i = 1; lines[i] && *lines[i]; i++) {
 			gchar *sep = strchr(lines[i], ' ');
 			BmFontFile *ff;
@@ -188,7 +153,6 @@ static void bm_index_add_dir(const gchar *dir)
 	g_free(path);
 }
 
-/* fields 1-6,11,13,14: everything size and resolution independent */
 static gchar *bm_family_key(const gchar *xlfd)
 {
 	gchar **f = g_strsplit(xlfd, "-", 0);
@@ -265,7 +229,6 @@ static void bm_index_build(void)
 	}
 }
 
-/* numeric XLFD field, -1 when wildcard or not a number */
 static gint bm_field_int(const gchar *field)
 {
 	gchar *end;
@@ -296,7 +259,6 @@ static void bm_file_sized(BmFontFile *ff)
 	g_strfreev(cf);
 }
 
-/* ---------------- file reading ---------------- */
 
 typedef struct {
 	guchar *data;
@@ -349,7 +311,6 @@ static gboolean bm_read_file(const gchar *path, BmBuffer *out)
 	return len > 0;
 }
 
-/* ---------------- entry / glyph lifetime ---------------- */
 
 static void bm_glyph_free(gpointer data)
 {
@@ -393,15 +354,13 @@ static BmEntry *bm_entry_new(void)
 	return e;
 }
 
-/* ---------------- PCF ---------------- */
 
 typedef struct {
 	const guchar *sec;
 	gsize size;
-	gboolean le;		/* payload byte order */
+	gboolean le;
 } BmPcfSec;
 
-/* byte-order aware readers: le = least significant byte first */
 static guint32 bm_rd32(const guchar *p, gboolean le)
 {
 	return le ? (guint32) p[0] | ((guint32) p[1] << 8) |
@@ -424,8 +383,6 @@ static gboolean bm_pcf_toc_order(const BmBuffer *buf, gboolean *le)
 {
 	if (buf->len < 8)
 		return FALSE;
-	/* magic bytes 01 66 63 70 are the little-endian spelling of
-	 * PCF_FILE_VERSION (0x70636601) */
 	if (buf->data[0] == 0x01 && buf->data[1] == 0x66 &&
 	    buf->data[2] == 0x63 && buf->data[3] == 0x70) {
 		*le = TRUE;
@@ -624,7 +581,6 @@ static gboolean bm_pcf_load(const BmBuffer *buf, const gchar *xlfd,
 	g_free(m);
 	m = NULL;
 
-	/* codepoint -> glyph index -> glyph object */
 	if (bm_pcf_section(buf, le, 0x20, &sec) && sec.size >= 14) {
 		const guchar *p = sec.sec + 4;
 
@@ -661,10 +617,7 @@ static gboolean bm_pcf_load(const BmBuffer *buf, const gchar *xlfd,
 	return TRUE;
 }
 
-/* ---------------- BDF ---------------- */
 
-/* BDF hex rows are left-justified in whole nibbles; fold the digit
- * stream into bytes so odd digit counts land on the right bits. */
 static void bm_hex_row(const gchar *hex, guchar *dst, gint nbytes)
 {
 	guint acc = 0;
@@ -851,7 +804,6 @@ static gboolean bm_bdf_load(const BmBuffer *buf, const gchar *xlfd,
 	return TRUE;
 }
 
-/* ---------------- file dispatch ---------------- */
 
 static BmEntry *bm_parse_file(const gchar *path, const gchar *xlfd)
 {
@@ -872,7 +824,6 @@ static BmEntry *bm_parse_file(const gchar *path, const gchar *xlfd)
 	return e;
 }
 
-/* ---------------- resolution ---------------- */
 
 static BmEntry *bm_load_name(const gchar *name, gint depth);
 
@@ -903,10 +854,6 @@ static BmEntry *bm_pattern_load(const gchar *lower_name)
 	return e;
 }
 
-/*
- * Scale the nearest same-family file font to the requested size.
- * Returns NULL past the measured X server ceiling (see file header).
- */
 static BmEntry *bm_scale_load(const gchar *name, gchar **fields)
 {
 	gchar *fkey;
@@ -1074,7 +1021,6 @@ static BmEntry *bm_load_name(const gchar *name, gint depth)
 	return e;
 }
 
-/* ---------------- glyph surfaces and drawing ---------------- */
 
 static cairo_surface_t *bm_glyph_surface(BmGlyph *g)
 {
@@ -1108,7 +1054,6 @@ static cairo_surface_t *bm_glyph_surface(BmGlyph *g)
 	return surf;
 }
 
-/* first entry carrying the glyph; primary only for byte drawing */
 static BmGlyph *bm_lookup(const BitmapFont *font, guint32 cp,
 			  gboolean primary_only, BmEntry **entry_out)
 {
@@ -1149,7 +1094,6 @@ static void bm_blit(cairo_t *cr, BmGlyph *g, gint pen, gint baseline,
 	cairo_restore(cr);
 }
 
-/* ---------------- public API ---------------- */
 
 BitmapFont *bitmap_font_load(const gchar *name)
 {

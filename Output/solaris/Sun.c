@@ -1,5 +1,3 @@
-/* Sun.c; data to be exported for the plugin to be used by XMMS */
-
 #include "Sun.h"
 #include <glib.h>
 #include "config.h"

@@ -25,12 +25,6 @@
 #include "cdinfo.h"
 #include "xmms/i18n.h"
 
-/*
- * Function cdda_cdinfo_flush (cdinfo)
- *
- *    Free all information stored about the CD.
- *
- */
 void cdda_cdinfo_flush(cdinfo_t * cdinfo)
 {
 	trackinfo_t *t;
@@ -57,12 +51,6 @@ void cdda_cdinfo_flush(cdinfo_t * cdinfo)
 }
 
 
-/*
- * Function cdda_cdinfo_delete (cdinfo)
- *
- *    Free the indicated `cdinfo' structure.
- *
- */
 void cdda_cdinfo_delete(cdinfo_t * cdinfo)
 {
 	cdda_cdinfo_flush(cdinfo);
@@ -70,12 +58,6 @@ void cdda_cdinfo_delete(cdinfo_t * cdinfo)
 }
 
 
-/*
- * Function cdda_cdinfo_new ()
- *
- *    Allocate a new `cdinfo' structure and return it.
- *
- */
 cdinfo_t *cdda_cdinfo_new(void)
 {
 	cdinfo_t *ret;
@@ -86,19 +68,10 @@ cdinfo_t *cdda_cdinfo_new(void)
 }
 
 
-/*
- * Function cdda_cdinfo_track_set (cdinfo, num, artist, title)
- *
- *    Set `artist', and `title' for a track `num'.  If the CD is a
- *    singleartist disc, the `artist' on each track should be set to
- *    NULL.
- *
- */
 void cdda_cdinfo_track_set(cdinfo_t *cdinfo, int num, char *artist, char *title)
 {
 	trackinfo_t *track;
 
-	/* Check bounds */
 	if (num < 1 || num >= 100)
 		return;
 
@@ -110,13 +83,6 @@ void cdda_cdinfo_track_set(cdinfo_t *cdinfo, int num, char *artist, char *title)
 }
 
 
-/*
- * Function cdda_cdinfo_cd_set (cdinfo, cdname, cdartist)
- *
- *    Set name and artist for a cd.  If CD is a multiartist disc, the
- *    `artist' should be set to NULL.
- *
- */
 void cdda_cdinfo_cd_set(cdinfo_t *cdinfo, char *cdname, char *cdartist)
 {
 	cdinfo->albname = cdname;
@@ -125,20 +91,10 @@ void cdda_cdinfo_cd_set(cdinfo_t *cdinfo, char *cdname, char *cdartist)
 }
 
 
-/*
- * Function cdda_cdinfo_get (cdinfo, num, artist, album, title)
- *
- *    Get artist, album, and title of the indicated track (i.e. store
- *    them in the specified pointers).  Return 0 upon success, or -1
- *    of track did not exist.  The returned name must be subsequently
- *    freed using g_free().
- *
- */
 int cdda_cdinfo_get(cdinfo_t *cdinfo, int num, char **artist, char **album, char **title)
 {
 	trackinfo_t *track = cdinfo->tracks + num;
 
-	/* Check validity */
 	if (!cdinfo->is_valid || num < 1 || num >= 100)
 		return -1;
 
@@ -151,27 +107,16 @@ int cdda_cdinfo_get(cdinfo_t *cdinfo, int num, char **artist, char **album, char
 }
 
 
-/*
- * Function cdda_cdinfo_write_file
- *
- * Writes the cdinfo_t structure to disk.
- */
-
-
 void cdda_cdinfo_write_file(guint32 cddb_discid, cdinfo_t *cdinfo)
 {
-	/*
-	 * We currently identify cdinfo on disk with the CDDB-discid.
-	 * Maybe it would be smarter to use the cdindex id instead?
-	 */
-	
+
 	char *filename;
 	ConfigFile *cfg;
 	char sectionname[10], trackstr[16];
 	int i, numtracks = CLAMP(cddb_discid & 0xff, 0, 99);
 
 	sprintf(sectionname, "%08x", cddb_discid);
-	
+
 	filename = g_strconcat(g_get_home_dir(), "/.xmms/cdinfo", NULL);
 	if ((cfg = xmms_cfg_open_file(filename)) == NULL)
 		cfg = xmms_cfg_new();
@@ -196,18 +141,11 @@ void cdda_cdinfo_write_file(guint32 cddb_discid, cdinfo_t *cdinfo)
 		}
 	}
 	if (!xmms_cfg_write_file(cfg, filename))
-		/*FIXME */;
+		 ;
 	xmms_cfg_free(cfg);
 	g_free(filename);
 }
 
-/*
- * Function cdda_cdinfo_read_file
- *
- * Tries to find and read a album from the disk-cache.
- *
- * Returns true if the album is found.
- */
 
 gboolean cdda_cdinfo_read_file(guint32 cddb_discid, cdinfo_t *cdinfo)
 {
@@ -218,7 +156,7 @@ gboolean cdda_cdinfo_read_file(guint32 cddb_discid, cdinfo_t *cdinfo)
 	gboolean track_found;
 
 	sprintf(sectionname, "%08x", cddb_discid);
-	
+
 	filename = g_strconcat(g_get_home_dir(), "/.xmms/cdinfo", NULL);
 	if ((cfg = xmms_cfg_open_file(filename)) == NULL)
 	{

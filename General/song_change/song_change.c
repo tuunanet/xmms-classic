@@ -33,10 +33,10 @@ static GtkWidget *cmd_entry, *cmd_after_entry, *cmd_end_entry;
 
 GeneralPlugin sc_gp =
 {
-	NULL,			/* handle */
-	NULL,			/* filename */
-	-1,			/* xmms_session */
-	NULL,			/* Description */
+	NULL,
+	NULL,
+	-1,
+	NULL,
 	init,
 	NULL,
 	configure,
@@ -80,7 +80,6 @@ static void init(void)
 	read_config();
 
 	previous_song = -1;
-	/* gtk_timeout_add() is g_timeout_add(). */
 	timeout_tag = g_timeout_add(100, timeout_func, NULL);
 }
 
@@ -99,8 +98,6 @@ static void cleanup(void)
 	signal(SIGCHLD, SIG_DFL);
 }
 
-/* gtk_widget_destroyed(): clear the static pointer when the window
- * dies. */
 static void configure_destroyed(GtkWidget * widget, gpointer data)
 {
 	*(GtkWidget **) data = NULL;
@@ -144,8 +141,6 @@ static void warn_user(void)
 				     GTK_WINDOW(configure_win));
 	gtk_window_set_modal(GTK_WINDOW(warn_win), TRUE);
 
-	/* gtk_container_set_border_width() has no GTK4 equivalent: the
-	 * margins live on the child. */
 
 	warn_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
 	gtk_widget_set_margin_start(warn_vbox, 10);
@@ -159,14 +154,10 @@ static void warn_user(void)
 		"double quotes (\").  Not doing so might be a "
 		"security risk.  Continue anyway?"));
 	gtk_label_set_justify(GTK_LABEL(warn_desc), GTK_JUSTIFY_LEFT);
-	/* gtk_misc_set_alignment() has no GTK4 equivalent on non-label
-	 * widgets; GtkLabel uses xalign/yalign. */
 	gtk_label_set_xalign(GTK_LABEL(warn_desc), 0.0);
 	gtk_box_append(GTK_BOX(warn_vbox), warn_desc);
 	gtk_label_set_wrap(GTK_LABEL(warn_desc), TRUE);
 
-	/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END becomes a
-	 * homogeneous box aligned to the end of the window. */
 	warn_bbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 	gtk_box_set_homogeneous(GTK_BOX(warn_bbox), TRUE);
 	gtk_widget_set_halign(warn_bbox, GTK_ALIGN_END);
@@ -178,8 +169,6 @@ static void warn_user(void)
 	g_signal_connect_swapped(warn_yes, "clicked",
 				 G_CALLBACK(gtk_window_destroy), warn_win);
 	gtk_box_append(GTK_BOX(warn_bbox), warn_yes);
-	/* GTK2 flagged the button GTK_CAN_DEFAULT and grabbed it;
-	 * GTK4 has one default widget per window. */
 	gtk_window_set_default_widget(GTK_WINDOW(warn_win), warn_yes);
 
 	warn_no = gtk_button_new_with_label(_("No"));
@@ -232,22 +221,18 @@ static void configure(void)
 	GtkWidget *configure_bbox, *configure_ok, *configure_cancel;
 	GtkWidget *song_frame, *song_vbox;
 	char *temp;
-	
+
 	if (configure_win)
 		return;
 
 	read_config();
 
 	configure_win = gtk_window_new();
-	/* gtk_widget_destroyed(): clear the static pointer when the
-	 * window dies. */
 	g_signal_connect(configure_win, "destroy",
 			 G_CALLBACK(configure_destroyed), &configure_win);
 	gtk_window_set_title(GTK_WINDOW(configure_win),
 			     _("Song Change Configuration"));
-	
-	/* gtk_container_set_border_width() has no GTK4 equivalent: the
-	 * margins live on the child. */
+
 
 	configure_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
 	gtk_widget_set_margin_start(configure_vbox, 10);
@@ -264,12 +249,10 @@ static void configure(void)
 	gtk_widget_set_margin_top(song_vbox, 5);
 	gtk_widget_set_margin_bottom(song_vbox, 5);
 	gtk_frame_set_child(GTK_FRAME(song_frame), song_vbox);
-	
+
 	cmd_desc = gtk_label_new(_(
 		   "Shell-command to run when xmms starts a new song."));
 	gtk_label_set_justify(GTK_LABEL(cmd_desc), GTK_JUSTIFY_LEFT);
-	/* gtk_misc_set_alignment() has no GTK4 equivalent on non-label
-	 * widgets; GtkLabel uses xalign/yalign. */
 	gtk_label_set_xalign(GTK_LABEL(cmd_desc), 0.0);
 	gtk_box_append(GTK_BOX(song_vbox), cmd_desc);
 	gtk_label_set_wrap(GTK_LABEL(cmd_desc), TRUE);
@@ -287,7 +270,6 @@ static void configure(void)
 	gtk_box_append(GTK_BOX(cmd_hbox), cmd_entry);
 	gtk_widget_set_hexpand(cmd_entry, TRUE);
 
-	/* gtk_hseparator_new() is gtk_separator_new(). */
 	sep1 = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
 	gtk_box_append(GTK_BOX(song_vbox), sep1);
 	gtk_widget_set_vexpand(sep1, TRUE);
@@ -363,10 +345,6 @@ static void configure(void)
 	gtk_label_set_wrap(GTK_LABEL(f_desc), TRUE);
 
 
-
-
-	/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END becomes a
-	 * homogeneous box aligned to the end of the window. */
 	configure_bbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 	gtk_box_set_homogeneous(GTK_BOX(configure_bbox), TRUE);
 	gtk_widget_set_halign(configure_bbox, GTK_ALIGN_END);
@@ -375,8 +353,6 @@ static void configure(void)
 	configure_ok = gtk_button_new_with_label(_("OK"));
 	g_signal_connect(configure_ok, "clicked", G_CALLBACK(configure_ok_cb), NULL);
 	gtk_box_append(GTK_BOX(configure_bbox), configure_ok);
-	/* GTK2 flagged each button GTK_CAN_DEFAULT and grabbed OK;
-	 * GTK4 has one default widget per window. */
 	gtk_window_set_default_widget(GTK_WINDOW(configure_win), configure_ok);
 
 	configure_cancel = gtk_button_new_with_label(_("Cancel"));
@@ -400,22 +376,16 @@ static void execute_command(char *cmd)
 	signal(SIGCHLD, bury_child);
 	if (fork() == 0)
 	{
-		/* We don't want this process to hog the audio device etc */
 		for (i = 3; i < 255; i++)
 			close(i);
 		execv("/bin/sh", argv);
 	}
 }
 
-/*
- * escape_shell_chars()
- *
- * Escapes characters that are special to the shell inside double quotes.
- */
 
 static char* escape_shell_chars(const char *string)
 {
-	const char *special = "$`\"\\"; /* Characters to escape */
+	const char *special = "$`\"\\";
 	const char *in = string;
 	char *out;
 	char *escaped;
@@ -442,23 +412,6 @@ static char* escape_shell_chars(const char *string)
 }
 
 
-
-/* Format codes:
- *
- *   F - frequency (in hertz)
- *   c - number of channels
- *   f - filename (full path)
- *   l - length (in milliseconds)
- *   n - name
- *   r - rate (in bits per second)
- *   s - name (since everyone's used to it)
- *   t - playlist position (%02d)
- *   p - currently playing (1 or 0)
- */
-/* do_command(): do @cmd after replacing the format codes
-   @cmd: command to run
-   @current_file: file name of current song
-   @pos: playlist_pos */
 void do_command(char *cmd, const char *current_file, int pos)
 {
 	int length, rate, freq, nch;
@@ -518,7 +471,6 @@ void do_command(char *cmd, const char *current_file, int pos)
 		if (shstring)
 		{
 			execute_command(shstring);
-			/* FIXME: This can possibly be freed too early */
 			g_free(shstring);
 		}
 	}
@@ -533,14 +485,11 @@ static int timeout_func(gpointer data)
 	static gboolean cmd_after_already_run = FALSE;
 	char *current_file;
 
-	/* GDK_THREADS_ENTER/LEAVE are gone: GTK4 has no GTK lock. This
-	 * runs in the main loop (g_timeout_add), so it already holds
-	 * the GTK thread. */
 
 	playing = xmms_remote_is_playing(sc_gp.xmms_session);
 	pos = xmms_remote_get_playlist_pos(sc_gp.xmms_session);
 	current_file = xmms_remote_get_playlist_file(sc_gp.xmms_session, pos);
-	
+
 	if ((pos != previous_song ||
 	     (!previous_file && current_file) ||
 	     (previous_file && !current_file) ||

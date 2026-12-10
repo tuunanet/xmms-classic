@@ -29,9 +29,6 @@ void eqslider_set_position(EqSlider * es, gfloat pos)
 	draw_widget(es);
 }
 
-/* Mouse wheel adjustment, called from the equalizer window's scroll
- * handler with dir -1 (wheel up) or +1 (wheel down); one step is two
- * pixels like the GTK1 wheel path. */
 void eqslider_scroll(EqSlider * es, gint dir)
 {
 	es->es_position += dir * 2;

@@ -20,16 +20,12 @@
 #include "xmms.h"
 #include "xmms_logo.xpm"
 
-/*
- * The different sections are kept in alphabetical order
- */
 
 static const char *credit_text[] =
 {N_("Main Programming:") ,
 	N_("Peter Alm"),
 	NULL,
  N_("Additional Programming:"),
-	/* I18N: UTF-8 Translation: "H\303\245vard Kv\303\245len" */
 	N_("Haavard Kvaalen"),
 	N_("Derrik Pates"),
 	NULL,
@@ -49,9 +45,7 @@ static const char *credit_text[] =
  	N_("Ian 'Hixie' Hickson"),
 	N_("higway (MMX)"),
 	N_("Michael Hipp and others (MPG123 engine)"),
-	/* I18N: UTF-8 translation: "Olle H\303\244lln\303\244s ..." */
 	N_("Olle Hallnas (compiling fixes)"),
-	/* I18N: UTF-8 translation: "Matti H\303\244m\303\244l\303\244inen" */
 	N_("Matti Hamalainen"),
 	N_("David Jacoby"),
 	N_("Osamu Kayasono (3DNow!/MMX)"),
@@ -68,7 +62,6 @@ static const char *credit_text[] =
 	N_("Josip Rodin"),
 	N_("Pablo Saratxaga (i18n)"),
 	N_("Carl van Schaik (pro logic plugin)"),
-	/* I18N: UTF-8 translation: "J\303\266rg Schuler" */
 	N_("Joerg Schuler"),
 	N_("Charles Sielski (irman plugin)"),
 	N_("Espen Skoglund"),
@@ -89,29 +82,23 @@ static const char *credit_text[] =
 	N_("Thomas Nilsson"),
 	NULL,
  N_("Support and Docs:"),
-	/* I18N: UTF-8 translation: "Olle H\303\244lln\303\244s" */
 	N_("Olle Hallnas"),
 	NULL, NULL};
 
 static const char *translators[] =
 {
  N_("Afrikaans:"),
-	/* I18N: UTF-8 translation: "Schalk W. Cronj\303\251" */
 	N_("Schalk W. Cronje"), NULL,
  N_("Albanian:"),
 	N_("Naim Daka"), NULL,
  N_("Azerbaijani:"),
-	/* I18N: UTF-8 translation: "M\311\231tin \306\217mirov" */
 	N_("Metin Amiroff"),
-	/* I18N: UTF-8 translation: "Vasif \304\260smay\304\261lo\304\237lu" */
 	N_("Vasif Ismailoglu"), NULL,
  N_("Basque:"),
-	/* I18N: UTF-8 translation: "I\303\261igo Salvador Azurmendi" */
 	N_("Inigo Salvador Azurmendi"), NULL,
  N_("Belarusian:"),
 	N_("Smaliakou Zmicer"), NULL,
  N_("Bosnian:"),
-	/* I18N: UTF-8 translation: "Amila Akagi\304\207" */
 	N_("Amila Akagic"),
 	N_("Grabovica Eldin"), N_("Vedran Ljubovic"), NULL,
  N_("Brazilian Portuguese:"),
@@ -126,7 +113,6 @@ static const char *translators[] =
  N_("Croatian:"),
 	N_("Vlatko Kosturjak"), N_("Vladimir Vuksan"), NULL,
  N_("Czech:"),
-	/* I18N: UTF-8 translation: "Vladim\303\255r Marek" */
 	N_("Vladimir Marek"),
 	N_("Radek Vybiral"), NULL,
  N_("Danish:"),
@@ -144,9 +130,7 @@ static const char *translators[] =
  N_("French:"),
 	N_("Arnaud Boissinot"), N_("Eric Fernandez-Bellot"), NULL,
  N_("Galician:"),
-	/* I18N: UTF-8 translation: "Alberto Garc\303\255a" */
 	N_("Alberto Garcia"),
-	/* I18N: UTF-8 translation: "David Fern\303\241ndez Vaamonde" */
 	N_("David Fernandez Vaamonde"), NULL,
  N_("Georgian:"),
 	N_("Aiet Kolkhi"), NULL,
@@ -170,13 +154,11 @@ static const char *translators[] =
  N_("Lithuanian:"),
 	N_("Gediminas Paulauskas"), NULL,
  N_("Latvian:"),
-	/* I18N: UTF-8 translation: "Juris Kudi\305\206\305\241" */
 	N_("Juris Kudins"),
 	N_("Vitauts Stochka"), NULL,
  N_("Malay:"),
 	N_("Muhammad Najmi Ahmad Zabidi"), NULL,
  N_("Norwegian:"),
-	/* I18N: UTF-8 translation: "Andreas Bergstr\303\270m" */
 	N_("Andreas Bergstrom"),
 	N_("Terje Bjerkelia"), N_("Haavard Kvaalen"), N_("Roy-Magne Mo"),
 	N_("Espen Skoglund"), NULL,
@@ -186,7 +168,6 @@ static const char *translators[] =
 	N_("Jorge Costa"), NULL,
  N_("Romanian:"),
 	N_("Florin Grad"),
-	/* I18N: UTF-8 translation: "Mi\305\237u Moldovan" */
 	N_("Misu Moldovan"), NULL,
  N_("Russian:"),
 	N_("Valek Filippov"), N_("Alexandr P. Kovalenko"),
@@ -199,7 +180,6 @@ static const char *translators[] =
 	N_("Tadej Panjtar"), N_("Tomas Hornocek"), N_("Jan Matis"), NULL,
  N_("Spanish:"),
 	N_("Fabian Mandelbaum"), N_("Jordi Mallach"),
-	/* I18N: UTF-8 translation: "Juan Manuel Garc\303\255a Molina" */
 	N_("Juan Manuel Garcia Molina"), NULL,
  N_("Swedish:"),
 	N_("David Hedbor"), N_("Olle Hallnas"),
@@ -210,7 +190,6 @@ static const char *translators[] =
 	N_("Pramote Khuwijitjaru"), N_("Supphachoke Suntiwichaya"), NULL,
  N_("Turkish:"),
 	N_("Nazmi Savga"),
-	/* I18N: UTF-8 translation: "\303\226mer Fad\304\261l Usta" */
 	N_("Omer Fadil Usta"), NULL,
  N_("Ukrainian:"),
 	N_("Dmytro Koval'ov"), NULL,
@@ -225,8 +204,6 @@ static const char *translators[] =
 	NULL
 };
 
-/* One row of a credit list: the category right-aligned like GtkCList's
- * column 0 was, the entry starting the second column. */
 static void credit_list_append(GtkWidget * list, const gchar * left,
 			       const gchar * right)
 {
@@ -250,8 +227,6 @@ static GtkWidget* generate_credit_list(const char *text[], gboolean sec_space)
 	GtkWidget *list, *scrollwin;
 	int i = 0;
 
-	/* GtkCList with non-selectable rows becomes a GtkListBox in
-	 * selection mode NONE. */
 	list = gtk_list_box_new();
 	gtk_list_box_set_selection_mode(GTK_LIST_BOX(list), GTK_SELECTION_NONE);
 
@@ -286,8 +261,6 @@ static GtkWidget* generate_credit_list(const char *text[], gboolean sec_space)
 }
 
 
-/* gtk_widget_destroyed(): clear the static pointer when the window
- * dies. */
 static void about_destroyed(GtkWidget * widget, gpointer data)
 {
 	*(GtkWidget **) data = NULL;
@@ -315,8 +288,6 @@ void show_about_window(void)
 	widget_connect_key(about_window, util_dialog_keypress_cb, NULL);
 
 	about_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
-	/* gtk_container_set_border_width() has no GTK4 equivalent: the
-	 * margins live on the child. */
 	gtk_widget_set_margin_start(about_vbox, 10);
 	gtk_widget_set_margin_end(about_vbox, 10);
 	gtk_widget_set_margin_top(about_vbox, 10);
@@ -327,10 +298,6 @@ void show_about_window(void)
 		xmms_logo_texture = gdk_texture_new_for_pixbuf(
 			gdk_pixbuf_new_from_xpm_data((const char **) xmms_logo));
 
-	/* gtk_hbox_new(TRUE, 0): homogeneous box. The logo frame loses
-	 * gtk_frame_set_shadow_type(), which GTK4 dropped; the XPM
-	 * paints opaque, so the mask the GTK2 pixmap carried is not
-	 * needed. */
 	about_credits_logo_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
 	gtk_box_set_homogeneous(GTK_BOX(about_credits_logo_box), TRUE);
 	gtk_box_append(GTK_BOX(about_vbox), about_credits_logo_box);
@@ -369,8 +336,6 @@ void show_about_window(void)
 	gtk_notebook_append_page(GTK_NOTEBOOK(about_notebook), list,
 				 gtk_label_new(_("Translators")));
 
-	/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END becomes a
-	 * homogeneous box aligned to the end of the window. */
 	bbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 	gtk_box_set_homogeneous(GTK_BOX(bbox), TRUE);
 	gtk_widget_set_halign(bbox, GTK_ALIGN_END);
@@ -380,8 +345,6 @@ void show_about_window(void)
 	g_signal_connect_swapped(close_btn, "clicked",
 				 G_CALLBACK(gtk_window_destroy), about_window);
 	gtk_box_append(GTK_BOX(bbox), close_btn);
-	/* GTK2 flagged the button GTK_CAN_DEFAULT and grabbed it;
-	 * GTK4 has one default widget per window. */
 	gtk_window_set_default_widget(GTK_WINDOW(about_window), close_btn);
 
 	gtk_window_present(GTK_WINDOW(about_window));

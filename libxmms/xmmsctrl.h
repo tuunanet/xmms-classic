@@ -26,7 +26,7 @@
 extern "C" {
 #endif
 
-gint xmms_connect_to_session(gint session);	/* Do NOT use this! This is only for control socket initialization now. */
+gint xmms_connect_to_session(gint session);
 void xmms_remote_playlist(gint session, gchar ** list, gint num, gboolean enqueue);
 gint xmms_remote_get_version(gint session);
 void xmms_remote_playlist_add(gint session, GList * list);
@@ -79,12 +79,9 @@ gfloat xmms_remote_get_eq_band(gint session, gint band);
 void xmms_remote_set_eq(gint session, gfloat preamp, gfloat *bands);
 void xmms_remote_set_eq_preamp(gint session, gfloat preamp);
 void xmms_remote_set_eq_band(gint session, gint band, gfloat value);
-/* Added in XMMS 1.2.1 */
 void xmms_remote_quit(gint session);
-/* Added in XMMS 1.2.6 */
 void xmms_remote_play_pause(gint session);
 void xmms_remote_playlist_ins_url_string(gint session, gchar * string, gint pos);
-/* Added in XMMS 1.2.11 */
 void xmms_remote_playqueue_add(gint session, gint pos);
 void xmms_remote_playqueue_remove(gint session, gint pos);
 void xmms_remote_playqueue_clear(gint session);
@@ -92,12 +89,11 @@ gint xmms_remote_get_playqueue_length(gint session);
 gint xmms_remote_get_playqueue_pos_from_playlist_pos(gint session, gint pos);
 gint xmms_remote_get_playlist_pos_from_playqueue_pos(gint session, gint pos);
 
-	
+
 #ifdef __cplusplus
 }
 #endif
 
-/* Deprecated APIs */
 void xmms_remote_play_files(gint session, GList * list);
 
 #define xmms_remote_add_files(session,list) \

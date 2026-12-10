@@ -73,7 +73,6 @@
 # define CD_FRAMESIZE_RAW 2352
 #endif
 
-/* Number of frames that are read at once in dae mode */
 #define CDDA_DAE_FRAMES 8
 
 #ifndef CDDA_HAS_READAUDIO
@@ -85,9 +84,6 @@ int read_audio_data(int fd, int pos, int num, void *buf);
 
 
 #ifdef __FreeBSD__
-/*
- * FreeBSD won't be able to detect media changes if using O_NONBLOCK
- */
 #define CDOPENFLAGS O_RDONLY
 #else
 #define CDOPENFLAGS (O_RDONLY | O_NONBLOCK)
@@ -129,10 +125,6 @@ struct cdda_msf
 	} flags;
 };
 
-/*
- * Note: This macro will convert to a LBA representation of the MSF
- * address, not to a true LBA address, as we don't subtract the offset
- */
 #define LBA(msf) ((msf.minute * 60 + msf.second) * 75 + msf.frame)
 
 #define CDDA_MSF_OFFSET 150

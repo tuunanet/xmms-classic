@@ -43,9 +43,6 @@ void esdout_reset_playerid(void)
 	player = -1;
 }
 
-/*
- * Find the stream id, and set stream volume to 'persistent' value.
- */
 void esdout_mixer_init(void)
 {
 	esdout_fetch_volume(NULL, NULL);
@@ -53,15 +50,6 @@ void esdout_mixer_init(void)
 		esdout_set_volume(lp, rp);
 }
 
-/*
- * Grab the stream volume from the server.  The problem here is that
- * ESD does not have a built-in function for finding the player ID of
- * a specific player - nor does it let us know what the player ID is
- * when the player is created! So, we grab 'allinfo' and scan the
- * returned player list for the string which we know is our player
- * name (esd_cfg.playername) This function seems to take a long time
- * to run... I'm not sure where to start optimizing, however...
- */
 void esdout_fetch_volume(int *l, int *r)
 {
 	int fd;
@@ -71,7 +59,6 @@ void esdout_fetch_volume(int *l, int *r)
 	if ((fd = esd_open_sound(esd_cfg.hostname)) != -1 &&
 	    (all_info = esd_get_all_info(fd)) != NULL)
 	{
-		/* scan linked list for our playername */
 		for (info = all_info->player_list; info != NULL; info = info->next)
 			if (!strcmp(esd_cfg.playername, info->name))
 				break;
@@ -81,10 +68,6 @@ void esdout_fetch_volume(int *l, int *r)
 			player = info->source_id;
 			if (l && r)
 			{
-				/*
-				 * Sometimes we call with NULL
-				 * args to fetch the player num
-				 */
 				*l = (info->left_vol_scale * 100) / 256;
 				*r = (info->right_vol_scale * 100) / 256;
 			}
@@ -109,16 +92,8 @@ void esdout_get_volume(int *l, int *r)
 	}
 	else
 	{
-		/*
-		 * We assume that the volume hasn't changed from the
-		 * 'persistant' value. Constantly polling takes too
-		 * much time/resources.  Commenting this section out
-		 * will consistently check the ESD server to see if
-		 * someone else changed our stream volume.
-		 */
 		*l = lp;
 		*r = rp;
-/*  		esdout_fetch_volume(l, r); */
 	}
 }
 

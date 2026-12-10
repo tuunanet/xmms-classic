@@ -30,7 +30,6 @@ static GtkWidget *equalizerwin_delete_window = NULL;
 static GtkWidget *equalizerwin_delete_auto_window = NULL;
 static GtkWidget *equalizerwin_configure_window = NULL;
 
-/* One GtkFileDialog at a time. */
 static GtkFileDialog *equalizerwin_load_filesel = NULL;
 static GtkFileDialog *equalizerwin_load_winamp_filesel = NULL;
 static GtkFileDialog *equalizerwin_import_winamp_filesel = NULL;
@@ -39,8 +38,6 @@ static GtkFileDialog *equalizerwin_save_winamp_filesel = NULL;
 
 static GtkWidget *eqconfwin_options_eqdf_entry, *eqconfwin_options_eqef_entry;
 
-/* The equalizer's 1x composition surface and the GtkDrawingArea that
- * paints it at the skin scale. */
 cairo_surface_t *equalizerwin_bg;
 static GtkWidget *equalizerwin_area = NULL;
 
@@ -54,10 +51,6 @@ static EqGraph *equalizerwin_graph;
 static EqSlider *equalizerwin_preamp, *equalizerwin_bands[10];
 static HSlider *equalizerwin_volume, *equalizerwin_balance;
 
-/* The Presets button's menu: the model, the single action behind every
- * entry and the popover that shows it live here.
- * Dispatch still runs through equalizerwin_presets_menu_cb() below, which
- * keeps the action enum it has always had. */
 static GMenu *equalizerwin_presets_menu = NULL;
 static GSimpleActionGroup *equalizerwin_presets_actions = NULL;
 static GtkWidget *equalizerwin_presets_popover = NULL;
@@ -88,8 +81,6 @@ enum
 	EQUALIZER_PRESETS_DELETE_AUTOPRESET, EQUALIZER_PRESETS_CONFIGURE
 };
 
-/* One action ("eq.activate") carries the enum above as its int32 target, so
- * every menu item maps onto the same switch. */
 static void equalizerwin_presets_menu_append(GMenu * menu, const gchar * label,
 					     gint action)
 {
@@ -101,16 +92,12 @@ static void equalizerwin_presets_menu_append(GMenu * menu, const gchar * label,
 	g_object_unref(item);
 }
 
-/* An unlabeled section renders as a separator (the <Separator> rows
- * inside the Load and Save branches). */
 static void equalizerwin_presets_menu_append_section(GMenu * parent, GMenu * section)
 {
 	g_menu_append_section(parent, NULL, G_MENU_MODEL(section));
 	g_object_unref(section);
 }
 
-/* GMenu takes its own reference on everything appended to it, so each
- * branch is unreferenced once it is full. */
 static void equalizerwin_create_presets_menu(void)
 {
 	GMenu *branch, *section;
@@ -173,10 +160,6 @@ static void equalizerwin_presets_action(GSimpleAction * action, GVariant * param
 				     NULL);
 }
 
-/* Model, action group and popover. Called from equalizerwin_create_gtk(),
- * which runs again from equalizerwin_recreate(): the model and the action
- * group are singletons, the popover is a child of the drawing area and is
- * rebuilt with it. */
 static void equalizerwin_create_presets_popup(void)
 {
 	static const GActionEntry entries[] =
@@ -206,10 +189,6 @@ void equalizerwin_set_shape_mask(void)
 	if (cfg.show_wm_decorations)
 		return;
 
-	/* The A1 raster skin.c keeps for the equalizer (region.txt,
-	 * "Equalizer"/"EqualizerWS" at the current scale and shade) is the
-	 * window's region. GTK4 has no shape API, so
-	 * dock_apply_shape_mask() puts the region on the X window. */
 	dock_apply_shape_mask(equalizerwin,
 			      skin_get_mask(SKIN_MASK_EQ,
 					    EQUALIZER_SCALE + 1,
@@ -229,8 +208,6 @@ void equalizerwin_set_scale(gint extra_scale)
 		dock_resize(dock_window_list, equalizerwin, 275 * scale, height * scale);
 	else
 		dock_resize(dock_window_list, equalizerwin, 275, height);
-	/* After the resize, for the same XWayland shape-region reason as
-	 * set_doublesize(). */
 	equalizerwin_set_shape_mask();
 	draw_equalizer_window(TRUE);
 }
@@ -260,8 +237,6 @@ void equalizerwin_set_shade_menu_cb(gboolean shaded)
 		hide_widget(equalizerwin_balance);
 	}
 
-	/* After dock_shade() resized the window (see
-	 * equalizerwin_set_doublesize()). */
 	equalizerwin_set_shape_mask();
 	draw_equalizer_window(TRUE);
 }
@@ -274,17 +249,12 @@ void equalizerwin_shade_toggle(void)
 void equalizerwin_set_shade(gboolean shaded)
 {
 	equalizerwin_set_shade_menu_cb(shaded);
-	/* Keep mainwin's Options check item in step. */
 	mainwin_menu_set_checked("opt-eq-shade", shaded);
 }
 
 void equalizerwin_raise(void)
 {
 	if (cfg.equalizer_visible)
-		/* gtk_window_present() is the only way to stack a
-		 * window, and it also focuses it - harmless here,
-		 * because equalizerwin_raise() only runs on a button
-		 * press on this window, which focuses it anyway. */
 		gtk_window_present(GTK_WINDOW(equalizerwin));
 }
 
@@ -311,8 +281,6 @@ void equalizerwin_presets_pushed(void)
 	gint x_root = 0, y_root = 0, origin_x = 0, origin_y = 0;
 	GdkRectangle pointing;
 
-	/* widget_event_update_pointer() asks where the pointer is right
-	 * now, in root coordinates (see widget.h). */
 	widget_event_update_pointer(equalizerwin, &event);
 	x_root = (gint) event.x_root;
 	y_root = (gint) event.y_root;
@@ -320,9 +288,6 @@ void equalizerwin_presets_pushed(void)
 	if (!equalizerwin_presets_popover)
 		return;
 
-	/* The popover is a child of the drawing area, so it is pointed at
-	 * the pointer in drawing-area coordinates; GTK4 has no menu popup
-	 * at arbitrary root coordinates. */
 	widget_surface_root_origin(equalizerwin, &origin_x, &origin_y);
 	pointing.x = x_root - origin_x;
 	pointing.y = y_root - origin_y;
@@ -384,9 +349,6 @@ void draw_equalizer_window(gboolean force)
 					       116, scale);
 		else
 		{
-			/* Only the widgets that actually redrew recompose
-			 * their rect; everything else in the surface is
-			 * already current. */
 			wl = equalizerwin_wlist;
 			while (wl)
 			{
@@ -428,9 +390,6 @@ static gboolean inside_sensitive_widgets(gint x, gint y)
 		inside_widget(x, y, equalizerwin_balance));
 }
 
-/* Mouse wheel events arrive as GDK scroll events (the X
- * wheel buttons 4/5 never surface as button presses): the slider under
- * the pointer steps two pixels per notch. */
 static gboolean equalizerwin_scroll_event(GtkWidget * widget,
 					  WidgetEvent * event,
 					  gpointer callback_data)
@@ -489,10 +448,6 @@ void equalizerwin_press(GtkWidget * widget, WidgetEvent * event, gpointer callba
 		 !(inside_widget(event->x, event->y, equalizerwin_on) ||
 		   inside_widget(event->x, event->y, equalizerwin_auto)))
 	{
-		/*
-		 * Pop up the main menu a few pixels down to avoid
-		 * anything to be selected initially.
-		 */
 		util_menu_popup(mainwin_general_menu, event->x_root, event->y_root + 2);
 	}
 	else
@@ -500,9 +455,6 @@ void equalizerwin_press(GtkWidget * widget, WidgetEvent * event, gpointer callba
 		handle_press_cb(equalizerwin_wlist, widget, event);
 		draw_equalizer_window(FALSE);
 	}
-	/* No gdk_pointer_grab(): GTK4.22 has no public grab API, and the
-	 * implicit pointer-focus grab keeps motion and release on this
-	 * window while the button is held. See widget.c. */
 }
 
 void equalizerwin_motion(GtkWidget * widget, WidgetEvent * event, gpointer callback_data)
@@ -518,15 +470,10 @@ void equalizerwin_motion(GtkWidget * widget, WidgetEvent * event, gpointer callb
 		handle_motion_cb(equalizerwin_wlist, widget, event);
 		draw_main_window(FALSE);
 	}
-	/* There is no motion backlog to discard: every dispatched motion
-	 * carries its own coordinates, so the drag converges on the same
-	 * final position. */
 }
 
 void equalizerwin_release(GtkWidget * widget, WidgetEvent * event, gpointer callback_data)
 {
-	/* Nothing to ungrab or flush here: see mainwin_release and
-	 * widget.c for the grab note. */
 	if (dock_is_moving(equalizerwin))
 	{
 		dock_move_release(equalizerwin);
@@ -651,10 +598,6 @@ gboolean equalizerwin_keypress(GtkWidget * w, WidgetEvent * event, gpointer data
 			EQ_SLIDER_DOWN(equalizerwin_bands[9]);
 			break;
 		default:
-			/* Unhandled keys go to mainwin_keypress(): the
-			 * equalizer only owns the presets menu's
-			 * accelerators; everything else is the
-			 * player's. */
 			mainwin_keypress(mainwin, event, NULL);
 			break;
 	}
@@ -662,25 +605,16 @@ gboolean equalizerwin_keypress(GtkWidget * w, WidgetEvent * event, gpointer data
 	return TRUE;
 }
 
-/* Records cfg.equalizer_x/y from the window's root position. The resize
- * adapter and the ConfigureNotify hook in mainwin_xevent both call it;
- * the hook is what a plain WM move reaches. */
 void equalizerwin_record_position(void)
 {
 	if (!gtk_widget_get_visible(equalizerwin))
 		return;
-	/* The root origin is what gets recorded: the X11 workarea offset
-	 * a desk-relative origin would subtract is zero on a
-	 * viewport-less desktop, which is every desktop since Xinerama. */
 	widget_surface_root_origin(equalizerwin, &cfg.equalizer_x,
 				   &cfg.equalizer_y);
 }
 
 static gboolean equalizerwin_configure(GtkWidget * window, WidgetEvent *event, gpointer data)
 {
-	/* Fires on resize only: a plain WM move arrives through the
-	 * ConfigureNotify branch of mainwin_xevent. Both paths record
-	 * through equalizerwin_record_position(). */
 	equalizerwin_record_position();
 	return FALSE;
 }
@@ -692,8 +626,6 @@ static void equalizerwin_paint(GtkDrawingArea *area, cairo_t *cr, gint width,
 			     util_to_logical_scale(EQUALIZER_SCALE + 1));
 }
 
-/* Queues the whole equalizer for display: the window paints its
- * composition surface. */
 void equalizerwin_queue_redraw(void)
 {
 	widget_queue_draw_area(equalizerwin_area, 0, 0, 275, 116,
@@ -799,8 +731,7 @@ gint equalizerwin_balance_frame_cb(gint pos)
 void equalizerwin_balance_motion_cb(gint pos)
 {
 	gint b;
-	pos = MIN(pos,38); /* The skin uses a even number of pixels
-			      for the balance-slider *sigh* */
+	pos = MIN(pos,38);
 	b = (gint) rint((pos - 19) * 100 / 19.0);
 	mainwin_adjust_balance_motion(b);
 	mainwin_set_balance_slider(b);
@@ -867,15 +798,10 @@ static void equalizerwin_create_widgets(void)
 
 static void equalizerwin_create_gtk(void)
 {
-	/* The popover below is a child of the old window's drawing area and
-	 * dies with it. */
 	equalizerwin_presets_popover = NULL;
 
 	equalizerwin = gtk_window_new();
 	dock_add_window(dock_window_list, equalizerwin);
-	/* No shrinking, no growing, user-set position:
-	 * gtk_window_set_resizable() covers the first two; window
-	 * placement is dock.c's. */
 	gtk_window_set_resizable(GTK_WINDOW(equalizerwin), FALSE);
 	gtk_window_set_title(GTK_WINDOW(equalizerwin), _("XMMS Equalizer"));
 	gtk_window_set_transient_for(GTK_WINDOW(equalizerwin), GTK_WINDOW(mainwin));
@@ -884,12 +810,7 @@ static void equalizerwin_create_gtk(void)
 	util_set_default_window_size(GTK_WINDOW(equalizerwin),
 				     EQUALIZER_WIDTH, EQUALIZER_HEIGHT);
 
-	/* No event-mask call: controllers receive their events
-	 * regardless. */
 	gtk_widget_realize(equalizerwin);
-	/* WM_CLASS goes on as a direct Xlib hint after realize:
-	 * "XMMS_Equalizer"/"xmms", the class the window has always
-	 * carried. */
 	{
 		GdkSurface *surface =
 			gtk_native_get_surface(GTK_NATIVE(equalizerwin));
@@ -905,27 +826,16 @@ static void equalizerwin_create_gtk(void)
 	hint_set_skip_winlist(equalizerwin);
 	util_set_cursor(equalizerwin);
 	if (!cfg.show_wm_decorations)
-		/* One call does both jobs: a window is always
-		 * app-paintable, and gtk_window_set_decorated(FALSE)
-		 * clears the same hints. */
 		gtk_window_set_decorated(GTK_WINDOW(equalizerwin), FALSE);
 
-	/* The equalizer renders through one GtkDrawingArea: widgets compose
-	 * into equalizerwin_bg at 1x and this scales it to the skin scale
-	 * on paint. */
 	equalizerwin_area = gtk_drawing_area_new();
 	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(equalizerwin_area),
 				       equalizerwin_paint, NULL, NULL);
 	gtk_window_set_child(GTK_WINDOW(equalizerwin), equalizerwin_area);
 	equalizerwin_queue_redraw();
 
-	/* The Presets button's menu: model, action group and the popover
-	 * that shows it (see the top of this file). */
 	equalizerwin_create_presets_popup();
 
-	/* The WidgetEvent adapters (widget.c) attach to the window in
-	 * bubble phase so events targeted at the drawing area reach them;
-	 * the configure adapter hangs on the drawing area. */
 	widget_connect_close(equalizerwin, equalizerwin_delete, NULL);
 	widget_connect_click(equalizerwin, equalizerwin_press, equalizerwin_release, NULL);
 	widget_connect_motion(equalizerwin, equalizerwin_motion, NULL);
@@ -960,16 +870,11 @@ void equalizerwin_show(gboolean show)
 		equalizerwin_real_show();
 	else
 		equalizerwin_real_hide();
-	/* Keep mainwin's General check item in step. */
 	mainwin_menu_set_checked("gen-show-eq", show);
 }
 
 void equalizerwin_real_show(void)
 {
-	/*
-	 * Called from the main menu handler and from
-	 * equalizerwin_show().
-	 */
 	if (!pposition_broken && cfg.equalizer_x != -1 &&
 	    cfg.save_window_position && cfg.show_wm_decorations)
 		dock_set_uposition(equalizerwin, cfg.equalizer_x, cfg.equalizer_y);
@@ -988,10 +893,6 @@ void equalizerwin_real_show(void)
 
 void equalizerwin_real_hide(void)
 {
-	/*
-	 * Called from the main menu handler and from
-	 * equalizerwin_show().
-	 */
 	gtk_widget_set_visible(equalizerwin, FALSE);
 	cfg.equalizer_visible = FALSE;
 	tbutton_set_toggled(mainwin_eq, FALSE);
@@ -1141,7 +1042,7 @@ static void equalizerwin_read_winamp_eqf(FILE *file)
 	fread(header, 1, 31, file);
 	if (!strncmp(header, "Winamp EQ library file v1.1", 27))
 	{
-		if (fseek(file, 257, SEEK_CUR) == -1)	/* Skip name */
+		if (fseek(file, 257, SEEK_CUR) == -1)
 			return;
 		if (fread(bands, 1, 11, file) != 11)
 			return;
@@ -1169,18 +1070,9 @@ static void equalizerwin_read_xmms_preset(ConfigFile *cfgfile)
 	equalizerwin_eq_changed();
 }
 
-/* --- preset list dialogs ------------------------------------------------
- *
- * The rows carry the preset names, the sort
- * runs on a copy of the names (the list never sorts the model, so the
- * preset file keeps the order it was written in), and a double click
- * arrives as GtkListBox's "row-activated".
- */
 
 static void equalizerwin_clear_widget_ptr(GtkWidget * widget, gpointer data)
 {
-	/* Destroy handler: the static window pointers are cleared here
-	 * when the widget dies. */
 	*(GtkWidget **) data = NULL;
 }
 
@@ -1201,7 +1093,6 @@ static const gchar *equalizerwin_list_row_name(GtkListBoxRow * row)
 	return gtk_label_get_text(GTK_LABEL(child));
 }
 
-/* (Re)fills listbox with the preset names, sorted. */
 static void equalizerwin_list_fill(GtkListBox * listbox, GList * preset_list)
 {
 	GList *names = NULL, *node;
@@ -1272,8 +1163,6 @@ static void equalizerwin_delete_delete(GtkWidget * widget, gpointer data)
 
 	g_return_if_fail(listbox != NULL);
 
-	/* The names are collected before anything is removed, so the model
-	 * and the rows never have to agree on indexes while rows disappear. */
 	rows = gtk_list_box_get_selected_rows(listbox);
 	for (node = rows; node; node = g_list_next(node))
 	{
@@ -1286,8 +1175,6 @@ static void equalizerwin_delete_delete(GtkWidget * widget, gpointer data)
 	}
 	g_list_free(rows);
 
-	/* gtk_list_box_remove_all() is GTK4.12; the row-at-index loop does
-	 * the same thing with the 4.0 API. */
 	for (;;)
 	{
 		GtkListBoxRow *row = gtk_list_box_get_row_at_index(listbox, 0);
@@ -1370,12 +1257,6 @@ static void equalizerwin_delete_auto_delete(GtkWidget * widget, gpointer data)
 	equalizerwin_list_fill(listbox, equalizer_auto_presets);
 }
 
-/* --- file dialogs ------------------------------------------------------
- *
- * GtkFileDialog is asynchronous: every dialog gets a completion
- * callback, and the static "one dialog at a time" pointer is cleared
- * there.
- */
 
 static gchar *equalizerwin_file_path(GFile * file)
 {
@@ -1387,9 +1268,6 @@ static gchar *equalizerwin_file_path(GFile * file)
 	g_object_unref(file);
 	if (path && g_file_test(path, G_FILE_TEST_IS_DIR))
 	{
-		/* util_filebrowser_is_dir() rejected directories.
-		 * GtkFileDialog navigates into them instead of returning
-		 * them, so this only catches a typed-in path. */
 		g_free(path);
 		return NULL;
 	}
@@ -1455,9 +1333,6 @@ static void equalizerwin_load_winamp_filesel_response(GObject * source, GAsyncRe
 	g_object_unref(source);
 }
 
-/* The body of the old equalizerwin_save_filesel_ok(): the current slider
- * positions as an xmms preset file. Split out so the format is reachable
- * without a file chooser (tests/test-equalizer-presets.c). */
 static void equalizerwin_write_xmms_preset(gchar * filename)
 {
 	ConfigFile *cfgfile;
@@ -1490,7 +1365,6 @@ static void equalizerwin_save_filesel_response(GObject * source, GAsyncResult * 
 	g_object_unref(source);
 }
 
-/* Same split for the Winamp EQF writer. */
 static void equalizerwin_write_winamp_eqf(const gchar * filename)
 {
 	gchar name[257];
@@ -1543,8 +1417,6 @@ static GtkWidget *equalizerwin_create_list_window(GList * preset_list,
 	g_signal_connect(*window, "destroy",
 			 G_CALLBACK(equalizerwin_clear_widget_ptr), window);
 	gtk_window_set_transient_for(GTK_WINDOW(*window), GTK_WINDOW(equalizerwin));
-	/* GTK_WIN_POS_MOUSE has no GTK4 equivalent: GTK4 removed window
-	 * positioning, so the window manager places this dialog. */
 	gtk_window_set_title(GTK_WINDOW(*window), title);
 	gtk_window_set_default_size(GTK_WINDOW(*window), 350, 300);
 
@@ -1555,8 +1427,6 @@ static GtkWidget *equalizerwin_create_list_window(GList * preset_list,
 	gtk_widget_set_margin_bottom(vbox, 10);
 	gtk_window_set_child(GTK_WINDOW(*window), vbox);
 
-	/* A plain header label stands in for the column title; the list
-	 * itself sorts the same way below. */
 	header = gtk_label_new(_("Presets"));
 	gtk_widget_set_halign(header, GTK_ALIGN_START);
 	gtk_box_append(GTK_BOX(vbox), header);
@@ -1569,16 +1439,10 @@ static GtkWidget *equalizerwin_create_list_window(GList * preset_list,
 
 	listbox = gtk_list_box_new();
 	gtk_list_box_set_selection_mode(GTK_LIST_BOX(listbox), sel_mode);
-	/* Load/save fires only on the second click: first click selects,
-	 * second click activates. row-activated is that activate half, but
-	 * GtkListBox activates on a single click by default, so pin it to
-	 * the double click. */
 	gtk_list_box_set_activate_on_single_click(GTK_LIST_BOX(listbox), FALSE);
 	gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scrolled_window),
 				      listbox);
 	equalizerwin_list_fill(GTK_LIST_BOX(listbox), preset_list);
-	/* The list-level selected-rows-changed is the selection hook;
-	 * the save callbacks only act when a row got selected. */
 	if (select_func)
 		g_signal_connect(listbox, "selected-rows-changed", select_func, NULL);
 	if (activate_func)
@@ -1605,10 +1469,6 @@ static GtkWidget *equalizerwin_create_list_window(GList * preset_list,
 				 G_CALLBACK(gtk_window_destroy), *window);
 	gtk_box_append(GTK_BOX(bbox), btn2);
 
-	/* GTK4 has a single default widget per window, so btn1 is focused
-	 * before the window maps: otherwise GTK4 focuses the first row,
-	 * which selects it, and the dialog would open with nothing
-	 * selected (and an empty save entry). */
 	gtk_window_set_default_widget(GTK_WINDOW(*window), btn1);
 	gtk_widget_grab_focus(btn1);
 	gtk_window_present(GTK_WINDOW(*window));
@@ -1776,9 +1636,6 @@ void equalizerwin_load_auto_preset(gchar * filename)
 
 	presetfilename = g_strdup_printf("%s.%s", filename, cfg.eqpreset_extension);
 
-	/*
-	 * First try to find a per file preset file
-	 */
 	if (strlen(cfg.eqpreset_extension) > 0 &&
 	    (cfgfile = xmms_cfg_open_file(presetfilename)) != NULL)
 	{
@@ -1793,18 +1650,12 @@ void equalizerwin_load_auto_preset(gchar * filename)
 	presetfilename = g_strdup_printf("%s/%s", directory, cfg.eqpreset_default_file);
 	g_free(directory);
 
-	/*
-	 * Try to find a per directory preset file
-	 */
 	if (strlen(cfg.eqpreset_default_file) > 0 &&
 	    (cfgfile = xmms_cfg_open_file(presetfilename)) != NULL)
 	{
 		equalizerwin_read_xmms_preset(cfgfile);
 		xmms_cfg_free(cfgfile);
 	}
-	/*
-	 * Fall back to the oldstyle auto presets
-	 */
 	else if (!equalizerwin_load_preset(equalizer_auto_presets, g_basename(filename)))
 		equalizerwin_load_preset(equalizer_presets, "Default");
 	g_free(presetfilename);
@@ -1840,15 +1691,11 @@ static void equalizerwin_conf_apply_changes(void)
 	g_free(cfg.eqpreset_default_file);
 	g_free(cfg.eqpreset_extension);
 
-	/* gtk_editable_get_chars() returned a fresh string; GTK4's
-	 * gtk_editable_get_text() returns the entry's own buffer, so the
-	 * string handed to cfg is copied here. */
 	cfg.eqpreset_default_file = g_strdup(gtk_editable_get_text(GTK_EDITABLE(eqconfwin_options_eqdf_entry)));
 	cfg.eqpreset_extension = g_strdup(gtk_editable_get_text(GTK_EDITABLE(eqconfwin_options_eqef_entry)));
 
 	g_strstrip(cfg.eqpreset_default_file);
 	start = cfg.eqpreset_default_file;
-	/* Strip leading '.' */
 	while (*start == '.')
 		start++;
 	if (start != cfg.eqpreset_default_file)
@@ -1887,11 +1734,9 @@ GtkWidget * equalizerwin_create_conf_window(void)
 
 	window = gtk_window_new();
 	gtk_window_set_title(GTK_WINDOW(window), _("Configure Equalizer"));
-	/* Not resizable. */
 	gtk_window_set_resizable(GTK_WINDOW(window), FALSE);
 	gtk_window_set_transient_for(GTK_WINDOW(window), GTK_WINDOW(mainwin));
 
-	/* The margins live on the child, not on the window. */
 	vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
 	gtk_widget_set_margin_start(vbox, 10);
 	gtk_widget_set_margin_end(vbox, 10);
@@ -1952,12 +1797,7 @@ GtkWidget * equalizerwin_create_conf_window(void)
 
 	gtk_notebook_append_page(GTK_NOTEBOOK(notebook), options_vbox, gtk_label_new(_("Options")));
 
-        /*
-         * OK, Cancel & Apply
-         */
 
-	/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END becomes a homogeneous
-	 * box aligned to the end of the window. */
 	hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 	gtk_box_set_homogeneous(GTK_BOX(hbox), TRUE);
 	gtk_widget_set_halign(hbox, GTK_ALIGN_END);
@@ -1978,7 +1818,6 @@ GtkWidget * equalizerwin_create_conf_window(void)
 	gtk_editable_set_text(GTK_EDITABLE(eqconfwin_options_eqdf_entry), cfg.eqpreset_default_file);
 	gtk_editable_set_text(GTK_EDITABLE(eqconfwin_options_eqef_entry), cfg.eqpreset_extension);
 
-	/* gtk_widget_show_all() + gtk_widget_grab_default(ok). */
 	gtk_window_set_default_widget(GTK_WINDOW(window), ok);
 	gtk_window_present(GTK_WINDOW(window));
 

@@ -21,8 +21,6 @@
 GtkWidget *skinwin, *skinwin_list, *skinwin_close;
 GList *skinlist = NULL;
 
-/* close-request replaces delete-event: hide the window instead of
- * destroying it; the Close button just hides it too. */
 static gboolean skinwin_hide(GtkWidget * widget, gpointer data)
 {
 	gtk_widget_hide(skinwin);
@@ -65,7 +63,6 @@ void create_skin_window(void)
 	gtk_widget_set_margin_bottom(vbox, 10);
 	gtk_window_set_child(GTK_WINDOW(skinwin), vbox);
 
-	/* GtkCList's column title becomes a plain header label. */
 	header = gtk_label_new(_("Skins"));
 	gtk_widget_set_halign(header, GTK_ALIGN_START);
 	gtk_box_append(GTK_BOX(vbox), header);
@@ -95,8 +92,6 @@ void create_skin_window(void)
 	gtk_check_button_set_active(GTK_CHECK_BUTTON(checkbox), cfg.random_skin_on_play);
 	g_signal_connect(checkbox, "toggled", G_CALLBACK(enable_random_skin_event), NULL);
 
-	/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END becomes a
-	 * homogeneous box aligned to the end of the row. */
 	hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 	gtk_box_set_homogeneous(GTK_BOX(hbox), TRUE);
 	gtk_widget_set_halign(hbox, GTK_ALIGN_END);
@@ -106,8 +101,6 @@ void create_skin_window(void)
 	g_signal_connect_swapped(skinwin_close, "clicked",
 				 G_CALLBACK(gtk_widget_hide), skinwin);
 	gtk_box_append(GTK_BOX(hbox), skinwin_close);
-	/* GTK2 flagged the button GTK_CAN_DEFAULT and grabbed it;
-	 * GTK4 has one default widget per window. */
 	gtk_window_set_default_widget(GTK_WINDOW(skinwin), skinwin_close);
 }
 
@@ -140,7 +133,7 @@ static void add_skin(gchar * skin)
 			*tmp = '\0';
 		tmp = strrchr(node->name, '.');
 		if (tmp)
-		{		/* maybe we still have to remove a leftover ".tar" */
+		{
 			if (!strcasecmp(tmp, ".tar"))
 				*tmp = '\0';
 		}
@@ -206,8 +199,6 @@ static void skin_free_func(gpointer data, gpointer user_data)
 	g_free(data);
 }
 
-/* One row of the skin list: a label carrying the skin name, as
- * gtk_clist_append() had it. */
 static void skinwin_append_row(const gchar * name)
 {
 	GtkWidget *row = gtk_list_box_row_new();
@@ -248,8 +239,6 @@ void scan_skins(void)
 			scan_skindir(list[i++]);
 	}
 
-	/* gtk_clist_freeze/clear/append/select/thaw: rebuild the rows,
-	 * then re-select the one matching the current skin. */
 	for (;;)
 	{
 		GtkListBoxRow *row = gtk_list_box_get_row_at_index(
@@ -278,11 +267,6 @@ void scan_skins(void)
 void show_skin_window(void)
 {
 	scan_skins();
-	/* GTK_WIN_POS_MOUSE has no GTK4 equivalent: the window manager
-	 * places the dialog. The gtk_clist_moveto() that scrolled the
-	 * selected skin into view has no GTK4 equivalent either -
-	 * GtkListBox exposes no scroll-to-row - so the list opens at
-	 * the top. */
 	gtk_window_present(GTK_WINDOW(skinwin));
 	gtk_widget_grab_focus(skinwin_list);
 }

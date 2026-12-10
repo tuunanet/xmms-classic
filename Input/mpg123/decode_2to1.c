@@ -1,4 +1,3 @@
-
 /*
  * Mpeg Layer-1,2,3 audio decoder
  * ------------------------------
@@ -92,8 +91,6 @@ int mpg123_synth_2to1(real * bandPtr, int channel, unsigned char *out, int *pnt)
 	int clip = 0;
 	int bo1;
 
-/*  if(param.equalizer)
-   do_equalizer(bandPtr,channel); */
 
 	if (!channel)
 	{

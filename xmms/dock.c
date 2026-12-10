@@ -8,18 +8,12 @@ typedef struct
 	gint offset_x, offset_y;
 } DockedWindow;
 
-/* --- X11 accessors ----------------------------------------------------
- * GTK4 deleted every GdkWindow query this file made; the X11 calls
- * below read the toplevel's X window directly, which is the epic's
- * decision for the X11 layer. All coordinates are X pixels, the same
- * space GDK2 returned. */
 
 static Display *dock_display(void)
 {
 	return GDK_DISPLAY_XDISPLAY(gdk_display_get_default());
 }
 
-/* The toplevel's X window, or None while it has no surface yet. */
 static Window dock_window_xid(GtkWidget *w)
 {
 	GdkSurface *surface;
@@ -32,7 +26,6 @@ static Window dock_window_xid(GtkWidget *w)
 	return GDK_SURFACE_XID(surface);
 }
 
-/* gdk_window_get_size(): the X server's geometry of the window. */
 static void dock_window_size(GtkWidget *w, gint *width, gint *height)
 {
 	Window xwin = dock_window_xid(w);
@@ -48,8 +41,6 @@ static void dock_window_size(GtkWidget *w, gint *width, gint *height)
 	*height = gtk_widget_get_size(w, GTK_ORIENTATION_VERTICAL);
 }
 
-/* gdk_screen_width()/height(): the whole X screen - both the snap
- * boundary and the limit the docked group is kept inside. */
 static void dock_screen_size(gint *width, gint *height)
 {
 	Display *dpy = dock_display();
@@ -64,16 +55,6 @@ void dock_get_widget_pos(GtkWidget *w, gint *x,gint *y)
 	Window child;
 	int tx, ty;
 
-	/* Once the window is mapped, the X server's current root position
-	 * replaces the stored copy the GTK2 configure-event kept fresh:
-	 * GTK4 has no move notification, so the server is asked directly
-	 * (the same XTranslateCoordinates widget_surface_root_origin()
-	 * uses) and a WM move is picked up without any event. Until the
-	 * window is mapped the answer stays stored: a position set before
-	 * realize is applied by the map hook, so the X window still
-	 * carries its create-time (0,0) and a live read would clobber the
-	 * deferred position. GTK2's configure-based tracking likewise only
-	 * ever ran while the window was mapped. */
 	if (xwin != None && gtk_widget_get_mapped(w) &&
 	    XTranslateCoordinates(dock_display(), xwin,
 				  gdk_x11_display_get_xrootwindow(gdk_display_get_default()),
@@ -131,7 +112,7 @@ static void calc_snap_offset(GList *dlist, GList *wlist, gint x, gint y,gint *of
 	GtkWidget *w;
 	GList *dnode,*wnode;
 	DockedWindow temp,*dw;
-  
+
 
 	*off_x = 0;
 	*off_y = 0;
@@ -141,10 +122,6 @@ static void calc_snap_offset(GList *dlist, GList *wlist, gint x, gint y,gint *of
 
 	dock_screen_size(&screen_w, &screen_h);
 
-	/*
-	 * FIXME: Why not break out of the loop when we find someting
-	 * to snap to?
-	 */
 	for (dnode = dlist; dnode; dnode = g_list_next(dnode))
 	{
 		dw = dnode->data;
@@ -154,7 +131,6 @@ static void calc_snap_offset(GList *dlist, GList *wlist, gint x, gint y,gint *of
 		nx = dw->offset_x + *off_x + x;
 		ny = dw->offset_y + *off_y + y;
 
-		/* Snap to screen edges */
 		if (abs(nx) < cfg.snap_distance)
 			*off_x -= nx;
 		if (abs(ny) < cfg.snap_distance)
@@ -164,18 +140,16 @@ static void calc_snap_offset(GList *dlist, GList *wlist, gint x, gint y,gint *of
 		if (abs(ny + nh - screen_h) < cfg.snap_distance)
 			*off_y -= ny + nh - screen_h;
 
-		/* Snap to other windows */
 		for (wnode = wlist; wnode; wnode = g_list_next(wnode))
 		{
 			temp.w = wnode->data;
 			if (g_list_find_custom(dlist, &temp, (GCompareFunc)docked_list_compare))
-				/* These windows are already docked */
 				continue;
 
 			w = GTK_WIDGET(wnode->data);
 			dock_get_widget_pos(w, &sx, &sy);
 			dock_window_size(w, &sw, &sh);
-			
+
 			nx = dw->offset_x + *off_x + x;
 			ny = dw->offset_y + *off_y + y;
 
@@ -200,14 +174,8 @@ static gboolean is_docked(gint a_x, gint a_y, gint a_w, gint a_h,
 		return TRUE;
 
 	return FALSE;
-}     
+}
 
-/*
- * Builds a list of all windows that are docked to the window "w".
- * Recursively adds all windows that are docked to the windows that are
- * docked to "w" and so on...
- * FIXME: init_off_?  ?
- */
 
 static GList *get_docked_list(GList *dlist, GList *wlist, GtkWidget *w, gint init_off_x, gint init_off_y)
 {
@@ -215,7 +183,7 @@ static GList *get_docked_list(GList *dlist, GList *wlist, GtkWidget *w, gint ini
 	DockedWindow *dwin, temp;
 	gint w_x, w_y, w_width, w_height;
 	gint t_x, t_y, t_width, t_height;
-  
+
 
 	dock_get_widget_pos(w, &w_x, &w_y);
 	dock_window_size(w, &w_width, &w_height);
@@ -225,7 +193,7 @@ static GList *get_docked_list(GList *dlist, GList *wlist, GtkWidget *w, gint ini
 		dwin->w = w;
 		dlist = g_list_append(dlist,dwin);
 	}
-	
+
 	for (node = wlist; node; node = g_list_next(node))
 	{
 		temp.w = node->data;
@@ -238,7 +206,7 @@ static GList *get_docked_list(GList *dlist, GList *wlist, GtkWidget *w, gint ini
 		{
 			dwin = g_malloc(sizeof(DockedWindow));
 			dwin->w = node->data;
-			
+
 			dwin->offset_x = t_x - w_x + init_off_x;
 			dwin->offset_y = t_y - w_y + init_off_y;
 
@@ -268,9 +236,6 @@ static void docked_list_move(GList *list, gint x, gint y)
 	{
 		dw = node->data;
 		dock_set_uposition(dw->w, x + dw->offset_x, y + dw->offset_y);
-		/* gdk_flush() is gone: XFlush pushes the moves out, and the
-		 * position queries the dock makes are roundtrips on the same
-		 * connection, so they see the moves applied. */
 		XFlush(dock_display());
 	}
 }
@@ -283,8 +248,8 @@ static GList *shade_move_list(GList *list, GtkWidget *widget, gint offset)
 
 	dock_get_widget_pos(widget, &x, &y);
 	dock_window_size(widget, &w, &h);
-  
-  
+
+
 	for (node = list; node;)
 	{
 		gint dx, dy, dwidth, dheight;
@@ -307,19 +272,12 @@ static GList *shade_move_list(GList *list, GtkWidget *widget, gint offset)
 	return list;
 }
 
-/*
- * Builds a list of the windows in the list of DockedWindows "winlist"
- * that are docked to the top or bottom of the window, and recursively
- * adds all windows that are docked to the top or bottom of that window,
- * and so on...
- * Note: The data in "winlist" is not copied.
- */
 static GList *find_shade_list(GtkWidget *widget, GList *winlist, GList *shade_list)
 {
 	gint x,y,w,h;
 	gint dx, dy, dwidth, dheight;
 	GList *node;
-	
+
 	dock_get_widget_pos(widget, &x, &y);
 	dock_window_size(widget, &w, &h);
 	for(node = winlist; node; node = g_list_next(node))
@@ -330,7 +288,6 @@ static GList *find_shade_list(GtkWidget *widget, GList *winlist, GList *shade_li
 		dock_get_widget_pos(dw->w, &dx, &dy);
 		dock_window_size(dw->w, &dwidth, &dheight);
 
-		/* FIXME. Is the is_docked() necessary? */
 		if (is_docked(x, y, w, h, dx, dy, dwidth, dheight) &&
 		    ((dx + dwidth) > x && dx < (x + w)))
 		{
@@ -343,9 +300,6 @@ static GList *find_shade_list(GtkWidget *widget, GList *winlist, GList *shade_li
 
 static void dock_window_resize(GtkWidget *widget, int new_w, int new_h, int w, int h)
 {
-	/* gdk_window_set_hints() + gdk_window_resize() became the X calls
-	 * underneath them: widen the min/max hints so the WM allows the
-	 * resize, resize, then lock the hints to the new size. */
 	Display *dpy = dock_display();
 	Window xwin = dock_window_xid(widget);
 	XSizeHints hints;
@@ -393,7 +347,7 @@ void dock_shade(GList *window_list, GtkWidget *widget, gint new_h)
 		for (node = slist; node; node = g_list_next(node))
 		{
 			gint dx, dy, dwidth, dheight;
-			
+
 			dw = node->data;
 			if (dw->w == widget)
 				continue;
@@ -416,7 +370,6 @@ void dock_shade(GList *window_list, GtkWidget *widget, gint new_h)
 	{
 		GList *mlist = g_list_copy(slist);
 
-		/* Remove this widget from the list */
 		for (node = mlist; node; node = g_list_next(node))
 		{
 			dw = node->data;
@@ -431,15 +384,11 @@ void dock_shade(GList *window_list, GtkWidget *widget, gint new_h)
 		{
 			GList *temp;
 			gint dx, dy, dwidth, dheight;
-	  
+
 			dw = node->data;
 
 			dock_get_widget_pos(dw->w, &dx, &dy);
 			dock_window_size(dw->w, &dwidth,&dheight);
-			/*
-			 * Find windows that are directly docked to this window,
-			 * move it, and any windows docked to that window again
-			 */
 			if (is_docked(x, y, w, h, dx, dy, dwidth, dheight) &&
 			    ((dx + dwidth) > x && dx < (x + w)))
 			{
@@ -472,8 +421,8 @@ static GList *resize_move_list(GList *list, GtkWidget *widget, gint offset_x, gi
 
 	dock_get_widget_pos(widget,&x,&y);
 	dock_window_size(widget, &w,&h);
-  
-  
+
+
 	for(node = list; node;)
 	{
 		gint dx, dy, dwidth, dheight;
@@ -482,9 +431,9 @@ static GList *resize_move_list(GList *list, GtkWidget *widget, gint offset_x, gi
 		dock_window_size(dw->w, &dwidth,&dheight);
 		if(is_docked(x,y,w,h,dx,dy,dwidth,dheight))
 		{
-			
+
 			list = g_list_remove_link(list, node);
-			g_list_free_1(node);			
+			g_list_free_1(node);
 			node = list = resize_move_list(list, dw->w, offset_x, offset_y);
 		}
 		else
@@ -504,8 +453,8 @@ static GList *resize_calc_offset(GList *list, GtkWidget *widget, gint offset_x, 
 	dock_get_widget_pos(widget, &x, &y);
 	dock_window_size(widget, &w, &h);
 	dock_screen_size(&screen_w, &screen_h);
-  
-  
+
+
 	for(node = list; node;)
 	{
 		gint dx, dy, dwidth, dheight;
@@ -525,7 +474,7 @@ static GList *resize_calc_offset(GList *list, GtkWidget *widget, gint offset_x, 
 				(*goffset_y) -= dy + offset_y + dheight - screen_h;
 			}
 			list = g_list_remove_link(list, node);
-			g_list_free_1(node);			
+			g_list_free_1(node);
 			node = list = resize_calc_offset(list, dw->w, offset_x, offset_y, goffset_x, goffset_y);
 		}
 		else
@@ -542,7 +491,7 @@ void dock_resize(GList *window_list, GtkWidget *widget, gint new_w, gint new_h)
 	gint screen_w, screen_h;
 	GList *list, *dlist = NULL, *tlist = NULL, *mlist = NULL, *node;
 	DockedWindow *dw;
-	
+
 	dock_get_widget_pos(widget, &x, &y);
 	dock_window_size(widget, &w, &h);
 	dock_screen_size(&screen_w, &screen_h);
@@ -581,12 +530,12 @@ void dock_resize(GList *window_list, GtkWidget *widget, gint new_w, gint new_h)
 			doff_x = (x + off_x + new_w) - dx;
 		else
 			doff_x = (x + off_x + (dx - x)) - dx;
-				  
+
 		if (dy - y - h == 0)
 			doff_y = (y + off_y + new_h) - dy;
 		else
 			doff_y = (y + off_y + (dy - y)) - dy;
-		
+
 		if (dx + doff_x + dwidth > screen_w)
 		{
 			off_x -= dx + doff_x + dwidth - screen_w;
@@ -596,14 +545,14 @@ void dock_resize(GList *window_list, GtkWidget *widget, gint new_w, gint new_h)
 		{
 			off_y -= dy + doff_y + dheight - screen_h;
 			doff_y -= dy + doff_y + dheight - screen_h;
-		}		
+		}
 		tlist = resize_calc_offset(tlist, dw->w, doff_x, doff_y, &off_x, &off_y);
 	}
 	if((x + off_x + new_w) > screen_w)
 		off_x -= x + off_x + new_w - screen_w;
 	if((y + off_y + new_h) > screen_h)
 		off_y -= y + off_y + new_h - screen_h;
-		
+
 	g_list_free(tlist);
 	for(node = dlist; node; node = g_list_next(node))
 	{
@@ -614,7 +563,7 @@ void dock_resize(GList *window_list, GtkWidget *widget, gint new_w, gint new_h)
 			doff_x = (x + off_x + new_w) - dx;
 		else
 			doff_x = (x + off_x + (dx - x)) - dx;
-		
+
 		if(dy - y - h == 0)
 			doff_y = (y + off_y + new_h) - dy;
 		else
@@ -622,12 +571,12 @@ void dock_resize(GList *window_list, GtkWidget *widget, gint new_w, gint new_h)
 		mlist = resize_move_list(mlist, dw->w, doff_x, doff_y);
 		dock_set_uposition(dw->w, dx + doff_x, dy + doff_y);
 	}
-		   
-	
+
+
 	dock_set_uposition(widget, x + off_x, y + off_y);
 	dock_window_resize(widget, new_w, new_h, w, h);
 }
-	
+
 void dock_move_press(GList *window_list, GtkWidget *w, WidgetEvent *event, gboolean move_list)
 {
 	gint mx,my;
@@ -642,9 +591,6 @@ void dock_move_press(GList *window_list, GtkWidget *w, WidgetEvent *event, gbool
 
 	if (xwin != None)
 		XRaiseWindow(dock_display(), xwin);
-	/* gdk_window_get_pointer(w->window) was XQueryPointer on the
-	 * window's X id; the pointer position relative to that window is
-	 * the drag offset. */
 	if (xwin == None ||
 	    !XQueryPointer(dock_display(), xwin, &root, &child,
 			   &root_x, &root_y, &win_x, &win_y, &mask))
@@ -674,26 +620,17 @@ void dock_move_motion(GtkWidget *w, WidgetEvent *event)
 	int root_x, root_y, win_xq, win_yq;
 	unsigned int mask;
 
-	/* GTK2 drained X's pending MotionNotify queue here (gdk_flush() +
-	 * XCheckTypedEvent) so a drag always used the newest pointer
-	 * position. The drain is gone: XCheckTypedEvent would steal
-	 * events GDK has not dispatched yet (the same reason mainwin_motion
-	 * dropped its drain), and the XQueryPointer below reads the newest
-	 * position from the server directly - which is all the drain was
-	 * after. */
 
 	if (!g_object_get_data(G_OBJECT(w), "is_moving"))
 		return;
-	
+
 	offset_x = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(w), "move_offset_x"));
 	offset_y = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(w), "move_offset_y"));
 	dlist = g_object_get_data(G_OBJECT(w), "docked_list");
 	window_list = g_object_get_data(G_OBJECT(w), "window_list");
-		
+
 	dock_get_widget_pos(w, &win_x, &win_y);
 
-	/* gdk_window_get_pointer(NULL, ...) was the pointer in root
-	 * coordinates; XQueryPointer on the root window answers the same. */
 	if (!XQueryPointer(dock_display(),
 			   gdk_x11_display_get_xrootwindow(gdk_display_get_default()),
 			   &root, &child, &root_x, &root_y,
@@ -715,8 +652,6 @@ void dock_move_motion(GtkWidget *w, WidgetEvent *event)
 void dock_move_release(GtkWidget *w)
 {
 	GList *dlist;
-	/* gtk_object_remove_data() had no GObject twin: setting the key
-	 * to NULL is how qdata is removed. */
 	g_object_set_data(G_OBJECT(w), "is_moving", NULL);
 	g_object_set_data(G_OBJECT(w), "move_offset_x", NULL);
 	g_object_set_data(G_OBJECT(w), "move_offset_y", NULL);
@@ -733,19 +668,12 @@ gboolean dock_is_moving(GtkWidget *w)
 	return FALSE;
 }
 
-/* GTK2 kept window_x/window_y fresh through a configure-event handler on
- * every docked window; GTK4 deleted configure-event for moves, so
- * dock_get_widget_pos() reads the position from the X server instead and
- * the stored copy only backs a window that has no surface yet. */
 GList *dock_add_window(GList *list, GtkWidget *w)
 {
 	list = g_list_append(list, w);
 	return list;
 }
 
-/* Applied on the first map when the position was set before the window
- * was realized: GTK4 has no gtk_window_move() to queue it, and the X
- * window does not exist yet, so the move waits for the surface. */
 static void dock_move_on_map(GtkWidget *w, gpointer data)
 {
 	Window xwin = dock_window_xid(w);
@@ -758,7 +686,7 @@ static void dock_move_on_map(GtkWidget *w, gpointer data)
 		return;
 	XMoveWindow(dock_display(), xwin, x, y);
 }
-	
+
 void dock_set_uposition(GtkWidget *w, gint x, gint y)
 {
 	Window xwin = dock_window_xid(w);
@@ -769,31 +697,15 @@ void dock_set_uposition(GtkWidget *w, gint x, gint y)
 	if (xwin != None)
 		XMoveWindow(dock_display(), xwin, x, y);
 	else
-		/* One-shot: the handler disconnects itself on first fire. */
 		g_signal_connect(w, "map", G_CALLBACK(dock_move_on_map), NULL);
 }
 
-/* cairo packs A1 in platform endianness order (see cairo.h): the first
- * pixel of a byte is the least significant bit on little-endian. */
 #ifdef G_WORDS_BIGENDIAN
 #define DOCK_A1_SET(row, x)	(((row)[(x) >> 3] >> (7 - ((x) & 7))) & 1)
 #else
 #define DOCK_A1_SET(row, x)	(((row)[(x) >> 3] >> ((x) & 7)) & 1)
 #endif
 
-/* Applies a mask raster (skin.c's region.txt polygons, CAIRO_FORMAT_A1,
- * 1 bit = visible) to a toplevel as its X shape. The bounding shape
- * clips output and input alike, which is what
- * gtk_widget_shape_combine_mask() did through XShape under GTK2; GTK4
- * has no shape API at all, so the region goes onto the X window
- * directly. An empty rect list clears the shape, so an all-clipped mask
- * makes the window invisible - the nullmask trick GTK2 used on hide.
- * The mask is generated at the skin's device size (275x116 per scale
- * step), which is the unit the X window uses too: the GTK size APIs are
- * fed util_to_logical() values precisely so the window lands on that
- * size. Rects therefore go in unchanged. Multiplying by the surface
- * scale factor here, as this used to, would shape a HiDPI window to
- * twice its size and leave the far half of it unclipped. */
 void dock_apply_shape_mask(GtkWidget *w, cairo_surface_t *mask)
 {
 	Display *dpy = dock_display();
@@ -813,9 +725,6 @@ void dock_apply_shape_mask(GtkWidget *w, cairo_surface_t *mask)
 	if (!data || width <= 0 || height <= 0)
 		return;
 
-	/* One XRectangle per horizontal run of set pixels: the rasters
-	 * come from polygons filled without antialiasing, so the runs are
-	 * few and the list stays far below a single X request. */
 	rects = g_array_new(FALSE, FALSE, sizeof(XRectangle));
 	for (y = 0; y < height; y++)
 	{
@@ -844,7 +753,6 @@ void dock_apply_shape_mask(GtkWidget *w, cairo_surface_t *mask)
 		}
 	}
 
-	/* Batched so no single request can exceed the server's limit. */
 	for (i = 0; i < (gint) rects->len; i += 8192)
 	{
 		XShapeCombineRectangles(dpy, xwin, ShapeBounding, 0, 0,

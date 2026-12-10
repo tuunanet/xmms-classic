@@ -1,4 +1,3 @@
-
 /*  XMMS - Cross-platform multimedia player
  *  Copyright (C) 1998-2000  Peter Alm, Mikael Alm, Olle Hallnas, Thomas Nilsson and 4Front Technologies
  *
@@ -19,7 +18,6 @@
 #include "xmms.h"
 
 static gint svis_redraw_delays[] = {1, 2, 4, 8};
-/* FIXME: Are the svis_scope_colors correct? */
 static guint8 svis_scope_colors[] = {20, 19, 18, 19, 20};
 static guint8 svis_vu_normal_colors[] = {17, 17, 17, 12, 12, 12, 2, 2};
 
@@ -102,7 +100,6 @@ void svis_draw(Widget * w)
 		colors[y] = svis_color[y][0] << 16 | svis_color[y][1] << 8 | svis_color[y][2];
 	}
 
-	/* The frame is always computed at 1x. */
 	{
 		memset(frame, 0, sizeof (frame));
 		if (cfg.vis_type == VIS_ANALYZER)
@@ -113,9 +110,6 @@ void svis_draw(Widget * w)
 					for (y = 0; y < 2; y++)
 					{
 						ptr = frame + ((y * 3) * SVIS_WIDTH);
-						/* Scaled modes draw slightly longer
-						 * VU lamps, as the original 2x
-						 * path did. */
 						h = (svis->vs_data[y] * (scale > 1 ? 8 : 7)) / 37;
 						for (x = 0; x < h; x++, ptr += 5)
 						{
@@ -154,8 +148,6 @@ void svis_draw(Widget * w)
 		}
 	}
 
-	/* The window's GtkDrawingArea applies the skin scale; SVIS_WIDTH
-	 * is the frame's hardcoded row stride. */
 	for (i = 0; i < SVIS_WIDTH * SVIS_HEIGHT; i++)
 		argb[i] = 0xff000000u | colors[frame[i]];
 
@@ -186,8 +178,6 @@ void svis_clear_data(SVis * svis)
 
 void svis_clear(SVis * svis)
 {
-	/* The strip drew over the player's background surface, so ask the
-	 * window to recompose the rect it covered. */
 	if (svis->vs_clear_cb)
 		svis->vs_clear_cb(svis->vs_widget.x, svis->vs_widget.y,
 				  svis->vs_widget.width, svis->vs_widget.height);

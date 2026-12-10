@@ -30,11 +30,7 @@
 static GtkWidget *window = NULL,*area;
 static cairo_surface_t *bg_surface = NULL;
 static gboolean config_read = FALSE;
-/* TRUE while the scope should paint the logo background instead of the
- * waveform: the initial state and the state after playback_stop(). */
 static gboolean bscope_stopped = TRUE;
-/* The waveform as RGB24 pixels, rebuilt from rgb_buf on every frame;
- * the old code drew rgb_buf straight through a GdkRgbCmap. */
 static cairo_surface_t *frame_surface = NULL;
 
 static void bscope_init(void);
@@ -48,19 +44,19 @@ VisPlugin bscope_vp =
 {
 	NULL,
 	NULL,
-	0, /* XMMS Session ID, filled in by XMMS */
-	NULL, /* description */
-	1, /* Number of PCM channels wanted */
-	0, /* Number of freq channels wanted */
-	bscope_init, /* init */
-	bscope_cleanup, /* cleanup */
-	NULL, /* about */
-	bscope_configure, /* configure */
-	NULL, /* disable_plugin */
-	NULL, /* playback_start */
-	bscope_playback_stop, /* playback_stop */
-	bscope_render_pcm, /* render_pcm */
-	NULL  /* render_freq */
+	0,
+	NULL,
+	1,
+	0,
+	bscope_init,
+	bscope_cleanup,
+	NULL,
+	bscope_configure,
+	NULL,
+	NULL,
+	bscope_playback_stop,
+	bscope_render_pcm,
+	NULL
 };
 
 VisPlugin *get_vplugin_info(void)
@@ -69,16 +65,14 @@ VisPlugin *get_vplugin_info(void)
 	return &bscope_vp;
 }
 
-#define WIDTH 256 
+#define WIDTH 256
 #define HEIGHT 128
 #define min(x,y) ((x)<(y)?(x):(y))
 #define BPL	((WIDTH + 2))
 
 static guchar rgb_buf[(WIDTH + 2) * (HEIGHT + 2)];
-/* The colour ramp the old GdkRgbCmap held: 0 is black, 255 is
- * bscope_cfg.color. Each entry is already an RGB24 pixel value. */
 static guint32 ramp[256];
-	
+
 static void inline draw_pixel_8(guchar *buffer,gint x, gint y, guchar c)
 {
 	buffer[((y + 1) * BPL) + (x + 1)] = c;
@@ -95,7 +89,7 @@ void bscope_read_config(void)
 		bscope_cfg.color = 0xFF3F7F;
 		filename = g_strconcat(g_get_home_dir(), "/.xmms/config", NULL);
 		cfg = xmms_cfg_open_file(filename);
-		
+
 		if (cfg)
 		{
 			xmms_cfg_read_int(cfg, "BlurScope", "color", &bscope_cfg.color);
@@ -112,7 +106,7 @@ void bscope_blur_8(guchar *ptr,gint w, gint h, gint bpl)
 {
 	register guint i,sum;
 	register guchar *iptr;
-	
+
 	iptr = ptr + bpl + 1;
 	i = bpl * h;
 	while(i--)
@@ -122,8 +116,8 @@ void bscope_blur_8(guchar *ptr,gint w, gint h, gint bpl)
 			sum -= 2;
 		*(iptr++) = sum;
 	}
-	
-	
+
+
 }
 #else
 extern void bscope_blur_8(guchar *ptr,gint w, gint h, gint bpl);
@@ -145,8 +139,6 @@ void generate_cmap(void)
 	}
 }
 
-/* Expand rgb_buf (8-bit ramp indices, one pixel border, BPL stride)
- * into the RGB24 frame the draw callback paints. */
 static void bscope_update_frame(void)
 {
 	guchar *data;
@@ -169,12 +161,6 @@ static void bscope_update_frame(void)
 	cairo_surface_mark_dirty(frame_surface);
 }
 
-/* The XMMS logo as a cairo surface, painted where the old code set the
- * window's background pixmap. gdk_pixbuf_new_from_xpm_data() is the
- * only in-memory XPM reader GTK4 has (xmms/about.c uses it too); the
- * pixels are copied out by hand because gdk_cairo_set_source_pixbuf()
- * is deprecated as of GTK 4.20. The XPM mask is binary, so premultiplied
- * ARGB32 needs no scaling. */
 static cairo_surface_t *bscope_logo_surface(void)
 {
 	GdkPixbuf *pixbuf;
@@ -221,7 +207,6 @@ static void bscope_draw(GtkDrawingArea *drawing_area, cairo_t *cr,
 {
 	if(bscope_stopped)
 	{
-		/* playback_stop() cleared the window to the XMMS logo. */
 		if(bg_surface)
 		{
 			cairo_set_source_surface(cr, bg_surface, 0, 0);
@@ -244,8 +229,6 @@ static void bscope_destroy_cb(GtkWidget *w,gpointer data)
 	bscope_vp.disable_plugin(&bscope_vp);
 }
 
-/* gtk_widget_destroyed(): clear the static pointer when the window
- * dies. */
 static void bscope_destroyed(GtkWidget *w, gpointer data)
 {
 	*(GtkWidget **) data = NULL;
@@ -259,8 +242,6 @@ static void bscope_init(void)
 
 	window = gtk_window_new();
 	gtk_window_set_title(GTK_WINDOW(window),_("Blur scope"));
-	/* gtk_window_set_policy(FALSE, FALSE, FALSE) becomes
-	 * gtk_window_set_resizable(FALSE). */
 	gtk_window_set_resizable(GTK_WINDOW(window), FALSE);
 	gtk_window_set_default_size(GTK_WINDOW(window), WIDTH, HEIGHT);
 	g_signal_connect(window,"destroy",G_CALLBACK(bscope_destroy_cb),NULL);
@@ -278,7 +259,7 @@ static void bscope_init(void)
 
 	generate_cmap();
 	memset(rgb_buf,0,(WIDTH + 2) * (HEIGHT + 2));
-		
+
 	gtk_window_present(GTK_WINDOW(window));
 }
 
@@ -326,7 +307,7 @@ static inline void draw_vert_line(guchar *buffer, gint x, gint y1, gint y2)
 static void bscope_render_pcm(gint16 data[2][512])
 {
 	gint i,y, prev_y;
-	
+
 	if(!window)
 		return;
 	bscope_blur_8(rgb_buf, WIDTH, HEIGHT, BPL);
@@ -341,12 +322,9 @@ static void bscope_render_pcm(gint16 data[2][512])
 		draw_vert_line(rgb_buf,i,prev_y,y);
 		prev_y = y;
 	}
-				
-	/* GDK_THREADS_ENTER/LEAVE are gone: GTK4 has no GTK lock; the
-	 * render runs in the main loop (main.c's timeout calls
-	 * input_update_vis()), so the redraw can be queued directly. */
+
 	bscope_update_frame();
 	bscope_stopped = FALSE;
 	gtk_widget_queue_draw(area);
-	return;			
+	return;
 }

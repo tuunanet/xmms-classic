@@ -76,11 +76,6 @@ gboolean xmms_check_realtime_priority(void)
 {
 #ifdef HAVE_SCHED_SETSCHEDULER
 #ifdef __FreeBSD__
-	/*
-	 * Check if priority scheduling is enabled in the kernel
-	 * before sched_getschedule() (so that we don't get
-	 * non-present syscall warnings in kernel log).
-	 */
 	int val = 0;
 	size_t len;
 
@@ -108,7 +103,7 @@ void xmms_usleep(gint usec)
 	nanosleep(&req, NULL);
 #else
 	struct timeval tv;
-	
+
 	tv.tv_sec = usec / 1000000;
 	usec -= tv.tv_sec * 1000000;
 	tv.tv_usec = usec;

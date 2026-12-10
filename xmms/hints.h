@@ -1,7 +1,6 @@
 #ifndef HINTS_H
 #define HINTS_H
 
-/* Window Managers */
 #define WM_HINTS_NONE				0
 #define WM_HINTS_GNOME				1
 #define WM_HINTS_NET				2

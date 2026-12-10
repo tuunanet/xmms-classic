@@ -20,23 +20,14 @@
 #include <X11/Xlib.h>
 #include <X11/Xmd.h>
 #include <X11/Xatom.h>
-/* GTK4 moved the X11 backend header one level down (the include that
- * used to be <gdk/gdkx.h>); <gdk/gdkprivate.h> has no GTK4 counterpart
- * and is gone. */
 #include <gdk/x11/gdkx.h>
 #include "xmms.h"
 
-/* --- X11 accessors ----------------------------------------------------
- * The GDK2 macros these replace (GDK_DISPLAY(), GDK_WINDOW_XWINDOW(),
- * GDK_ROOT_WINDOW(), gdk_atom_intern() + gdk_x11_atom_to_xatom()) were
- * all deleted with GdkWindow; the WM-hint protocol code below is pure
- * Xlib already, so it now talks to the display directly. */
 static Display *hint_display(void)
 {
 	return GDK_DISPLAY_XDISPLAY(gdk_display_get_default());
 }
 
-/* The toplevel's X window. */
 static Window hint_window_xid(GtkWidget *w)
 {
 	GdkSurface *surface;
@@ -54,13 +45,11 @@ static Window hint_root_window(void)
 	return gdk_x11_display_get_xrootwindow(gdk_display_get_default());
 }
 
-/* gdk_atom_intern() + gdk_x11_atom_to_xatom() net effect. */
 static Atom hint_atom(const char *name)
 {
 	return XInternAtom(hint_display(), name, FALSE);
 }
 
-/* flags for the window layer */
 typedef enum
 {
 	WIN_LAYER_DESKTOP = 0,
@@ -74,8 +63,8 @@ WinLayer;
 
 #define WIN_STATE_STICKY		(1 << 0)
 
-#define WIN_HINTS_SKIP_WINLIST		(1 << 1) /* not in win list */
-#define WIN_HINTS_SKIP_TASKBAR		(1 << 2) /* not on taskbar */
+#define WIN_HINTS_SKIP_WINLIST		(1 << 1)
+#define WIN_HINTS_SKIP_TASKBAR		(1 << 2)
 
 #define _NET_WM_STATE_REMOVE   0
 #define _NET_WM_STATE_ADD      1
@@ -227,7 +216,7 @@ static gboolean gnome_wm_found(void)
 	gdk_x11_display_error_trap_push(gdk_display_get_default());
 
 	support_check = hint_atom("_WIN_SUPPORTING_WM_CHECK");
-	
+
 	p = XGetWindowProperty(hint_display(), hint_root_window(), support_check,
 			       0, 1, False, XA_CARDINAL, &r_type, &r_format,
 			       &count, &bytes_remain, &prop);
@@ -278,7 +267,7 @@ static gboolean net_wm_found(void)
 		p = XGetWindowProperty(hint_display(), n, support_check, 0, 1,
 				       False, XA_WINDOW, &r_type, &r_format,
 				       &count, &bytes_remain, &prop2);
-	
+
 		if (p == Success && prop2 && *prop2 == *prop &&
 		    r_type == XA_WINDOW && r_format == 32 && count == 1)
 			ret = TRUE;
@@ -313,7 +302,7 @@ static void net_wm_set_property(GtkWidget * window, char *atom, gboolean state)
 	xev.xclient.data.l[0] = set;
 	xev.xclient.data.l[1] = property;
 	xev.xclient.data.l[2] = 0;
-	
+
 	XSendEvent(hint_display(), hint_root_window(), False,
 		   SubstructureNotifyMask, &xev);
 }
@@ -343,10 +332,6 @@ static void net_wm_set_desktop(GtkWidget * window, gboolean all)
 			XFree(prop);
 		}
 		if (current_desktop < 0xfffffffe)
-			/*
-			 * We don't want to move the window if
-			 * it isn't sticky
-			 */
 			return;
 
 		current = hint_atom("_NET_CURRENT_DESKTOP");
@@ -371,7 +356,7 @@ static void net_wm_set_desktop(GtkWidget * window, gboolean all)
 	xev.xclient.message_type = hint_atom("_NET_WM_DESKTOP");
 	xev.xclient.format = 32;
 	xev.xclient.data.l[0] = current_desktop;
-	
+
 	XSendEvent(hint_display(), hint_root_window(), False,
 		   SubstructureNotifyMask, &xev);
 }
@@ -402,10 +387,6 @@ static void net_wm_move_resize(GtkWidget *window, int x, int y, gboolean move)
 	else
 		dir = _NET_WM_MOVERESIZE_SIZE_BOTTOMRIGHT;
 
-	/* GTK2 released the pointer grab here (gdk_pointer_ungrab).
-	 * GTK4 has no public grab API and nothing was grabbed on this
-	 * path - the same conclusion mainwin_release reached - so there
-	 * is nothing to release before handing the drag to the WM. */
 
 	type = hint_atom("_NET_WM_MOVERESIZE");
 
@@ -417,13 +398,13 @@ static void net_wm_move_resize(GtkWidget *window, int x, int y, gboolean move)
 	xev.xclient.data.l[0] = x;
 	xev.xclient.data.l[1] = y;
 	xev.xclient.data.l[2] = dir;
-	xev.xclient.data.l[3] = 1;    /* button */
-	
-	
+	xev.xclient.data.l[3] = 1;
+
+
 	XSendEvent(hint_display(), hint_root_window(), False,
 		   SubstructureNotifyMask, &xev);
 }
-			       
+
 static gboolean find_atom(Atom *atoms, int n, const char *name)
 {
 	Atom a = hint_atom(name);

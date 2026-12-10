@@ -1,9 +1,8 @@
-
 /*      xmms - esound outputmkdir  plugin
  *    Copyright (C) 1999      Galex Yen
- *      
+ *
  *      this program is free software
- *      
+ *
  *      Description:
  *              This program is an output plugin for xmms v0.9 or greater.
  *              The program uses the esound daemon to output audio in order
@@ -22,7 +21,7 @@ OutputPlugin esd_op =
 {
 	NULL,
 	NULL,
-	NULL, /* Description */
+	NULL,
 	esdout_init,
 	esdout_about,
 	esdout_configure,

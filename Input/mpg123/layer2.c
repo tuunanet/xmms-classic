@@ -1,6 +1,5 @@
-
-/* 
- * Mpeg Layer-2 audio decoder 
+/*
+ * Mpeg Layer-2 audio decoder
  * --------------------------
  * copyright (c) 1995 by Michael Hipp, All rights reserved. See also 'README'
  *
@@ -11,15 +10,14 @@
 #include "getbits.h"
 
 static int grp_3tab[32 * 3] =
-{0,};				/* used: 27 */
+{0,};
 static int grp_5tab[128 * 3] =
-{0,};				/* used: 125 */
+{0,};
 static int grp_9tab[1024 * 3] =
-{0,};				/* used: 729 */
+{0,};
 
-real mpg123_muls[27][64];	/* also used by layer 1 */
+real mpg123_muls[27][64];
 
-/* Used by the getbits macros */
 static unsigned long rval;
 
 void mpg123_init_layer2(gboolean mmx)
@@ -104,7 +102,6 @@ void II_step_one(unsigned int *bit_alloc, int *scale, struct frame *fr)
 				*scfsi++ = (char) mpg123_getbits_fast(2);
 	}
 	else
-		/* mono */
 	{
 		for (i = sblimit; i; i--, alloc1 += (1 << step))
 			*bita++ = (char) mpg123_getbits(step = alloc1->bits);
@@ -136,7 +133,7 @@ void II_step_one(unsigned int *bit_alloc, int *scale, struct frame *fr)
 					*scale++ = sc;
 					*scale++ = sc;
 					break;
-				default:	/* case 3 */
+				default:
 					*scale++ = mpg123_getbits_fast(6);
 					*scale++ = sc = mpg123_getbits_fast(6);
 					*scale++ = sc;
@@ -193,7 +190,7 @@ void II_step_two(unsigned int *bit_alloc, real fraction[2][4][SBLIMIT], int *sca
 	for (i = jsbound; i < sblimit; i++, alloc1 += (1 << step))
 	{
 		step = alloc1->bits;
-		bita++;		/* channel 1 and channel 2 bitalloc are the same */
+		bita++;
 		if ((ba = *bita++))
 		{
 			k = (alloc2 = alloc1 + ba)->bits;
@@ -234,14 +231,6 @@ void II_step_two(unsigned int *bit_alloc, real fraction[2][4][SBLIMIT], int *sca
 			fraction[0][0][i] = fraction[0][1][i] = fraction[0][2][i] =
 				fraction[1][0][i] = fraction[1][1][i] = fraction[1][2][i] = 0.0;
 		}
-/* 
-   should we use individual scalefac for channel 2 or
-   is the current way the right one , where we just copy channel 1 to
-   channel 2 ?? 
-   The current 'strange' thing is, that we throw away the scalefac
-   values for the second channel ...!!
-   -> changed .. now we use the scalefac values of channel one !! 
- */
 	}
 
 	if (sblimit > (fr->down_sample_sblimit))
@@ -284,7 +273,7 @@ int mpg123_do_layer2(struct frame *fr)
 {
 	int i, j;
 	int stereo = fr->stereo;
-	real fraction[2][4][SBLIMIT];	/* pick_table clears unused subbands */
+	real fraction[2][4][SBLIMIT];
 	unsigned int bit_alloc[64];
 	int scale[192];
 	int single = fr->single;
@@ -317,8 +306,6 @@ int mpg123_do_layer2(struct frame *fr)
 				(fr->synth) (fraction[1][j], 1, mpg123_pcm_sample, &mpg123_pcm_point);
 			}
 
-			/*    if(mpg123_pcm_point >= audiobufsize)
-			   audio_flush(outmode,ai); */
 		}
 	}
 	if (mpg123_info->output_audio)
@@ -331,7 +318,7 @@ int mpg123_do_layer2(struct frame *fr)
 			xmms_usleep(10000);
 		if (mpg123_info->going && mpg123_info->jump_to_time == -1)
 			mpg123_ip.output->write_audio(mpg123_pcm_sample, mpg123_pcm_point);
-		
+
 
 	}
 	mpg123_pcm_point = 0;

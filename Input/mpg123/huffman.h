@@ -1,12 +1,3 @@
-
-/*
- * huffman tables ... recalcualted to work with my optimzed
- * decoder scheme (MH)
- * 
- * probably we could save a few bytes of memory, because the 
- * smaller tables are often the part of a bigger table
- */
-
 struct newhuff
 {
 	unsigned int linbits;
@@ -287,43 +278,43 @@ static short tab_c1[] =
 
 static struct newhuff ht[] =
 {
-	{ /* 0 */ 0, tab0},
-	{ /* 2 */ 0, tab1},
-	{ /* 3 */ 0, tab2},
-	{ /* 3 */ 0, tab3},
-	{ /* 0 */ 0, tab0},
-	{ /* 4 */ 0, tab5},
-	{ /* 4 */ 0, tab6},
-	{ /* 6 */ 0, tab7},
-	{ /* 6 */ 0, tab8},
-	{ /* 6 */ 0, tab9},
-	{ /* 8 */ 0, tab10},
-	{ /* 8 */ 0, tab11},
-	{ /* 8 */ 0, tab12},
-	{ /* 16 */ 0, tab13},
-	{ /* 0  */ 0, tab0},
-	{ /* 16 */ 0, tab15},
+	{   0, tab0},
+	{   0, tab1},
+	{   0, tab2},
+	{   0, tab3},
+	{   0, tab0},
+	{   0, tab5},
+	{   0, tab6},
+	{   0, tab7},
+	{   0, tab8},
+	{   0, tab9},
+	{   0, tab10},
+	{   0, tab11},
+	{   0, tab12},
+	{   0, tab13},
+	{   0, tab0},
+	{   0, tab15},
 
-	{ /* 16 */ 1, tab16},
-	{ /* 16 */ 2, tab16},
-	{ /* 16 */ 3, tab16},
-	{ /* 16 */ 4, tab16},
-	{ /* 16 */ 6, tab16},
-	{ /* 16 */ 8, tab16},
-	{ /* 16 */ 10, tab16},
-	{ /* 16 */ 13, tab16},
-	{ /* 16 */ 4, tab24},
-	{ /* 16 */ 5, tab24},
-	{ /* 16 */ 6, tab24},
-	{ /* 16 */ 7, tab24},
-	{ /* 16 */ 8, tab24},
-	{ /* 16 */ 9, tab24},
-	{ /* 16 */ 11, tab24},
-	{ /* 16 */ 13, tab24}
+	{   1, tab16},
+	{   2, tab16},
+	{   3, tab16},
+	{   4, tab16},
+	{   6, tab16},
+	{   8, tab16},
+	{   10, tab16},
+	{   13, tab16},
+	{   4, tab24},
+	{   5, tab24},
+	{   6, tab24},
+	{   7, tab24},
+	{   8, tab24},
+	{   9, tab24},
+	{   11, tab24},
+	{   13, tab24}
 };
 
 static struct newhuff htc[] =
 {
-	{ /* 1 , 1 , */ 0, tab_c0},
-	{ /* 1 , 1 , */ 0, tab_c1}
+	{   0, tab_c0},
+	{   0, tab_c1}
 };

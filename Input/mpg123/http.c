@@ -42,7 +42,6 @@ static gint icy_metaint = 0;
 
 #undef DEBUG_UDP
 
-/* Static udp channel functions */
 static int udp_establish_listener (gint *sock);
 static int udp_check_for_data(gint sock);
 
@@ -61,12 +60,8 @@ static FILE *output_file = NULL;
 
 #define BASE64_LENGTH(len) (4 * (((len) + 2) / 3))
 
-/* Encode the string S of length LENGTH to base64 format and place it
-   to STORE.  STORE will be 0-terminated, and must point to a writable
-   buffer of at least 1+BASE64_LENGTH(length) bytes.  */
 static void base64_encode (const gchar *s, gchar *store, gint length)
 {
-	/* Conversion table.  */
 	static gchar tbl[64] = {
 		'A','B','C','D','E','F','G','H',
 		'I','J','K','L','M','N','O','P',
@@ -80,7 +75,6 @@ static void base64_encode (const gchar *s, gchar *store, gint length)
 	gint i;
 	guchar *p = (guchar *)store;
 
-	/* Transform the 3x8 bits to 4x6 bits, as required by base64.  */
 	for (i = 0; i < length; i += 3)
 	{
 		*p++ = tbl[s[0] >> 2];
@@ -89,18 +83,13 @@ static void base64_encode (const gchar *s, gchar *store, gint length)
 		*p++ = tbl[s[2] & 0x3f];
 		s += 3;
 	}
-	/* Pad the result if necessary...  */
 	if (i == length + 1)
 		*(p - 1) = '=';
 	else if (i == length + 2)
 		*(p - 1) = *(p - 2) = '=';
-	/* ...and zero-terminate it.  */
 	*p = '\0';
 }
 
-/* Create the authentication header contents for the `Basic' scheme.
-   This is done by encoding the string `USER:PASS' in base64 and
-   prepending `HEADER: Basic ' to it.  */
 static gchar *basic_authentication_encode (const gchar *user, const gchar *passwd, const gchar *header)
 {
 	gchar *t1, *t2, *res;
@@ -113,7 +102,7 @@ static gchar *basic_authentication_encode (const gchar *user, const gchar *passw
 	res = g_strdup_printf("%s: Basic %s\r\n", header, t2);
 	g_free(t2);
 	g_free(t1);
-	
+
 	return res;
 }
 
@@ -163,7 +152,7 @@ static void parse_url(const gchar * url, gchar ** user, gchar ** pass, gchar ** 
 		*port = 80;
 	}
 	*host = g_strdup(h);
-	
+
 	if (f)
 		*filename = g_strdup(f + 1);
 	else
@@ -201,7 +190,6 @@ static void http_wait_for_data(gint bytes)
 		xmms_usleep(10000);
 }
 
-/* gtk_widget_destroyed(): clear the static dialog pointer when it dies. */
 static void error_dialog_destroyed(GtkWidget * widget, gpointer data)
 {
 	*(GtkWidget **) data = NULL;
@@ -233,11 +221,6 @@ static gboolean show_error_message_idle(gpointer data)
 
 static void show_error_message(gchar *error)
 {
-	/* GDK_THREADS_ENTER/LEAVE are gone: GTK4 has no lock, and widget
-	 * creation belongs on the main thread, so hop there the way
-	 * playlistwin_queue_resize() does. The caller frees its string, so
-	 * the hop stashes a copy; the first error wins, as GTK2's
-	 * error_dialog check did. */
 	if (error_pending || error_dialog)
 		return;
 	error_pending = g_strdup(error);
@@ -376,7 +359,7 @@ static void *http_buffer_loop(void *arg)
 	do
 	{
 		redirect=FALSE;
-	
+
 		g_strstrip(url);
 
 		parse_url(url, &user, &pass, &host, &port, &filename);
@@ -490,7 +473,7 @@ static void *http_buffer_loop(void *arg)
 
 						mpg123_ip.set_info_text(NULL);
 						eof = TRUE;
-						
+
 					}
 					break;
 				}
@@ -504,12 +487,12 @@ static void *http_buffer_loop(void *arg)
 				if (mpg123_cfg.use_udp_channel)
 				{
 					udp_port = udp_establish_listener (&udp_sock);
-					if (udp_port > 0) 
+					if (udp_port > 0)
 						sprintf (udpspace, "x-audiocast-udpport: %d\r\n", udp_port);
 					else
 						udp_sock = 0;
 				}
-					
+
 				if(user && pass)
 					auth = basic_authentication_encode(user, pass, "Authorization");
 
@@ -529,11 +512,11 @@ static void *http_buffer_loop(void *arg)
 						       "Host: %s\r\n"
 						       "User-Agent: %s/%s\r\n"
 						       "%s%s%s%s\r\n",
-						       file, host, PACKAGE, VERSION, 
+						       file, host, PACKAGE, VERSION,
 						       proxy_auth ? proxy_auth : "", auth ? auth : "",
 						       mpg123_cfg.cast_title_streaming ? "Icy-MetaData:1\r\n" : "",
 						       mpg123_cfg.use_udp_channel ? udpspace : "");
-				
+
 				g_free(file);
 				if(proxy_auth)
 					g_free(proxy_auth);
@@ -576,7 +559,7 @@ static void *http_buffer_loop(void *arg)
 												break;
 											}
 										}
-									}			
+									}
 									redirect=TRUE;
 									break;
 								}
@@ -615,9 +598,8 @@ static void *http_buffer_loop(void *arg)
 #ifdef DEBUG_UDP
 								fprintf (stderr, "Server wants udp messages on port %d\n", atoi (line + 20));
 #endif
-/*  								udp_serverport = atoi (line + 20); */
 							}
-							
+
 						}
 						else
 						{
@@ -629,7 +611,7 @@ static void *http_buffer_loop(void *arg)
 				}
 			}
 		}
-	
+
 		if(redirect)
 		{
 			if (output_file)
@@ -642,9 +624,9 @@ static void *http_buffer_loop(void *arg)
 			g_free(pass);
 			g_free(host);
 			g_free(filename);
-		}		
+		}
 	} while(redirect);
-	
+
 	if (mpg123_cfg.save_http_stream)
 	{
 		char *output_name, *fname, *temp;
@@ -745,7 +727,7 @@ static void *http_buffer_loop(void *arg)
 	g_free(filename);
 	g_free(buffer);
 	g_free(url);
-	
+
 	pthread_exit(NULL);
 }
 
@@ -780,9 +762,7 @@ char *mpg123_http_get_title(char *url)
 	return g_strdup(url);
 }
 
-/* Start UDP Channel specific stuff */
 
-/* Find a good local udp port and bind udp_sock to it, return the port */
 static int udp_establish_listener(int *sock)
 {
 #ifdef USE_IPV6
@@ -792,11 +772,11 @@ static int udp_establish_listener(int *sock)
 	struct sockaddr_in sin;
 	socklen_t sinlen = sizeof (struct sockaddr_in);
 #endif
-	
+
 #ifdef DEBUG_UDP
 	fprintf (stderr,"Establishing udp listener\n");
 #endif
-	
+
 #ifdef USE_IPV6
 	if ((*sock = socket(AF_INET6, SOCK_DGRAM, 0)) < 0)
 #else
@@ -816,7 +796,7 @@ static int udp_establish_listener(int *sock)
 	sin.sin_family = AF_INET;
 	sin.sin_addr.s_addr = g_htonl(INADDR_ANY);
 #endif
-			
+
 	if (bind(*sock, (struct sockaddr *)&sin, sinlen) < 0)
 	{
 		g_log(NULL, G_LOG_LEVEL_CRITICAL,
@@ -844,7 +824,7 @@ static int udp_establish_listener(int *sock)
 #ifdef DEBUG_UDP
 	fprintf (stderr,"Listening on local %s:%d\n", inet_ntoa(sin.sin_addr), g_ntohs(sin.sin_port));
 #endif
-	
+
 #ifdef USE_IPV6
 	return g_ntohs(sin.sin6_port);
 #else
@@ -866,7 +846,7 @@ static int udp_check_for_data(int sock)
 	socklen_t fromlen;
 
 	fromlen = sizeof(from);
-	
+
 	if ((len = recvfrom(sock, buf, 1024, 0, (struct sockaddr *)&from, &fromlen)) < 0)
 	{
 		if (errno != EAGAIN)
@@ -884,24 +864,24 @@ static int udp_check_for_data(int sock)
 	lines = g_strsplit(buf, "\n", 0);
 	if (!lines)
 		return 0;
-	
+
 	for (i = 0; lines[i]; i++)
 	{
 		while ((lines[i][strlen(lines[i]) - 1] == '\n') ||
 		       (lines[i][strlen(lines[i]) - 1] == '\r'))
 			lines[i][strlen(lines[i]) - 1] = '\0';
-		
+
 		valptr = strchr(lines[i], ':');
-		
+
 		if (!valptr)
 			continue;
 		else
 			valptr++;
-		
+
 		g_strstrip(valptr);
 		if (!strlen(valptr))
 			continue;
-		
+
 		if (strstr(lines[i], "x-audiocast-streamtitle") != NULL)
 		{
 			title = g_strdup_printf ("%s (%s)", valptr, icy_name);
@@ -912,9 +892,6 @@ static int udp_check_for_data(int sock)
 
 		else if (strstr(lines[i], "x-audiocast-streammsg") != NULL)
 		{
-			/*  mpg123_ip.set_info(title, -1, mpg123_bitrate * 1000, mpg123_frequency, mpg123_stereo); */
-/*  			xmms_show_message(_("Message"), valptr, _("OK"), */
-/*  					  FALSE, NULL, NULL); */
 			g_message("Stream_message: %s", valptr);
 		}
 

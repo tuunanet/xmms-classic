@@ -20,8 +20,6 @@
 #ifndef EQUALIZER_H
 #define EQUALIZER_H
 
-/* Extra scale factor of the equalizer window: 0 = 1x, 1 = 2x, 2 = 3x
- * (zero unless the equalizer is linked to the player's DoubleSize). */
 #define EQUALIZER_SCALE ((cfg.doublesize) * (cfg.eq_doublesize_linked))
 #define EQUALIZER_HEIGHT ((cfg.equalizer_shaded ? 14 : 116) * (EQUALIZER_SCALE + 1))
 #define EQUALIZER_WIDTH ( 275 * (EQUALIZER_SCALE + 1))
@@ -40,9 +38,6 @@ void equalizerwin_real_show(void);
 void equalizerwin_real_hide(void);
 void equalizerwin_load_auto_preset(gchar * filename);
 void equalizerwin_queue_redraw(void);
-/* Records cfg.equalizer_x/y from the window's root position; called from
- * the resize adapter and from the ConfigureNotify hook in mainwin_xevent
- * (a plain WM move has no other notification under GTK4). */
 void equalizerwin_record_position(void);
 void equalizerwin_set_volume_slider(gint percent);
 void equalizerwin_set_balance_slider(gint percent);

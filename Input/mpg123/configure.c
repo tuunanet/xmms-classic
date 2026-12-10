@@ -31,7 +31,6 @@ static GtkWidget *title_override, *title_id3_entry, *title_id3v2_disable;
 
 MPG123Config mpg123_cfg;
 
-/* gtk_widget_destroyed(): clear a static widget pointer when it dies. */
 static void mpg123_widget_destroyed(GtkWidget * widget, gpointer data)
 {
 	*(GtkWidget **) data = NULL;
@@ -98,8 +97,8 @@ static void mpg123_configurewin_ok(GtkWidget * widget, gpointer data)
 	mpg123_cfg.proxy_pass = NULL;
 	if(strlen(gtk_editable_get_text(GTK_EDITABLE(streaming_proxy_auth_pass_entry))) > 0)
 		mpg123_cfg.proxy_pass = g_strdup(gtk_editable_get_text(GTK_EDITABLE(streaming_proxy_auth_pass_entry)));
-	
-	
+
+
 	mpg123_cfg.save_http_stream = gtk_check_button_get_active(GTK_CHECK_BUTTON(streaming_save_use));
 	if (mpg123_cfg.save_http_path)
 		g_free(mpg123_cfg.save_http_path);
@@ -107,7 +106,7 @@ static void mpg123_configurewin_ok(GtkWidget * widget, gpointer data)
 
 	mpg123_cfg.cast_title_streaming = gtk_check_button_get_active(GTK_CHECK_BUTTON(streaming_cast_title));
 	mpg123_cfg.use_udp_channel = gtk_check_button_get_active(GTK_CHECK_BUTTON(streaming_udp_title));
-	
+
 	mpg123_cfg.title_override = gtk_check_button_get_active(GTK_CHECK_BUTTON(title_override));
 	mpg123_cfg.disable_id3v2 = gtk_check_button_get_active(GTK_CHECK_BUTTON(title_id3v2_disable));
 	g_free(mpg123_cfg.id3_format);
@@ -169,7 +168,7 @@ static void proxy_use_cb(GtkWidget * w, gpointer data)
 
 	use_proxy = gtk_check_button_get_active(GTK_CHECK_BUTTON(streaming_proxy_use));
 	use_proxy_auth = gtk_check_button_get_active(GTK_CHECK_BUTTON(streaming_proxy_auth_use));
-		
+
 	gtk_widget_set_sensitive(streaming_proxy_hbox, use_proxy);
 	gtk_widget_set_sensitive(streaming_proxy_auth_use, use_proxy);
 	gtk_widget_set_sensitive(streaming_proxy_auth_hbox, use_proxy && use_proxy_auth);
@@ -256,11 +255,8 @@ void mpg123_configure(void)
 			 G_CALLBACK(configure_destroy), &mpg123_configurewin);
 	gtk_window_set_title(GTK_WINDOW(mpg123_configurewin), _("MPG123 Configuration"));
 	gtk_window_set_resizable(GTK_WINDOW(mpg123_configurewin), FALSE);
-	/*  gtk_window_set_position(GTK_WINDOW(mpg123_configurewin), GTK_WIN_POS_MOUSE); */
 
 	vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
-	/* gtk_container_border_width() has no GTK4 equivalent: the margins
-	 * live on the child. */
 	gtk_widget_set_margin_start(vbox, 10);
 	gtk_widget_set_margin_end(vbox, 10);
 	gtk_widget_set_margin_top(vbox, 10);
@@ -374,7 +370,7 @@ void mpg123_configure(void)
 
 	decoder_3dnow = gtk_check_button_new_with_label(_("3DNow! optimized decoder"));
 	xmms_box_pack_start(GTK_BOX(decoder_vbox), decoder_3dnow, FALSE, 0);
-		
+
 	decoder_mmx = gtk_check_button_new_with_label(_("MMX optimized decoder"));
 	gtk_check_button_set_group(GTK_CHECK_BUTTON(decoder_mmx),
 				   GTK_CHECK_BUTTON(decoder_3dnow));
@@ -448,7 +444,6 @@ void mpg123_configure(void)
 
 	streaming_buf_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 	gtk_box_set_homogeneous(GTK_BOX(streaming_buf_hbox), TRUE);
-	/* 5 from the frame's border + 5 from the box's own border. */
 	gtk_widget_set_margin_start(streaming_buf_hbox, 10);
 	gtk_widget_set_margin_end(streaming_buf_hbox, 10);
 	gtk_widget_set_margin_top(streaming_buf_hbox, 10);
@@ -456,7 +451,6 @@ void mpg123_configure(void)
 	gtk_frame_set_child(GTK_FRAME(streaming_buf_frame), streaming_buf_hbox);
 
 	streaming_size_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
-	/*gtk_table_attach_defaults(GTK_TABLE(streaming_buf_table),streaming_size_box,0,1,0,1); */
 	xmms_box_pack_start(GTK_BOX(streaming_buf_hbox), streaming_size_box, TRUE, 0);
 	streaming_size_label = gtk_label_new(_("Buffer size (kb):"));
 	xmms_box_pack_start(GTK_BOX(streaming_size_box), streaming_size_label, FALSE, 0);
@@ -466,7 +460,6 @@ void mpg123_configure(void)
 	xmms_box_pack_start(GTK_BOX(streaming_size_box), streaming_size_spin, FALSE, 0);
 
 	streaming_pre_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
-	/*gtk_table_attach_defaults(GTK_TABLE(streaming_buf_table),streaming_pre_box,1,2,0,1); */
 	xmms_box_pack_start(GTK_BOX(streaming_buf_hbox), streaming_pre_box, TRUE, 0);
 	streaming_pre_label = gtk_label_new(_("Pre-buffer (percent):"));
 	xmms_box_pack_start(GTK_BOX(streaming_pre_box), streaming_pre_label, FALSE, 0);
@@ -475,14 +468,10 @@ void mpg123_configure(void)
 	gtk_widget_set_size_request(streaming_pre_spin, 60, -1);
 	xmms_box_pack_start(GTK_BOX(streaming_pre_box), streaming_pre_spin, FALSE, 0);
 
- 	/*
- 	 * Proxy config.
- 	 */
 	streaming_proxy_frame = gtk_frame_new(_("Proxy:"));
 	xmms_box_pack_start(GTK_BOX(streaming_vbox), streaming_proxy_frame, FALSE, 0);
 
 	streaming_proxy_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
-	/* 5 from the frame's border + 5 from the box's own border. */
 	gtk_widget_set_margin_start(streaming_proxy_vbox, 10);
 	gtk_widget_set_margin_end(streaming_proxy_vbox, 10);
 	gtk_widget_set_margin_top(streaming_proxy_vbox, 10);
@@ -514,7 +503,7 @@ void mpg123_configure(void)
 	gtk_editable_set_text(GTK_EDITABLE(streaming_proxy_port_entry), temp);
 	g_free(temp);
 	xmms_box_pack_start(GTK_BOX(streaming_proxy_hbox), streaming_proxy_port_entry, FALSE, 0);
-	
+
 	streaming_proxy_auth_use = gtk_check_button_new_with_label(_("Use authentication"));
 	gtk_widget_set_sensitive(streaming_proxy_auth_use, mpg123_cfg.use_proxy);
 	gtk_check_button_set_active(GTK_CHECK_BUTTON(streaming_proxy_auth_use), mpg123_cfg.proxy_use_auth);
@@ -524,7 +513,7 @@ void mpg123_configure(void)
 	streaming_proxy_auth_hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 	gtk_widget_set_sensitive(streaming_proxy_auth_hbox, mpg123_cfg.use_proxy && mpg123_cfg.proxy_use_auth);
 	xmms_box_pack_start(GTK_BOX(streaming_proxy_vbox), streaming_proxy_auth_hbox, FALSE, 0);
-	
+
 	streaming_proxy_auth_user_label = gtk_label_new(_("Username:"));
 	xmms_box_pack_start(GTK_BOX(streaming_proxy_auth_hbox), streaming_proxy_auth_user_label, FALSE, 0);
 
@@ -543,14 +532,10 @@ void mpg123_configure(void)
 	xmms_box_pack_start(GTK_BOX(streaming_proxy_auth_hbox), streaming_proxy_auth_pass_entry, TRUE, 0);
 
 
-	/*
-	 * Save to disk config.
-	 */
 	streaming_save_frame = gtk_frame_new(_("Save stream to disk:"));
 	xmms_box_pack_start(GTK_BOX(streaming_vbox), streaming_save_frame, FALSE, 0);
 
 	streaming_save_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
-	/* 5 from the frame's border + 5 from the box's own border. */
 	gtk_widget_set_margin_start(streaming_save_vbox, 10);
 	gtk_widget_set_margin_end(streaming_save_vbox, 10);
 	gtk_widget_set_margin_top(streaming_save_vbox, 10);
@@ -580,17 +565,14 @@ void mpg123_configure(void)
 	streaming_cast_frame = gtk_frame_new(_("SHOUT/Icecast:"));
 	xmms_box_pack_start(GTK_BOX(streaming_vbox), streaming_cast_frame, FALSE, 0);
 
-	/* gtk_vbox_new(5, FALSE): homogeneous came first, so this box was
-	 * homogeneous with spacing 0 - keep exactly that. */
 	streaming_cast_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 	gtk_box_set_homogeneous(GTK_BOX(streaming_cast_vbox), TRUE);
-	/* the frame's border lives on its child in GTK4 */
 	gtk_widget_set_margin_start(streaming_cast_vbox, 5);
 	gtk_widget_set_margin_end(streaming_cast_vbox, 5);
 	gtk_widget_set_margin_top(streaming_cast_vbox, 5);
 	gtk_widget_set_margin_bottom(streaming_cast_vbox, 5);
 	gtk_frame_set_child(GTK_FRAME(streaming_cast_frame), streaming_cast_vbox);
-	
+
 	streaming_cast_title = gtk_check_button_new_with_label(_("Enable SHOUT/Icecast title streaming"));
 	gtk_check_button_set_active(GTK_CHECK_BUTTON(streaming_cast_title), mpg123_cfg.cast_title_streaming);
 	xmms_box_pack_start(GTK_BOX(streaming_cast_vbox), streaming_cast_title, FALSE, 0);
@@ -604,7 +586,6 @@ void mpg123_configure(void)
 	title_frame = gtk_frame_new(_("ID3 Tags:"));
 
 	title_id3_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
-	/* 5 from the frame's border + 5 from the box's own border. */
 	gtk_widget_set_margin_start(title_id3_vbox, 10);
 	gtk_widget_set_margin_end(title_id3_vbox, 10);
 	gtk_widget_set_margin_top(title_id3_vbox, 10);
@@ -637,8 +618,6 @@ void mpg123_configure(void)
 	xmms_box_pack_start(GTK_BOX(title_id3_vbox), title_tag_desc, FALSE, 0);
 	gtk_notebook_append_page(GTK_NOTEBOOK(notebook), title_frame, gtk_label_new(_("Title")));
 
-	/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END becomes a homogeneous
-	 * box aligned to the end of the window. */
 	bbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 	gtk_box_set_homogeneous(GTK_BOX(bbox), TRUE);
 	gtk_widget_set_halign(bbox, GTK_ALIGN_END);
@@ -652,8 +631,6 @@ void mpg123_configure(void)
 	g_signal_connect_swapped(cancel, "clicked",
 					 G_CALLBACK(gtk_window_destroy), mpg123_configurewin);
 	xmms_box_pack_start(GTK_BOX(bbox), cancel, TRUE, 0);
-	/* GTK2 flagged the buttons GTK_CAN_DEFAULT and grabbed OK; GTK4 has
-	 * one default widget per window. */
 	gtk_window_set_default_widget(GTK_WINDOW(mpg123_configurewin), ok);
 
 	gtk_window_present(GTK_WINDOW(mpg123_configurewin));

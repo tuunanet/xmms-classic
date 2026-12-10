@@ -5,7 +5,7 @@
  *
  *  File name suffix option added by Heikki Orsila 2003
  *  <heikki.orsila@iki.fi> (no copyrights claimed)
- * 
+ *
  *  This program is free software; you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
  *  the Free Software Foundation; either version 2 of the License, or
@@ -35,7 +35,7 @@
 #include "libxmms/util.h"
 
 
-struct format_info { 
+struct format_info {
 	AFormat format;
 	int frequency;
 	int channels;
@@ -72,7 +72,7 @@ static FILE *output_file = NULL;
 static struct wavhead header;
 static guint64 written = 0;
 static AFormat afmt;
-gint ctrlsocket_get_session_id(void);		/* FIXME */
+gint ctrlsocket_get_session_id(void);
 
 static void disk_init(void);
 static gint disk_open(AFormat fmt, gint rate, gint nch);
@@ -90,12 +90,12 @@ OutputPlugin disk_op =
 {
 	NULL,
 	NULL,
-	NULL,			/* Description */
+	NULL,
 	disk_init,
-	NULL,			/* about */
-	disk_configure,		/* configure */
-	NULL,			/* get_volume */
-	NULL,			/* set_volume */
+	NULL,
+	disk_configure,
+	NULL,
+	NULL,
 	disk_open,
 	disk_write,
 	disk_close,
@@ -156,7 +156,6 @@ static gint disk_open(AFormat fmt, gint rate, gint nch)
 	if (title == NULL || strlen(g_basename(title)) == 0)
 	{
 		g_free(title);
-		/* No filename, lets try title instead */
 		title = xmms_remote_get_playlist_title(ctrlsocket_get_session_id(), pos);
 		while (title != NULL && (temp = strchr(title, '/')) != NULL)
 			*temp = '-';
@@ -164,7 +163,6 @@ static gint disk_open(AFormat fmt, gint rate, gint nch)
 		if (title == NULL || strlen(g_basename(title)) == 0)
 		{
 			g_free(title);
-			/* No title either.  Just set it to something. */
 			title = g_strdup_printf("xmms-%d", pos);
 		}
 	}
@@ -265,11 +263,11 @@ static void disk_write(void *ptr, gint length)
 	new_channels = input.channels;
 
 	ep = get_current_effect_plugin();
-	if ( effects_enabled() && ep && ep->query_format ) { 
+	if ( effects_enabled() && ep && ep->query_format ) {
 		ep->query_format(&new_format,&new_frequency,&new_channels);
 	}
 
-	if ( effects_enabled() && ep && ep->mod_samples ) { 
+	if ( effects_enabled() && ep && ep->mod_samples ) {
 		length = ep->mod_samples(&ptr,length,
 					input.format,
 					input.frequency,
@@ -337,8 +335,6 @@ static void path_dirbrowser_cb(gchar * dir)
 	gtk_editable_set_text(GTK_EDITABLE(path_entry), dir);
 }
 
-/* gtk_widget_destroyed() is gone in GTK4: clear the static pointer
- * when the browser dies. */
 static void path_dirbrowser_destroyed(GtkWidget * widget, gpointer data)
 {
 	*(GtkWidget **) data = NULL;
@@ -388,7 +384,6 @@ static void configure_destroy(GtkWidget * widget, gpointer data)
 		gtk_window_destroy(GTK_WINDOW(path_dirbrowser));
 }
 
-/* See above: GTK4 has no gtk_widget_destroyed(). */
 static void configure_destroyed(GtkWidget * widget, gpointer data)
 {
 	*(GtkWidget **) data = NULL;
@@ -402,17 +397,11 @@ static void disk_configure(void)
 
 		g_signal_connect(configure_win, "destroy",
 				 G_CALLBACK(configure_destroy), NULL);
-		/* gtk_widget_destroyed() is gone in GTK4: clear the
-		 * static pointer when the window dies. */
 		g_signal_connect(configure_win, "destroy",
 				 G_CALLBACK(configure_destroyed),
 				 &configure_win);
 		gtk_window_set_title(GTK_WINDOW(configure_win), _("Disk Writer Configuration"));
-		/* gtk_window_set_position(GTK_WIN_POS_MOUSE) is gone:
-		 * GTK4 leaves placement to the window manager. */
 
-		/* The window's container border width moves onto its
-		 * child. */
 		configure_vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
 		gtk_widget_set_margin_start(configure_vbox, 10);
 		gtk_widget_set_margin_end(configure_vbox, 10);
@@ -429,7 +418,6 @@ static void disk_configure(void)
 		path_entry = gtk_entry_new();
 		if (file_path)
 			gtk_editable_set_text(GTK_EDITABLE(path_entry), file_path);
-		/* gtk_widget_set_usize() becomes set_size_request(). */
 		gtk_widget_set_size_request(path_entry, 200, -1);
 		gtk_box_append(GTK_BOX(path_hbox), path_entry);
 		gtk_widget_set_hexpand(path_entry, TRUE);
@@ -443,15 +431,11 @@ static void disk_configure(void)
 		use_suffix_toggle = gtk_check_button_new_with_label(_("Don't strip file name extension"));
 		gtk_check_button_set_active(GTK_CHECK_BUTTON(use_suffix_toggle), use_suffix);
 		gtk_box_append(GTK_BOX(configure_vbox), use_suffix_toggle);
-		/* gtk_tooltips_set_tip() + enable() becomes the
-		 * widget's own tooltip-text. */
 		gtk_widget_set_tooltip_text(use_suffix_toggle, "If enabled, the extension from the original filename will not be stripped before adding the .wav extension to the end.");
 
 		configure_separator = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
 		gtk_box_append(GTK_BOX(configure_vbox), configure_separator);
 
-		/* gtk_hbutton_box_new() + GTK_BUTTONBOX_END becomes a
-		 * homogeneous box aligned to the end of the window. */
 		configure_bbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 		gtk_box_set_homogeneous(GTK_BOX(configure_bbox), TRUE);
 		gtk_widget_set_halign(configure_bbox, GTK_ALIGN_END);
@@ -461,8 +445,6 @@ static void disk_configure(void)
 		g_signal_connect(configure_ok, "clicked",
 				 G_CALLBACK(configure_ok_cb), NULL);
 		gtk_box_append(GTK_BOX(configure_bbox), configure_ok);
-		/* GTK2 flagged the buttons GTK_CAN_DEFAULT and grabbed
-		 * one; GTK4 has one default widget per window. */
 		gtk_window_set_default_widget(GTK_WINDOW(configure_win),
 					      configure_ok);
 
@@ -472,8 +454,6 @@ static void disk_configure(void)
 					 configure_win);
 		gtk_box_append(GTK_BOX(configure_bbox), configure_cancel);
 
-		/* Children are visible by default in GTK4; present()
-		 * replaces the gtk_widget_show() run. */
 		gtk_window_present(GTK_WINDOW(configure_win));
 	}
 }

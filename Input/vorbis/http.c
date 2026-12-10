@@ -61,12 +61,8 @@ static FILE *output_file = NULL;
 
 #define BASE64_LENGTH(len) (4 * (((len) + 2) / 3))
 
-/* Encode the string S of length LENGTH to base64 format and place it
-   to STORE.  STORE will be 0-terminated, and must point to a writable
-   buffer of at least 1+BASE64_LENGTH(length) bytes.  */
 static void base64_encode (const gchar *s, gchar *store, gint length)
 {
-	/* Conversion table.  */
 	static gchar tbl[64] = {
 		'A','B','C','D','E','F','G','H',
 		'I','J','K','L','M','N','O','P',
@@ -80,7 +76,6 @@ static void base64_encode (const gchar *s, gchar *store, gint length)
 	gint i;
 	guchar *p = (guchar *)store;
 
-	/* Transform the 3x8 bits to 4x6 bits, as required by base64.  */
 	for (i = 0; i < length; i += 3)
 	{
 		*p++ = tbl[s[0] >> 2];
@@ -89,18 +84,13 @@ static void base64_encode (const gchar *s, gchar *store, gint length)
 		*p++ = tbl[s[2] & 0x3f];
 		s += 3;
 	}
-	/* Pad the result if necessary...  */
 	if (i == length + 1)
 		*(p - 1) = '=';
 	else if (i == length + 2)
 		*(p - 1) = *(p - 2) = '=';
-	/* ...and zero-terminate it.  */
 	*p = '\0';
 }
 
-/* Create the authentication header contents for the `Basic' scheme.
-   This is done by encoding the string `USER:PASS' in base64 and
-   prepending `HEADER: Basic ' to it.  */
 static gchar *basic_authentication_encode (const gchar *user, const gchar *passwd, const gchar *header)
 {
 	gchar *t1, *t2, *res;
@@ -113,7 +103,7 @@ static gchar *basic_authentication_encode (const gchar *user, const gchar *passw
 	res = g_strdup_printf("%s: Basic %s\r\n", header, t2);
 	g_free(t2);
 	g_free(t1);
-	
+
 	return res;
 }
 
@@ -163,7 +153,7 @@ static void parse_url(const gchar * url, gchar ** user, gchar ** pass, gchar ** 
 		*port = 80;
 	}
 	*host = g_strdup(h);
-	
+
 	if (f)
 		*filename = g_strdup(f + 1);
 	else
@@ -197,11 +187,10 @@ static gint http_free(void)
 
 static void http_wait_for_data(gint bytes)
 {
-	while ((prebuffering || http_used() < bytes) && !eof && going && vorbis_playing) 
+	while ((prebuffering || http_used() < bytes) && !eof && going && vorbis_playing)
 		xmms_usleep(10000);
 }
 
-/* gtk_widget_destroyed(): clear the static dialog pointer when it dies. */
 static void error_dialog_destroyed(GtkWidget * widget, gpointer data)
 {
 	*(GtkWidget **) data = NULL;
@@ -233,11 +222,6 @@ static gboolean show_error_message_idle(gpointer data)
 
 static void show_error_message(gchar *error)
 {
-	/* GDK_THREADS_ENTER/LEAVE are gone: GTK4 has no lock, and widget
-	 * creation belongs on the main thread, so hop there the way
-	 * playlistwin_queue_resize() does. The caller frees its string, so
-	 * the hop stashes a copy; the first error wins, as GTK2's
-	 * error_dialog check did. */
 	if (error_pending || error_dialog)
 		return;
 	error_pending = g_strdup(error);
@@ -251,7 +235,7 @@ int vorbis_http_read(gpointer data, gint length)
 
 	http_wait_for_data(length);
 
-	if (!going && !vorbis_playing) 
+	if (!going && !vorbis_playing)
 		return 0;
 	len = min(http_used(), length);
 
@@ -331,7 +315,7 @@ static void *http_buffer_loop(void *arg)
 	do
 	{
 		redirect=FALSE;
-	
+
 		g_strstrip(url);
 
 		parse_url(url, &user, &pass, &host, &port, &filename);
@@ -444,7 +428,7 @@ static void *http_buffer_loop(void *arg)
 
 						vorbis_ip.set_info_text(NULL);
 						eof = TRUE;
-						
+
 					}
 					break;
 				}
@@ -472,7 +456,7 @@ static void *http_buffer_loop(void *arg)
 						       "Host: %s\r\n"
 						       "User-Agent: %s/%s\r\n"
 						       "%s%s\r\n",
-						       file, host, PACKAGE, VERSION, 
+						       file, host, PACKAGE, VERSION,
 						       proxy_auth ? proxy_auth : "", auth ? auth : "");
 				g_free(file);
 				if(proxy_auth)
@@ -516,7 +500,7 @@ static void *http_buffer_loop(void *arg)
 												break;
 											}
 										}
-									}			
+									}
 									redirect=TRUE;
 									break;
 								}
@@ -547,7 +531,7 @@ static void *http_buffer_loop(void *arg)
 								break;
 							if (!strncmp(line, "ice-name:", 9))
 								ice_name = g_strdup(line + 9);
-							
+
 						}
 						else
 						{
@@ -559,7 +543,7 @@ static void *http_buffer_loop(void *arg)
 				}
 			}
 		}
-	
+
 		if(redirect)
 		{
 			if (output_file)
@@ -572,9 +556,9 @@ static void *http_buffer_loop(void *arg)
 			g_free(pass);
 			g_free(host);
 			g_free(filename);
-		}		
+		}
 	} while(redirect);
-	
+
 	if (vorbis_cfg.save_http_stream)
 	{
 		gchar *output_name, *fname, *temp;
@@ -668,7 +652,7 @@ static void *http_buffer_loop(void *arg)
 	g_free(filename);
 	g_free(buffer);
 	g_free(url);
-	
+
 	pthread_exit(NULL);
 }
 
@@ -677,7 +661,6 @@ int vorbis_http_open(gchar * _url)
 	gchar *url;
 
 
-	
 	url = g_strdup(_url);
 
 	rd_index = 0;

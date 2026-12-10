@@ -1,4 +1,3 @@
-
 /*  XMMS - Cross-platform multimedia player
  *  Copyright (C) 1998-2000  Peter Alm, Mikael Alm, Olle Hallnas, Thomas Nilsson and 4Front Technologies
  *
@@ -22,8 +21,6 @@
 typedef struct
 {
 	Widget vs_widget;
-	/* See Vis.vs_clear_cb: the strip composes over the player's
-	 * background surface, so clearing it means recomposing the rect. */
 	WidgetClearCb vs_clear_cb;
 	gint vs_data[75];
 	gint vs_refresh_delay;

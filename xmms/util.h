@@ -41,72 +41,34 @@
 #define XMMS_INTERIM_CLASSIC_FONT "fixed"
 #define XMMS_INTERIM_SEMICONDENSED_PLAYLIST_FONT \
 	"-misc-fixed-bold-r-semicondensed--13-120-75-75-c-60-iso8859-1"
-/* Previous single-entry Latin-1 defaults. Bitmap fonts cannot upscale,
- * so these were replaced by the Unicode fontset defaults below; kept
- * for the config migration list. */
 #define XMMS_INTERIM_LATIN1_PLAYLIST_FONT \
 	"-misc-fixed-medium-r-semicondensed--12-110-75-75-c-60-iso8859-1"
 #define XMMS_INTERIM_LATIN1_MAINWIN_FONT \
 	"-misc-fixed-medium-r-semicondensed--13-120-75-75-c-60-iso8859-1"
-/* Shipped briefly as the default playlist font scale, paired with the
- * 13px bold interim font above; migrated to 100 with the native 6x12
- * font so existing configs land on native-size rendering. */
 #define XMMS_INTERIM_PLAYLIST_FONT_SCALE 90
-/* Unicode-first fontset defaults. The ISO10646-1 twins ship as X
- * server built-ins at exactly these sizes, so stream titles carrying
- * U+2019 and friends render on both the wide-char and byte drawing
- * paths; the Latin-1 entries keep ASCII metrics identical to the old
- * default (no reflow). */
 #define XMMS_DEFAULT_PLAYLIST_FONT \
 	"-misc-fixed-medium-r-semicondensed--12-110-75-75-c-60-iso10646-1," \
 	"-misc-fixed-medium-r-semicondensed--12-110-75-75-c-60-iso8859-1"
 #define XMMS_DEFAULT_MAINWIN_FONT \
 	"-misc-fixed-medium-r-semicondensed--13-120-75-75-c-60-iso10646-1," \
 	"-misc-fixed-medium-r-semicondensed--13-120-75-75-c-60-iso8859-1"
-/* HiDPI snap font for skin scales of 2x and up. Bitmap XLFDs cannot
- * upscale, so the naive 200% rewrite of the 6x12 default (24px
- * semicondensed) matches no font anywhere; 10x20 is the largest real
- * fixed font and exists in both encodings (file and built-in). */
 #define XMMS_HIDPI_PLAYLIST_FONT \
 	"-misc-fixed-medium-r-normal--20-200-75-75-c-100-iso10646-1," \
 	"-misc-fixed-medium-r-normal--20-200-75-75-c-100-iso8859-1"
 
-/* Playlist editor text scale, in percent of the configured font's size.
- * The default playlist font (6x12) is natively available, so the
- * default scale is 100 and renders every pixel from the bitmap font
- * itself. Other values rewrite the XLFD size fields and let the X
- * server bitmap-scale; 90 percent is one visible step smaller (12px
- * -> 11px) and still clean, while some other values can look soft. */
 #define XMMS_MIN_PLAYLIST_FONT_SCALE 25
 #define XMMS_DEFAULT_PLAYLIST_FONT_SCALE 100
 #define XMMS_MAX_PLAYLIST_FONT_SCALE 400
 
-/* playlist_font_scale a first launch seeds for a skin scale: the value
- * whose ladder percent keeps the configured font on its native rung,
- * so the skin paint does the enlarging instead of the font loader.
- * skin_scale is the integer ladder step (cfg.doublesize + 1, which is
- * PLAYLIST_SCALE): 1, 2 or 3, not the skin_scale config coefficient. */
 gint util_playlist_font_scale_for_skin_scale(gint skin_scale);
 
-/* Desktop DPI detection for HiDPI startup scaling. */
 #define XMMS_DEFAULT_DPI 96
 #define XMMS_MAX_SANE_DPI 4096
-/* 1.5x or more of the default 96 DPI counts as HiDPI and starts the
- * skin doubled (covers GNOME fractional scales of 150% and up). */
 #define XMMS_HIDPI_DOUBLE_DPI 144
-/* Display-resolution baseline for the automatic skin scale: QHD
- * (2560x1440) keeps the classic 1x skinned UI, larger displays scale
- * up proportionally. The skinned renderer supports integer scales up
- * to XMMS_SKIN_MAX_SCALE (1x..3x), so the coefficient saturates. */
 #define XMMS_SKIN_BASE_WIDTH 2560
 #define XMMS_SKIN_BASE_HEIGHT 1440
 #define XMMS_SKIN_MAX_SCALE 3
-/* First-run default for the skin_scale coefficient: 1.5 rounds up to
- * 2x, so a freshly created ~/.xmms/config starts the skinned UI in
- * DoubleSize on every display. */
 #define XMMS_DEFAULT_SKIN_SCALE 1.5
-/* First-run playlist width: spans the player and equalizer docked
- * side by side (2 * 275). */
 #define XMMS_FIRST_RUN_PLAYLIST_WIDTH 550
 
 gchar *find_file_recursively(const char *dirname, const char *file);
@@ -120,8 +82,6 @@ void glist_moveup(GList * list);
 void util_move_popup_window(GtkWidget *window, gint x, gint y);
 void util_menu_popup(GMenu * menu, guint x_root, guint y_root);
 void util_menu_set_action_group(const gchar * prefix, GActionGroup * group);
-/* The add-URL dialog's ok/enqueue slots: called with the button and
- * the URL entry. */
 typedef void (*UtilUrlEntryFunc) (GtkWidget * button, GtkWidget * entry);
 GtkWidget *util_create_add_url_window(const gchar * caption, UtilUrlEntryFunc ok_func, UtilUrlEntryFunc enqueue_func);
 GtkWidget *util_create_filebrowser(gboolean clear_pl_on_ok);
@@ -133,12 +93,6 @@ const gchar *util_font_snap_default(const gchar *canonical, gint scale_percent);
 gchar *util_font_scale_name(const gchar *name, gint scale);
 gchar *util_filter_text(const gchar *text);
 void util_set_cursor(GtkWidget *window);
-/* WidgetEvent is defined in widget.h, whose Widget struct needs the cairo
- * and pthread headers; forward-declare it instead of including so this
- * header compiles standalone without pulling those into every includer.
- * struct _WidgetEvent is a tagged struct, so the forward declaration is
- * valid, and re-typedef'ing it in widget.h repeats the same type (C11
- * 6.7p3), which both include orders allow. */
 typedef struct _WidgetEvent WidgetEvent;
 gboolean util_dialog_keypress_cb(GtkWidget *w, WidgetEvent *event, gpointer data);
 gint util_xft_dpi_parse(const gchar *value);
@@ -148,8 +102,6 @@ gint util_skin_scale_for_dpi(gint dpi);
 gdouble util_skin_coefficient_for_resolution(gint width, gint height);
 gint util_skin_scale_for_coefficient(gdouble coefficient);
 gint util_skin_scale_for_display(gint width, gint height, gint dpi);
-/* Skin geometry is in device pixels; GTK4's size and paint APIs want
- * logical pixels. See util.c for why these exist. */
 gint util_to_logical(gint device_px);
 gdouble util_to_logical_scale(gdouble skin_scale);
 void util_set_default_window_size(GtkWindow *window, gint device_width,
@@ -160,7 +112,6 @@ void util_set_default_window_size(GtkWindow *window, gint device_width,
 #else
 #   define util_menu_translate NULL
 #endif
-
 
 
 #endif

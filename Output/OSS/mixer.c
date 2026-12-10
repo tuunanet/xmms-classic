@@ -21,7 +21,7 @@
 static char* get_mixer_device(void)
 {
 	char *name;
-	
+
 	if (oss_cfg.use_alt_mixer_device && oss_cfg.alt_mixer_device)
 		name = g_strdup(oss_cfg.alt_mixer_device);
 	else if (oss_cfg.mixer_device > 0)
@@ -49,10 +49,6 @@ void oss_get_volume(int *l, int *r)
 		dspfd = 0;
 	}
 
-	/*
-	 * We dont show any errors if this fails, as this is called
-	 * rather often
-	 */
 	if (fd != -1)
 	{
 		ioctl(fd, SOUND_MIXER_READ_DEVMASK, &devs);

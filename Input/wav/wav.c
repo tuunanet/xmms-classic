@@ -18,19 +18,6 @@
  *  Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
  */
 
-/*
- * 2004-12-21 Dirk Jagdmann <doj@cubic.org>
- * - added 32bit pcm,float support
- *
- * 2004-12-22 Dirk Jagdmann <doj@cubic.org>
- * - added 12bit pcm support
- * - added 24bit pcm support
- * - added 64bit float support
- * - fixed big endian
- *
- * TODO:
- * - dither to 16 bits
- */
 
 #include "libxmms/util.h"
 #include "libxmms/titlestring.h"
@@ -226,8 +213,8 @@ static unsigned int convert(void *data, int in)
 				{
 					out += 2;
 					in -= 3;
-					src++;		/* skip low byte */
-					*dst++ = *src++;/* copy 16bit */
+					src++;
+					*dst++ = *src++;
 					*dst++ = *src++;
 				}
 			}
@@ -241,8 +228,8 @@ static unsigned int convert(void *data, int in)
 				out = in / sizeof(guint16);
 				for (i = 0; i < out; i++)
 				{
-					src++;		/* skip low word */
-					*dst++ = *src++;/* copy 16 bit */
+					src++;
+					*dst++ = *src++;
 				}
 			}
 			break;
@@ -377,17 +364,14 @@ static struct wave_file* construct_wave_file(char *filename)
 	guint32 len;
 	char magic[4] = {0};
 
-	/* alloc mem for struct */
 	struct wave_file *wav = g_malloc0(sizeof (*wav));
 	if (!wav)
 		return wav;
 
-	/* open file */
 	wav->file = fopen(filename, "rb");
 	if (!wav->file)
 		goto exit_on_error;
 
-	/* check for RIFF chunk */
 	fread(magic, 1, 4, wav->file);
 	if (strncmp(magic, "RIFF", 4) ||
 	    !read_le_long(wav->file, &len))
@@ -397,7 +381,6 @@ static struct wave_file* construct_wave_file(char *filename)
 	if (strncmp(magic, "WAVE", 4))
 		goto exit_on_error;
 
-	/* wait for fmt chunk */
 	for (;;)
 	{
 		if (fread(magic, 1, 4, wav->file) != 4 ||
@@ -410,11 +393,9 @@ static struct wave_file* construct_wave_file(char *filename)
 			goto exit_on_error;
 	}
 
-	/* check length of fmt chunk */
 	if (len < 16)
 		goto exit_on_error;
 
-	/* read format */
 	read_le_short(wav->file, &wav->format_tag);
 	read_le_short(wav->file, &wav->channels);
 	read_le_long (wav->file, &wav->samples_per_sec);
@@ -424,7 +405,6 @@ static struct wave_file* construct_wave_file(char *filename)
 
 	len -= 16;
 
-	/* check for valid formats */
 	if (wav->format_tag == WAVE_FORMAT_EXTENSIBLE)
 	{
 		if (len < 24 ||
@@ -481,11 +461,9 @@ static struct wave_file* construct_wave_file(char *filename)
 	if (wav->channels < 1 || wav->channels > 2)
 		goto exit_on_error;
 
-	/* skip any superflous bytes */
 	if (len)
 		fseek(wav->file, len, SEEK_CUR);
 
-	/* wait for data chunk */
 	for (;;)
 	{
 		fread(magic, 4, 1, wav->file);
@@ -520,7 +498,6 @@ static void play_file(char *filename)
 	if ((wav_file = construct_wave_file(filename)) == 0)
 		return;
 
-	/* open audio channel according to wav format */
 	if (wav_ip.output->open_audio(wav_file->afmt,
 				      wav_file->samples_per_sec,
 				      wav_file->channels) == 0)
@@ -532,7 +509,6 @@ static void play_file(char *filename)
 		return;
 	}
 
-	/* set some xmms config */
 	name = get_title(filename);
 	rate = wav_file->samples_per_sec * wav_file->channels *
 		(wav_file->bits_per_sample / 8);
@@ -541,7 +517,6 @@ static void play_file(char *filename)
 	g_free(name);
 	wav_file->seek_to = -1;
 
-	/* create play thread */
 	pthread_create(&decode_thread, NULL, play_loop, NULL);
 }
 

@@ -1,6 +1,6 @@
 /*  IRman plugin for xmms by Charles Sielski (stray@teklabs.net) ..
  *  XMMS is Copyright (C) 1998-2000  Peter Alm, Mikael Alm, Olle Hallnas, Thomas Nilsson and 4Front Technologies
- *  
+ *
  *  This program is free software; you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
  *  the Free Software Foundation; either version 2 of the License, or
@@ -16,7 +16,6 @@
 #define _IR_H_
 #include "config.h"
 
-/* System general includes */
 #include <stdio.h>
 #include <string.h>
 #include <ctype.h>
@@ -27,7 +26,6 @@
 #include <sys/time.h>
 #include <errno.h>
 
-/* XMMS-required includes (glib, threads) */
 #include <glib.h>
 #include <gtk/gtk.h>
 #include <pthread.h>
@@ -60,7 +58,6 @@ void irapp_read_config(void);
 void irapp_save_config(void);
 void irapp_init_port(gchar * ir_port);
 
-#endif /* _IR_H_ */
-
+#endif
 
 
