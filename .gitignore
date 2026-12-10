@@ -92,3 +92,6 @@ autom4te.cache/
 
 # Agent worktrees (implement-spec): one per implementer subagent, cleaned up after merge
 /.worktrees/
+
+# Python bytecode from the guard tooling
+__pycache__/

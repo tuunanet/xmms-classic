@@ -58,18 +58,23 @@ if command -v bd >/dev/null 2>&1; then
 fi
 # --- END BEADS INTEGRATION v1.3.2 ---
 
-# --- BEGIN COMMENT RATIO GUARD v1 ---
+# --- BEGIN PUSH GUARDRAILS v2 ---
 # User-managed section, kept below the beads-managed block so bd hook
-# upgrades can rewrite their part freely. Blocks a push when any tracked
-# .c/.h file in a pushed tip tree carries 5% or more non-license comment
-# lines. License headers and /* XPM */ markers do not count; intl/ is out
-# of scope. Fails open when python3 is missing or the checker errors,
-# blocks only on an explicit ratio verdict (checker exit 1).
+# upgrades can rewrite their part freely. Two guards run against every
+# pushed tip tree:
+#   1. comment ratio: no tracked .c/.h file at or above 5% non-license
+#      comment lines (license headers and /* XPM */ markers excluded)
+#   2. file length: no tracked .c/.h file beyond 500 lines unless
+#      grandfathered in tools/file-length-baseline.txt with a growth cap
+# intl/ is out of scope for both. Each guard fails open when python3 is
+# missing or its checker errors (exit >= 2); an explicit verdict (exit 1)
+# blocks the push. git push --no-verify is the emergency bypass.
 if command -v python3 >/dev/null 2>&1; then
 	_guard_root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
-	_guard_refs=$(mktemp "${TMPDIR:-/tmp}/comment-ratio-refs.XXXXXX")
+	_guard_refs=$(mktemp "${TMPDIR:-/tmp}/push-guard-refs.XXXXXX")
 	cat > "$_guard_refs"
-	_guard_failed=0
+	_ratio_failed=0
+	_length_failed=0
 	_guard_seen=" "
 	while read -r _guard_lref _guard_lsha _guard_rref _guard_rsha; do
 		case "$_guard_lsha" in
@@ -87,16 +92,31 @@ if command -v python3 >/dev/null 2>&1; then
 			--tree "$_guard_lsha" --quiet || _guard_rc=$?
 		case "$_guard_rc" in
 			0) ;;
-			1) _guard_failed=1 ;;
+			1) _ratio_failed=1 ;;
 			*) echo >&2 "comment-ratio guard: checker exit $_guard_rc; allowing push" ;;
+		esac
+		_guard_rc=0
+		python3 "$_guard_root/tools/check-file-length.py" \
+			--tree "$_guard_lsha" --quiet \
+			--baseline "$_guard_root/tools/file-length-baseline.txt" || _guard_rc=$?
+		case "$_guard_rc" in
+			0) ;;
+			1) _length_failed=1 ;;
+			*) echo >&2 "file-length guard: checker exit $_guard_rc; allowing push" ;;
 		esac
 	done < "$_guard_refs"
 	rm -f "$_guard_refs"
-	if [ "$_guard_failed" -ne 0 ]; then
+	if [ "$_ratio_failed" -ne 0 ]; then
 		echo >&2 "push blocked: a code file carries 5% or more comments."
 		echo >&2 "Inspect with: python3 tools/check-comment-ratio.py"
-		echo >&2 "Emergency bypass: git push --no-verify (fix the file in a follow-up)."
+	fi
+	if [ "$_length_failed" -ne 0 ]; then
+		echo >&2 "push blocked: a code file exceeds its line limit."
+		echo >&2 "Inspect with: python3 tools/check-file-length.py"
+	fi
+	if [ "$_ratio_failed" -ne 0 ] || [ "$_length_failed" -ne 0 ]; then
+		echo >&2 "Emergency bypass: git push --no-verify (fix the files in a follow-up)."
 		exit 1
 	fi
 fi
-# --- END COMMENT RATIO GUARD ---
+# --- END PUSH GUARDRAILS v2 ---

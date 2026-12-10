@@ -35,3 +35,25 @@ jobs:
         run: |
           set -euo pipefail
           tests/test-comment-guard.sh "${GITHUB_WORKSPACE}"
+
+  file-length:
+    name: File length guard
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out the repository
+        # actions/checkout v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Check per-file line counts on the tree under test
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/check-file-length.py --quiet --tree "${GITHUB_SHA}" \
+            --baseline tools/file-length-baseline.txt
+
+      - name: Run the file length guard contract tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          tests/test-file-length-guard.sh "${GITHUB_WORKSPACE}"

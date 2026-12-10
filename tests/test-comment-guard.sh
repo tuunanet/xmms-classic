@@ -208,14 +208,14 @@ else
 fi
 
 if grep -q 'check-comment-ratio\.py' "$hook" \
-	&& grep -q 'BEGIN COMMENT RATIO GUARD' "$hook"; then
+	&& grep -q 'BEGIN PUSH GUARDRAILS' "$hook"; then
 	ok "hook references the ratio checker"
 else
 	not_ok "hook references the ratio checker"
 fi
 
 beads_end=$(grep -n 'END BEADS INTEGRATION' "$hook" | head -1 | cut -d: -f1)
-guard_begin=$(grep -n 'BEGIN COMMENT RATIO GUARD' "$hook" | head -1 | cut -d: -f1)
+guard_begin=$(grep -n 'BEGIN PUSH GUARDRAILS' "$hook" | head -1 | cut -d: -f1)
 if [ -n "$beads_end" ] && [ -n "$guard_begin" ] \
 	&& [ "$beads_end" -lt "$guard_begin" ]; then
 	ok "guard sits outside the beads-managed section"
