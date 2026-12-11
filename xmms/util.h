@@ -80,6 +80,7 @@ GArray *string_to_garray(const gchar * str);
 void glist_movedown(GList * list);
 void glist_moveup(GList * list);
 void util_move_popup_window(GtkWidget *window, gint x, gint y);
+void util_show_popup_window_at(GtkWidget *window, gint x, gint y);
 void util_menu_popup(GMenu * menu, guint x_root, guint y_root);
 void util_menu_set_action_group(const gchar * prefix, GActionGroup * group);
 typedef void (*UtilUrlEntryFunc) (GtkWidget * button, GtkWidget * entry);

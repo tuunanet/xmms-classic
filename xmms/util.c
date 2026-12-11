@@ -26,7 +26,6 @@
 #include <fts.h>
 #endif
 
-
 gchar *find_file_recursively(const char *dirname, const char *file)
 {
 	DIR *dir;
@@ -144,7 +143,6 @@ void del_directory(const char *dirname)
 	rmdir(dirname);
 #endif
 }
-
 
 static char *read_string(const char *filename, const char *section, const char *key, gboolean comment)
 {
@@ -275,41 +273,43 @@ GArray *read_ini_array(const gchar * filename, const gchar * section, const gcha
 	return a;
 }
 
-void glist_movedown(GList * list)
+static void glist_swap_neighbors(GList * list, GList * other)
 {
 	gpointer temp;
 
-	if (g_list_next(list))
-	{
-		temp = list->data;
-		list->data = list->next->data;
-		list->next->data = temp;
-	}
+	if (!list || !other)
+		return;
+
+	temp = list->data;
+	list->data = other->data;
+	other->data = temp;
+}
+
+void glist_movedown(GList * list)
+{
+	glist_swap_neighbors(list, g_list_next(list));
 }
 
 void glist_moveup(GList * list)
 {
-	gpointer temp;
-
-	if (g_list_previous(list))
-	{
-		temp = list->data;
-		list->data = list->prev->data;
-		list->prev->data = temp;
-	}
+	glist_swap_neighbors(list, g_list_previous(list));
 }
 
 void util_move_popup_window(GtkWidget *window, gint x, gint y)
 {
-	GdkSurface *surface;
+	GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(window));
 
-	surface = gtk_native_get_surface(GTK_NATIVE(window));
 	if (!surface)
 		return;
 	XMoveWindow(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()),
 		    GDK_SURFACE_XID(surface), x, y);
 }
 
+void util_show_popup_window_at(GtkWidget *window, gint x, gint y)
+{
+	gtk_widget_show(window);
+	util_move_popup_window(window, x, y);
+}
 
 static GtkWidget *util_menu_popover = NULL;
 static gchar *util_menu_action_prefix = NULL;
@@ -500,7 +500,6 @@ GtkWidget * util_create_add_url_window(const gchar * caption,
 	gtk_window_set_default_widget(GTK_WINDOW(win), ok);
 	return win;
 }
-
 
 typedef struct
 {
