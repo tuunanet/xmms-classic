@@ -210,7 +210,7 @@ void playlist_stop_get_info_thread(void)
 
 void playlist_start_get_info_scan(void)
 {
-	playlist_get_info_scan_active = TRUE;
+	playlist_request_info_scan();
 }
 
 static void dead_file_entry_free(gpointer data)
