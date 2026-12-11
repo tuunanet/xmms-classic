@@ -299,15 +299,21 @@ void glist_moveup(GList * list)
 	}
 }
 
-void util_show_popup_window_at(GtkWidget *window, gint x, gint y)
+void util_move_popup_window(GtkWidget *window, gint x, gint y)
 {
 	GdkSurface *surface;
 
-	gtk_widget_show(window);
 	surface = gtk_native_get_surface(GTK_NATIVE(window));
-	if (surface)
-		XMoveWindow(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()),
-			    GDK_SURFACE_XID(surface), x, y);
+	if (!surface)
+		return;
+	XMoveWindow(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()),
+		    GDK_SURFACE_XID(surface), x, y);
+}
+
+void util_show_popup_window_at(GtkWidget *window, gint x, gint y)
+{
+	gtk_widget_show(window);
+	util_move_popup_window(window, x, y);
 }
 
 static GtkWidget *util_menu_popover = NULL;

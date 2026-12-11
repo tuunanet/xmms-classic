@@ -1,41 +1,29 @@
 /* Holds a playlist editor bottom button under XTest, asserts the skinned
  * popup tracks the pointer and applies the highlighted action, with and
- * without a window manager imposing placement policy (see mini-wm.c).
- */
+ * without a window manager imposing placement policy (see mini-wm.c). */
 #include <X11/Xlib.h>
-#include <X11/Xatom.h>
-#include <X11/Xutil.h>
 #include <X11/extensions/XTest.h>
 #include <glib.h>
 #include <glib/gstdio.h>
-#include <fcntl.h>
-#include <signal.h>
 #include <string.h>
-#include <sys/wait.h>
-#include <unistd.h>
+
+#include "test-spawn-common.h"
 
 #ifndef XMMS_BINARY
 #define XMMS_BINARY "../xmms/xmms"
 #endif
-#ifndef MINI_WM_BINARY
-#define MINI_WM_BINARY "./mini-wm"
-#endif
-
-#define WINDOW_WAIT_ATTEMPTS 250
-#define WINDOW_WAIT_DELAY_US 20000
-#define POPUP_WAIT_ATTEMPTS 100
-#define SETTLE_ATTEMPTS 40
-
-#define PLAYLIST_ENTRIES 40
 
 /* SUB button logical region: x [41,66), y [H-29,H-11); popup: 25 wide,
  * 4 items * 18 px tall, placed at (xpos + 41 - 1, ypos + H - 4*18 - 11 - 1). */
+#define PLAYLIST_ENTRIES 40
 #define SUB_POPUP_ITEMS 4
 #define SUB_POPUP_WIDTH 25
 #define SUB_POPUP_HEIGHT (SUB_POPUP_ITEMS * 18)
 #define SUB_BUTTON_LOGICAL_X 53
 #define SUB_ITEM1_LOGICAL_Y 27
 
+#define POPUP_WAIT_ATTEMPTS 100
+#define SETTLE_ATTEMPTS 40
 #define HIGHLIGHT_DIFF_THRESHOLD 50
 #define PLAYLIST_CLEAR_DIFF_THRESHOLD 500
 
@@ -50,353 +38,6 @@
 	"playlist_visible=TRUE\n" \
 	"equalizer_visible=FALSE\n" \
 	"skin_autoscale=FALSE\n"
-
-static gint unexpected_x_error;
-static gint child_log_fd = -1;
-
-static int record_x_error(Display *display, XErrorEvent *event)
-{
-	(void) display;
-	if (event->error_code != BadWindow)
-		unexpected_x_error = event->error_code;
-
-	return 0;
-}
-
-static Window find_mapped_window(Display *display, Window window,
-				 const gchar *title)
-{
-	Window root;
-	Window parent;
-	Window *children = NULL;
-	Window match = None;
-	XWindowAttributes attributes;
-	guint child_count = 0;
-	guint i;
-	gchar *name = NULL;
-
-	if (XFetchName(display, window, &name) && name)
-	{
-		if (!strcmp(name, title) &&
-		    XGetWindowAttributes(display, window, &attributes) &&
-		    attributes.map_state == IsViewable)
-			match = window;
-		XFree(name);
-	}
-	if (match != None)
-		return match;
-
-	if (!XQueryTree(display, window, &root, &parent, &children,
-			&child_count))
-		return None;
-	for (i = 0; i < child_count && match == None; i++)
-		match = find_mapped_window(display, children[i], title);
-	if (children)
-		XFree(children);
-
-	return match;
-}
-
-static Window wait_for_window(Display *display, const gchar *title)
-{
-	Window window = None;
-	guint attempt;
-
-	for (attempt = 0; attempt < WINDOW_WAIT_ATTEMPTS; attempt++)
-	{
-		window = find_mapped_window(display,
-					    DefaultRootWindow(display),
-					    title);
-		if (window != None)
-			break;
-		g_usleep(WINDOW_WAIT_DELAY_US);
-	}
-
-	return window;
-}
-
-static void terminate_child(GPid child)
-{
-	gint status = 0;
-	guint attempt;
-
-	kill(child, SIGTERM);
-	for (attempt = 0; attempt < WINDOW_WAIT_ATTEMPTS; attempt++)
-	{
-		if (waitpid(child, &status, WNOHANG) == child)
-			break;
-		g_usleep(WINDOW_WAIT_DELAY_US);
-	}
-	if (waitpid(child, &status, WNOHANG) != child)
-	{
-		kill(child, SIGKILL);
-		waitpid(child, &status, 0);
-	}
-	g_spawn_close_pid(child);
-}
-
-static gboolean child_alive(GPid child)
-{
-	gint status = 0;
-
-	return waitpid(child, &status, WNOHANG) == 0;
-}
-
-static void x11_displayfd_child_setup(gpointer data)
-{
-	dup2(GPOINTER_TO_INT(data), 3);
-	if (child_log_fd >= 0)
-	{
-		dup2(child_log_fd, 1);
-		dup2(child_log_fd, 2);
-	}
-}
-
-static void child_stdio_setup(gpointer data)
-{
-	if (child_log_fd >= 0)
-	{
-		dup2(child_log_fd, 1);
-		dup2(child_log_fd, 2);
-	}
-}
-
-static gboolean start_xvfb(const gchar *geometry, GPid *xvfb_pid,
-			   gchar **display_name)
-{
-	gint fds[2];
-	gchar *arguments[] = { (gchar *) "Xvfb", (gchar *) "-displayfd",
-			       (gchar *) "3", (gchar *) "-screen",
-			       (gchar *) "0", (gchar *) geometry,
-			       (gchar *) "-nolisten", (gchar *) "tcp", NULL };
-	gchar buffer[16];
-	gssize length = 0;
-	GError *error = NULL;
-
-	if (pipe(fds) != 0)
-		return FALSE;
-	child_log_fd = -1;
-	if (!g_spawn_async(NULL, arguments, NULL,
-			   G_SPAWN_DO_NOT_REAP_CHILD | G_SPAWN_SEARCH_PATH,
-			   x11_displayfd_child_setup,
-			   GINT_TO_POINTER(fds[1]), xvfb_pid, &error))
-	{
-		g_error_free(error);
-		close(fds[0]);
-		close(fds[1]);
-		return FALSE;
-	}
-	close(fds[1]);
-
-	while (length < (gssize) sizeof(buffer) - 1)
-	{
-		gssize got = read(fds[0], buffer + length, 1);
-
-		if (got <= 0 || buffer[length] == '\n')
-			break;
-		length++;
-	}
-	close(fds[0]);
-
-	if (length <= 0 || !g_ascii_isdigit(buffer[0]))
-	{
-		terminate_child(*xvfb_pid);
-		return FALSE;
-	}
-	buffer[length] = '\0';
-	*display_name = g_strdup_printf(":%s", buffer);
-	return TRUE;
-}
-
-static void remove_tree(const gchar *path)
-{
-	GDir *directory;
-	const gchar *name;
-
-	directory = g_dir_open(path, 0, NULL);
-	if (!directory)
-	{
-		g_remove(path);
-		return;
-	}
-	while ((name = g_dir_read_name(directory)) != NULL)
-	{
-		gchar *child = g_build_filename(path, name, NULL);
-
-		if (g_file_test(child, G_FILE_TEST_IS_DIR) &&
-		    !g_file_test(child, G_FILE_TEST_IS_SYMLINK))
-			remove_tree(child);
-		else
-			g_remove(child);
-		g_free(child);
-	}
-	g_dir_close(directory);
-	g_rmdir(path);
-}
-
-static void write_config(const gchar *home, const gchar *content)
-{
-	gchar *directory = g_build_filename(home, ".xmms", NULL);
-	gchar *filename = g_build_filename(directory, "config", NULL);
-	GError *error = NULL;
-	gboolean written;
-
-	g_mkdir_with_parents(directory, 0700);
-	written = g_file_set_contents(filename, content, -1, &error);
-	g_assert_true(written);
-	if (error)
-		g_error_free(error);
-
-	g_free(filename);
-	g_free(directory);
-}
-
-static void write_playlist(const gchar *home, gint count)
-{
-	gchar *directory = g_build_filename(home, ".xmms", NULL);
-	gchar *filename = g_build_filename(directory, "xmms.m3u", NULL);
-	GString *content;
-	GError *error = NULL;
-	gboolean written;
-	gint i;
-
-	g_mkdir_with_parents(directory, 0700);
-	content = g_string_new("");
-	for (i = 0; i < count; i++)
-		g_string_append_printf(content,
-				       "/tmp/xmms-wheel-entry-%02d.mp3\n", i);
-	written = g_file_set_contents(filename, content->str, -1, &error);
-	g_assert_true(written);
-	if (error)
-		g_error_free(error);
-
-	g_string_free(content, TRUE);
-	g_free(filename);
-	g_free(directory);
-}
-
-static void spawn_on_display(const gchar *display_name,
-			     const gchar *const *arguments,
-			     const gchar *env1_name, const gchar *env1_value,
-			     const gchar *env2_name, const gchar *env2_value,
-			     const gchar *log_path, GPid *child_out)
-{
-	gchar **environment;
-	GError *error = NULL;
-
-	if (log_path)
-		child_log_fd = open(log_path, O_WRONLY | O_CREAT | O_APPEND,
-				    0600);
-	else
-		child_log_fd = -1;
-	environment = g_get_environ();
-	environment = g_environ_setenv(environment, "DISPLAY", display_name,
-				       TRUE);
-	if (env1_name)
-		environment = g_environ_setenv(environment, env1_name,
-					       env1_value, TRUE);
-	if (env2_name)
-		environment = g_environ_setenv(environment, env2_name,
-					       env2_value, TRUE);
-	g_assert_true(g_spawn_async(NULL, (gchar **) arguments, environment,
-				    G_SPAWN_DO_NOT_REAP_CHILD,
-				    child_stdio_setup, NULL,
-				    child_out, &error));
-	g_assert_no_error(error);
-	g_strfreev(environment);
-	if (child_log_fd >= 0)
-		close(child_log_fd);
-	child_log_fd = -1;
-}
-
-static gboolean launch_mini_wm(const gchar *display_name,
-			       const gchar *runtime_directory, GPid *wm_pid)
-{
-	const gchar *arguments[] = { MINI_WM_BINARY, NULL };
-	gchar *log_path;
-	gboolean alive;
-
-	log_path = g_build_filename(runtime_directory, "mini-wm.log", NULL);
-	spawn_on_display(display_name, arguments, NULL, NULL, NULL, NULL,
-			 log_path, wm_pid);
-	g_free(log_path);
-	g_usleep(200000);
-	alive = child_alive(*wm_pid);
-	if (!alive)
-		g_test_message("mini-wm exited immediately");
-	return alive;
-}
-
-static gboolean launch_xmms(const gchar *display_name,
-			    const gchar *runtime_directory,
-			    const gchar *xmms_log, GPid *child_out,
-			    Window *playlist_out)
-{
-	const gchar *arguments[] = { XMMS_BINARY, NULL };
-	GPid child = 0;
-	Display *display;
-	Window playlist_window;
-
-	write_config(runtime_directory, CONFIG);
-	write_playlist(runtime_directory, PLAYLIST_ENTRIES);
-
-	spawn_on_display(display_name, arguments, "HOME", runtime_directory,
-			 "TMPDIR", runtime_directory, xmms_log, &child);
-
-	display = XOpenDisplay(display_name);
-	g_assert_nonnull(display);
-	XSetErrorHandler(record_x_error);
-
-	playlist_window = wait_for_window(display, "XMMS Playlist");
-	if (playlist_window == None)
-	{
-		g_test_message("xmms playlist window never appeared");
-		*child_out = child;
-		*playlist_out = None;
-		return FALSE;
-	}
-	g_usleep(500000);
-
-	*child_out = child;
-	*playlist_out = playlist_window;
-	return TRUE;
-}
-
-static void dump_log_tail(const gchar *path, const gchar *label)
-{
-	gchar *content = NULL;
-	gsize length = 0;
-	gsize start = 0;
-	gint newlines = 0;
-	gsize i;
-
-	if (!g_file_test(path, G_FILE_TEST_EXISTS) ||
-	    !g_file_get_contents(path, &content, &length, NULL))
-	{
-		g_test_message("%s log: unreadable", label);
-		return;
-	}
-	for (i = length; i > 0 && newlines <= 40; i--)
-	{
-		if (content[i - 1] == '\n')
-		{
-			start = i;
-			newlines++;
-		}
-	}
-	g_test_message("%s log tail:\n%s", label, content + start);
-	g_free(content);
-}
-
-static Display *open_input_display(const gchar *display_name)
-{
-	Display *display;
-
-	display = XOpenDisplay(display_name);
-	g_assert_nonnull(display);
-	XSetErrorHandler(record_x_error);
-	return display;
-}
 
 static void root_children(Display *display, Window **children_out,
 			  guint *count_out)
@@ -500,6 +141,77 @@ static void popup_root_origin(Display *display, Window popup, gint *x,
 		*x = *y = -1;
 }
 
+static Display *open_input_display(const gchar *display_name)
+{
+	Display *display;
+
+	display = XOpenDisplay(display_name);
+	g_assert_nonnull(display);
+	XSetErrorHandler(test_record_x_error);
+	return display;
+}
+
+static void dump_log_tail(const gchar *path, const gchar *label)
+{
+	gchar *content = NULL;
+	gsize length = 0;
+	gsize start = 0;
+	gint newlines = 0;
+	gsize i;
+
+	if (!g_file_test(path, G_FILE_TEST_EXISTS) ||
+	    !g_file_get_contents(path, &content, &length, NULL))
+	{
+		g_test_message("%s log: unreadable", label);
+		return;
+	}
+	for (i = length; i > 0 && newlines <= 40; i--)
+	{
+		if (content[i - 1] == '\n')
+		{
+			start = i;
+			newlines++;
+		}
+	}
+	g_test_message("%s log tail:\n%s", label, content + start);
+	g_free(content);
+}
+
+static void launch_xmms(const gchar *display_name,
+			const gchar *runtime_directory,
+			const gchar *xmms_log, GPid *child_out,
+			Window *playlist_out)
+{
+	const gchar *arguments[] = { XMMS_BINARY, NULL };
+	GPid child = 0;
+	Display *display;
+	Window playlist_window;
+
+	test_write_config(runtime_directory, CONFIG);
+	test_write_playlist(runtime_directory, PLAYLIST_ENTRIES);
+
+	test_spawn_on_display(display_name, arguments, "HOME",
+			      runtime_directory, "TMPDIR",
+			      runtime_directory, xmms_log, &child);
+
+	display = XOpenDisplay(display_name);
+	g_assert_nonnull(display);
+	XSetErrorHandler(test_record_x_error);
+
+	playlist_window = test_wait_for_window(display, "XMMS Playlist");
+	if (playlist_window == None)
+	{
+		g_test_message("xmms playlist window never appeared");
+		*child_out = child;
+		*playlist_out = None;
+		return;
+	}
+	g_usleep(500000);
+
+	*child_out = child;
+	*playlist_out = playlist_window;
+}
+
 static XImage *grab_window(Display *display, Window window)
 {
 	XWindowAttributes attributes;
@@ -571,20 +283,18 @@ static void fake_button(Display *display, guint button, gboolean press)
 
 /* Full interaction: hold the SUB button, watch the popup appear at the
  * requested spot, drag the highlight to an item, release, and verify the
- * action ran (the playlist empties). Measurements are collected so one
- * run reports the complete picture instead of bailing at the first
- * broken step. */
+ * action ran. Measurements are collected so one run reports the complete
+ * picture instead of bailing at the first broken step. */
 static void run_popup_interaction(const gchar *test_label,
 				  gboolean with_window_manager)
 {
 	GPid xvfb_pid = 0, wm_pid = 0, child = 0;
 	gchar *display_name = NULL, *runtime_directory = NULL;
 	gchar *xmms_log = NULL;
-	Display *display;
-	Window playlist_window, popup = None;
+	Display *display = NULL;
+	Window playlist_window = None, popup = None;
 	Window *before = NULL;
 	guint before_count = 0;
-	guint gone_wait = 0;
 	XWindowAttributes playlist_attributes;
 	XImage *playlist_baseline = NULL, *playlist_after = NULL;
 	XImage *popup_initial = NULL, *popup_moved = NULL;
@@ -596,7 +306,7 @@ static void run_popup_interaction(const gchar *test_label,
 	gboolean failed = FALSE;
 	GError *error = NULL;
 
-	if (!start_xvfb("1280x1024x24", &xvfb_pid, &display_name))
+	if (!test_start_xvfb("1280x1024x24", &xvfb_pid, &display_name))
 	{
 		g_test_skip("Xvfb is not available");
 		return;
@@ -610,8 +320,8 @@ static void run_popup_interaction(const gchar *test_label,
 
 	if (with_window_manager)
 	{
-		if (!launch_mini_wm(display_name, runtime_directory,
-				    &wm_pid))
+		if (!test_launch_mini_wm(display_name, runtime_directory,
+					 &wm_pid))
 		{
 			failed = TRUE;
 			goto cleanup;
@@ -629,7 +339,7 @@ static void run_popup_interaction(const gchar *test_label,
 		goto cleanup;
 	}
 	display = open_input_display(display_name);
-	g_assert_cmpint(unexpected_x_error, ==, 0);
+	g_assert_cmpint(test_unexpected_x_error, ==, 0);
 
 	wait_for_stable_frame(display, playlist_window, &playlist_baseline);
 	g_assert_true(XGetWindowAttributes(display, playlist_window,
@@ -702,7 +412,6 @@ static void run_popup_interaction(const gchar *test_label,
 				break;
 			g_usleep(WINDOW_WAIT_DELAY_US);
 		}
-		gone_wait = attempt;
 		g_test_message("%s: popup gone after release: %s", test_label,
 			       attempt < POPUP_WAIT_ATTEMPTS ? "yes" : "NO");
 		if (attempt >= POPUP_WAIT_ATTEMPTS)
@@ -730,8 +439,8 @@ static void run_popup_interaction(const gchar *test_label,
 	}
 
 	g_test_message("%s: xmms alive at end: %s", test_label,
-		       child_alive(child) ? "yes" : "NO");
-	if (!child_alive(child))
+		       test_child_alive(child) ? "yes" : "NO");
+	if (!test_child_alive(child))
 	{
 		g_test_message("%s: FAIL xmms died during interaction",
 			       test_label);
@@ -740,7 +449,7 @@ static void run_popup_interaction(const gchar *test_label,
 
 	dump_log_tail(xmms_log, test_label);
 
-	g_assert_cmpint(unexpected_x_error, ==, 0);
+	g_assert_cmpint(test_unexpected_x_error, ==, 0);
 	g_assert_false(failed);
 
 cleanup:
@@ -755,15 +464,15 @@ cleanup:
 	if (before)
 		XFree(before);
 	if (child)
-		terminate_child(child);
+		test_terminate_child(child);
 	if (display)
 		XCloseDisplay(display);
-	remove_tree(runtime_directory);
+	test_remove_tree(runtime_directory);
 	g_free(runtime_directory);
 	g_free(xmms_log);
 	if (wm_pid)
-		terminate_child(wm_pid);
-	terminate_child(xvfb_pid);
+		test_terminate_child(wm_pid);
+	test_terminate_child(xvfb_pid);
 	g_free(display_name);
 }
 

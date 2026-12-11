@@ -117,17 +117,20 @@ test-popup-position: LDFLAGS += -Wl,--gc-sections
 # widget.c joins because util_menu_popup() calls
 # widget_surface_root_origin(); the placement probe itself goes
 # through Xlib directly.
-test-popup-position: $(srcdir)/test-popup-position.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/util.h $(top_srcdir)/xmms/widget.c $(top_srcdir)/xmms/widget.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-popup-position.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/widget.c $(LDLIBS) -lX11
+test-popup-position: $(srcdir)/test-popup-position.c $(srcdir)/mini-wm.c $(srcdir)/mini-wm.h $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/util.h $(top_srcdir)/xmms/widget.c $(top_srcdir)/xmms/widget.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-popup-position.c $(srcdir)/mini-wm.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/widget.c $(LDLIBS) -lX11
 
 # Popup interaction (xmms-gtk4-q3i): drives the real xmms binary under a
 # mini window manager with XTest, so pointer tracking and selection are
 # exercised the way a desktop session runs them.
-mini-wm: $(srcdir)/mini-wm.c
+mini-wm: override CPPFLAGS += -DMINI_WM_STANDALONE
+mini-wm: $(srcdir)/mini-wm.c $(srcdir)/mini-wm.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/mini-wm.c -lX11
 
-test-popup-interaction: $(srcdir)/test-popup-interaction.c mini-wm $(top_builddir)/xmms/xmms
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-popup-interaction.c $(LDLIBS) -lX11 -lXtst
+test-popup-interaction: override CFLAGS += -ffunction-sections -fdata-sections
+test-popup-interaction: LDFLAGS += -Wl,--gc-sections
+test-popup-interaction: $(srcdir)/test-popup-interaction.c $(srcdir)/test-spawn-common.c $(srcdir)/test-spawn-common.h mini-wm $(top_builddir)/xmms/xmms
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-popup-interaction.c $(srcdir)/test-spawn-common.c $(LDLIBS) -lX11 -lXtst
 
 # Menu popups (xmms-gtk4-nt4): util_menu_popup() against a real X
 # server. Blocked on the same shared headers as test-filebrowser until

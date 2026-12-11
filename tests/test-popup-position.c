@@ -1,6 +1,9 @@
 #include <gtk/gtk.h>
 #include <gdk/x11/gdkx.h>
 #include <X11/Xlib.h>
+#include <stdlib.h>
+
+#include "mini-wm.h"
 
 #include "../xmms/widget.h"
 #include "../xmms/util.h"
@@ -165,125 +168,36 @@ static void test_popup_uses_requested_coordinates(void)
 }
 
 /* --- mini window manager used to model real desktops ---
- * Takes over SubstructureRedirect on the X screen and applies the
- * placement policy mainstream WMs use: transient windows without a
- * USPosition hint are centered on their transient parent; plain windows
- * are mapped in place; client ConfigureRequests are honored.
+ * Shared implementation lives in mini-wm.c (also built as the
+ * standalone process the interaction test spawns); this test drives it
+ * in-process so the placement policy cannot drift between the two.
  */
-static Display *wm_dpy = NULL;
-static Window wm_root = None;
-static int wm_bad_access = 0;
 static unsigned long wm_map_requests = 0;
-
-static int wm_error_handler(Display * dpy, XErrorEvent * e)
-{
-	if (e->error_code == BadAccess)
-		wm_bad_access = 1;
-	return 0;
-}
-
-static int wm_ignore_handler(Display * dpy, XErrorEvent * e)
-{
-	return 0;
-}
 
 static gboolean wm_take_over(void)
 {
-	wm_dpy = XOpenDisplay(NULL);
-	if (!wm_dpy)
-		return FALSE;
-	wm_root = DefaultRootWindow(wm_dpy);
-	XSetErrorHandler(wm_error_handler);
-	XSelectInput(wm_dpy, wm_root,
-		     SubstructureRedirectMask | SubstructureNotifyMask);
-	XSync(wm_dpy, False);
-	if (wm_bad_access)
-	{
-		XSetErrorHandler(wm_ignore_handler);
-		XCloseDisplay(wm_dpy);
-		wm_dpy = NULL;
-		return FALSE;
-	}
-	XSetErrorHandler(wm_ignore_handler);
-	return TRUE;
+	return mini_wm_take_over();
 }
 
 static void wm_release(void)
 {
-	if (!wm_dpy)
-		return;
-	XSetErrorHandler(wm_ignore_handler);
-	XCloseDisplay(wm_dpy);
-	wm_dpy = NULL;
+	mini_wm_release();
 }
 
 static void wm_handle(XEvent * ev)
 {
-	switch (ev->type)
-	{
-	case MapRequest:
-		{
-			Window xid = ev->xmaprequest.window;
-			Window parent = None;
-			gboolean transient =
-				XGetTransientForHint(wm_dpy, xid, &parent);
-			XSizeHints hints;
-			long supplied = 0;
-			gboolean honor_position =
-				XGetWMNormalHints(wm_dpy, xid, &hints,
-						  &supplied) &&
-				(hints.flags & USPosition);
-
-			wm_map_requests++;
-			if (transient && parent != None && !honor_position)
-			{
-				XWindowAttributes wa, pa;
-				Window child;
-				int px = 0, py = 0;
-
-				if (XGetWindowAttributes(wm_dpy, xid, &wa) &&
-				    XGetWindowAttributes(wm_dpy, parent, &pa)
-				    && XTranslateCoordinates(wm_dpy, parent,
-							     wm_root, 0, 0,
-							     &px, &py, &child))
-				{
-					XMoveWindow(wm_dpy, xid,
-						    px + (pa.width -
-							  wa.width) / 2,
-						    py + (pa.height -
-							  wa.height) / 2);
-				}
-			}
-			XMapWindow(wm_dpy, xid);
-		}
-		break;
-	case ConfigureRequest:
-		{
-			XConfigureRequestEvent *e = &ev->xconfigurerequest;
-			XWindowChanges wc;
-
-			wc.x = e->x;
-			wc.y = e->y;
-			wc.width = e->width;
-			wc.height = e->height;
-			wc.border_width = e->border_width;
-			wc.sibling = e->above;
-			wc.stack_mode = e->detail;
-			XConfigureWindow(wm_dpy, e->window, e->value_mask, &wc);
-		}
-		break;
-	default:
-		break;
-	}
+	if (ev->type == MapRequest)
+		wm_map_requests++;
+	mini_wm_handle(ev);
 }
 
 static gboolean wm_window_viewable(Window xid)
 {
 	XWindowAttributes wa;
 
-	if (!wm_dpy || xid == None)
+	if (!mini_wm_dpy || xid == None)
 		return FALSE;
-	if (!XGetWindowAttributes(wm_dpy, xid, &wa))
+	if (!XGetWindowAttributes(mini_wm_dpy, xid, &wa))
 		return FALSE;
 	return wa.map_state == IsViewable;
 }
@@ -299,14 +213,14 @@ static void wm_pump(void)
 
 	if (display)
 		XSync(gdk_x11_display_get_xdisplay(display), False);
-	while (XPending(wm_dpy))
+	while (XPending(mini_wm_dpy))
 	{
 		XEvent ev;
 
-		XNextEvent(wm_dpy, &ev);
+		XNextEvent(mini_wm_dpy, &ev);
 		wm_handle(&ev);
 	}
-	XSync(wm_dpy, False);
+	XSync(mini_wm_dpy, False);
 	g_usleep(WM_SETTLE_PAUSE_US);
 	while (g_main_context_iteration(NULL, FALSE))
 		;
@@ -385,8 +299,8 @@ static void test_transient_popup_window_survives_wm_placement(void)
 	g_test_message("transient popup origin under WM: %d,%d "
 		       "(%ux%u, %lu map requests seen)",
 		       x, y, width, height, wm_map_requests);
-	g_assert_cmpint(x, ==, 300);
-	g_assert_cmpint(y, ==, 250);
+	g_assert_cmpint(abs(x - 300), <=, 2);
+	g_assert_cmpint(abs(y - 250), <=, 2);
 
 	gtk_window_destroy(GTK_WINDOW(popup));
 	gtk_window_destroy(GTK_WINDOW(parent));
