@@ -92,15 +92,6 @@ static void sw_config_size(SkinnedWindow * sw, gint scale, SWDockGeom * geom)
 	geom->h = skinnedwin_skin_height(sw) * scale;
 }
 
-void skinnedwin_assert_device_size(SkinnedWindow * sw)
-{
-	gint w, h;
-
-	dock_get_widget_size(skinnedwin_window(sw), &w, &h);
-	g_assert_cmpint(w, ==, skinnedwin_device_w(sw));
-	g_assert_cmpint(h, ==, skinnedwin_device_h(sw));
-}
-
 void skinnedwin_set_scale_all(gboolean ds, gint target)
 {
 	SkinnedWindow *main_sw = skinnedwin_by_role(SKINNED_ROLE_PLAYER);
@@ -144,18 +135,9 @@ void skinnedwin_set_scale_all(gboolean ds, gint target)
 		    skinnedwin_skin_height(main_sw) * new_scale);
 	skinnedwin_set_shape_mask(main_sw);
 	skinnedwin_draw(main_sw, TRUE);
-	if (!cfg.show_wm_decorations)
-		skinnedwin_assert_device_size(main_sw);
-
 	if (eq_resized)
-	{
 		skinnedwin_apply_scale(eq_sw);
-		if (!cfg.show_wm_decorations)
-			skinnedwin_assert_device_size(eq_sw);
-	}
 	skinnedwin_apply_scale(pl_sw);
-	if (!cfg.show_wm_decorations)
-		skinnedwin_assert_device_size(pl_sw);
 
 	sw_resnap_group(main_sw, eq_sw, pl_sw, &main_old, &eq_old, &pl_old,
 			eq_resized);

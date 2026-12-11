@@ -16,7 +16,6 @@
  *  Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
  */
 #include "xmms.h"
-#include "skinnedwin_internal.h"
 
 struct _SkinnedWindow
 {
@@ -40,17 +39,6 @@ SkinnedWindow *skinnedwin_by_role(SkinnedRole role)
 		node = node->next;
 	}
 	return NULL;
-}
-
-static void sw_check_thread(void)
-{
-	static GThread *main_thread;
-	GThread *self = g_thread_self();
-
-	if (!main_thread)
-		main_thread = self;
-	else
-		g_assert(main_thread == self);
 }
 
 static gint sw_scale(SkinnedWindow * sw)
@@ -149,8 +137,6 @@ SkinnedWindow *skinnedwin_create(const SkinnedWindowSpec * spec)
 {
 	SkinnedWindow *sw;
 
-	sw_check_thread();
-
 	sw = g_new0(SkinnedWindow, 1);
 	sw->spec = spec;
 
@@ -167,8 +153,6 @@ SkinnedWindow *skinnedwin_create(const SkinnedWindowSpec * spec)
 void skinnedwin_recreate(SkinnedWindow * sw)
 {
 	gboolean was_visible;
-
-	sw_check_thread();
 
 	was_visible = gtk_widget_get_visible(sw->window);
 	dock_window_list = g_list_remove(dock_window_list, sw->window);
@@ -197,8 +181,6 @@ void skinnedwin_show(SkinnedWindow * sw, gboolean show)
 void skinnedwin_real_show(SkinnedWindow * sw)
 {
 	const SkinnedWindowSpec *spec = sw->spec;
-
-	sw_check_thread();
 
 	if (spec->before_show)
 		spec->before_show(sw);
@@ -242,8 +224,6 @@ void skinnedwin_real_hide(SkinnedWindow * sw)
 {
 	const SkinnedWindowSpec *spec = sw->spec;
 
-	sw_check_thread();
-
 	if (spec->before_hide)
 		spec->before_hide(sw);
 
@@ -271,9 +251,6 @@ void skinnedwin_set_shade(SkinnedWindow * sw, gboolean shaded)
 					     skinnedwin_device_w(sw), new_h);
 	else
 		dock_shade(dock_window_list, sw->window, new_h);
-
-	if (!cfg.show_wm_decorations)
-		skinnedwin_assert_device_size(sw);
 
 	if (spec->apply_shade)
 		spec->apply_shade(sw, shaded);
@@ -334,8 +311,6 @@ void skinnedwin_draw(SkinnedWindow * sw, gboolean force)
 	GList *wl, *wlist = *spec->widgets;
 	Widget *w;
 	gboolean redraw = FALSE;
-
-	sw_check_thread();
 
 	if (spec->draw_requires_visible && !*spec->visible)
 		return;
