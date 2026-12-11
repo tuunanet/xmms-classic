@@ -53,15 +53,11 @@ test-xentry: $(srcdir)/test-xentry.c $(top_srcdir)/libxmms/xentry.c $(top_srcdir
 test-util-header: $(srcdir)/test-util-header.c $(top_srcdir)/xmms/util.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-util-header.c $(LDLIBS)
 
-test-filebrowser: override CFLAGS += -ffunction-sections -fdata-sections
-test-filebrowser: LDFLAGS += -Wl,--gc-sections
-test-filebrowser: $(srcdir)/test-filebrowser.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/util.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-filebrowser.c $(top_srcdir)/xmms/util.c $(LDLIBS) -lX11
+test-filebrowser: $(srcdir)/test-filebrowser.c $(top_srcdir)/xmms/util_filebrowser.c $(top_srcdir)/xmms/util_addurl.c $(top_srcdir)/xmms/util_filebrowser.h $(top_srcdir)/xmms/util_addurl.h $(top_srcdir)/xmms/util.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-filebrowser.c $(top_srcdir)/xmms/util_filebrowser.c $(top_srcdir)/xmms/util_addurl.c $(LDLIBS)
 
-test-font-load: override CFLAGS += -ffunction-sections -fdata-sections
-test-font-load: LDFLAGS += -Wl,--gc-sections
-test-font-load: $(srcdir)/test-font-load.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/util.h $(top_srcdir)/xmms/bitmapfont.c
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-font-load.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/bitmapfont.c $(LDLIBS) -lX11 -lz -lm
+test-font-load: $(srcdir)/test-font-load.c $(top_srcdir)/xmms/util_font.c $(top_srcdir)/xmms/util_font.h $(top_srcdir)/xmms/util.h $(top_srcdir)/xmms/bitmapfont.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-font-load.c $(top_srcdir)/xmms/util_font.c $(top_srcdir)/xmms/bitmapfont.c $(LDLIBS) -lX11 -lz -lm
 
 test-equalizer-presets: override CFLAGS += -ffunction-sections -fdata-sections
 test-equalizer-presets: LDFLAGS += -Wl,--gc-sections
@@ -78,13 +74,11 @@ test-bitmap-font: $(srcdir)/test-bitmap-font.c $(top_srcdir)/xmms/bitmapfont.c $
 # away with xmms-gtk4-s9m.
 test-playlist-font-scale: override CFLAGS += -ffunction-sections -fdata-sections
 test-playlist-font-scale: LDFLAGS += -Wl,--gc-sections
-test-playlist-font-scale: $(srcdir)/test-playlist-font-scale.c $(top_srcdir)/xmms/playlist_list.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/bitmapfont.c
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-playlist-font-scale.c $(top_srcdir)/xmms/playlist_list.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/bitmapfont.c $(LDLIBS) -lz -lm -lX11
+test-playlist-font-scale: $(srcdir)/test-playlist-font-scale.c $(top_srcdir)/xmms/playlist_list.c $(top_srcdir)/xmms/util_font.c $(top_srcdir)/xmms/util_text.c $(top_srcdir)/xmms/bitmapfont.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-playlist-font-scale.c $(top_srcdir)/xmms/playlist_list.c $(top_srcdir)/xmms/util_font.c $(top_srcdir)/xmms/util_text.c $(top_srcdir)/xmms/bitmapfont.c $(LDLIBS) -lz -lm -lX11
 
-test-hidpi-scale: override CFLAGS += -ffunction-sections -fdata-sections
-test-hidpi-scale: LDFLAGS += -Wl,--gc-sections
-test-hidpi-scale: $(srcdir)/test-hidpi-scale.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/util.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-hidpi-scale.c $(top_srcdir)/xmms/util.c $(LDLIBS) -lX11
+test-hidpi-scale: $(srcdir)/test-hidpi-scale.c $(top_srcdir)/xmms/util_scale.c $(top_srcdir)/xmms/util_scale.h $(top_srcdir)/xmms/util.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-hidpi-scale.c $(top_srcdir)/xmms/util_scale.c $(LDLIBS) -lX11
 
 test-hidpi-startup: override CFLAGS += -DXMMS_BINARY=\"$(top_builddir)/xmms/xmms\"
 test-hidpi-startup: $(srcdir)/test-hidpi-startup.c $(top_builddir)/xmms/xmms
@@ -113,18 +107,14 @@ test-golden-parity: $(srcdir)/test-golden-parity.c
 test-charset-repair: $(srcdir)/test-charset-repair.c $(top_srcdir)/libxmms/charset.c $(top_srcdir)/libxmms/charset.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-charset-repair.c $(top_srcdir)/libxmms/charset.c $(LDLIBS)
 
-test-text-filter: override CFLAGS += -ffunction-sections -fdata-sections
-test-text-filter: LDFLAGS += -Wl,--gc-sections
-test-text-filter: $(srcdir)/test-text-filter.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/util.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-text-filter.c $(top_srcdir)/xmms/util.c $(LDLIBS) -lX11
+test-text-filter: $(srcdir)/test-text-filter.c $(top_srcdir)/xmms/util_text.c $(top_srcdir)/xmms/util_text.h $(top_srcdir)/xmms/util.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-text-filter.c $(top_srcdir)/xmms/util_text.c $(LDLIBS)
 
-test-popup-position: override CFLAGS += -ffunction-sections -fdata-sections
-test-popup-position: LDFLAGS += -Wl,--gc-sections
 # widget.c joins because util_menu_popup() calls
 # widget_surface_root_origin(); the placement probe itself goes
 # through Xlib directly.
-test-popup-position: $(srcdir)/test-popup-position.c $(srcdir)/mini-wm.c $(srcdir)/mini-wm.h $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/util.h $(top_srcdir)/xmms/widget.c $(top_srcdir)/xmms/widget.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-popup-position.c $(srcdir)/mini-wm.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/widget.c $(LDLIBS) -lX11
+test-popup-position: $(srcdir)/test-popup-position.c $(srcdir)/mini-wm.c $(srcdir)/mini-wm.h $(top_srcdir)/xmms/util_menu.c $(top_srcdir)/xmms/util_menu.h $(top_srcdir)/xmms/util.h $(top_srcdir)/xmms/widget.c $(top_srcdir)/xmms/widget.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-popup-position.c $(srcdir)/mini-wm.c $(top_srcdir)/xmms/util_menu.c $(top_srcdir)/xmms/widget.c $(LDLIBS) -lX11
 
 # Popup interaction (xmms-gtk4-q3i): drives the real xmms binary under a
 # mini window manager with XTest, so pointer tracking and selection are
@@ -148,10 +138,8 @@ test-save-dialog: $(srcdir)/test-save-dialog.c $(srcdir)/test-spawn-common.c $(s
 # Menu popups (xmms-gtk4-nt4): util_menu_popup() against a real X
 # server. Blocked on the same shared headers as test-filebrowser until
 # xmms-gtk4-s9m lands (util.h's GtkSignalFunc/GtkFileSelection).
-test-menu-popup: override CFLAGS += -ffunction-sections -fdata-sections
-test-menu-popup: LDFLAGS += -Wl,--gc-sections
-test-menu-popup: $(srcdir)/test-menu-popup.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/util.h $(top_srcdir)/xmms/widget.c $(top_srcdir)/xmms/widget.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-menu-popup.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/widget.c $(LDLIBS) -lX11
+test-menu-popup: $(srcdir)/test-menu-popup.c $(top_srcdir)/xmms/util_menu.c $(top_srcdir)/xmms/util_menu.h $(top_srcdir)/xmms/util.h $(top_srcdir)/xmms/widget.c $(top_srcdir)/xmms/widget.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-menu-popup.c $(top_srcdir)/xmms/util_menu.c $(top_srcdir)/xmms/widget.c $(LDLIBS) -lX11
 
 test-keyboard-shortcuts: override CFLAGS += -DXMMS_BINARY=\"$(top_builddir)/xmms/xmms\"
 test-keyboard-shortcuts: $(srcdir)/test-keyboard-shortcuts.c $(top_builddir)/xmms/xmms
@@ -197,8 +185,8 @@ test-mpg123-file-duration: $(srcdir)/test-mpg123-file-duration.c $(top_srcdir)/I
 
 test-mpg123-fileinfo: override CFLAGS += -ffunction-sections -fdata-sections
 test-mpg123-fileinfo: LDFLAGS += -Wl,--gc-sections
-test-mpg123-fileinfo: $(srcdir)/test-mpg123-fileinfo.c $(top_srcdir)/Input/mpg123/fileinfo.c $(top_srcdir)/Input/mpg123/id3v2-write.c $(top_srcdir)/Input/mpg123/id3v2-write.h $(top_srcdir)/Input/mpg123/mpg123.c $(top_srcdir)/Input/mpg123/mpg123.h $(top_srcdir)/Input/mpg123/id3.c $(top_srcdir)/Input/mpg123/id3.h $(top_srcdir)/Input/mpg123/id3_frame.c $(top_srcdir)/Input/mpg123/id3_frame_content.c $(top_srcdir)/Input/mpg123/id3_frame_text.c $(top_srcdir)/Input/mpg123/id3_frame_url.c $(top_srcdir)/Input/mpg123/id3_tag.c $(top_srcdir)/Input/mpg123/unicode.c $(top_srcdir)/libxmms/charset.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/util.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-mpg123-fileinfo.c $(top_srcdir)/Input/mpg123/id3v2-write.c $(top_srcdir)/Input/mpg123/mpg123.c $(top_srcdir)/Input/mpg123/id3.c $(top_srcdir)/Input/mpg123/id3_frame.c $(top_srcdir)/Input/mpg123/id3_frame_content.c $(top_srcdir)/Input/mpg123/id3_frame_text.c $(top_srcdir)/Input/mpg123/id3_frame_url.c $(top_srcdir)/Input/mpg123/id3_tag.c $(top_srcdir)/Input/mpg123/unicode.c $(top_srcdir)/libxmms/charset.c $(top_srcdir)/xmms/util.c $(LDLIBS) -lz -lm -lpthread -lX11
+test-mpg123-fileinfo: $(srcdir)/test-mpg123-fileinfo.c $(top_srcdir)/Input/mpg123/fileinfo.c $(top_srcdir)/Input/mpg123/id3v2-write.c $(top_srcdir)/Input/mpg123/id3v2-write.h $(top_srcdir)/Input/mpg123/mpg123.c $(top_srcdir)/Input/mpg123/mpg123.h $(top_srcdir)/Input/mpg123/id3.c $(top_srcdir)/Input/mpg123/id3.h $(top_srcdir)/Input/mpg123/id3_frame.c $(top_srcdir)/Input/mpg123/id3_frame_content.c $(top_srcdir)/Input/mpg123/id3_frame_text.c $(top_srcdir)/Input/mpg123/id3_frame_url.c $(top_srcdir)/Input/mpg123/id3_tag.c $(top_srcdir)/Input/mpg123/unicode.c $(top_srcdir)/libxmms/charset.c $(top_srcdir)/xmms/util_dialog.c $(top_srcdir)/xmms/util_dialog.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-mpg123-fileinfo.c $(top_srcdir)/Input/mpg123/id3v2-write.c $(top_srcdir)/Input/mpg123/mpg123.c $(top_srcdir)/Input/mpg123/id3.c $(top_srcdir)/Input/mpg123/id3_frame.c $(top_srcdir)/Input/mpg123/id3_frame_content.c $(top_srcdir)/Input/mpg123/id3_frame_text.c $(top_srcdir)/Input/mpg123/id3_frame_url.c $(top_srcdir)/Input/mpg123/id3_tag.c $(top_srcdir)/Input/mpg123/unicode.c $(top_srcdir)/libxmms/charset.c $(top_srcdir)/xmms/util_dialog.c $(LDLIBS) -lz -lm -lpthread -lX11
 
 test-mpg123-stream-position: $(srcdir)/test-mpg123-stream-position.c $(top_srcdir)/Input/mpg123/stream-position.c $(top_srcdir)/Input/mpg123/stream-position.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-mpg123-stream-position.c $(top_srcdir)/Input/mpg123/stream-position.c $(LDLIBS)
