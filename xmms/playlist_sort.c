@@ -27,6 +27,19 @@
 
 static GList *playlist_shuffle_list(GList *list);
 
+typedef struct
+{
+	time_t mtime;
+	gboolean valid;
+} SortMtime;
+
+static GHashTable *sort_mtime_table;
+
+static void sort_mtime_free(gpointer data)
+{
+	g_free(data);
+}
+
 static int playlist_sort_by_title_cmpfunc(PlaylistEntry * a, PlaylistEntry * b)
 {
 	char *a_title, *b_title;
@@ -126,33 +139,67 @@ void playlist_sort_by_path(void)
 
 static int playlist_sort_by_date_cmpfunc(PlaylistEntry * a, PlaylistEntry * b)
 {
-	struct stat buf;
-	time_t modtime;
+	SortMtime *ma = g_hash_table_lookup(sort_mtime_table, a->filename);
+	SortMtime *mb = g_hash_table_lookup(sort_mtime_table, b->filename);
 
-	if (!lstat(a->filename, &buf))
+	if (ma && ma->valid && mb && mb->valid)
 	{
-		modtime = buf.st_mtime;
-		if (!lstat(b->filename, &buf))
-		{
-			if (buf.st_mtime == modtime)
-				return 0;
-			else
-				return (buf.st_mtime-modtime) > 0 ? -1 : 1;
-		}
-		else
-			return -1;
+		if (ma->mtime == mb->mtime)
+			return 0;
+		return (mb->mtime - ma->mtime) > 0 ? -1 : 1;
 	}
-	else if(!lstat(b->filename, &buf))
+	if (ma && ma->valid)
+		return -1;
+	if (mb && mb->valid)
 		return 1;
-	else
-		return playlist_sort_by_filename_cmpfunc(a,b);
+	return playlist_sort_by_filename_cmpfunc(a, b);
+}
+
+static GHashTable *playlist_date_times(void)
+{
+	GList *names = NULL, *node;
+	GHashTable *times = g_hash_table_new_full(g_str_hash, g_str_equal,
+						  g_free, sort_mtime_free);
+
+	PL_LOCK();
+	for (node = playlist; node; node = g_list_next(node))
+	{
+		PlaylistEntry *entry = node->data;
+		if (entry && entry->filename)
+			names = g_list_prepend(names, g_strdup(entry->filename));
+	}
+	PL_UNLOCK();
+
+	for (node = names; node; node = g_list_next(node))
+	{
+		const char *filename = node->data;
+		SortMtime *mtime;
+		struct stat buf;
+
+		if (g_hash_table_contains(times, filename))
+			continue;
+		mtime = g_new0(SortMtime, 1);
+		if (!lstat(filename, &buf))
+		{
+			mtime->mtime = buf.st_mtime;
+			mtime->valid = TRUE;
+		}
+		g_hash_table_insert(times, g_strdup(filename), mtime);
+	}
+	g_list_free_full(names, g_free);
+	return times;
 }
 
 void playlist_sort_by_date(void)
 {
+	GHashTable *times = playlist_date_times();
+
 	PL_LOCK();
+	sort_mtime_table = times;
 	playlist = g_list_sort(playlist, (GCompareFunc) playlist_sort_by_date_cmpfunc);
+	sort_mtime_table = NULL;
 	PL_UNLOCK();
+	g_hash_table_destroy(times);
 }
 
 static GList* playlist_sort_selected(GList *list, GCompareFunc cmpfunc)
@@ -229,9 +276,14 @@ void playlist_sort_selected_by_path(void)
 
 void playlist_sort_selected_by_date(void)
 {
+	GHashTable *times = playlist_date_times();
+
 	PL_LOCK();
+	sort_mtime_table = times;
 	playlist = playlist_sort_selected(playlist, (GCompareFunc) playlist_sort_by_date_cmpfunc);
+	sort_mtime_table = NULL;
 	PL_UNLOCK();
+	g_hash_table_destroy(times);
 }
 
 void playlist_reverse(void)
