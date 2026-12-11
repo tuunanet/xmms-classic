@@ -32,10 +32,6 @@ Visualization/opengl_spectrum/opengl_spectrum.c	532
 libxmms/dirbrowser.c	641
 libxmms/xconvert.c	729
 libxmms/xmmsctrl.c	866
-tests/test-dock-resnap.c	650
-tests/test-golden-parity.c	1078
-tests/test-hidpi-startup.c	762
-tests/test-playlist-wheel.c	596
 wmxmms/getopt.c	727
 wmxmms/wmxmms.c	937
 xmms/bitmapfont.c	1270
