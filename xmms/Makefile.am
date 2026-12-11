@@ -79,6 +79,12 @@ gtk_mcp.c \
 skinwin.c skinwin.h \
 prefswin.c prefswin.h \
 playlistwin.c playlistwin.h \
+playlistwin_internal.h \
+playlistwin_content.c \
+playlistwin_input.c \
+playlistwin_dialogs.c \
+playlistwin_menu.c \
+playlistwin_delete.c \
 equalizer.c equalizer.h \
 hints.c hints.h \
 about.c about.h \

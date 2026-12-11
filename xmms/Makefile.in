@@ -80,6 +80,9 @@ am_xmms_OBJECTS = bmp.$(OBJEXT) skin.$(OBJEXT) \
 	mainwin_create.$(OBJEXT) mainwin_idle.$(OBJEXT) cmdline.$(OBJEXT) \
 	gtk_mcp.$(OBJEXT) skinwin.$(OBJEXT) prefswin.$(OBJEXT) \
 	playlistwin.$(OBJEXT) \
+	playlistwin_content.$(OBJEXT) playlistwin_input.$(OBJEXT) \
+	playlistwin_dialogs.$(OBJEXT) playlistwin_menu.$(OBJEXT) \
+	playlistwin_delete.$(OBJEXT) \
 	equalizer.$(OBJEXT) hints.$(OBJEXT) about.$(OBJEXT) \
 	sm.$(OBJEXT) getopt.$(OBJEXT) getopt1.$(OBJEXT) \
 	urldecode.$(OBJEXT) mkdtemp.$(OBJEXT)
@@ -396,6 +399,12 @@ gtk_mcp.c \
 skinwin.c skinwin.h \
 prefswin.c prefswin.h \
 playlistwin.c playlistwin.h \
+playlistwin_internal.h \
+playlistwin_content.c \
+playlistwin_input.c \
+playlistwin_dialogs.c \
+playlistwin_menu.c \
+playlistwin_delete.c \
 equalizer.c equalizer.h \
 hints.c hints.h \
 about.c about.h \
@@ -548,6 +557,11 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/playlist_popup.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/playlist_slider.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/playlistwin.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/playlistwin_content.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/playlistwin_input.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/playlistwin_dialogs.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/playlistwin_menu.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/playlistwin_delete.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/playstatus.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/pluginenum.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/prefswin.Po@am__quote@
