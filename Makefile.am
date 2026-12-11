@@ -29,6 +29,7 @@ EXTRA_DIST = \
 	docs/smoke-checklist.md \
 	mkinstalldirs \
 	packaging/debian/control \
+	packaging/debian/xmms.lintian-overrides \
 	packaging/debian/copyright \
 	packaging/debian/libxmms-dev.install \
 	packaging/debian/rules \
@@ -87,6 +88,8 @@ EXTRA_DIST = \
 	tests/test-playlist-wheel.c \
 	tests/test-skinnedwin-layout.c \
 	tests/test-c-lint.sh \
+	tests/test-comment-guard.sh \
+	tests/test-file-length-guard.sh \
 	tests/test-intl-generated-sources.sh \
 	tests/test-keyboard-shortcuts.c \
 	tests/test-menu-popup.c \
@@ -115,6 +118,9 @@ EXTRA_DIST = \
 	tools/build-site.sh \
 	tools/check-release-version.sh \
 	tools/cppcheck-suppressions.txt \
+	tools/check-comment-ratio.py \
+	tools/check-file-length.py \
+	tools/file-length-baseline.txt \
 	tools/run-c-lint.sh \
 	tools/extract-release-notes.sh \
 	tools/generate-app-icon.py \

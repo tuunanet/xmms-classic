@@ -77,6 +77,23 @@ def repo_toplevel():
         return None
 
 
+def working_tree_code_paths():
+    """Tracked paths in a checkout, or a directory walk in a release tarball."""
+    top = repo_toplevel()
+    if top and os.path.realpath(top) == os.path.realpath(os.getcwd()):
+        out = subprocess.run(['git', 'ls-files', '-z', '*.c', '*.h'],
+                             capture_output=True, check=True).stdout
+        return [p for p in out.decode('latin-1').split('\x00') if p]
+    paths = []
+    for root, dirs, files in os.walk('.'):
+        dirs[:] = [d for d in dirs if d != '.git']
+        for name in files:
+            rel = os.path.relpath(os.path.join(root, name), '.')
+            if is_code_path(rel):
+                paths.append(rel)
+    return paths
+
+
 def normalize_path(path, toplevel):
     """Map an absolute working-tree path onto repo-relative space.
 
@@ -142,9 +159,7 @@ def main():
         for path, oid in entries:
             results.append((path, line_count(blob_text(oid))))
     else:
-        paths = args.files or subprocess.run(
-            ['git', 'ls-files', '-z', '*.c', '*.h'],
-            capture_output=True, check=True).stdout.decode('latin-1').split('\x00')
+        paths = args.files or working_tree_code_paths()
         for path in filter(None, paths):
             if not is_code_path(path):
                 continue

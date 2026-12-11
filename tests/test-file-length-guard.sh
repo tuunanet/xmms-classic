@@ -97,7 +97,12 @@ expect_pass "intl/ sources are out of scope" \
 expect_pass "a missing baseline file leaves every file on its own" \
 	--baseline missing.tsv at-limit.c
 
-if (cd "$srcdir" && python3 tools/check-file-length.py --quiet --tree HEAD \
+if [ "$(git -C "$srcdir" rev-parse --show-toplevel 2>/dev/null || true)" = "$srcdir" ]; then
+	tree_args="--tree HEAD"
+else
+	tree_args=""
+fi
+if (cd "$srcdir" && python3 tools/check-file-length.py --quiet $tree_args \
 		--baseline tools/file-length-baseline.txt); then
 	ok "current HEAD tree passes with the committed baseline"
 else
@@ -117,6 +122,9 @@ else
 	ok "a baseline entry for a file missing from the tree is stale"
 fi
 
+if [ ! -f "$hook" ]; then
+	echo "ok - hook checks skipped (no .beads/hooks/pre-push)"
+else
 if grep -q 'check-comment-ratio\.py' "$hook" \
 	&& grep -q 'check-file-length\.py' "$hook" \
 	&& grep -q 'BEGIN PUSH GUARDRAILS' "$hook"; then
@@ -151,6 +159,7 @@ if (cd "$srcdir" && printf 'refs/heads/x %s refs/heads/x %s\n' \
 	ok "hook allows a push of the current tree"
 else
 	not_ok "hook allows a push of the current tree"
+fi
 fi
 
 if test "$failures" -ne 0; then

@@ -109,22 +109,30 @@ require_text Makefile.am 'docs/architecture/build-and-test.md' \
 	'distributes the C lint architecture guide'
 require_text tests/Makefile 'test-comment-guard:' \
 	'runs comment ratio guard contract tests from make check'
-require_text .beads/hooks/pre-push 'check-comment-ratio.py' \
-	'wires the comment ratio guard into pre-push'
+if [ -f .beads/hooks/pre-push ]; then
+	require_text .beads/hooks/pre-push 'check-comment-ratio.py' \
+		'wires the comment ratio guard into pre-push'
+fi
 require_text docs/architecture/build-and-test.md 'check-comment-ratio.py' \
 	'documents the comment ratio guard'
-require_text .github/workflows/ci.yml 'check-comment-ratio.py' \
-	'enforces the comment ratio in CI'
-require_text .github/workflows/ci.yml 'test-comment-guard.sh' \
-	'runs the comment guard contract tests in CI'
+if [ -f .github/workflows/ci.yml ]; then
+	require_text .github/workflows/ci.yml 'check-comment-ratio.py' \
+		'enforces the comment ratio in CI'
+	require_text .github/workflows/ci.yml 'test-comment-guard.sh' \
+		'runs the comment guard contract tests in CI'
+fi
 require_text tests/Makefile 'test-file-length-guard:' \
 	'runs file length guard contract tests from make check'
-require_text .beads/hooks/pre-push 'check-file-length.py' \
-	'wires the file length guard into pre-push'
-require_text .github/workflows/ci.yml 'check-file-length.py' \
-	'enforces the file length limit in CI'
-require_text .github/workflows/ci.yml 'test-file-length-guard.sh' \
-	'runs the file length guard contract tests in CI'
+if [ -f .beads/hooks/pre-push ]; then
+	require_text .beads/hooks/pre-push 'check-file-length.py' \
+		'wires the file length guard into pre-push'
+fi
+if [ -f .github/workflows/ci.yml ]; then
+	require_text .github/workflows/ci.yml 'check-file-length.py' \
+		'enforces the file length limit in CI'
+	require_text .github/workflows/ci.yml 'test-file-length-guard.sh' \
+		'runs the file length guard contract tests in CI'
+fi
 require_text docs/architecture/build-and-test.md 'check-file-length.py' \
 	'documents the file length guard'
 require_text Makefile.am 'tools/build-deb.sh' \
