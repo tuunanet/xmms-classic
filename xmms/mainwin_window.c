@@ -1,0 +1,462 @@
+/*  XMMS - Cross-platform multimedia player
+ *  Copyright (C) 1998-2003  Peter Alm, Mikael Alm, Olle Hallnas,
+ *                           Thomas Nilsson and 4Front Technologies
+ *  Copyright (C) 1999-2004  Haavard Kvaalen
+ *
+ *  This program is free software; you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation; either version 2 of the License, or
+ *  (at your option) any later version.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with this program; if not, write to the Free Software
+ *  Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+ */
+
+#include "main_internal.h"
+
+static int bitrate = 0, frequency = 0, numchannels = 0;
+static gboolean mainwin_info_text_locked = FALSE;
+
+void mainwin_set_always_on_top(gboolean always)
+{
+	mainwin_menu_sync("opt-always-on-top", MAINWIN_MENU_OPTIONS,
+			  MAINWIN_OPT_ALWAYS,
+			  mainwin_menurow->mr_always_selected);
+}
+
+void mainwin_raise_widget(GtkWidget * widget)
+{
+	GdkSurface *surface;
+
+	surface = gtk_native_get_surface(GTK_NATIVE(widget));
+	if (surface)
+		XRaiseWindow(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()),
+			     GDK_SURFACE_XID(surface));
+}
+
+void mainwin_set_shape_mask(void)
+{
+	skinnedwin_set_shape_mask(main_sw);
+}
+
+
+void set_doublesize(gboolean ds)
+{
+	skinnedwin_set_scale_all(ds, skin_scale_target);
+}
+
+void mainwin_set_shade(gboolean shaded)
+{
+	mainwin_menu_sync("opt-main-shade", MAINWIN_MENU_OPTIONS,
+			  MAINWIN_OPT_WS, shaded);
+}
+
+void player_apply_shade(SkinnedWindow * sw, gboolean shaded)
+{
+	(void) sw;
+
+	if (shaded)
+	{
+		show_widget(mainwin_svis);
+		vis_clear_data(mainwin_vis);
+
+		show_widget(mainwin_srew);
+		show_widget(mainwin_splay);
+		show_widget(mainwin_spause);
+		show_widget(mainwin_sstop);
+		show_widget(mainwin_sfwd);
+		show_widget(mainwin_seject);
+
+		show_widget(mainwin_stime_min);
+		show_widget(mainwin_stime_sec);
+
+		if (get_input_playing() && playlist_get_current_length() != -1)
+			show_widget(mainwin_sposition);
+
+		mainwin_shade->pb_ny = mainwin_shade->pb_py = 27;
+	}
+	else
+	{
+		hide_widget(mainwin_svis);
+		svis_clear_data(mainwin_svis);
+
+		hide_widget(mainwin_srew);
+		hide_widget(mainwin_splay);
+		hide_widget(mainwin_spause);
+		hide_widget(mainwin_sstop);
+		hide_widget(mainwin_sfwd);
+		hide_widget(mainwin_seject);
+
+		hide_widget(mainwin_stime_min);
+		hide_widget(mainwin_stime_sec);
+		hide_widget(mainwin_sposition);
+
+		mainwin_shade->pb_ny = mainwin_shade->pb_py = 18;
+	}
+}
+
+void mainwin_set_shade_menu_cb(gboolean shaded)
+{
+	skinnedwin_set_shade(main_sw, shaded);
+}
+
+void mainwin_vis_set_active_vis(gint new_vis)
+{
+	switch (new_vis)
+	{
+		case MAINWIN_VIS_ACTIVE_MAINWIN:
+			playlistwin_vis_disable();
+			active_vis = mainwin_vis;
+			break;
+		case MAINWIN_VIS_ACTIVE_PLAYLISTWIN:
+			playlistwin_vis_enable();
+			active_vis = playlistwin_vis;
+			break;
+	}
+}
+
+void mainwin_vis_set_refresh(RefreshRate rate)
+{
+	cfg.vis_refresh = rate;
+}
+
+void mainwin_vis_set_afalloff(FalloffSpeed speed)
+{
+	cfg.analyzer_falloff = speed;
+}
+
+void mainwin_vis_set_pfalloff(FalloffSpeed speed)
+{
+	cfg.peaks_falloff = speed;
+}
+
+void mainwin_vis_set_analyzer_mode(AnalyzerMode mode)
+{
+	cfg.analyzer_mode = mode;
+}
+
+void mainwin_vis_set_analyzer_type(AnalyzerType mode)
+{
+	cfg.analyzer_type = mode;
+}
+
+void mainwin_vis_set_type(VisType mode)
+{
+	mainwin_menu_sync_radio("vis-mode", MAINWIN_MENU_VIS, mode);
+}
+
+void mainwin_vis_set_type_menu_cb(VisType mode)
+{
+	cfg.vis_type = mode;
+
+	if (mode == VIS_OFF)
+	{
+		if (cfg.player_shaded && cfg.player_visible)
+			svis_clear(mainwin_svis);
+		else
+			vis_clear(active_vis);
+	}
+	if (mode == VIS_ANALYZER)
+	{
+		vis_clear_data(active_vis);
+		svis_clear_data(mainwin_svis);
+	}
+}
+
+void mainwin_menubtn_cb(void)
+{
+	gint x, y;
+	dock_get_widget_pos(mainwin, &x, &y);
+	util_menu_popup(mainwin_general_menu,
+			x + 6 * (1 + cfg.doublesize),
+			y + 14 * (1 + cfg.doublesize));
+}
+
+void mainwin_minimize_cb(void)
+{
+	GdkSurface *surface;
+
+	surface = gtk_native_get_surface(GTK_NATIVE(mainwin));
+	if (!surface)
+		return;
+	XIconifyWindow(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()),
+		       GDK_SURFACE_XID(surface),
+		       DefaultScreen(GDK_DISPLAY_XDISPLAY(gdk_display_get_default())));
+}
+
+void mainwin_shade_toggle(void)
+{
+	mainwin_set_shade(!cfg.player_shaded);
+}
+
+void mainwin_quit_cb(void)
+{
+	input_stop();
+	gtk_widget_hide(equalizerwin);
+	gtk_widget_hide(playlistwin);
+	gtk_widget_hide(mainwin);
+	g_source_remove(mainwin_timeout_tag);
+	util_set_cursor(NULL);
+	save_config();
+	cleanup_ctrlsocket();
+	playlist_stop_get_info_thread();
+	playlist_clear();
+	cleanup_plugins();
+	sm_cleanup();
+	exit(0);
+}
+
+void mainwin_destroy(GtkWidget * widget, gpointer data)
+{
+	mainwin_quit_cb();
+}
+
+static void mainwin_paint_titlebar(cairo_t *cr, int focus)
+{
+	if (focus || !cfg.dim_titlebar)
+		skin_draw_pixmap(cr, SKIN_TITLEBAR,
+				 27, 29 * cfg.player_shaded, 0, 0, 275, 14);
+	else
+		skin_draw_pixmap(cr, SKIN_TITLEBAR,
+				 27, (27 * cfg.player_shaded) + 15, 0, 0, 275, 14);
+}
+
+void draw_mainwin_titlebar(int focus)
+{
+	cairo_t *cr = cairo_create(mainwin_bg);
+
+	mainwin_paint_titlebar(cr, focus);
+	cairo_destroy(cr);
+}
+
+void player_paint_bg(SkinnedWindow * sw, cairo_t * cr)
+{
+	(void) sw;
+
+	skin_draw_pixmap(cr, SKIN_MAIN, 0, 0, 0, 0, 275,
+			 cfg.player_shaded ? 14 : 116);
+	mainwin_paint_titlebar(cr, mainwin_focus);
+}
+
+void draw_main_window(gboolean force)
+{
+	skinnedwin_draw(main_sw, force);
+}
+
+static void mainwin_update_title_text(void)
+{
+	char *tmp = NULL;
+
+	tmp = playlist_get_info_text();
+
+	pthread_mutex_lock(&title_mutex);
+	g_free(mainwin_title_text);
+	if (tmp != NULL)
+	{
+		mainwin_title_text = g_strdup_printf("XMMS - %s", tmp);
+		g_free(tmp);
+	}
+	else
+		mainwin_title_text = g_strdup("XMMS");
+	pthread_mutex_unlock(&title_mutex);
+
+}
+
+void mainwin_set_info_text(void)
+{
+	char *text;
+
+	if (get_input_playing())
+		mainwin_update_title_text();
+
+	if (mainwin_info_text_locked)
+		return;
+
+	if ((text = input_get_info_text()) != NULL)
+	{
+		textbox_set_text(mainwin_info, text);
+	}
+	else if ((text = playlist_get_info_text()) != NULL)
+	{
+		textbox_set_text(mainwin_info, text);
+		g_free(text);
+	}
+	else
+	{
+		text = g_strdup_printf("%s %s", PACKAGE, VERSION);
+		textbox_set_text(mainwin_info, text);
+		g_free(text);
+	}
+}
+
+void mainwin_lock_info_text(char *text)
+{
+	mainwin_info_text_locked = TRUE;
+	textbox_set_text(mainwin_info, text);
+}
+
+void mainwin_release_info_text(void)
+{
+	mainwin_info_text_locked = FALSE;
+	mainwin_set_info_text();
+}
+
+void mainwin_set_song_info(int rate, int freq, int nch)
+{
+	bitrate = rate;
+	frequency = freq;
+	numchannels = nch;
+	mainwin_set_info_text();
+}
+
+void mainwin_get_song_info(int *rate, int *freq, int *nch)
+{
+	*rate = bitrate;
+	*freq = frequency;
+	*nch = numchannels;
+}
+
+void mainwin_update_song_info(void)
+{
+	char text[10];
+
+	if (bitrate != -1)
+	{
+		int rate = bitrate / 1000;
+		if (rate < 1000)
+		{
+			sprintf(text, "%3d", rate);
+			textbox_set_text(mainwin_rate_text, text);
+		}
+		else
+		{
+			rate /= 100;
+			sprintf(text, "%2dH", rate);
+			textbox_set_text(mainwin_rate_text, text);
+		}
+	}
+	else
+		textbox_set_text(mainwin_rate_text, "VBR");
+
+	sprintf(text, "%2d", frequency / 1000);
+	textbox_set_text(mainwin_freq_text, text);
+	monostereo_set_num_channels(mainwin_monostereo, numchannels);
+
+	show_widget(mainwin_minus_num);
+	show_widget(mainwin_10min_num);
+	show_widget(mainwin_min_num);
+	show_widget(mainwin_10sec_num);
+	show_widget(mainwin_sec_num);
+	if (!get_input_paused())
+		playstatus_set_status(mainwin_playstatus, STATUS_PLAY);
+	if (playlist_get_current_length() != -1)
+	{
+		if (cfg.player_shaded)
+			show_widget(mainwin_sposition);
+		show_widget(mainwin_position);
+	}
+	else
+	{
+		hide_widget(mainwin_position);
+		hide_widget(mainwin_sposition);
+		mainwin_force_redraw = TRUE;
+	}
+}
+
+void mainwin_clear_song_info(void)
+{
+	pthread_mutex_lock(&title_mutex);
+	g_free(mainwin_title_text);
+	mainwin_title_text = NULL;
+	pthread_mutex_unlock(&title_mutex);
+
+	bitrate = 0;
+	frequency = 0;
+	numchannels = 0;
+
+	mainwin_position->hs_pressed = FALSE;
+	mainwin_sposition->hs_pressed = FALSE;
+	textbox_set_text(mainwin_rate_text, "   ");
+	textbox_set_text(mainwin_freq_text, "  ");
+	monostereo_set_num_channels(mainwin_monostereo, 0);
+	playstatus_set_status(mainwin_playstatus, STATUS_STOP);
+	hide_widget(mainwin_minus_num);
+	hide_widget(mainwin_10min_num);
+	hide_widget(mainwin_min_num);
+	hide_widget(mainwin_10sec_num);
+	hide_widget(mainwin_sec_num);
+	textbox_set_text(mainwin_stime_min, "   ");
+	textbox_set_text(mainwin_stime_sec, "  ");
+	hide_widget(mainwin_position);
+	hide_widget(mainwin_sposition);
+	playlistwin_hide_timer();
+	draw_main_window(TRUE);
+	vis_clear(active_vis);
+	gtk_window_set_title(GTK_WINDOW(mainwin), "XMMS");
+}
+
+void mainwin_disable_seekbar(void)
+{
+	hide_widget(mainwin_position);
+	hide_widget(mainwin_sposition);
+}
+
+void mainwin_record_position(void)
+{
+	skinnedwin_record_position(main_sw);
+}
+
+void mainwin_queue_redraw(void)
+{
+	skinnedwin_queue_redraw(main_sw);
+}
+
+void mainwin_restore_background(gint x, gint y, gint width, gint height)
+{
+	cairo_t *cr;
+
+	if (!mainwin_bg)
+		return;
+	cr = cairo_create(mainwin_bg);
+	cairo_rectangle(cr, x, y, width, height);
+	cairo_clip(cr);
+	skin_draw_pixmap(cr, SKIN_MAIN, x, y, x, y, width, height);
+	if (y < 14)
+		mainwin_paint_titlebar(cr, mainwin_focus);
+	cairo_destroy(cr);
+	widget_queue_draw_area(mainwin_area, x, y, width, height,
+			       cfg.doublesize + 1);
+}
+
+gboolean mainwin_drop(GtkDropTarget * target, const GValue * value,
+			     gdouble x, gdouble y, gpointer user_data)
+{
+	gchar *text = xmms_drop_text(value);
+
+	if (!text)
+		return FALSE;
+
+	playlist_clear();
+	playlist_add_url_string(text);
+	playlist_play();
+	g_free(text);
+	return TRUE;
+}
+
+gboolean mainwin_view_inside(gint x, gint y)
+{
+	return inside_widget(x, y, mainwin_info) ||
+		inside_widget(x, y, mainwin_minus_num) ||
+		inside_widget(x, y, mainwin_10min_num) ||
+		inside_widget(x, y, mainwin_min_num) ||
+		inside_widget(x, y, mainwin_10sec_num) ||
+		inside_widget(x, y, mainwin_sec_num) ||
+		inside_widget(x, y, mainwin_vis) ||
+		inside_widget(x, y, mainwin_svis);
+}

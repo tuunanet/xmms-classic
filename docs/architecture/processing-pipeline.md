@@ -13,7 +13,7 @@ Primary sources:
 | Effect chaining | [`xmms/effect.c`](../../xmms/effect.c) |
 | Output / effects call site | e.g. [`Output/alsa/audio.c`](../../Output/alsa/audio.c) |
 | Visualization | [`xmms/input.c`](../../xmms/input.c) (`input_add_vis_pcm`), [`xmms/visualization.c`](../../xmms/visualization.c) |
-| UI timebase | [`xmms/main.c`](../../xmms/main.c) (`idle_func`) |
+| UI timebase | [`xmms/mainwin_idle.c`](../../xmms/mainwin_idle.c) (`idle_func`) |
 
 ---
 

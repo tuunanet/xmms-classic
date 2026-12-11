@@ -71,6 +71,13 @@ am_xmms_OBJECTS = bmp.$(OBJEXT) skin.$(OBJEXT) \
 	number.$(OBJEXT) playstatus.$(OBJEXT) playlist_list.$(OBJEXT) \
 	playlist_slider.$(OBJEXT) playlist_popup.$(OBJEXT) \
 	eq_graph.$(OBJEXT) eq_slider.$(OBJEXT) main.$(OBJEXT) \
+	mainwin_menu.$(OBJEXT) mainwin_menu_build.$(OBJEXT) \
+	mainwin_config.$(OBJEXT) mainwin_window.$(OBJEXT) \
+	mainwin_events.$(OBJEXT) mainwin_dialogs.$(OBJEXT) \
+	mainwin_list.$(OBJEXT) mainwin_jtf.$(OBJEXT) \
+	mainwin_queue.$(OBJEXT) mainwin_controls.$(OBJEXT) \
+	mainwin_menu_cb.$(OBJEXT) mainwin_icons.$(OBJEXT) \
+	mainwin_create.$(OBJEXT) mainwin_idle.$(OBJEXT) cmdline.$(OBJEXT) \
 	gtk_mcp.$(OBJEXT) skinwin.$(OBJEXT) prefswin.$(OBJEXT) \
 	playlistwin.$(OBJEXT) \
 	equalizer.$(OBJEXT) hints.$(OBJEXT) about.$(OBJEXT) \
@@ -367,6 +374,22 @@ playlist_popup.c playlist_popup.h \
 eq_graph.c eq_graph.h \
 eq_slider.c eq_slider.h \
 main.c main.h \
+main_internal.h \
+mainwin_menu.c mainwin_menu.h \
+mainwin_menu_build.c mainwin_menu_build.h \
+mainwin_config.c mainwin_config.h \
+mainwin_window.c mainwin_window.h \
+mainwin_events.c mainwin_events.h \
+mainwin_dialogs.c mainwin_dialogs.h \
+mainwin_list.c mainwin_list.h \
+mainwin_jtf.c mainwin_jtf.h \
+mainwin_queue.c mainwin_queue.h \
+mainwin_controls.c mainwin_controls.h \
+mainwin_menu_cb.c mainwin_menu_cb.h \
+mainwin_icons.c mainwin_icons.h \
+mainwin_create.c mainwin_create.h \
+mainwin_idle.c mainwin_idle.h \
+cmdline.c cmdline.h \
 gtk_mcp.c \
 skinwin.c skinwin.h \
 prefswin.c prefswin.h \
@@ -477,6 +500,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/about.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/bitmapfont.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/bmp.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cmdline.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/controlsocket.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/dock.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/skinnedwin.Po@am__quote@
@@ -496,6 +520,20 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/hslider.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/input.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/main.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/mainwin_config.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/mainwin_controls.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/mainwin_create.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/mainwin_dialogs.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/mainwin_events.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/mainwin_icons.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/mainwin_idle.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/mainwin_jtf.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/mainwin_list.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/mainwin_menu.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/mainwin_menu_build.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/mainwin_menu_cb.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/mainwin_queue.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/mainwin_window.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/menurow.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/mkdtemp.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/monostereo.Po@am__quote@

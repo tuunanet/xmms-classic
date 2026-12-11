@@ -67,6 +67,7 @@ wmxmms/getopt1.c
 wmxmms/wmxmms.c
 xmms/about.c
 xmms/bmp.c
+xmms/cmdline.c
 xmms/controlsocket.c
 xmms/dock.c
 xmms/effect.c
@@ -82,6 +83,13 @@ xmms/hints.c
 xmms/hslider.c
 xmms/input.c
 xmms/main.c
+xmms/mainwin_controls.c
+xmms/mainwin_dialogs.c
+xmms/mainwin_idle.c
+xmms/mainwin_jtf.c
+xmms/mainwin_menu_build.c
+xmms/mainwin_menu_cb.c
+xmms/mainwin_queue.c
 xmms/menurow.c
 xmms/monostereo.c
 xmms/number.c
