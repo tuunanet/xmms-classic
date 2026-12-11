@@ -866,6 +866,7 @@ static void read_config(void)
 	cfg.equalizer_y = 136;
 
 	cfg.snap_distance = 10;
+	cfg.window_scale = 0;
 	cfg.pause_between_songs_time = 2;
 
 	cfg.vis_type = VIS_ANALYZER;
@@ -946,6 +947,7 @@ static void read_config(void)
 		xmms_cfg_read_int(cfgfile, "xmms", "equalizer_x", &cfg.equalizer_x);
 		xmms_cfg_read_int(cfgfile, "xmms", "equalizer_y", &cfg.equalizer_y);
 		xmms_cfg_read_int(cfgfile, "xmms", "snap_distance", &cfg.snap_distance);
+		xmms_cfg_read_int(cfgfile, "xmms", "window_scale", &cfg.window_scale);
 		xmms_cfg_read_boolean(cfgfile, "xmms", "equalizer_visible", &cfg.equalizer_visible);
 		xmms_cfg_read_boolean(cfgfile, "xmms", "equalizer_active", &cfg.equalizer_active);
 		xmms_cfg_read_boolean(cfgfile, "xmms", "equalizer_shaded", &cfg.equalizer_shaded);
@@ -1157,6 +1159,7 @@ void save_config(void)
 	xmms_cfg_write_int(cfgfile, "xmms", "equalizer_x", cfg.equalizer_x);
 	xmms_cfg_write_int(cfgfile, "xmms", "equalizer_y", cfg.equalizer_y);
 	xmms_cfg_write_int(cfgfile, "xmms", "snap_distance", cfg.snap_distance);
+	xmms_cfg_write_int(cfgfile, "xmms", "window_scale", cfg.doublesize + 1);
 	xmms_cfg_write_boolean(cfgfile, "xmms", "equalizer_visible", cfg.equalizer_visible);
 	xmms_cfg_write_boolean(cfgfile, "xmms", "equalizer_shaded", cfg.equalizer_shaded);
 	xmms_cfg_write_boolean(cfgfile, "xmms", "equalizer_active", cfg.equalizer_active);
@@ -4807,16 +4810,17 @@ static void first_run_layout(gint scale)
 
 	cfg.player_x = x;
 	cfg.player_y = y;
-	cfg.equalizer_x = x + 275;
+	cfg.equalizer_x = x + 275 * scale;
 	cfg.equalizer_y = y;
 	cfg.playlist_x = x;
-	cfg.playlist_y = y + 116;
+	cfg.playlist_y = y + 116 * scale;
 }
 
 int main(int argc, char **argv)
 {
 	gboolean skin_autoscaled = FALSE;
 	gint scale;
+	gint saved_window_scale;
 	char *filename;
 	const char *sm_client_id;
 	struct cmdlineopt options;
@@ -4853,6 +4857,7 @@ int main(int argc, char **argv)
 #endif
 
 	read_config();
+	saved_window_scale = cfg.window_scale;
 
 #if defined(HAVE_SCHED_SETSCHEDULER) && defined(HAVE_SCHED_GET_PRIORITY_MAX)
 	if (cfg.use_realtime)
@@ -4901,6 +4906,28 @@ int main(int argc, char **argv)
 		cfg.playlist_font_scale =
 			util_playlist_font_scale_for_skin_scale(cfg.doublesize + 1);
 	skin_scale_target = (cfg.doublesize >= 1) ? cfg.doublesize + 1 : 2;
+	if (!xmms_first_run && saved_window_scale > 0 &&
+	    saved_window_scale != cfg.doublesize + 1)
+	{
+		gdouble ratio = (gdouble) (cfg.doublesize + 1) /
+			saved_window_scale;
+
+		if (cfg.player_x != -1)
+		{
+			cfg.player_x = (gint) rint(cfg.player_x * ratio);
+			cfg.player_y = (gint) rint(cfg.player_y * ratio);
+		}
+		if (cfg.playlist_x != -1)
+		{
+			cfg.playlist_x = (gint) rint(cfg.playlist_x * ratio);
+			cfg.playlist_y = (gint) rint(cfg.playlist_y * ratio);
+		}
+		if (cfg.equalizer_x != -1)
+		{
+			cfg.equalizer_x = (gint) rint(cfg.equalizer_x * ratio);
+			cfg.equalizer_y = (gint) rint(cfg.equalizer_y * ratio);
+		}
+	}
 	if (xmms_first_run)
 		first_run_layout(cfg.doublesize + 1);
 	mainwin_create();
@@ -4910,7 +4937,8 @@ int main(int argc, char **argv)
 	playlistwin_create();
 	equalizerwin_create();
 	if (skin_autoscaled)
-		skinnedwin_resnap_startup();
+		skinnedwin_resnap_startup(xmms_first_run ||
+					 saved_window_scale > 0);
 	init_skins();
 	load_skin(cfg.skin);
 	create_popups();

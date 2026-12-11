@@ -86,6 +86,15 @@ static void sw_resnap_group(SkinnedWindow * main_sw, SkinnedWindow * eq_sw,
 			    pl_new.w, pl_new.h, main_old, &main_new);
 }
 
+void skinnedwin_assert_device_size(SkinnedWindow * sw)
+{
+	gint w, h;
+
+	dock_get_widget_size(skinnedwin_window(sw), &w, &h);
+	g_assert_cmpint(w, ==, skinnedwin_device_w(sw));
+	g_assert_cmpint(h, ==, skinnedwin_device_h(sw));
+}
+
 void skinnedwin_set_scale_all(gboolean ds, gint target)
 {
 	SkinnedWindow *main_sw = skinnedwin_by_role(SKINNED_ROLE_PLAYER);
@@ -108,31 +117,50 @@ void skinnedwin_set_scale_all(gboolean ds, gint target)
 	height = cfg.player_shaded ? 14 : 116;
 
 	dock_get_widget_pos(skinnedwin_window(main_sw), &main_old.x, &main_old.y);
-	main_old.w = 275 * old_scale;
-	main_old.h = height * old_scale;
 	dock_get_widget_pos(skinnedwin_window(eq_sw), &eq_old.x, &eq_old.y);
-	eq_old.w = 275 * old_scale;
-	eq_old.h = (cfg.equalizer_shaded ? 14 : 116) *
-		old_scale;
 	dock_get_widget_pos(skinnedwin_window(pl_sw), &pl_old.x, &pl_old.y);
-	pl_old.w = cfg.playlist_width * old_scale;
-	pl_old.h = (cfg.playlist_shaded ? 14 : cfg.playlist_height) *
-		old_scale;
+	if (cfg.show_wm_decorations)
+	{
+		main_old.w = 275 * old_scale;
+		main_old.h = height * old_scale;
+		eq_old.w = 275 * old_scale;
+		eq_old.h = (cfg.equalizer_shaded ? 14 : 116) * old_scale;
+		pl_old.w = cfg.playlist_width * old_scale;
+		pl_old.h = (cfg.playlist_shaded ? 14 : cfg.playlist_height) *
+			old_scale;
+	}
+	else
+	{
+		dock_get_widget_size(skinnedwin_window(main_sw),
+				     &main_old.w, &main_old.h);
+		dock_get_widget_size(skinnedwin_window(eq_sw),
+				     &eq_old.w, &eq_old.h);
+		dock_get_widget_size(skinnedwin_window(pl_sw),
+				     &pl_old.w, &pl_old.h);
+	}
 
 	dock_resize(dock_window_list, skinnedwin_window(main_sw), 275 * new_scale,
 		    height * new_scale);
 	skinnedwin_set_shape_mask(main_sw);
 	skinnedwin_draw(main_sw, TRUE);
+	if (!cfg.show_wm_decorations)
+		skinnedwin_assert_device_size(main_sw);
 
 	if (eq_resized)
+	{
 		skinnedwin_apply_scale(eq_sw);
+		if (!cfg.show_wm_decorations)
+			skinnedwin_assert_device_size(eq_sw);
+	}
 	skinnedwin_apply_scale(pl_sw);
+	if (!cfg.show_wm_decorations)
+		skinnedwin_assert_device_size(pl_sw);
 
 	sw_resnap_group(main_sw, eq_sw, pl_sw, &main_old, &eq_old, &pl_old,
 			eq_resized);
 }
 
-void skinnedwin_resnap_startup(void)
+void skinnedwin_resnap_startup(gboolean positions_scaled)
 {
 	SkinnedWindow *main_sw = skinnedwin_by_role(SKINNED_ROLE_PLAYER);
 	SkinnedWindow *eq_sw = skinnedwin_by_role(SKINNED_ROLE_EQUALIZER);
@@ -144,16 +172,28 @@ void skinnedwin_resnap_startup(void)
 
 	main_old.x = cfg.player_x;
 	main_old.y = cfg.player_y;
-	main_old.w = 275;
-	main_old.h = cfg.player_shaded ? 14 : 116;
 	eq_old.x = cfg.equalizer_x;
 	eq_old.y = cfg.equalizer_y;
-	eq_old.w = 275;
-	eq_old.h = cfg.equalizer_shaded ? 14 : 116;
 	pl_old.x = cfg.playlist_x;
 	pl_old.y = cfg.playlist_y;
-	pl_old.w = cfg.playlist_width;
-	pl_old.h = cfg.playlist_shaded ? 14 : cfg.playlist_height;
+	if (positions_scaled && !cfg.show_wm_decorations)
+	{
+		dock_get_widget_size(skinnedwin_window(main_sw),
+				     &main_old.w, &main_old.h);
+		dock_get_widget_size(skinnedwin_window(eq_sw),
+				     &eq_old.w, &eq_old.h);
+		dock_get_widget_size(skinnedwin_window(pl_sw),
+				     &pl_old.w, &pl_old.h);
+	}
+	else
+	{
+		main_old.w = 275;
+		main_old.h = cfg.player_shaded ? 14 : 116;
+		eq_old.w = 275;
+		eq_old.h = cfg.equalizer_shaded ? 14 : 116;
+		pl_old.w = cfg.playlist_width;
+		pl_old.h = cfg.playlist_shaded ? 14 : cfg.playlist_height;
+	}
 
 	sw_resnap_group(main_sw, eq_sw, pl_sw, &main_old, &eq_old, &pl_old,
 			cfg.eq_doublesize_linked);

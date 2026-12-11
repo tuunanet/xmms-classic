@@ -8,7 +8,7 @@ LDLIBS += $(shell pkg-config --libs gtk4)
 
 .PHONY: check clean test-bare-launch test-c-lint test-comment-guard test-file-length-guard test-intl-generated-sources test-package-recipes test-plugin-linkage test-release-tools
 
-check: test-bare-launch test-xentry test-util-header test-filebrowser test-font-load test-equalizer-presets test-bitmap-font test-playlist-font-scale test-popup-position test-popup-interaction test-save-dialog test-menu-popup test-keyboard-shortcuts test-pluginenum test-outputplugin test-output-pacing test-alsa-pcm-state test-alsa-volume test-mpg123-file-duration test-mpg123-fileinfo test-mpg123-stream-position test-hidpi-scale test-hidpi-startup test-dock-resnap test-playlist-wheel test-app-icon test-golden-parity test-charset-repair test-text-filter test-c-lint test-comment-guard test-file-length-guard test-intl-generated-sources test-package-recipes test-plugin-linkage test-release-tools
+check: test-bare-launch test-xentry test-util-header test-filebrowser test-font-load test-equalizer-presets test-bitmap-font test-playlist-font-scale test-popup-position test-popup-interaction test-save-dialog test-menu-popup test-keyboard-shortcuts test-pluginenum test-outputplugin test-output-pacing test-alsa-pcm-state test-alsa-volume test-mpg123-file-duration test-mpg123-fileinfo test-mpg123-stream-position test-hidpi-scale test-hidpi-startup test-dock-resnap test-playlist-wheel test-skinnedwin-layout test-app-icon test-golden-parity test-charset-repair test-text-filter test-c-lint test-comment-guard test-file-length-guard test-intl-generated-sources test-package-recipes test-plugin-linkage test-release-tools
 	./test-xentry
 	./test-util-header
 	./test-filebrowser
@@ -37,6 +37,7 @@ check: test-bare-launch test-xentry test-util-header test-filebrowser test-font-
 	./test-hidpi-startup
 	./test-dock-resnap
 	./test-playlist-wheel
+	./test-skinnedwin-layout
 	./test-app-icon
 	./test-golden-parity
 	./test-charset-repair
@@ -88,6 +89,10 @@ test-hidpi-scale: $(srcdir)/test-hidpi-scale.c $(top_srcdir)/xmms/util.c $(top_s
 test-hidpi-startup: override CFLAGS += -DXMMS_BINARY=\"$(top_builddir)/xmms/xmms\"
 test-hidpi-startup: $(srcdir)/test-hidpi-startup.c $(top_builddir)/xmms/xmms
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-hidpi-startup.c $(LDLIBS) -lX11 -lXtst
+
+test-skinnedwin-layout: override CFLAGS += -DXMMS_BINARY=\"$(top_builddir)/xmms/xmms\"
+test-skinnedwin-layout: $(srcdir)/test-skinnedwin-layout.c $(srcdir)/test-spawn-common.c $(srcdir)/test-spawn-common.h $(top_builddir)/xmms/xmms
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-skinnedwin-layout.c $(srcdir)/test-spawn-common.c $(LDLIBS) -lX11 -lXtst
 
 test-dock-resnap: override CFLAGS += -DXMMS_BINARY=\"$(top_builddir)/xmms/xmms\"
 test-dock-resnap: $(srcdir)/test-dock-resnap.c $(top_builddir)/xmms/xmms
@@ -223,4 +228,4 @@ test-release-tools:
 	$(srcdir)/test-release-tools.sh $(top_srcdir)
 
 clean:
-	rm -rf test-xentry test-util-header test-filebrowser test-font-load test-equalizer-presets test-bitmap-font test-playlist-font-scale test-popup-position test-popup-interaction test-save-dialog mini-wm test-menu-popup test-keyboard-shortcuts test-pluginenum test-outputplugin test-output-pacing test-alsa-pcm-state test-alsa-volume test-mpg123-file-duration test-mpg123-fileinfo test-mpg123-stream-position test-hidpi-scale test-hidpi-startup test-dock-resnap test-playlist-wheel test-app-icon test-golden-parity test-charset-repair test-text-filter test-plugins test-outputplugin-plugins
+	rm -rf test-xentry test-util-header test-filebrowser test-font-load test-equalizer-presets test-bitmap-font test-playlist-font-scale test-popup-position test-popup-interaction test-save-dialog mini-wm test-menu-popup test-keyboard-shortcuts test-pluginenum test-outputplugin test-output-pacing test-alsa-pcm-state test-alsa-volume test-mpg123-file-duration test-mpg123-fileinfo test-mpg123-stream-position test-hidpi-scale test-hidpi-startup test-dock-resnap test-playlist-wheel test-skinnedwin-layout test-app-icon test-golden-parity test-charset-repair test-text-filter test-plugins test-outputplugin-plugins

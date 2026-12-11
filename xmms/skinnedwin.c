@@ -16,6 +16,7 @@
  *  Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
  */
 #include "xmms.h"
+#include "skinnedwin_internal.h"
 
 struct _SkinnedWindow
 {
@@ -266,6 +267,9 @@ void skinnedwin_set_shade(SkinnedWindow * sw, gboolean shaded)
 					     skinnedwin_device_w(sw), new_h);
 	else
 		dock_shade(dock_window_list, sw->window, new_h);
+
+	if (!cfg.show_wm_decorations)
+		skinnedwin_assert_device_size(sw);
 
 	if (spec->apply_shade)
 		spec->apply_shade(sw, shaded);

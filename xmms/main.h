@@ -31,6 +31,7 @@ typedef struct
 	gint player_x, player_y, equalizer_x, equalizer_y;
 	gint playlist_x, playlist_y, playlist_width, playlist_height;
 	guint snap_distance;
+	gint window_scale;
 	gboolean use_realtime, shuffle, repeat, autoscroll;
 	gboolean analyzer_peaks, equalizer_autoload, easy_move, equalizer_active;
 	gboolean playlist_visible, equalizer_visible, player_visible;

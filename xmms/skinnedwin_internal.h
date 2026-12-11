@@ -24,5 +24,6 @@ SkinnedWindow *skinnedwin_by_role(SkinnedRole role);
 gint skinnedwin_device_w(SkinnedWindow * sw);
 gint skinnedwin_device_h(SkinnedWindow * sw);
 void skinnedwin_apply_scale(SkinnedWindow * sw);
+void skinnedwin_assert_device_size(SkinnedWindow * sw);
 
 #endif
