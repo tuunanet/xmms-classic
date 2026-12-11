@@ -23,7 +23,6 @@
 #define SUB_ITEM1_LOGICAL_Y 27
 
 #define POPUP_WAIT_ATTEMPTS 100
-#define SETTLE_ATTEMPTS 40
 #define HIGHLIGHT_DIFF_THRESHOLD 50
 #define PLAYLIST_CLEAR_DIFF_THRESHOLD 500
 
@@ -151,32 +150,6 @@ static Display *open_input_display(const gchar *display_name)
 	return display;
 }
 
-static void dump_log_tail(const gchar *path, const gchar *label)
-{
-	gchar *content = NULL;
-	gsize length = 0;
-	gsize start = 0;
-	gint newlines = 0;
-	gsize i;
-
-	if (!g_file_test(path, G_FILE_TEST_EXISTS) ||
-	    !g_file_get_contents(path, &content, &length, NULL))
-	{
-		g_test_message("%s log: unreadable", label);
-		return;
-	}
-	for (i = length; i > 0 && newlines <= 40; i--)
-	{
-		if (content[i - 1] == '\n')
-		{
-			start = i;
-			newlines++;
-		}
-	}
-	g_test_message("%s log tail:\n%s", label, content + start);
-	g_free(content);
-}
-
 static void launch_xmms(const gchar *display_name,
 			const gchar *runtime_directory,
 			const gchar *xmms_log, GPid *child_out,
@@ -210,75 +183,6 @@ static void launch_xmms(const gchar *display_name,
 
 	*child_out = child;
 	*playlist_out = playlist_window;
-}
-
-static XImage *grab_window(Display *display, Window window)
-{
-	XWindowAttributes attributes;
-	gboolean ok;
-	XImage *image;
-
-	ok = XGetWindowAttributes(display, window, &attributes);
-	g_assert_true(ok);
-	image = XGetImage(display, window, 0, 0, attributes.width,
-			  attributes.height, AllPlanes, ZPixmap);
-	g_assert_nonnull(image);
-	return image;
-}
-
-static glong count_pixel_diffs(XImage *a, XImage *b)
-{
-	glong differing = 0;
-	gint x, y;
-
-	for (y = 0; y < a->height && y < b->height; y++)
-		for (x = 0; x < a->width && x < b->width; x++)
-			if (XGetPixel(a, x, y) != XGetPixel(b, x, y))
-				differing++;
-
-	return differing;
-}
-
-static void wait_for_stable_frame(Display *display, Window window,
-				  XImage **image_out)
-{
-	XImage *previous, *current;
-	gint stable_reads = 0;
-	gint attempt;
-
-	previous = grab_window(display, window);
-	for (attempt = 0; attempt < SETTLE_ATTEMPTS; attempt++)
-	{
-		g_usleep(WINDOW_WAIT_DELAY_US);
-		current = grab_window(display, window);
-		if (count_pixel_diffs(previous, current) == 0)
-		{
-			stable_reads++;
-			XDestroyImage(previous);
-			previous = current;
-			if (stable_reads >= 2)
-				break;
-		}
-		else
-		{
-			stable_reads = 0;
-			XDestroyImage(previous);
-			previous = current;
-		}
-	}
-	*image_out = previous;
-}
-
-static void fake_pointer(Display *display, gint x, gint y)
-{
-	XTestFakeMotionEvent(display, -1, x, y, CurrentTime);
-	XFlush(display);
-}
-
-static void fake_button(Display *display, guint button, gboolean press)
-{
-	XTestFakeButtonEvent(display, button, press, CurrentTime);
-	XFlush(display);
 }
 
 /* Full interaction: hold the SUB button, watch the popup appear at the
@@ -335,13 +239,13 @@ static void run_popup_interaction(const gchar *test_label,
 		g_test_message("%s: FAIL xmms playlist window never appeared",
 			       test_label);
 		failed = TRUE;
-		dump_log_tail(xmms_log, test_label);
+		test_dump_log_tail(xmms_log, test_label);
 		goto cleanup;
 	}
 	display = open_input_display(display_name);
 	g_assert_cmpint(test_unexpected_x_error, ==, 0);
 
-	wait_for_stable_frame(display, playlist_window, &playlist_baseline);
+	test_wait_for_stable_frame(display, playlist_window, &playlist_baseline);
 	g_assert_true(XGetWindowAttributes(display, playlist_window,
 					   &playlist_attributes));
 	playlist_h = playlist_attributes.height;
@@ -355,8 +259,8 @@ static void run_popup_interaction(const gchar *test_label,
 
 	root_children(display, &before, &before_count);
 
-	fake_pointer(display, button_x, button_y);
-	fake_button(display, Button1, TRUE);
+	test_fake_pointer(display, button_x, button_y);
+	test_fake_button(display, Button1, TRUE);
 	g_test_message("%s: holding SUB at %d,%d", test_label, button_x,
 		       button_y);
 
@@ -372,7 +276,7 @@ static void run_popup_interaction(const gchar *test_label,
 	if (popup != None)
 	{
 		/* Settle the map dance, then verify placement. */
-		wait_for_stable_frame(display, popup, &popup_initial);
+		test_wait_for_stable_frame(display, popup, &popup_initial);
 		popup_root_origin(display, popup, &popup_x, &popup_y);
 		g_test_message("%s: popup origin %d,%d (expected %d,%d)",
 			       test_label, popup_x, popup_y, expect_x,
@@ -385,10 +289,10 @@ static void run_popup_interaction(const gchar *test_label,
 		}
 
 		/* Drag the highlight to the second item. */
-		fake_pointer(display, popup_x + 12,
+		test_fake_pointer(display, popup_x + 12,
 			     popup_y + SUB_ITEM1_LOGICAL_Y);
-		wait_for_stable_frame(display, popup, &popup_moved);
-		highlight_diffs = count_pixel_diffs(popup_initial,
+		test_wait_for_stable_frame(display, popup, &popup_moved);
+		highlight_diffs = test_count_pixel_diffs(popup_initial,
 						    popup_moved);
 		g_test_message("%s: highlight tracking diff: %ld",
 			       test_label, highlight_diffs);
@@ -401,7 +305,7 @@ static void run_popup_interaction(const gchar *test_label,
 	}
 
 	/* Release on the item: SUB_ALL clears the playlist. */
-	fake_button(display, Button1, FALSE);
+	test_fake_button(display, Button1, FALSE);
 
 	{
 		guint attempt;
@@ -424,9 +328,9 @@ static void run_popup_interaction(const gchar *test_label,
 
 	if (popup != None)
 	{
-		wait_for_stable_frame(display, playlist_window,
+		test_wait_for_stable_frame(display, playlist_window,
 				      &playlist_after);
-		clear_diffs = count_pixel_diffs(playlist_baseline,
+		clear_diffs = test_count_pixel_diffs(playlist_baseline,
 						playlist_after);
 		g_test_message("%s: playlist clear diff: %ld", test_label,
 			       clear_diffs);
@@ -447,7 +351,7 @@ static void run_popup_interaction(const gchar *test_label,
 		failed = TRUE;
 	}
 
-	dump_log_tail(xmms_log, test_label);
+	test_dump_log_tail(xmms_log, test_label);
 
 	g_assert_cmpint(test_unexpected_x_error, ==, 0);
 	g_assert_false(failed);

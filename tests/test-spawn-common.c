@@ -5,6 +5,7 @@
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
 #include <X11/Xutil.h>
+#include <X11/extensions/XTest.h>
 #include <glib.h>
 #include <glib/gstdio.h>
 #include <fcntl.h>
@@ -106,6 +107,14 @@ void test_spawn_on_display(const gchar *display_name,
 	else
 		child_log_fd = -1;
 	environment = g_get_environ();
+	environment = g_environ_unsetenv(environment, "XDG_CURRENT_DESKTOP");
+	environment = g_environ_setenv(environment, "GTK_USE_PORTAL", "0",
+				       TRUE);
+	/* Xvfb has no usable Vulkan device; the GSK Vulkan renderer loses
+	 * the device and GDK aborts when a window is torn down mid-present.
+	 * The Cairo renderer is pure software and stable there. */
+	environment = g_environ_setenv(environment, "GSK_RENDERER", "cairo",
+				       TRUE);
 	environment = g_environ_setenv(environment, "DISPLAY", display_name,
 				       TRUE);
 	if (env1_name)
@@ -291,4 +300,99 @@ Window test_wait_for_window(Display *display, const gchar *title)
 	}
 
 	return window;
+}
+
+XImage *test_grab_window(Display *display, Window window)
+{
+	XWindowAttributes attributes;
+	gboolean ok;
+	XImage *image;
+
+	ok = XGetWindowAttributes(display, window, &attributes);
+	g_assert_true(ok);
+	image = XGetImage(display, window, 0, 0, attributes.width,
+			  attributes.height, AllPlanes, ZPixmap);
+	g_assert_nonnull(image);
+	return image;
+}
+
+glong test_count_pixel_diffs(XImage *a, XImage *b)
+{
+	glong differing = 0;
+	gint x, y;
+
+	for (y = 0; y < a->height && y < b->height; y++)
+		for (x = 0; x < a->width && x < b->width; x++)
+			if (XGetPixel(a, x, y) != XGetPixel(b, x, y))
+				differing++;
+
+	return differing;
+}
+
+void test_wait_for_stable_frame(Display *display, Window window,
+				XImage **image_out)
+{
+	XImage *previous, *current;
+	gint stable_reads = 0;
+	gint attempt;
+
+	previous = test_grab_window(display, window);
+	for (attempt = 0; attempt < SETTLE_ATTEMPTS_FALLBACK; attempt++)
+	{
+		g_usleep(WINDOW_WAIT_DELAY_US);
+		current = test_grab_window(display, window);
+		if (test_count_pixel_diffs(previous, current) == 0)
+		{
+			stable_reads++;
+			XDestroyImage(previous);
+			previous = current;
+			if (stable_reads >= 2)
+				break;
+		}
+		else
+		{
+			stable_reads = 0;
+			XDestroyImage(previous);
+			previous = current;
+		}
+	}
+	*image_out = previous;
+}
+
+void test_dump_log_tail(const gchar *path, const gchar *label)
+{
+	gchar *content = NULL;
+	gsize length = 0;
+	gsize start = 0;
+	gint newlines = 0;
+	gsize i;
+
+	if (!g_file_test(path, G_FILE_TEST_EXISTS) ||
+	    !g_file_get_contents(path, &content, &length, NULL))
+	{
+		g_test_message("%s log: unreadable", label);
+		return;
+	}
+	for (i = length; i > 0 && newlines <= 40; i--)
+	{
+		if (content[i - 1] == '\n')
+		{
+			start = i;
+			newlines++;
+		}
+	}
+	g_test_message("%s log tail:\n%s", label, content + start);
+	g_free(content);
+}
+
+void test_fake_pointer(Display *display, gint x, gint y)
+{
+	XTestFakeMotionEvent(display, -1, x, y, CurrentTime);
+	XFlush(display);
+}
+
+void test_fake_button(Display *display, guint button, gboolean press)
+{
+	XTestFakeButtonEvent(display, button, press, CurrentTime);
+	XFlush(display);
 }

@@ -61,6 +61,7 @@ autom4te.cache/
 /tests/test-mpg123-stream-position
 /tests/test-popup-position
 /tests/test-popup-interaction
+/tests/test-save-dialog
 /tests/mini-wm
 /tests/test-pluginenum
 /tests/test-outputplugin

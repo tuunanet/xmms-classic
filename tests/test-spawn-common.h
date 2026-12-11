@@ -9,6 +9,7 @@
 
 #define WINDOW_WAIT_ATTEMPTS 250
 #define WINDOW_WAIT_DELAY_US 20000
+#define SETTLE_ATTEMPTS_FALLBACK 40
 
 extern gint test_unexpected_x_error;
 
@@ -30,5 +31,13 @@ void test_write_playlist(const gchar *home, gint count);
 Window test_find_mapped_window(Display *display, Window window,
 			       const gchar *title);
 Window test_wait_for_window(Display *display, const gchar *title);
+XImage *test_grab_window(Display *display, Window window);
+glong test_count_pixel_diffs(XImage *a, XImage *b);
+void test_wait_for_stable_frame(Display *display, Window window,
+				XImage **image_out);
+void test_dump_log_tail(const gchar *path, const gchar *label);
+
+void test_fake_pointer(Display *display, gint x, gint y);
+void test_fake_button(Display *display, guint button, gboolean press);
 
 #endif

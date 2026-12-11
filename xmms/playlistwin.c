@@ -26,8 +26,10 @@ GtkWidget *playlistwin;
 static GtkWidget *playlistwin_url_window = NULL;
 static GSimpleActionGroup *playlistwin_menu_actions;
 static GMenu *playlistwin_sort_menu, *playlistwin_sub_menu;
-static GMenu *playlistwin_popup_menu, *playlistwin_save_menu;
-static GtkFileDialog *playlistwin_save_filesel, *playlistwin_load_filesel;
+static GMenu *playlistwin_popup_menu;
+static GtkWidget *playlistwin_save_filesel, *playlistwin_load_filesel;
+static GtkWidget *playlistwin_save_entry, *playlistwin_save_pls;
+static GtkWidget *playlistwin_load_entry;
 static GtkWidget *playlistwin_sort_popover, *playlistwin_sub_popover;
 static GtkWidget *playlistwin_popup_popover;
 static gint playlistwin_popup_pos;
@@ -35,7 +37,6 @@ static gint playlistwin_popup_pos;
 static cairo_surface_t *playlistwin_bg;
 static GtkWidget *playlistwin_area = NULL;
 static int playlistwin_resizing, playlistwin_resize_x, playlistwin_resize_y;
-static int playlistwin_save_type;
 
 gboolean playlistwin_focus = FALSE;
 
@@ -77,7 +78,6 @@ enum
 
 static void playlistwin_sort_menu_callback(gpointer cb_data, guint action, GtkWidget * w);
 static void playlistwin_sub_menu_callback(gpointer cb_data, guint action, GtkWidget * w);
-static void playlistwin_save_type_cb(gpointer cb_data, guint action, GtkWidget * w);
 static void playlistwin_set_hints(void);
 static void playlistwin_set_shade(gboolean shaded);
 static void playlistwin_popup_menu_callback(gpointer cb_data, guint action, GtkWidget * w);
@@ -101,10 +101,6 @@ enum
 	PLAYLISTWIN_SORT_SEL_BYPATH, PLAYLISTWIN_SORT_SEL_BYDATE,
 	PLAYLISTWIN_SORT_RANDOMIZE, PLAYLISTWIN_SORT_REVERSE,
 	PLAYLISTWIN_SORT_SEL_RANDOMIZE,
-};
-
-enum {
-	PLAYLISTWIN_SAVE_EXTENSION = 0, PLAYLISTWIN_SAVE_M3U, PLAYLISTWIN_SAVE_PLS
 };
 
 enum
@@ -706,36 +702,11 @@ static void playlistwin_check_overwrite(GtkWidget *filesel, char *filename, int 
 	gtk_widget_show(dialog);
 }
 
-static GFile *playlistwin_path_folder(const gchar * path)
-{
-	gchar *trimmed;
-	GFile *folder;
-	gsize len;
-
-	if (!path || !*path)
-		return NULL;
-	trimmed = g_strdup(path);
-	len = strlen(trimmed);
-	while (len > 1 && trimmed[len - 1] == '/')
-		trimmed[--len] = '\0';
-	if (!g_file_test(trimmed, G_FILE_TEST_IS_DIR))
-	{
-		gchar *dir = g_path_get_dirname(trimmed);
-
-		g_free(trimmed);
-		trimmed = dir;
-	}
-	folder = g_file_new_for_path(trimmed);
-	g_free(trimmed);
-	return folder;
-}
-
-static void playlistwin_save_to(char *filename)
+static void playlistwin_save_to(char *filename, gboolean pls)
 {
 	char *slash;
 	struct stat statd;
 	int len;
-	gboolean pls = FALSE;
 
 	if (util_filebrowser_is_dir(filename))
 	{
@@ -747,40 +718,6 @@ static void playlistwin_save_to(char *filename)
 		len = slash - filename + 1;
 	else
 		len = strlen(filename);
-
-	if (playlistwin_save_type == PLAYLISTWIN_SAVE_EXTENSION)
-	{
-		char *ext;
-		int error = FALSE;
-		if ((ext = strrchr(filename, '.')) != NULL && ext > slash)
-		{
-			if (!strcmp(ext, ".pls"))
-				pls = TRUE;
-			else if (strcmp(ext, ".m3u"))
-				error = TRUE;
-		}
-		else
-			error = TRUE;
-		if (error)
-		{
-			char *m;
-			GtkWidget *w;
-			m = g_strdup_printf(_("Unknown file type for %s.\n"
-					      "The filename of the playlist should end "
-					      "in either \".m3u\" or \".pls\"."),
-					    filename);
-			w = xmms_show_message(_("Unable to save playlist"), m,
-					      _("OK"), TRUE, NULL, NULL);
-			gtk_window_set_transient_for(GTK_WINDOW(w),
-						     GTK_WINDOW(playlistwin));
-
-			g_free(m);
-			g_free(filename);
-			return;
-		}
-	}
-	else if (playlistwin_save_type == PLAYLISTWIN_SAVE_PLS)
-		pls = TRUE;
 
 	g_free(cfg.playlist_path);
 	cfg.playlist_path = g_strndup(filename, len);
@@ -795,43 +732,66 @@ static void playlistwin_save_to(char *filename)
 	g_free(filename);
 }
 
-static void playlistwin_save_filesel_response(GObject * source,
-					      GAsyncResult * result,
-					      gpointer data)
+/* File name typed into the save/load dialogs; a bare name lands in the
+ * folder of the previously loaded or saved playlist. */
+static gchar *playlistwin_compose_playlist_path(const gchar * name)
 {
-	GtkFileDialog *dialog = GTK_FILE_DIALOG(source);
-	GFile *file;
-	char *filename;
+	gchar *path;
 
-	file = gtk_file_dialog_save_finish(dialog, result, NULL);
-	playlistwin_save_filesel = NULL;
-	if (file)
-	{
-		filename = g_file_get_path(file);
-		g_object_unref(file);
-		if (filename)
-			playlistwin_save_to(filename);
-	}
-	g_object_unref(dialog);
+	if (strchr(name, '/') || !cfg.playlist_path)
+		return g_strdup(name);
+	path = g_strconcat(cfg.playlist_path, name, NULL);
+	return path;
 }
 
-static void playlistwin_load_filesel_response(GObject * source,
-					      GAsyncResult * result,
-					      gpointer data)
+/* Align the file name with the chosen format: append the extension when
+ * it is missing, replace it when it differs. */
+static gchar *playlistwin_apply_playlist_extension(const gchar * name,
+						   gboolean pls)
 {
-	GtkFileDialog *dialog = GTK_FILE_DIALOG(source);
-	GFile *file;
-	char *filename, *text, *tmp;
+	const gchar *ext = pls ? ".pls" : ".m3u";
+	const gchar *dot = strrchr(name, '.');
 
-	file = gtk_file_dialog_open_finish(dialog, result, NULL);
-	playlistwin_load_filesel = NULL;
-	if (file)
+	if (dot && dot > name && (!strcmp(dot, ".m3u") || !strcmp(dot, ".pls")))
+		return g_strndup(name, dot - name + strlen(ext));
+	return g_strconcat(name, ext, NULL);
+}
+
+static void playlistwin_save_filesel_response(GtkDialog * dialog,
+					     gint response, gpointer data)
+{
+	if (response == GTK_RESPONSE_ACCEPT)
 	{
-		filename = g_file_get_path(file);
-		g_object_unref(file);
-		if (filename)
+		const gchar *name = gtk_editable_get_text(GTK_EDITABLE(playlistwin_save_entry));
+		gboolean pls = gtk_check_button_get_active(GTK_CHECK_BUTTON(playlistwin_save_pls));
+		gchar *path, *full;
+
+		if (name && *name)
 		{
-			text = g_strdup(filename);
+			full = playlistwin_apply_playlist_extension(name, pls);
+			path = playlistwin_compose_playlist_path(full);
+			g_free(full);
+			playlistwin_save_to(path, pls);
+		}
+	}
+	gtk_window_destroy(GTK_WINDOW(dialog));
+	playlistwin_save_filesel = NULL;
+}
+
+static void playlistwin_load_filesel_response(GtkDialog * dialog,
+					     gint response, gpointer data)
+{
+	if (response == GTK_RESPONSE_ACCEPT)
+	{
+		const gchar *name = gtk_editable_get_text(GTK_EDITABLE(playlistwin_load_entry));
+		gchar *path;
+
+		if (name && *name)
+		{
+			char *text, *tmp;
+
+			path = playlistwin_compose_playlist_path(name);
+			text = g_strdup(path);
 			if ((tmp = strrchr(text, '/')) != NULL)
 				*(tmp + 1) = '\0';
 			g_free(cfg.playlist_path);
@@ -842,11 +802,12 @@ static void playlistwin_load_filesel_response(GObject * source,
 			mainwin_clear_song_info();
 			mainwin_set_info_text();
 
-			playlist_load(filename);
-			g_free(filename);
+			playlist_load(path);
+			g_free(path);
 		}
 	}
-	g_object_unref(dialog);
+	gtk_window_destroy(GTK_WINDOW(dialog));
+	playlistwin_load_filesel = NULL;
 }
 
 static void playlistwin_show_sub_misc_menu(void)
@@ -864,128 +825,102 @@ static void playlistwin_show_sub_misc_menu(void)
 
 static void playlistwin_show_load_filesel(void)
 {
-	GtkFileDialog *dialog;
+	GtkWidget *dialog, *box, *label, *entry;
 
 	if (playlistwin_load_filesel)
+	{
+		gtk_window_present(GTK_WINDOW(playlistwin_load_filesel));
 		return;
-	dialog = gtk_file_dialog_new();
-	playlistwin_load_filesel = dialog;
-	gtk_file_dialog_set_title(dialog, _("Load playlist"));
-	if (cfg.playlist_path)
-	{
-		GFile *folder = playlistwin_path_folder(cfg.playlist_path);
-
-		if (folder)
-		{
-			gtk_file_dialog_set_initial_folder(dialog, folder);
-			g_object_unref(folder);
-		}
 	}
-	gtk_file_dialog_open(dialog, GTK_WINDOW(playlistwin), NULL,
-			     playlistwin_load_filesel_response, NULL);
-}
-
-static void playlistwin_save_type_selected(GtkDropDown * dropdown,
-					   GParamSpec * pspec, gpointer data)
-{
-	guint selected = gtk_drop_down_get_selected(dropdown);
-
-	if (selected != GTK_INVALID_LIST_POSITION)
-		playlistwin_save_type = selected;
-}
-
-static void playlistwin_save_options_response(GtkDialog * dialog,
-					      gint response, gpointer data)
-{
-	if (response == GTK_RESPONSE_OK && !playlistwin_save_filesel)
-	{
-		GtkFileDialog *filesel;
-
-		filesel = gtk_file_dialog_new();
-		playlistwin_save_filesel = filesel;
-		gtk_file_dialog_set_title(filesel, _("Save playlist"));
-		if (cfg.playlist_path)
-		{
-			GFile *folder = playlistwin_path_folder(cfg.playlist_path);
-
-			if (folder)
-			{
-				gtk_file_dialog_set_initial_folder(filesel,
-								   folder);
-				g_object_unref(folder);
-			}
-		}
-		gtk_file_dialog_save(filesel, GTK_WINDOW(playlistwin), NULL,
-				     playlistwin_save_filesel_response, NULL);
-	}
-	gtk_window_destroy(GTK_WINDOW(dialog));
-}
-
-static void playlistwin_show_save_filesel(void)
-{
-	GtkWidget *dialog, *box, *label, *dropdown;
-	GtkStringList *types;
-	guint i, n, items;
-
-	dialog = gtk_dialog_new_with_buttons(_("Save options"),
+	dialog = gtk_dialog_new_with_buttons(_("Load playlist"),
 					     GTK_WINDOW(playlistwin),
 					     GTK_DIALOG_MODAL |
 					     GTK_DIALOG_DESTROY_WITH_PARENT,
 					     _("_Cancel"), GTK_RESPONSE_CANCEL,
-					     _("_Save..."), GTK_RESPONSE_OK,
+					     _("_Load"), GTK_RESPONSE_ACCEPT,
 					     NULL);
-
-	types = gtk_string_list_new(NULL);
-	n = g_menu_model_get_n_items(G_MENU_MODEL(playlistwin_save_menu));
-	for (i = 0; i < n; i++)
-	{
-		GMenuModel *section;
-		guint j;
-
-		section = g_menu_model_get_item_link(G_MENU_MODEL(playlistwin_save_menu),
-						     i, G_MENU_LINK_SECTION);
-		if (!section)
-			continue;
-		items = g_menu_model_get_n_items(section);
-		for (j = 0; j < items; j++)
-		{
-			const gchar *item_label = NULL;
-
-			if (g_menu_model_get_item_attribute(section, j,
-							    G_MENU_ATTRIBUTE_LABEL,
-							    "s", &item_label))
-				gtk_string_list_append(types, item_label);
-		}
-		g_object_unref(section);
-	}
-	dropdown = gtk_drop_down_new(G_LIST_MODEL(types), NULL);
-	items = g_list_model_get_n_items(G_LIST_MODEL(types));
-	g_object_unref(types);
-	if (playlistwin_save_type < items)
-		gtk_drop_down_set_selected(GTK_DROP_DOWN(dropdown),
-					   playlistwin_save_type);
-	g_signal_connect(dropdown, "notify::selected",
-			 G_CALLBACK(playlistwin_save_type_selected), NULL);
 
 	box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
 	gtk_widget_set_margin_start(box, 10);
 	gtk_widget_set_margin_end(box, 10);
 	gtk_widget_set_margin_top(box, 10);
 	gtk_widget_set_margin_bottom(box, 10);
-	label = gtk_label_new(_("Determine file type:"));
+	label = gtk_label_new(_("Playlist file:"));
 	gtk_box_append(GTK_BOX(box), label);
-	gtk_box_append(GTK_BOX(box), dropdown);
+	entry = gtk_entry_new();
+	g_object_set(entry, "width-chars", 32, NULL);
+	if (cfg.playlist_path)
+		gtk_editable_set_text(GTK_EDITABLE(entry), cfg.playlist_path);
+	gtk_box_append(GTK_BOX(box), entry);
 	gtk_box_append(GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(dialog))),
 		       box);
+	playlistwin_load_entry = entry;
 
 	g_signal_connect(dialog, "response",
-			 G_CALLBACK(playlistwin_save_options_response), NULL);
+			 G_CALLBACK(playlistwin_load_filesel_response), NULL);
+	playlistwin_load_filesel = dialog;
 	gtk_window_present(GTK_WINDOW(dialog));
 }
 
-static void playlistwin_save_type_cb(gpointer cb_data, guint action, GtkWidget * w)
+static void playlistwin_show_save_filesel(void)
 {
-	playlistwin_save_type = action;
+	GtkWidget *dialog, *box, *label, *entry, *m3u, *pls;
+	gchar *preset;
+
+	if (playlistwin_save_filesel)
+	{
+		gtk_window_present(GTK_WINDOW(playlistwin_save_filesel));
+		return;
+	}
+	dialog = gtk_dialog_new_with_buttons(_("Save playlist"),
+					     GTK_WINDOW(playlistwin),
+					     GTK_DIALOG_MODAL |
+					     GTK_DIALOG_DESTROY_WITH_PARENT,
+					     _("_Cancel"), GTK_RESPONSE_CANCEL,
+					     _("_Save"), GTK_RESPONSE_ACCEPT,
+					     NULL);
+
+	/* File name and format in one dialog: the extension of the saved
+	 * playlist is the format radio, applied on Save. */
+	box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+	gtk_widget_set_margin_start(box, 10);
+	gtk_widget_set_margin_end(box, 10);
+	gtk_widget_set_margin_top(box, 10);
+	gtk_widget_set_margin_bottom(box, 10);
+	label = gtk_label_new(_("Playlist file:"));
+	gtk_box_append(GTK_BOX(box), label);
+	entry = gtk_entry_new();
+	g_object_set(entry, "width-chars", 24, NULL);
+	preset = g_strdup_printf("%s%s",
+				 cfg.playlist_path ? cfg.playlist_path : "",
+				 "playlist.m3u");
+	gtk_editable_set_text(GTK_EDITABLE(entry), preset);
+	g_free(preset);
+	gtk_box_append(GTK_BOX(box), entry);
+	gtk_box_append(GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(dialog))),
+		       box);
+	playlistwin_save_entry = entry;
+
+	box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+	gtk_widget_set_margin_start(box, 10);
+	gtk_widget_set_margin_end(box, 10);
+	gtk_widget_set_margin_bottom(box, 10);
+	label = gtk_label_new(_("Format:"));
+	gtk_box_append(GTK_BOX(box), label);
+	m3u = gtk_check_button_new_with_mnemonic(_("M3U"));
+	gtk_check_button_set_active(GTK_CHECK_BUTTON(m3u), TRUE);
+	gtk_box_append(GTK_BOX(box), m3u);
+	pls = gtk_check_button_new_with_mnemonic(_("PLS"));
+	gtk_check_button_set_group(GTK_CHECK_BUTTON(pls), GTK_CHECK_BUTTON(m3u));
+	gtk_box_append(GTK_BOX(box), pls);
+	gtk_box_append(GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(dialog))),
+		       box);
+	playlistwin_save_pls = pls;
+
+	g_signal_connect(dialog, "response",
+			 G_CALLBACK(playlistwin_save_filesel_response), NULL);
+	playlistwin_save_filesel = dialog;
+	gtk_window_present(GTK_WINDOW(dialog));
 }
 
 static void playlistwin_popup_handler(int item)
@@ -2022,12 +1957,6 @@ static void playlistwin_sub_action(GSimpleAction * action,
 	playlistwin_sub_menu_callback(NULL, GPOINTER_TO_INT(data), NULL);
 }
 
-static void playlistwin_save_action(GSimpleAction * action,
-				    GVariant * parameter, gpointer data)
-{
-	playlistwin_save_type_cb(NULL, GPOINTER_TO_INT(data), NULL);
-}
-
 static void playlistwin_popup_action(GSimpleAction * action,
 				     GVariant * parameter, gpointer data)
 {
@@ -2190,23 +2119,6 @@ static void playlistwin_build_menus(void)
 			       (GCallback) playlistwin_popup_action);
 	playlistwin_add_action("plist-new", PLIST_NEW,
 			       (GCallback) playlistwin_popup_action);
-
-	menu = g_menu_new();
-	section = g_menu_new();
-	g_menu_append(section, _("By extension"), "pl.save-by-extension");
-	g_menu_append_section(menu, NULL, G_MENU_MODEL(section));
-	section = g_menu_new();
-	g_menu_append(section, "m3u", "pl.save-m3u");
-	g_menu_append(section, "pls", "pl.save-pls");
-	g_menu_append_section(menu, NULL, G_MENU_MODEL(section));
-	playlistwin_save_menu = menu;
-	playlistwin_add_action("save-by-extension",
-			       PLAYLISTWIN_SAVE_EXTENSION,
-			       (GCallback) playlistwin_save_action);
-	playlistwin_add_action("save-m3u", PLAYLISTWIN_SAVE_M3U,
-			       (GCallback) playlistwin_save_action);
-	playlistwin_add_action("save-pls", PLAYLISTWIN_SAVE_PLS,
-			       (GCallback) playlistwin_save_action);
 }
 
 static void playlistwin_pop_menu(GtkWidget ** slot, GMenu * model,
