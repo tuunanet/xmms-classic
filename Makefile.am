@@ -110,6 +110,10 @@ EXTRA_DIST = \
 	tests/mini-wm.h \
 	tests/test-spawn-common.c \
 	tests/test-spawn-common.h \
+	tests/test-golden-capture.c \
+	tests/test-golden-capture.h \
+	tests/test-x11-capture.c \
+	tests/test-x11-capture.h \
 	tests/test-release-tools.sh \
 	tests/test-text-filter.c \
 	tests/test-util-header.c \

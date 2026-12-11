@@ -11,6 +11,7 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <string.h>
+#include <sys/prctl.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -26,9 +27,24 @@ int test_record_x_error(Display *display, XErrorEvent *event)
 	return 0;
 }
 
+void test_reset_x_error(void)
+{
+	test_unexpected_x_error = 0;
+}
+
+typedef struct
+{
+	gint fd;
+	gboolean pdeathsig;
+} DisplayfdSetup;
+
 static void x11_displayfd_child_setup(gpointer data)
 {
-	dup2(GPOINTER_TO_INT(data), 3);
+	DisplayfdSetup *setup = data;
+
+	dup2(setup->fd, 3);
+	if (setup->pdeathsig)
+		prctl(PR_SET_PDEATHSIG, SIGKILL);
 	if (child_log_fd >= 0)
 	{
 		dup2(child_log_fd, 1);
@@ -48,7 +64,17 @@ static void child_stdio_setup(gpointer data)
 gboolean test_start_xvfb(const gchar *geometry, GPid *xvfb_pid,
 			 gchar **display_name)
 {
+	return test_start_xvfb_with_pdeathsig(geometry, xvfb_pid,
+					      display_name, FALSE);
+}
+
+gboolean test_start_xvfb_with_pdeathsig(const gchar *geometry,
+					GPid *xvfb_pid,
+					gchar **display_name,
+					gboolean pdeathsig)
+{
 	gint fds[2];
+	DisplayfdSetup setup;
 	gchar *arguments[] = { (gchar *) "Xvfb", (gchar *) "-displayfd",
 			       (gchar *) "3", (gchar *) "-screen",
 			       (gchar *) "0", (gchar *) geometry,
@@ -60,10 +86,12 @@ gboolean test_start_xvfb(const gchar *geometry, GPid *xvfb_pid,
 	if (pipe(fds) != 0)
 		return FALSE;
 	child_log_fd = -1;
+	setup.fd = fds[1];
+	setup.pdeathsig = pdeathsig;
 	if (!g_spawn_async(NULL, arguments, NULL,
 			   G_SPAWN_DO_NOT_REAP_CHILD | G_SPAWN_SEARCH_PATH,
 			   x11_displayfd_child_setup,
-			   GINT_TO_POINTER(fds[1]), xvfb_pid, &error))
+			   &setup, xvfb_pid, &error))
 	{
 		g_error_free(error);
 		close(fds[0]);
@@ -92,6 +120,20 @@ gboolean test_start_xvfb(const gchar *geometry, GPid *xvfb_pid,
 	return TRUE;
 }
 
+void test_spawn_with_env(const gchar *const *arguments,
+			 gchar **environment,
+			 GSpawnChildSetupFunc child_setup,
+			 gpointer user_data, GPid *child_out)
+{
+	GError *error = NULL;
+
+	g_assert_true(g_spawn_async(NULL, (gchar **) arguments, environment,
+				    G_SPAWN_DO_NOT_REAP_CHILD,
+				    child_setup, user_data,
+				    child_out, &error));
+	g_assert_no_error(error);
+}
+
 void test_spawn_on_display(const gchar *display_name,
 			   const gchar *const *arguments,
 			   const gchar *env1_name, const gchar *env1_value,
@@ -99,7 +141,6 @@ void test_spawn_on_display(const gchar *display_name,
 			   const gchar *log_path, GPid *child_out)
 {
 	gchar **environment;
-	GError *error = NULL;
 
 	if (log_path)
 		child_log_fd = open(log_path, O_WRONLY | O_CREAT | O_APPEND,
@@ -123,11 +164,8 @@ void test_spawn_on_display(const gchar *display_name,
 	if (env2_name)
 		environment = g_environ_setenv(environment, env2_name,
 					       env2_value, TRUE);
-	g_assert_true(g_spawn_async(NULL, (gchar **) arguments, environment,
-				    G_SPAWN_DO_NOT_REAP_CHILD,
-				    child_stdio_setup, NULL,
-				    child_out, &error));
-	g_assert_no_error(error);
+	test_spawn_with_env(arguments, environment, child_stdio_setup, NULL,
+			    child_out);
 	g_strfreev(environment);
 	if (child_log_fd >= 0)
 		close(child_log_fd);
@@ -156,17 +194,33 @@ gboolean test_launch_mini_wm(const gchar *display_name,
 	return alive;
 }
 
+gboolean test_launch_exited(TestLaunch *launch)
+{
+	if (!launch->reaped &&
+	    waitpid(launch->pid, &launch->status, WNOHANG) == launch->pid)
+		launch->reaped = TRUE;
+
+	return launch->reaped;
+}
+
 void test_terminate_child(GPid child)
+{
+	test_terminate_child_attempts(child, WINDOW_WAIT_ATTEMPTS,
+				      WINDOW_WAIT_DELAY_US);
+}
+
+void test_terminate_child_attempts(GPid child, guint attempts,
+				   guint delay_us)
 {
 	gint status = 0;
 	guint attempt;
 
 	kill(child, SIGTERM);
-	for (attempt = 0; attempt < WINDOW_WAIT_ATTEMPTS; attempt++)
+	for (attempt = 0; attempt < attempts; attempt++)
 	{
 		if (waitpid(child, &status, WNOHANG) == child)
 			break;
-		g_usleep(WINDOW_WAIT_DELAY_US);
+		g_usleep(delay_us);
 	}
 	if (waitpid(child, &status, WNOHANG) != child)
 	{
@@ -250,6 +304,38 @@ void test_write_playlist(const gchar *home, gint count)
 	g_free(directory);
 }
 
+gchar *test_read_resource_manager(Display *display)
+{
+	Atom type;
+	int format;
+	gulong items, remaining;
+	guchar *data = NULL;
+	gchar *value = NULL;
+
+	if (XGetWindowProperty(display, DefaultRootWindow(display),
+			       XA_RESOURCE_MANAGER, 0, 8192, False, XA_STRING,
+			       &type, &format, &items, &remaining, &data)
+	    == Success && type == XA_STRING && data)
+	{
+		value = g_strdup((gchar *) data);
+		XFree(data);
+	}
+	return value;
+}
+
+void test_write_resource_manager(Display *display, const gchar *value)
+{
+	if (value)
+		XChangeProperty(display, DefaultRootWindow(display),
+				XA_RESOURCE_MANAGER, XA_STRING, 8,
+				PropModeReplace, (guchar *) value,
+				strlen(value));
+	else
+		XDeleteProperty(display, DefaultRootWindow(display),
+				XA_RESOURCE_MANAGER);
+	XSync(display, False);
+}
+
 Window test_find_mapped_window(Display *display, Window window,
 			       const gchar *title)
 {
@@ -286,10 +372,17 @@ Window test_find_mapped_window(Display *display, Window window,
 
 Window test_wait_for_window(Display *display, const gchar *title)
 {
+	return test_wait_for_window_attempts(display, title,
+					     WINDOW_WAIT_ATTEMPTS);
+}
+
+Window test_wait_for_window_attempts(Display *display, const gchar *title,
+				     guint attempts)
+{
 	Window window = None;
 	guint attempt;
 
-	for (attempt = 0; attempt < WINDOW_WAIT_ATTEMPTS; attempt++)
+	for (attempt = 0; attempt < attempts; attempt++)
 	{
 		window = test_find_mapped_window(display,
 						 DefaultRootWindow(display),
@@ -302,61 +395,25 @@ Window test_wait_for_window(Display *display, const gchar *title)
 	return window;
 }
 
-XImage *test_grab_window(Display *display, Window window)
+Window test_wait_for_window_launch(Display *display, const gchar *title,
+				   TestLaunch *launch, guint attempts)
 {
-	XWindowAttributes attributes;
-	gboolean ok;
-	XImage *image;
+	Window window = None;
+	guint attempt;
 
-	ok = XGetWindowAttributes(display, window, &attributes);
-	g_assert_true(ok);
-	image = XGetImage(display, window, 0, 0, attributes.width,
-			  attributes.height, AllPlanes, ZPixmap);
-	g_assert_nonnull(image);
-	return image;
-}
-
-glong test_count_pixel_diffs(XImage *a, XImage *b)
-{
-	glong differing = 0;
-	gint x, y;
-
-	for (y = 0; y < a->height && y < b->height; y++)
-		for (x = 0; x < a->width && x < b->width; x++)
-			if (XGetPixel(a, x, y) != XGetPixel(b, x, y))
-				differing++;
-
-	return differing;
-}
-
-void test_wait_for_stable_frame(Display *display, Window window,
-				XImage **image_out)
-{
-	XImage *previous, *current;
-	gint stable_reads = 0;
-	gint attempt;
-
-	previous = test_grab_window(display, window);
-	for (attempt = 0; attempt < SETTLE_ATTEMPTS_FALLBACK; attempt++)
+	for (attempt = 0; attempt < attempts; attempt++)
 	{
+		if (test_launch_exited(launch))
+			return None;
+		window = test_find_mapped_window(display,
+						 DefaultRootWindow(display),
+						 title);
+		if (window != None)
+			break;
 		g_usleep(WINDOW_WAIT_DELAY_US);
-		current = test_grab_window(display, window);
-		if (test_count_pixel_diffs(previous, current) == 0)
-		{
-			stable_reads++;
-			XDestroyImage(previous);
-			previous = current;
-			if (stable_reads >= 2)
-				break;
-		}
-		else
-		{
-			stable_reads = 0;
-			XDestroyImage(previous);
-			previous = current;
-		}
 	}
-	*image_out = previous;
+
+	return window;
 }
 
 void test_dump_log_tail(const gchar *path, const gchar *label)

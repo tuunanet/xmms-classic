@@ -2,19 +2,17 @@
 #include <X11/Xatom.h>
 #include <X11/extensions/XTest.h>
 #include <glib.h>
-#include <glib/gstdio.h>
-#include <signal.h>
 #include <string.h>
-#include <sys/wait.h>
-#include <unistd.h>
+
+#include "test-spawn-common.h"
+#include "test-x11-capture.h"
 
 #ifndef XMMS_BINARY
 #define XMMS_BINARY "../xmms/xmms"
 #endif
 
-#define WINDOW_WAIT_ATTEMPTS 100
-#define WINDOW_WAIT_DELAY_US 20000
-#define SIZE_SETTLE_ATTEMPTS 25
+#define SUITE_WAIT_ATTEMPTS 100
+#define SUITE_WAIT_DELAY_US 20000
 
 #define SINGLE_SIZE_WIDTH 275
 #define SINGLE_SIZE_HEIGHT 116
@@ -24,255 +22,29 @@
 #define TRIPLE_SIZE_HEIGHT 348
 #define FIRST_RUN_PLAYLIST_HEIGHT 232
 
-static gint unexpected_x_error;
-
 static const gchar *launch_gdk_scale;
-
-static int record_x_error(Display *display, XErrorEvent *event)
-{
-	(void) display;
-	if (event->error_code != BadWindow)
-		unexpected_x_error = event->error_code;
-
-	return 0;
-}
-
-static Window find_mapped_window(Display *display, Window window,
-				 const gchar *title)
-{
-	Window root;
-	Window parent;
-	Window *children = NULL;
-	Window match = None;
-	XWindowAttributes attributes;
-	guint child_count = 0;
-	guint i;
-	gchar *name = NULL;
-
-	if (XFetchName(display, window, &name) && name)
-	{
-		if (!strcmp(name, title) &&
-		    XGetWindowAttributes(display, window, &attributes) &&
-		    attributes.map_state == IsViewable)
-			match = window;
-		XFree(name);
-	}
-	if (match != None)
-		return match;
-
-	if (!XQueryTree(display, window, &root, &parent, &children,
-			&child_count))
-		return None;
-	for (i = 0; i < child_count && match == None; i++)
-		match = find_mapped_window(display, children[i], title);
-	if (children)
-		XFree(children);
-
-	return match;
-}
-
-static Window wait_for_window(Display *display, const gchar *title)
-{
-	Window window = None;
-	guint attempt;
-
-	for (attempt = 0; attempt < WINDOW_WAIT_ATTEMPTS; attempt++)
-	{
-		window = find_mapped_window(display,
-					    DefaultRootWindow(display), title);
-		if (window != None)
-			break;
-		g_usleep(WINDOW_WAIT_DELAY_US);
-	}
-
-	return window;
-}
-
-static void wait_for_stable_size(Display *display, Window window,
-				 guint *width, guint *height)
-{
-	XWindowAttributes attributes;
-	guint previous_width = 0, previous_height = 0;
-	gint stable_reads = 0;
-	gint attempt;
-
-	for (attempt = 0; attempt < SIZE_SETTLE_ATTEMPTS; attempt++)
-	{
-		if (!XGetWindowAttributes(display, window, &attributes))
-			continue;
-		if ((guint) attributes.width == previous_width &&
-		    (guint) attributes.height == previous_height &&
-		    attributes.width > 0)
-		{
-			if (++stable_reads >= 2)
-			{
-				*width = attributes.width;
-				*height = attributes.height;
-				return;
-			}
-		}
-		else
-		{
-			stable_reads = 0;
-			previous_width = attributes.width;
-			previous_height = attributes.height;
-		}
-		g_usleep(WINDOW_WAIT_DELAY_US);
-	}
-
-	*width = previous_width;
-	*height = previous_height;
-}
-
-static gchar *read_resource_manager(Display *display)
-{
-	Atom type;
-	int format;
-	gulong items, remaining;
-	guchar *data = NULL;
-	gchar *value = NULL;
-
-	if (XGetWindowProperty(display, DefaultRootWindow(display),
-			       XA_RESOURCE_MANAGER, 0, 8192, False, XA_STRING,
-			       &type, &format, &items, &remaining, &data)
-	    == Success && type == XA_STRING && data)
-	{
-		value = g_strdup((gchar *) data);
-		XFree(data);
-	}
-	return value;
-}
-
-static void write_resource_manager(Display *display, const gchar *value)
-{
-	if (value)
-		XChangeProperty(display, DefaultRootWindow(display),
-				XA_RESOURCE_MANAGER, XA_STRING, 8,
-				PropModeReplace, (guchar *) value,
-				strlen(value));
-	else
-		XDeleteProperty(display, DefaultRootWindow(display),
-				XA_RESOURCE_MANAGER);
-	XSync(display, False);
-}
-
-static void remove_tree(const gchar *path)
-{
-	GDir *directory;
-	const gchar *name;
-
-	directory = g_dir_open(path, 0, NULL);
-	if (!directory)
-	{
-		g_remove(path);
-		return;
-	}
-	while ((name = g_dir_read_name(directory)) != NULL)
-	{
-		gchar *child = g_build_filename(path, name, NULL);
-
-		if (g_file_test(child, G_FILE_TEST_IS_DIR) &&
-		    !g_file_test(child, G_FILE_TEST_IS_SYMLINK))
-			remove_tree(child);
-		else
-			g_remove(child);
-		g_free(child);
-	}
-	g_dir_close(directory);
-	g_rmdir(path);
-}
 
 static void write_config(const gchar *home, const gchar *extra)
 {
-	gchar *directory = g_build_filename(home, ".xmms", NULL);
-	gchar *filename = g_build_filename(directory, "config", NULL);
-	GError *error = NULL;
 	gchar *content = g_strdup_printf("[xmms]\n"
 					 "playlist_visible=FALSE\n"
 					 "equalizer_visible=FALSE\n"
 					 "%s", extra ? extra : "");
-	gboolean written;
 
-	g_mkdir_with_parents(directory, 0700);
-	written = g_file_set_contents(filename, content, -1, &error);
-	g_assert_true(written);
-	if (error)
-		g_error_free(error);
-
+	test_write_config(home, content);
 	g_free(content);
-	g_free(filename);
-	g_free(directory);
 }
 
 static void terminate_child(GPid child)
 {
-	gint status = 0;
-	guint attempt;
-
-	kill(child, SIGTERM);
-	for (attempt = 0; attempt < WINDOW_WAIT_ATTEMPTS; attempt++)
-	{
-		if (waitpid(child, &status, WNOHANG) == child)
-			break;
-		g_usleep(WINDOW_WAIT_DELAY_US);
-	}
-	if (waitpid(child, &status, WNOHANG) != child)
-	{
-		kill(child, SIGKILL);
-		waitpid(child, &status, 0);
-	}
-	g_spawn_close_pid(child);
+	test_terminate_child_attempts(child, SUITE_WAIT_ATTEMPTS,
+				      SUITE_WAIT_DELAY_US);
 }
 
-static void x11_displayfd_child_setup(gpointer data)
+static Window wait_for_window(Display *display, const gchar *title)
 {
-	dup2(GPOINTER_TO_INT(data), 3);
-}
-
-static gboolean start_xvfb(const gchar *geometry, GPid *xvfb_pid,
-			   gchar **display_name)
-{
-	gint fds[2];
-	gchar *arguments[] = { (gchar *) "Xvfb", (gchar *) "-displayfd",
-			       (gchar *) "3", (gchar *) "-screen",
-			       (gchar *) "0", (gchar *) geometry,
-			       (gchar *) "-nolisten", (gchar *) "tcp", NULL };
-	gchar buffer[16];
-	gssize length = 0;
-	GError *error = NULL;
-
-	if (pipe(fds) != 0)
-		return FALSE;
-	if (!g_spawn_async(NULL, arguments, NULL,
-			   G_SPAWN_DO_NOT_REAP_CHILD | G_SPAWN_SEARCH_PATH,
-			   x11_displayfd_child_setup,
-			   GINT_TO_POINTER(fds[1]), xvfb_pid, &error))
-	{
-		g_error_free(error);
-		close(fds[0]);
-		close(fds[1]);
-		return FALSE;
-	}
-	close(fds[1]);
-
-	while (length < (gssize) sizeof(buffer) - 1)
-	{
-		gssize got = read(fds[0], buffer + length, 1);
-
-		if (got <= 0 || buffer[length] == '\n')
-			break;
-		length++;
-	}
-	close(fds[0]);
-
-	if (length <= 0 || !g_ascii_isdigit(buffer[0]))
-	{
-		terminate_child(*xvfb_pid);
-		return FALSE;
-	}
-	buffer[length] = '\0';
-	*display_name = g_strdup_printf(":%s", buffer);
-	return TRUE;
+	return test_wait_for_window_attempts(display, title,
+					     SUITE_WAIT_ATTEMPTS);
 }
 
 static gint expected_startup_scale(const gchar *dpi)
@@ -302,7 +74,7 @@ static void launch_and_measure_on(const gchar *display_name,
 	gchar *resource_backup;
 	gchar *resource_dpi;
 	gchar **environment;
-	gchar *arguments[] = { (gchar *) XMMS_BINARY, NULL };
+	const gchar *arguments[] = { (const gchar *) XMMS_BINARY, NULL };
 	GError *error = NULL;
 	GPid child = 0;
 	Display *display;
@@ -316,10 +88,10 @@ static void launch_and_measure_on(const gchar *display_name,
 
 	display = XOpenDisplay(display_name);
 	g_assert_nonnull(display);
-	XSetErrorHandler(record_x_error);
-	resource_backup = read_resource_manager(display);
+	XSetErrorHandler(test_record_x_error);
+	resource_backup = test_read_resource_manager(display);
 	resource_dpi = dpi ? g_strdup_printf("Xft.dpi: %s\n", dpi) : NULL;
-	write_resource_manager(display, resource_dpi);
+	test_write_resource_manager(display, resource_dpi);
 
 	environment = g_get_environ();
 	environment = g_environ_setenv(environment, "HOME", runtime_directory,
@@ -334,15 +106,12 @@ static void launch_and_measure_on(const gchar *display_name,
 	if (display_name)
 		environment = g_environ_setenv(environment, "DISPLAY",
 					       display_name, TRUE);
-	g_assert_true(g_spawn_async(NULL, arguments, environment,
-				    G_SPAWN_DO_NOT_REAP_CHILD, NULL, NULL,
-				    &child, &error));
-	g_assert_no_error(error);
+	test_spawn_with_env(arguments, environment, NULL, NULL, &child);
 	g_strfreev(environment);
 
 	main_window = wait_for_window(display, "XMMS");
 	if (main_window != None)
-		wait_for_stable_size(display, main_window, width, height);
+		test_wait_for_stable_size(display, main_window, width, height);
 
 	if (config_contents)
 	{
@@ -356,7 +125,7 @@ static void launch_and_measure_on(const gchar *display_name,
 		g_free(path);
 	}
 
-	write_resource_manager(display, resource_backup);
+	test_write_resource_manager(display, resource_backup);
 	g_free(resource_backup);
 	g_free(resource_dpi);
 
@@ -371,7 +140,7 @@ static void launch_and_measure_on(const gchar *display_name,
 
 	terminate_child(child);
 	XCloseDisplay(display);
-	remove_tree(runtime_directory);
+	test_remove_tree(runtime_directory);
 	g_free(runtime_directory);
 }
 
@@ -380,7 +149,7 @@ static void finish_launch(GPid child, Display *display,
 {
 	terminate_child(child);
 	XCloseDisplay(display);
-	remove_tree(runtime_directory);
+	test_remove_tree(runtime_directory);
 	g_free(runtime_directory);
 }
 
@@ -396,7 +165,7 @@ static void test_dpi_192_starts_doublesize(void)
 	guint width = 0, height = 0;
 
 	launch_and_measure(NULL, "192", &width, &height);
-	g_assert_cmpint(unexpected_x_error, ==, 0);
+	g_assert_cmpint(test_unexpected_x_error, ==, 0);
 	g_assert_cmpuint(width, ==, DOUBLE_SIZE_WIDTH);
 	g_assert_cmpuint(height, ==, DOUBLE_SIZE_HEIGHT);
 }
@@ -407,7 +176,7 @@ static void test_dpi_96_matches_scale_rule(void)
 	gint expected = expected_startup_scale("96");
 
 	launch_and_measure(NULL, "96", &width, &height);
-	g_assert_cmpint(unexpected_x_error, ==, 0);
+	g_assert_cmpint(test_unexpected_x_error, ==, 0);
 	g_assert_cmpuint(width, ==, (guint) expected * SINGLE_SIZE_WIDTH);
 	g_assert_cmpuint(height, ==, (guint) expected * SINGLE_SIZE_HEIGHT);
 }
@@ -418,7 +187,7 @@ static void test_dpi_unset_matches_scale_rule(void)
 	gint expected = expected_startup_scale(NULL);
 
 	launch_and_measure(NULL, NULL, &width, &height);
-	g_assert_cmpint(unexpected_x_error, ==, 0);
+	g_assert_cmpint(test_unexpected_x_error, ==, 0);
 	g_assert_cmpuint(width, ==, (guint) expected * SINGLE_SIZE_WIDTH);
 	g_assert_cmpuint(height, ==, (guint) expected * SINGLE_SIZE_HEIGHT);
 }
@@ -428,7 +197,7 @@ static void test_autoscale_opt_out_starts_single_size(void)
 	guint width = 0, height = 0;
 
 	launch_and_measure("skin_autoscale=FALSE\n", "192", &width, &height);
-	g_assert_cmpint(unexpected_x_error, ==, 0);
+	g_assert_cmpint(test_unexpected_x_error, ==, 0);
 	g_assert_cmpuint(width, ==, SINGLE_SIZE_WIDTH);
 	g_assert_cmpuint(height, ==, SINGLE_SIZE_HEIGHT);
 }
@@ -438,7 +207,7 @@ static void test_skin_scale_override_pins_single_size(void)
 	guint width = 0, height = 0;
 
 	launch_and_measure("skin_scale=1.0\n", "192", &width, &height);
-	g_assert_cmpint(unexpected_x_error, ==, 0);
+	g_assert_cmpint(test_unexpected_x_error, ==, 0);
 	g_assert_cmpuint(width, ==, SINGLE_SIZE_WIDTH);
 	g_assert_cmpuint(height, ==, SINGLE_SIZE_HEIGHT);
 }
@@ -448,7 +217,7 @@ static void test_skin_scale_override_forces_doublesize(void)
 	guint width = 0, height = 0;
 
 	launch_and_measure("skin_scale=1.5\n", NULL, &width, &height);
-	g_assert_cmpint(unexpected_x_error, ==, 0);
+	g_assert_cmpint(test_unexpected_x_error, ==, 0);
 	g_assert_cmpuint(width, ==, DOUBLE_SIZE_WIDTH);
 	g_assert_cmpuint(height, ==, DOUBLE_SIZE_HEIGHT);
 }
@@ -458,7 +227,7 @@ static void test_skin_scale_override_triple_size(void)
 	guint width = 0, height = 0;
 
 	launch_and_measure("skin_scale=3.0\n", NULL, &width, &height);
-	g_assert_cmpint(unexpected_x_error, ==, 0);
+	g_assert_cmpint(test_unexpected_x_error, ==, 0);
 	g_assert_cmpuint(width, ==, TRIPLE_SIZE_WIDTH);
 	g_assert_cmpuint(height, ==, TRIPLE_SIZE_HEIGHT);
 }
@@ -469,14 +238,14 @@ static void run_on_private_screen(const gchar *geometry, guint *width,
 	GPid xvfb_pid = 0;
 	gchar *display_name = NULL;
 
-	if (!start_xvfb(geometry, &xvfb_pid, &display_name))
+	if (!test_start_xvfb(geometry, &xvfb_pid, &display_name))
 	{
 		g_test_skip("Xvfb is not available");
 		return;
 	}
 	launch_and_measure_on(display_name, TRUE, NULL, NULL, width, height,
 			      NULL, NULL, NULL, NULL, NULL);
-	g_assert_cmpint(unexpected_x_error, ==, 0);
+	g_assert_cmpint(test_unexpected_x_error, ==, 0);
 	terminate_child(xvfb_pid);
 	g_free(display_name);
 }
@@ -520,7 +289,7 @@ static void test_skin_scale_override_wins_over_persisted_doublesize(void)
 
 	launch_and_measure("skin_scale=1.0\n"
 			   "doublesize=TRUE\n", NULL, &width, &height);
-	g_assert_cmpint(unexpected_x_error, ==, 0);
+	g_assert_cmpint(test_unexpected_x_error, ==, 0);
 	g_assert_cmpuint(width, ==, SINGLE_SIZE_WIDTH);
 	g_assert_cmpuint(height, ==, SINGLE_SIZE_HEIGHT);
 }
@@ -530,53 +299,9 @@ static void test_autoscale_clears_persisted_doublesize(void)
 	guint width = 0, height = 0;
 
 	launch_and_measure("doublesize=TRUE\n", "96", &width, &height);
-	g_assert_cmpint(unexpected_x_error, ==, 0);
+	g_assert_cmpint(test_unexpected_x_error, ==, 0);
 	g_assert_cmpuint(width, ==, SINGLE_SIZE_WIDTH);
 	g_assert_cmpuint(height, ==, SINGLE_SIZE_HEIGHT);
-}
-
-typedef struct
-{
-	gint x, y;
-	guint width, height;
-} WindowBox;
-
-static void wait_for_geometry(Display *display, Window window,
-			      WindowBox *box)
-{
-	XWindowAttributes attributes;
-	gboolean ok;
-	gint stable = 0, attempt;
-	gint px = -1, py = -1;
-	guint pw = 0, ph = 0;
-
-	for (attempt = 0; attempt < SIZE_SETTLE_ATTEMPTS; attempt++)
-	{
-		g_usleep(WINDOW_WAIT_DELAY_US);
-		ok = XGetWindowAttributes(display, window, &attributes);
-		g_assert_true(ok);
-		if (attributes.x == px && attributes.y == py &&
-		    (guint) attributes.width == pw &&
-		    (guint) attributes.height == ph)
-		{
-			if (++stable >= 2)
-				break;
-		}
-		else
-		{
-			stable = 0;
-			px = attributes.x;
-			py = attributes.y;
-			pw = attributes.width;
-			ph = attributes.height;
-		}
-	}
-	ok = XGetWindowAttributes(display, window, &attributes);
-	g_assert_true(ok);
-	box->x = attributes.x;
-	box->y = attributes.y;
-	box->width = attributes.width;
-	box->height = attributes.height;
 }
 
 static void test_first_run_seeds_doublesize_config(void)
@@ -586,7 +311,7 @@ static void test_first_run_seeds_doublesize_config(void)
 	const gchar *scale;
 	gdouble seeded_scale;
 	Window eq_window, playlist_window;
-	WindowBox main_box, eq_box, playlist_box;
+	TestWindowBox main_box, eq_box, playlist_box;
 	gint screen_w, screen_h, group_w, group_h, expect_x, expect_y;
 	GPid child;
 	Display *display;
@@ -596,7 +321,7 @@ static void test_first_run_seeds_doublesize_config(void)
 	launch_and_measure_on(NULL, FALSE, NULL, NULL, &width, &height,
 			      &config_contents, &child, &display,
 			      &main_window, &runtime_directory);
-	g_assert_cmpint(unexpected_x_error, ==, 0);
+	g_assert_cmpint(test_unexpected_x_error, ==, 0);
 	g_assert_cmpuint(width, ==, DOUBLE_SIZE_WIDTH);
 	g_assert_cmpuint(height, ==, DOUBLE_SIZE_HEIGHT);
 
@@ -613,9 +338,9 @@ static void test_first_run_seeds_doublesize_config(void)
 	playlist_window = wait_for_window(display, "XMMS Playlist");
 	g_assert_cmpuint(eq_window, !=, None);
 	g_assert_cmpuint(playlist_window, !=, None);
-	wait_for_geometry(display, main_window, &main_box);
-	wait_for_geometry(display, eq_window, &eq_box);
-	wait_for_geometry(display, playlist_window, &playlist_box);
+	test_wait_for_geometry(display, main_window, &main_box);
+	test_wait_for_geometry(display, eq_window, &eq_box);
+	test_wait_for_geometry(display, playlist_window, &playlist_box);
 
 	g_assert_cmpint(eq_box.y, ==, main_box.y);
 	g_assert_cmpint(eq_box.x, ==, main_box.x + (gint) main_box.width);
@@ -642,7 +367,7 @@ static void test_first_run_seeds_doublesize_config(void)
 	g_assert_cmpint(main_box.y, ==, expect_y);
 
 	finish_launch(child, display, runtime_directory);
-	g_assert_cmpint(unexpected_x_error, ==, 0);
+	g_assert_cmpint(test_unexpected_x_error, ==, 0);
 }
 
 static void test_gdk_scale_keeps_documented_device_size(void)
@@ -652,12 +377,12 @@ static void test_gdk_scale_keeps_documented_device_size(void)
 	launch_gdk_scale = "2";
 
 	launch_and_measure("skin_scale=1.5\n", NULL, &width, &height);
-	g_assert_cmpint(unexpected_x_error, ==, 0);
+	g_assert_cmpint(test_unexpected_x_error, ==, 0);
 	g_assert_cmpuint(width, ==, DOUBLE_SIZE_WIDTH);
 	g_assert_cmpuint(height, ==, DOUBLE_SIZE_HEIGHT);
 
 	launch_and_measure("skin_scale=2.5\n", NULL, &width, &height);
-	g_assert_cmpint(unexpected_x_error, ==, 0);
+	g_assert_cmpint(test_unexpected_x_error, ==, 0);
 	g_assert_cmpuint(width, ==, 824);
 	g_assert_cmpuint(height, ==, 348);
 
@@ -667,7 +392,7 @@ static void test_gdk_scale_keeps_documented_device_size(void)
 static void test_gdk_scale_click_reaches_skin_widgets(void)
 {
 	guint width = 0, height = 0;
-	WindowBox box;
+	TestWindowBox box;
 	GPid child;
 	Display *display;
 	Window main_window;
@@ -680,15 +405,15 @@ static void test_gdk_scale_click_reaches_skin_widgets(void)
 			      &main_window, &runtime_directory);
 	launch_gdk_scale = NULL;
 
-	g_assert_cmpint(unexpected_x_error, ==, 0);
+	g_assert_cmpint(test_unexpected_x_error, ==, 0);
 	g_assert_cmpuint(width, ==, DOUBLE_SIZE_WIDTH);
 	g_assert_cmpuint(height, ==, DOUBLE_SIZE_HEIGHT);
 
-	g_assert_cmpuint(find_mapped_window(display,
-					    DefaultRootWindow(display),
-					    "XMMS Equalizer"), ==, None);
+	g_assert_cmpuint(test_find_mapped_window(display,
+						 DefaultRootWindow(display),
+						 "XMMS Equalizer"), ==, None);
 
-	wait_for_geometry(display, main_window, &box);
+	test_wait_for_geometry(display, main_window, &box);
 	layout_scale = box.width / SINGLE_SIZE_WIDTH;
 	x = box.x + 230 * layout_scale;
 	y = box.y + 63 * layout_scale;
@@ -706,7 +431,7 @@ static void test_gdk_scale_click_reaches_skin_widgets(void)
 			 None);
 
 	finish_launch(child, display, runtime_directory);
-	g_assert_cmpint(unexpected_x_error, ==, 0);
+	g_assert_cmpint(test_unexpected_x_error, ==, 0);
 }
 
 int main(int argc, char **argv)
@@ -747,7 +472,7 @@ int main(int argc, char **argv)
 	g_test_add_func("/hidpi-startup/gdk-scale-click-reaches-skin-widgets",
 			test_gdk_scale_click_reaches_skin_widgets);
 
-	if (!start_xvfb("1280x1024x24", &xvfb_pid, &xvfb_display))
+	if (!test_start_xvfb("1280x1024x24", &xvfb_pid, &xvfb_display))
 	{
 		g_print("Xvfb is not available; skipping the e2e suite\n");
 		return 0;

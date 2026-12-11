@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "test-spawn-common.h"
+#include "test-x11-capture.h"
 
 #ifndef XMMS_BINARY
 #define XMMS_BINARY "../xmms/xmms"

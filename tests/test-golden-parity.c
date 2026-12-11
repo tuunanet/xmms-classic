@@ -2,13 +2,12 @@
 #include <X11/Xutil.h>
 #include <gdk-pixbuf/gdk-pixbuf.h>
 #include <glib.h>
-#include <glib/gstdio.h>
-#include <signal.h>
 #include <stdio.h>
 #include <string.h>
-#include <sys/prctl.h>
-#include <sys/wait.h>
-#include <unistd.h>
+
+#include "test-golden-capture.h"
+#include "test-spawn-common.h"
+#include "test-x11-capture.h"
 
 #ifndef XMMS_BINARY
 #define XMMS_BINARY "../xmms/xmms"
@@ -17,41 +16,13 @@
 #define GOLDEN_BASELINE_DIR "baselines"
 #endif
 
-#define SCREEN_GEOMETRY "1920x1440x24"
-#define WINDOW_WAIT_ATTEMPTS 150
-#define WINDOW_WAIT_DELAY_US 20000
-#define SETTLE_ATTEMPTS 100
-#define SETTLE_DELAY_US 50000
-#define SHADED_HEIGHT 14
-
-static GQuark golden_error_quark(void)
-{
-	return g_quark_from_static_string("golden-parity-error");
-}
-
-typedef struct
-{
-	const gchar *id;
-	const gchar *title;
-	guint base_width;
-	guint base_height;
-} GoldenWindow;
-
-static const GoldenWindow golden_windows[] = {
+const GoldenWindow golden_windows[] = {
 	{ "main", "XMMS", 275, 116 },
 	{ "playlist", "XMMS Playlist", 275, 232 },
 	{ "equalizer", "XMMS Equalizer", 275, 116 },
 };
 
-typedef struct
-{
-	const gchar *label;
-	const gchar *scale_text;
-	gfloat scale;
-	gboolean shaded;
-} GoldenCombo;
-
-static const GoldenCombo golden_combos[] = {
+const GoldenCombo golden_combos[] = {
 	{ "1x", "1.0", 1.0f, FALSE },
 	{ "1x", "1.0", 1.0f, TRUE },
 	{ "2x", "2.0", 2.0f, FALSE },
@@ -60,677 +31,15 @@ static const GoldenCombo golden_combos[] = {
 	{ "3x", "3.0", 3.0f, TRUE },
 };
 
-#define GOLDEN_WINDOW_COUNT G_N_ELEMENTS(golden_windows)
-#define GOLDEN_COMBO_COUNT G_N_ELEMENTS(golden_combos)
-#define GOLDEN_IMAGE_COUNT (GOLDEN_WINDOW_COUNT * GOLDEN_COMBO_COUNT)
+const guint golden_window_count = G_N_ELEMENTS(golden_windows);
+const guint golden_combo_count = G_N_ELEMENTS(golden_combos);
 
-typedef struct
-{
-	const gchar *binary;
-	gboolean attempted;
-	GdkPixbuf *images[GOLDEN_IMAGE_COUNT];
-	gchar *errors[GOLDEN_IMAGE_COUNT];
-} GoldenCapture;
+#define GOLDEN_IMAGE_COUNT (golden_window_count * golden_combo_count)
 
-static GoldenCapture build_capture;
-
+static GoldenCapture *build_capture;
 static gboolean xvfb_available;
 static GPid xvfb_pid;
 static gchar *xvfb_display;
-static gint unexpected_x_error;
-
-static int record_x_error(Display *display, XErrorEvent *event)
-{
-	(void) display;
-	if (event->error_code != BadWindow)
-		unexpected_x_error = event->error_code;
-
-	return 0;
-}
-
-static gchar *image_name(guint index)
-{
-	const GoldenWindow *window = &golden_windows[index % GOLDEN_WINDOW_COUNT];
-	const GoldenCombo *combo = &golden_combos[index / GOLDEN_WINDOW_COUNT];
-
-	return g_strdup_printf("%s-%s-%s", window->id, combo->label,
-			       combo->shaded ? "windowshaded" : "normal");
-}
-
-static void expected_size(const GoldenWindow *window, const GoldenCombo *combo,
-			  guint *width, guint *height)
-{
-	*width = (guint) (window->base_width * combo->scale);
-	*height = (guint) ((combo->shaded ? SHADED_HEIGHT :
-			    window->base_height) * combo->scale);
-}
-
-
-typedef struct
-{
-	GPid pid;
-	gboolean reaped;
-	gint status;
-} GoldenLaunch;
-
-static gboolean launch_exited(GoldenLaunch *launch)
-{
-	if (!launch->reaped &&
-	    waitpid(launch->pid, &launch->status, WNOHANG) == launch->pid)
-		launch->reaped = TRUE;
-
-	return launch->reaped;
-}
-
-static void terminate_child(GPid child)
-{
-	GoldenLaunch launch = { child, FALSE, 0 };
-	guint attempt;
-
-	kill(child, SIGTERM);
-	for (attempt = 0; attempt < WINDOW_WAIT_ATTEMPTS; attempt++)
-	{
-		if (launch_exited(&launch))
-			break;
-		g_usleep(WINDOW_WAIT_DELAY_US);
-	}
-	if (!launch_exited(&launch))
-	{
-		kill(child, SIGKILL);
-		waitpid(child, &launch.status, 0);
-	}
-	g_spawn_close_pid(child);
-}
-
-static void x11_displayfd_child_setup(gpointer data)
-{
-	dup2(GPOINTER_TO_INT(data), 3);
-	prctl(PR_SET_PDEATHSIG, SIGKILL);
-}
-
-static void golden_child_setup(gpointer data)
-{
-	(void) data;
-	prctl(PR_SET_PDEATHSIG, SIGKILL);
-}
-
-static gboolean start_xvfb(const gchar *geometry, GPid *xvfb_pid_out,
-			   gchar **display_name)
-{
-	gint fds[2];
-	gchar *arguments[] = { (gchar *) "Xvfb", (gchar *) "-displayfd",
-			       (gchar *) "3", (gchar *) "-screen",
-			       (gchar *) "0", (gchar *) geometry,
-			       (gchar *) "-nolisten", (gchar *) "tcp", NULL };
-	gchar buffer[16];
-	gssize length = 0;
-	GError *error = NULL;
-
-	if (pipe(fds) != 0)
-		return FALSE;
-	if (!g_spawn_async(NULL, arguments, NULL,
-			   G_SPAWN_DO_NOT_REAP_CHILD | G_SPAWN_SEARCH_PATH,
-			   x11_displayfd_child_setup,
-			   GINT_TO_POINTER(fds[1]), xvfb_pid_out, &error))
-	{
-		g_error_free(error);
-		close(fds[0]);
-		close(fds[1]);
-		return FALSE;
-	}
-	close(fds[1]);
-
-	while (length < (gssize) sizeof(buffer) - 1)
-	{
-		gssize got = read(fds[0], buffer + length, 1);
-
-		if (got <= 0 || buffer[length] == '\n')
-			break;
-		length++;
-	}
-	close(fds[0]);
-
-	if (length <= 0 || !g_ascii_isdigit(buffer[0]))
-	{
-		terminate_child(*xvfb_pid_out);
-		return FALSE;
-	}
-	buffer[length] = '\0';
-	*display_name = g_strdup_printf(":%s", buffer);
-	return TRUE;
-}
-
-
-static Window find_mapped_window(Display *display, Window window,
-				 const gchar *title)
-{
-	Window root;
-	Window parent;
-	Window *children = NULL;
-	Window match = None;
-	XWindowAttributes attributes;
-	guint child_count = 0;
-	guint i;
-	gchar *name = NULL;
-
-	if (XFetchName(display, window, &name) && name)
-	{
-		if (!strcmp(name, title) &&
-		    XGetWindowAttributes(display, window, &attributes) &&
-		    attributes.map_state == IsViewable)
-			match = window;
-		XFree(name);
-	}
-	if (match != None)
-		return match;
-
-	if (!XQueryTree(display, window, &root, &parent, &children,
-			&child_count))
-		return None;
-	for (i = 0; i < child_count && match == None; i++)
-		match = find_mapped_window(display, children[i], title);
-	if (children)
-		XFree(children);
-
-	return match;
-}
-
-static Window wait_for_window(Display *display, const gchar *title,
-			      GoldenLaunch *launch)
-{
-	Window window = None;
-	guint attempt;
-
-	for (attempt = 0; attempt < WINDOW_WAIT_ATTEMPTS; attempt++)
-	{
-		if (launch_exited(launch))
-			return None;
-		window = find_mapped_window(display,
-					    DefaultRootWindow(display), title);
-		if (window != None)
-			break;
-		g_usleep(WINDOW_WAIT_DELAY_US);
-	}
-
-	return window;
-}
-
-static gboolean wait_for_geometry(Display *display, Window window,
-				  guint expect_w, guint expect_h,
-				  guint *got_w, guint *got_h)
-{
-	XWindowAttributes attributes;
-	guint previous_w = 0, previous_h = 0;
-	guint stable = 0;
-	guint attempt;
-
-	for (attempt = 0; attempt < WINDOW_WAIT_ATTEMPTS; attempt++)
-	{
-		if (!XGetWindowAttributes(display, window, &attributes))
-		{
-			g_usleep(WINDOW_WAIT_DELAY_US);
-			continue;
-		}
-		if ((guint) attributes.width == expect_w &&
-		    (guint) attributes.height == expect_h)
-		{
-			if (++stable >= 2)
-			{
-				*got_w = expect_w;
-				*got_h = expect_h;
-				return TRUE;
-			}
-		}
-		else
-			stable = 0;
-		previous_w = attributes.width;
-		previous_h = attributes.height;
-		g_usleep(WINDOW_WAIT_DELAY_US);
-	}
-	*got_w = previous_w;
-	*got_h = previous_h;
-	return FALSE;
-}
-
-#define SETTLE_MIN_RUN 4
-#define SETTLE_MIN_STABLE_US (650 * 1000)
-
-typedef struct
-{
-	guint run;
-	gint64 run_start_us;
-}
-GoldenSettle;
-
-typedef enum
-{
-	GOLDEN_SETTLE_HOLD,
-	GOLDEN_SETTLE_ACCEPT
-}
-GoldenSettleDecision;
-
-static void golden_settle_reset(GoldenSettle *settle)
-{
-	settle->run = 0;
-	settle->run_start_us = 0;
-}
-
-static GoldenSettleDecision golden_settle_step(GoldenSettle *settle,
-					       gboolean changed,
-					       gint64 now_us)
-{
-	if (changed || settle->run == 0)
-	{
-		settle->run = 1;
-		settle->run_start_us = now_us;
-		return GOLDEN_SETTLE_HOLD;
-	}
-	settle->run++;
-	if (settle->run >= SETTLE_MIN_RUN &&
-	    now_us - settle->run_start_us >= SETTLE_MIN_STABLE_US)
-		return GOLDEN_SETTLE_ACCEPT;
-	return GOLDEN_SETTLE_HOLD;
-}
-
-static XImage *capture_settled_image(Display *display, Window window,
-				     guint width, guint height,
-				     GError **error)
-{
-	GoldenSettle settle;
-	XImage *held = NULL;
-	guint attempt;
-
-	golden_settle_reset(&settle);
-	for (attempt = 0; attempt < SETTLE_ATTEMPTS; attempt++)
-	{
-		XImage *current = XGetImage(display, window, 0, 0, width,
-					    height, AllPlanes, ZPixmap);
-
-		if (!current)
-		{
-			if (held)
-				XDestroyImage(held);
-			g_set_error(error, golden_error_quark(), 0,
-				    "XGetImage failed for %ux%u window",
-				    width, height);
-			return NULL;
-		}
-		if (held)
-		{
-			gboolean changed =
-				current->width != held->width ||
-				current->height != held->height ||
-				current->bytes_per_line !=
-				held->bytes_per_line ||
-				memcmp(current->data, held->data,
-				       held->bytes_per_line *
-				       held->height) != 0;
-
-			if (golden_settle_step(&settle, changed,
-					       g_get_monotonic_time()) ==
-			    GOLDEN_SETTLE_ACCEPT)
-			{
-				XDestroyImage(current);
-				return held;
-			}
-			if (changed)
-			{
-				XDestroyImage(held);
-				held = current;
-			}
-			else
-				XDestroyImage(current);
-		}
-		else
-		{
-			golden_settle_step(&settle, TRUE,
-					   g_get_monotonic_time());
-			held = current;
-		}
-		g_usleep(SETTLE_DELAY_US);
-	}
-	if (held)
-		XDestroyImage(held);
-	g_set_error(error, golden_error_quark(), 0,
-		    "window content never settled");
-	return NULL;
-}
-
-static guchar pixel_channel(unsigned long pixel, unsigned long mask)
-{
-	unsigned int shift, bits, value;
-
-	if (!mask)
-		return 0;
-	shift = __builtin_ctzl(mask);
-	bits = __builtin_popcountl(mask);
-	value = (pixel & mask) >> shift;
-	if (bits > 8)
-		value >>= bits - 8;
-	else if (bits < 8)
-		value = (value * 255 + ((1u << bits) - 1) / 2) /
-			((1u << bits) - 1);
-
-	return (guchar) value;
-}
-
-static GdkPixbuf *ximage_to_pixbuf(XImage *image)
-{
-	GdkPixbuf *pixbuf;
-	guchar *pixels;
-	gint stride;
-	guint x, y;
-
-	pixbuf = gdk_pixbuf_new(GDK_COLORSPACE_RGB, FALSE, 8,
-				image->width, image->height);
-	if (!pixbuf)
-		return NULL;
-	pixels = gdk_pixbuf_get_pixels(pixbuf);
-	stride = gdk_pixbuf_get_rowstride(pixbuf);
-
-	for (y = 0; y < (guint) image->height; y++)
-	{
-		guchar *row = pixels + y * stride;
-
-		for (x = 0; x < (guint) image->width; x++)
-		{
-			unsigned long pixel = XGetPixel(image, x, y);
-
-			row[x * 3] = pixel_channel(pixel, image->red_mask);
-			row[x * 3 + 1] = pixel_channel(pixel,
-						      image->green_mask);
-			row[x * 3 + 2] = pixel_channel(pixel,
-						      image->blue_mask);
-		}
-	}
-
-	return pixbuf;
-}
-
-
-static gboolean write_config(const gchar *home, const GoldenCombo *combo,
-			     GError **error)
-{
-	gchar *directory = g_build_filename(home, ".xmms", NULL);
-	gchar *filename = g_build_filename(directory, "config", NULL);
-	const gchar *shaded = combo->shaded ? "TRUE" : "FALSE";
-	gchar *content;
-	gboolean written;
-
-	content = g_strdup_printf("[xmms]\n"
-				  "skin_scale=%s\n"
-				  "skin_autoscale=FALSE\n"
-				  "doublesize=%s\n"
-				  "player_visible=TRUE\n"
-				  "player_shaded=%s\n"
-				  "playlist_visible=TRUE\n"
-				  "playlist_shaded=%s\n"
-				  "equalizer_visible=TRUE\n"
-				  "equalizer_shaded=%s\n"
-				  "playlist_width=275\n"
-				  "playlist_height=232\n"
-				  "player_x=30\n"
-				  "player_y=30\n"
-				  "equalizer_x=900\n"
-				  "equalizer_y=30\n"
-				  "playlist_x=30\n"
-				  "playlist_y=420\n"
-				  "mainwin_use_xfont=FALSE\n"
-				  "save_window_positions=TRUE\n",
-				  combo->scale_text,
-				  combo->scale > 1.0f ? "TRUE" : "FALSE",
-				  shaded, shaded, shaded);
-	g_mkdir_with_parents(directory, 0700);
-	written = g_file_set_contents(filename, content, -1, error);
-	g_free(content);
-	g_free(filename);
-	g_free(directory);
-
-	return written;
-}
-
-static gboolean launch_xmms(const gchar *binary, const gchar *home,
-			    GoldenLaunch *launch, GError **error)
-{
-	gchar **environment;
-	gchar *arguments[] = { (gchar *) binary, NULL };
-	gboolean spawned;
-
-	launch->pid = 0;
-	launch->reaped = FALSE;
-	launch->status = 0;
-
-	environment = g_get_environ();
-	environment = g_environ_setenv(environment, "HOME", home, TRUE);
-	environment = g_environ_setenv(environment, "TMPDIR", home, TRUE);
-	environment = g_environ_setenv(environment, "DISPLAY", xvfb_display,
-				       TRUE);
-	environment = g_environ_setenv(environment, "LC_ALL", "C", TRUE);
-	environment = g_environ_setenv(environment, "LANG", "C", TRUE);
-	environment = g_environ_setenv(environment, "GDK_BACKEND", "x11",
-				       TRUE);
-	environment = g_environ_unsetenv(environment, "GTK_PATH");
-	environment = g_environ_unsetenv(environment, "GTK_MODULES");
-	environment = g_environ_unsetenv(environment, "XENVIRONMENT");
-	spawned = g_spawn_async(NULL, arguments, environment,
-				G_SPAWN_DO_NOT_REAP_CHILD, golden_child_setup,
-				NULL, &launch->pid, error);
-	g_strfreev(environment);
-
-	return spawned;
-}
-
-static void remove_tree(const gchar *path)
-{
-	GDir *directory;
-	const gchar *name;
-
-	directory = g_dir_open(path, 0, NULL);
-	if (!directory)
-	{
-		g_remove(path);
-		return;
-	}
-	while ((name = g_dir_read_name(directory)) != NULL)
-	{
-		gchar *child = g_build_filename(path, name, NULL);
-
-		if (g_file_test(child, G_FILE_TEST_IS_DIR) &&
-		    !g_file_test(child, G_FILE_TEST_IS_SYMLINK))
-			remove_tree(child);
-		else
-			g_remove(child);
-		g_free(child);
-	}
-	g_dir_close(directory);
-	g_rmdir(path);
-}
-
-static void record_combo_error(GoldenCapture *capture, guint combo_index,
-			       guint window_index, const gchar *message)
-{
-	guint image_index = combo_index * GOLDEN_WINDOW_COUNT + window_index;
-
-	if (!capture->errors[image_index])
-		capture->errors[image_index] = g_strdup(message);
-}
-
-static void capture_combo(Display *display, const gchar *binary,
-			  guint combo_index, GoldenCapture *capture)
-{
-	const GoldenCombo *combo = &golden_combos[combo_index];
-	GoldenLaunch launch = { 0, FALSE, 0 };
-	GError *error = NULL;
-	gchar *home;
-	guint w;
-
-	home = g_dir_make_tmp("xmms-golden-XXXXXX", NULL);
-	if (!home)
-	{
-		for (w = 0; w < GOLDEN_WINDOW_COUNT; w++)
-			record_combo_error(capture, combo_index, w,
-					   "cannot create a temporary HOME");
-		return;
-	}
-	if (!write_config(home, combo, &error))
-	{
-		for (w = 0; w < GOLDEN_WINDOW_COUNT; w++)
-			record_combo_error(capture, combo_index, w,
-					   error->message);
-		g_clear_error(&error);
-		remove_tree(home);
-		g_free(home);
-		return;
-	}
-
-	XSync(display, False);
-	unexpected_x_error = 0;
-
-	if (!launch_xmms(binary, home, &launch, &error))
-	{
-		for (w = 0; w < GOLDEN_WINDOW_COUNT; w++)
-			record_combo_error(capture, combo_index, w,
-					   error->message);
-		g_clear_error(&error);
-		remove_tree(home);
-		g_free(home);
-		return;
-	}
-
-	for (w = 0; w < GOLDEN_WINDOW_COUNT; w++)
-	{
-		const GoldenWindow *window = &golden_windows[w];
-		guint image_index = combo_index * GOLDEN_WINDOW_COUNT + w;
-		guint expect_w, expect_h, got_w = 0, got_h = 0;
-		XWindowAttributes attributes;
-		XImage *image;
-		Window xwindow;
-
-		expected_size(window, combo, &expect_w, &expect_h);
-		xwindow = wait_for_window(display, window->title, &launch);
-		if (xwindow == None)
-		{
-			gchar *message;
-
-			if (launch_exited(&launch))
-				message = g_strdup_printf(
-					"XMMS exited with status %d before "
-					"the %s window appeared",
-					launch.status, window->title);
-			else
-				message = g_strdup_printf(
-					"the %s window never appeared",
-					window->title);
-			record_combo_error(capture, combo_index, w, message);
-			g_free(message);
-			continue;
-		}
-		if (!wait_for_geometry(display, xwindow, expect_w, expect_h,
-				       &got_w, &got_h))
-		{
-			gchar *message = g_strdup_printf(
-				"the %s window is %ux%u, expected %ux%u",
-				window->title, got_w, got_h,
-				expect_w, expect_h);
-
-			record_combo_error(capture, combo_index, w, message);
-			g_free(message);
-			continue;
-		}
-		if (!XGetWindowAttributes(display, xwindow, &attributes) ||
-		    attributes.x < 0 || attributes.y < 0 ||
-		    attributes.x + (gint) expect_w >
-		    DisplayWidth(display, DefaultScreen(display)) ||
-		    attributes.y + (gint) expect_h >
-		    DisplayHeight(display, DefaultScreen(display)))
-		{
-			record_combo_error(capture, combo_index, w,
-					   "the window lies off-screen");
-			continue;
-		}
-		image = capture_settled_image(display, xwindow, expect_w,
-					      expect_h, &error);
-		if (!image)
-		{
-			record_combo_error(capture, combo_index, w,
-					   error->message);
-			g_clear_error(&error);
-			continue;
-		}
-		capture->images[image_index] = ximage_to_pixbuf(image);
-		XDestroyImage(image);
-		if (!capture->images[image_index])
-			record_combo_error(capture, combo_index, w,
-					   "out of memory converting pixels");
-	}
-
-	XSync(display, False);
-	if (unexpected_x_error != 0)
-	{
-		gchar *message = g_strdup_printf("X error %d during capture",
-						 unexpected_x_error);
-
-		for (w = 0; w < GOLDEN_WINDOW_COUNT; w++)
-		{
-			guint image_index = combo_index *
-					    GOLDEN_WINDOW_COUNT + w;
-
-			if (!capture->errors[image_index])
-			{
-				g_clear_object(&capture->images[image_index]);
-				capture->errors[image_index] =
-					g_strdup(message);
-			}
-		}
-		g_free(message);
-	}
-
-	if (!launch_exited(&launch))
-		terminate_child(launch.pid);
-	g_spawn_close_pid(launch.pid);
-	remove_tree(home);
-	g_free(home);
-}
-
-static void capture_all(const gchar *binary, GoldenCapture *capture)
-{
-	Display *display;
-	guint combo;
-
-	capture->binary = binary;
-	capture->attempted = TRUE;
-
-	display = XOpenDisplay(xvfb_display);
-	if (!display)
-	{
-		for (combo = 0; combo < GOLDEN_IMAGE_COUNT; combo++)
-		{
-			if (!capture->errors[combo])
-				capture->errors[combo] =
-					g_strdup("cannot open the X display");
-		}
-		return;
-	}
-
-	for (combo = 0; combo < GOLDEN_COMBO_COUNT; combo++)
-		capture_combo(display, binary, combo, capture);
-
-	XCloseDisplay(display);
-}
-
-static void free_capture(GoldenCapture *capture)
-{
-	guint index;
-
-	for (index = 0; index < GOLDEN_IMAGE_COUNT; index++)
-	{
-		g_clear_object(&capture->images[index]);
-		g_free(capture->errors[index]);
-		capture->errors[index] = NULL;
-	}
-	capture->attempted = FALSE;
-}
-
 
 static void run_settle_policy_test(void)
 {
@@ -787,51 +96,9 @@ static gchar *linked_binary_path(const gchar *path)
 	return elf;
 }
 
-
-static gboolean pixel_diff(GdkPixbuf *baseline, GdkPixbuf *capture,
-			   guint *differing, guint *first_x, guint *first_y)
-{
-	guint width = gdk_pixbuf_get_width(baseline);
-	guint height = gdk_pixbuf_get_height(baseline);
-	gint stride_a = gdk_pixbuf_get_rowstride(baseline);
-	gint stride_b = gdk_pixbuf_get_rowstride(capture);
-	const guchar *pixels_a = gdk_pixbuf_get_pixels(baseline);
-	const guchar *pixels_b = gdk_pixbuf_get_pixels(capture);
-	gboolean equal = TRUE;
-	guint x, y;
-
-	*differing = 0;
-	*first_x = 0;
-	*first_y = 0;
-	for (y = 0; y < height; y++)
-	{
-		const guchar *row_a = pixels_a + y * stride_a;
-		const guchar *row_b = pixels_b + y * stride_b;
-
-		if (memcmp(row_a, row_b, width * 3) == 0)
-			continue;
-		equal = FALSE;
-		for (x = 0; x < width; x++)
-		{
-			if (row_a[x * 3] == row_b[x * 3] &&
-			    row_a[x * 3 + 1] == row_b[x * 3 + 1] &&
-			    row_a[x * 3 + 2] == row_b[x * 3 + 2])
-				continue;
-			if (*differing == 0)
-			{
-				*first_x = x;
-				*first_y = y;
-			}
-			(*differing)++;
-		}
-	}
-
-	return equal;
-}
-
 static void run_parity_test(void)
 {
-	const GoldenCapture *capture = &build_capture;
+	const GoldenCapture *capture = build_capture;
 	const gchar *binary = capture->binary;
 	gchar *elf, *contents = NULL;
 	gchar *reason = NULL;
@@ -869,8 +136,8 @@ static void run_parity_test(void)
 		return;
 	}
 
-	if (!build_capture.attempted)
-		capture_all(build_capture.binary, &build_capture);
+	if (!build_capture->attempted)
+		golden_capture_all(xvfb_display, build_capture);
 
 	for (index = 0; index < GOLDEN_IMAGE_COUNT; index++)
 	{
@@ -885,7 +152,7 @@ static void run_parity_test(void)
 
 	for (index = 0; index < GOLDEN_IMAGE_COUNT; index++)
 	{
-		gchar *name = image_name(index);
+		gchar *name = golden_capture_image_name(index);
 		gchar *png_name = g_strconcat(name, ".png", NULL);
 		gchar *path = g_build_filename(GOLDEN_BASELINE_DIR, png_name,
 					       NULL);
@@ -941,8 +208,8 @@ static void run_parity_test(void)
 					       capture->images[index]));
 			problems++;
 		}
-		else if (!pixel_diff(baseline, capture->images[index],
-				    &differing, &first_x, &first_y))
+		else if (!test_pixel_diff(baseline, capture->images[index],
+					  &differing, &first_x, &first_y))
 		{
 			g_test_message("pixel mismatch for %s: %u of %u "
 				       "pixels differ, first at %u,%u", name,
@@ -965,7 +232,6 @@ static void run_parity_test(void)
 		g_test_fail();
 }
 
-
 static void register_tests(void)
 {
 	g_test_add_func("/golden-parity/settle-policy",
@@ -973,106 +239,30 @@ static void register_tests(void)
 	g_test_add_func("/golden-parity/current-build", run_parity_test);
 }
 
-static int run_capture_mode(int argc, char **argv)
-{
-	GoldenCapture capture;
-	const gchar *binary;
-	const gchar *outdir;
-	guint index;
-	guint failed = 0;
-
-	if (argc != 4)
-	{
-		fprintf(stderr, "usage: %s --capture <xmms-binary> "
-			"<output-dir>\n", argv[0]);
-		return 2;
-	}
-	binary = argv[2];
-	outdir = argv[3];
-	if (!g_file_test(binary, G_FILE_TEST_IS_EXECUTABLE))
-	{
-		fprintf(stderr, "error: %s is not executable\n", binary);
-		return 2;
-	}
-
-	memset(&capture, 0, sizeof(capture));
-	XSetErrorHandler(record_x_error);
-	if (!start_xvfb(SCREEN_GEOMETRY, &xvfb_pid, &xvfb_display))
-	{
-		fprintf(stderr, "error: Xvfb is not available\n");
-		return 1;
-	}
-
-	capture_all(binary, &capture);
-	g_mkdir_with_parents(outdir, 0755);
-	for (index = 0; index < GOLDEN_IMAGE_COUNT; index++)
-	{
-		gchar *name = image_name(index);
-		gchar *png_name = g_strconcat(name, ".png", NULL);
-		gchar *path = g_build_filename(outdir, png_name, NULL);
-		GError *error = NULL;
-
-		if (capture.errors[index])
-		{
-			fprintf(stderr, "FAILED %s: %s\n", name,
-				capture.errors[index]);
-			failed++;
-		}
-		else if (!gdk_pixbuf_save(capture.images[index], path, "png",
-					  &error, NULL))
-		{
-			fprintf(stderr, "FAILED %s: %s\n", name, error->message);
-			g_clear_error(&error);
-			failed++;
-		}
-		else
-			printf("%s\n", path);
-		g_free(path);
-		g_free(png_name);
-		g_free(name);
-	}
-
-	terminate_child(xvfb_pid);
-	g_spawn_close_pid(xvfb_pid);
-	g_free(xvfb_display);
-	xvfb_display = NULL;
-	free_capture(&capture);
-
-	if (failed)
-	{
-		fprintf(stderr, "%u of %u captures failed\n", failed,
-			(guint) GOLDEN_IMAGE_COUNT);
-		return 1;
-	}
-	printf("captured %u images into %s\n",
-	       (guint) GOLDEN_IMAGE_COUNT, outdir);
-	return 0;
-}
-
 int main(int argc, char **argv)
 {
 	gint result;
 
 	if (argc >= 2 && !strcmp(argv[1], "--capture"))
-		return run_capture_mode(argc, argv);
+		return golden_capture_run_mode(argc, argv);
 
 	g_test_init(&argc, &argv, NULL);
-	XSetErrorHandler(record_x_error);
+	XSetErrorHandler(test_record_x_error);
 
-	build_capture.binary = XMMS_BINARY;
+	build_capture = golden_capture_new(XMMS_BINARY, GOLDEN_IMAGE_COUNT);
 	register_tests();
 
-	xvfb_available = start_xvfb(SCREEN_GEOMETRY, &xvfb_pid, &xvfb_display);
+	xvfb_available = test_start_xvfb_with_pdeathsig(GOLDEN_SCREEN_GEOMETRY,
+							&xvfb_pid,
+							&xvfb_display, TRUE);
 
 	result = g_test_run();
 
 	if (xvfb_available)
-	{
-		terminate_child(xvfb_pid);
-		g_spawn_close_pid(xvfb_pid);
-	}
+		test_terminate_child_attempts(xvfb_pid, GOLDEN_WAIT_ATTEMPTS,
+					      GOLDEN_WAIT_DELAY_US);
 	g_free(xvfb_display);
-	free_capture(&build_capture);
+	golden_capture_free(build_capture);
 
 	return result;
 }
