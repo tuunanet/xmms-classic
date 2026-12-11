@@ -126,6 +126,9 @@
 /* Define to 1 if you have the <GL/gl.h> header file. */
 #undef HAVE_GL_GL_H
 
+/* Define to build the gtk-mcp debug agent */
+#undef HAVE_GTK_MCP
+
 /* Define if you have the iconv() function. */
 #undef HAVE_ICONV
 

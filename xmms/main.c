@@ -5077,7 +5077,7 @@ int main(int argc, char **argv)
 	if (options.quit)
 		return 0;
 
-
+	gtk_mcp_init();
 	check_wm_hints();
 	check_pposition();
 
