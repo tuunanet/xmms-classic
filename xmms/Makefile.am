@@ -15,7 +15,15 @@ INCLUDES = @GTK_CFLAGS@ @XMMS_DEFINES@ @ARCH_DEFINES@ @GTK_MCP_CFLAGS@ \
 
 xmms_SOURCES =  bmp.c bmp.h \
 skin.c skin.h \
-util.c util.h \
+util.h \
+util_config.c util_config.h \
+util_text.c util_text.h \
+util_font.c util_font.h \
+util_scale.c util_scale.h \
+util_menu.c util_menu.h \
+util_dialog.c util_dialog.h \
+util_addurl.c util_addurl.h \
+util_filebrowser.c util_filebrowser.h \
 bitmapfont.c bitmapfont.h \
 output.c output.h \
 fft.c fft.h \

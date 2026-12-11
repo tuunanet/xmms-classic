@@ -30,7 +30,7 @@
 #include "id3v2-write.h"
 #include <X11/Xlib.h>
 #include "xmms/widget.h"
-#include "xmms/util.h"
+#include "xmms/util_dialog.h"
 
 static GtkWidget *window = NULL;
 static GtkWidget *filename_entry, *id3_frame;

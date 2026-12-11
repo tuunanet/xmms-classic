@@ -102,7 +102,8 @@ xmms/sm.c
 xmms/svis.c
 xmms/tbutton.c
 xmms/textbox.c
-xmms/util.c
+xmms/util_addurl.c
+xmms/util_filebrowser.c
 xmms/vis.c
 xmms/visualization.c
 xmms/widget.c

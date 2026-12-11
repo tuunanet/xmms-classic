@@ -54,5 +54,4 @@ xmms/pluginenum.c	506
 xmms/prefswin.c	1456
 xmms/skin.c	939
 xmms/textbox.c	549
-xmms/util.c	1289
 xmms/widget.c	723

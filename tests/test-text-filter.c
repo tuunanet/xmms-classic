@@ -2,11 +2,7 @@
 #include <glib.h>
 #include <string.h>
 
-#include "../xmms/xmms.h"
-#include "../xmms/util.h"
-
-Config cfg;
-
+#include "../xmms/util_text.h"
 
 static void test_filters_typographic_punctuation(void)
 {

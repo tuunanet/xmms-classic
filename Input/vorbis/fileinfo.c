@@ -42,7 +42,7 @@
 #include "vcedit.h"
 #include <X11/Xlib.h>
 #include "xmms/widget.h"
-#include "xmms/util.h"
+#include "xmms/util_dialog.h"
 
 static struct vte_struct {
 	FILE *in;

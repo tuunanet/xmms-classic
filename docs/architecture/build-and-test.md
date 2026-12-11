@@ -155,7 +155,7 @@ flowchart LR
 | Test | Focus |
 | --- | --- |
 | `test-xentry` | `libxmms` entry word-motion / UTF-8 |
-| `test-filebrowser` | file browser helpers in `xmms/util.c` |
+| `test-filebrowser` | file browser helpers in `xmms/util_filebrowser.c` |
 | `test-font-load` | font fallback helpers |
 | `test-popup-position` | menu/popup coordinate helpers (needs X11) |
 | `test-pluginenum` | plugin scan/classify with **fixture** `.so` under `tests/test-plugins` |
