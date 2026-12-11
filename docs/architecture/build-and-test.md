@@ -77,8 +77,40 @@ See [plugin-system.md](plugin-system.md) for search order and basename shadowing
 | `--disable-esd` | Skip ESD output (common in CI) |
 | Vorbis / MikMod / OpenGL | Optional Input / Vis plugins |
 | SIMD / IPv6 | Optional code paths |
+| `--enable-gtk-mcp` | [gtk-mcp](https://github.com/alex-oleshkevich/gtk-mcp) debug agent (default off) |
 
 Exact flags live in `./configure --help` and [README](../../README.md).
+
+### gtk-mcp debug agent
+
+`--enable-gtk-mcp` links the optional
+[gtk-mcp](https://github.com/alex-oleshkevich/gtk-mcp) agent into the player,
+so a coding agent can inspect and drive a running instance: read the widget
+tree, check layout and CSS, click and type, and capture widget PNGs. The flag
+is off by default; leave it off in release builds, because the agent can read
+and change the running UI.
+
+`configure` first looks for a `gtk-mcp-agent` pkg-config module, then for
+`gtk-mcp-agent.h` and `libgtk_mcp_agent_capi` in the normal search paths.
+`--with-gtk-mcp-prefix=DIR` names a prefix that has them under `include/` and
+`lib/`. The upstream installer provides the broker and the shared library but
+not the header, so copy that from a checkout:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/alex-oleshkevich/gtk-mcp/main/install.sh | sh
+
+# from a gtk-mcp checkout:
+install -m 644 crates/gtk-mcp-agent-capi/include/gtk-mcp-agent.h ~/.local/include/
+
+./configure --enable-gtk-mcp --with-gtk-mcp-prefix="$HOME/.local"
+make
+LD_LIBRARY_PATH="$HOME/.local/lib" ./xmms/xmms &
+gtk-mcp apps
+```
+
+The link step does not add an rpath, so the loader must find
+`libgtk_mcp_agent_capi.so`: use `LD_LIBRARY_PATH` for a `$HOME/.local`
+install, or install the library where the loader looks.
 
 ---
 

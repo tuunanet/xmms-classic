@@ -895,6 +895,8 @@ LIBICONV
 CPP
 XMKMF
 SM_LIBS
+GTK_MCP_LIBS
+GTK_MCP_CFLAGS
 XMMS_PATH
 GTK_LIBS
 GTK_CFLAGS
@@ -1015,6 +1017,8 @@ ac_user_opts='
 enable_option_checking
 enable_one_plugin_dir
 enable_user_plugin_dir
+enable_gtk_mcp
+with_gtk_mcp_prefix
 with_dev_dsp
 with_dev_mixer
 with_cdda_device
@@ -1080,6 +1084,8 @@ PKG_CONFIG_PATH
 PKG_CONFIG_LIBDIR
 GTK_CFLAGS
 GTK_LIBS
+GTK_MCP_CFLAGS
+GTK_MCP_LIBS
 XMKMF
 CPP'
 ac_subdirs_all='libxmms'
@@ -1713,6 +1719,7 @@ Optional Features:
   --enable-FEATURE[=ARG]  include FEATURE [ARG=yes]
   --enable-one-plugin-dir  use a single plugin dir default=no
   --disable-user-plugin-dir disable per-user plugin dir
+  --enable-gtk-mcp        build the gtk-mcp debug agent default=no
   --disable-dependency-tracking  speeds up one-time build
   --enable-dependency-tracking   do not reject slow dependency extractors
   --enable-static[=PKGS]  build static libraries [default=no]
@@ -1739,6 +1746,7 @@ Optional Features:
 Optional Packages:
   --with-PACKAGE[=ARG]    use PACKAGE [ARG=yes]
   --without-PACKAGE       do not use PACKAGE (same as --with-PACKAGE=no)
+  --with-gtk-mcp-prefix=DIR  prefix holding the gtk-mcp agent library
   --with-dev-dsp=path     Path to OSS DSP data pipe, default is /dev/dsp.
   --with-dev-mixer=path   Path to OSS sound mixer, default is /dev/mixer.
   --with-cdda-device=path Path to default cdaudio device.
@@ -1789,6 +1797,10 @@ Some influential environment variables:
               path overriding pkg-config's built-in search path
   GTK_CFLAGS  C compiler flags for GTK, overriding pkg-config
   GTK_LIBS    linker flags for GTK, overriding pkg-config
+  GTK_MCP_CFLAGS
+              C compiler flags for GTK_MCP, overriding pkg-config
+  GTK_MCP_LIBS
+              linker flags for GTK_MCP, overriding pkg-config
   XMKMF       Path to xmkmf, Makefile generator for X Window System
   CPP         C preprocessor
 
@@ -4182,6 +4194,27 @@ then :
   enableval=$enable_user_plugin_dir;
 else case e in #(
   e) enable_user_plugin_dir="yes" ;;
+esac
+fi
+
+
+# Check whether --enable-gtk-mcp was given.
+if test ${enable_gtk_mcp+y}
+then :
+  enableval=$enable_gtk_mcp;
+else case e in #(
+  e) enable_gtk_mcp="no" ;;
+esac
+fi
+
+
+
+# Check whether --with-gtk-mcp-prefix was given.
+if test ${with_gtk_mcp_prefix+y}
+then :
+  withval=$with_gtk_mcp_prefix; gtk_mcp_prefix="$withval"
+else case e in #(
+  e) gtk_mcp_prefix="" ;;
 esac
 fi
 
@@ -6946,7 +6979,7 @@ ia64-*-hpux*)
   ;;
 *-*-irix6*)
   # Find out which ABI we are using.
-  echo '#line 6949 "configure"' > conftest.$ac_ext
+  echo '#line 6982 "configure"' > conftest.$ac_ext
   if { { eval echo "\"\$as_me\":${as_lineno-$LINENO}: \"$ac_compile\""; } >&5
   (eval $ac_compile) 2>&5
   ac_status=$?
@@ -8994,11 +9027,11 @@ else case e in #(
    -e 's:.*FLAGS}\{0,1\} :&$lt_compiler_flag :; t' \
    -e 's: [^ ]*conftest\.: $lt_compiler_flag&:; t' \
    -e 's:$: $lt_compiler_flag:'`
-   (eval echo "\"\$as_me:8997: $lt_compile\"" >&5)
+   (eval echo "\"\$as_me:9030: $lt_compile\"" >&5)
    (eval "$lt_compile" 2>conftest.err)
    ac_status=$?
    cat conftest.err >&5
-   echo "$as_me:9001: \$? = $ac_status" >&5
+   echo "$as_me:9034: \$? = $ac_status" >&5
    if (exit $ac_status) && test -s "$ac_outfile"; then
      # The compiler can only warn and ignore the option if not recognized
      # So say no if there are warnings other than the usual output.
@@ -9264,11 +9297,11 @@ else case e in #(
    -e 's:.*FLAGS}\{0,1\} :&$lt_compiler_flag :; t' \
    -e 's: [^ ]*conftest\.: $lt_compiler_flag&:; t' \
    -e 's:$: $lt_compiler_flag:'`
-   (eval echo "\"\$as_me:9267: $lt_compile\"" >&5)
+   (eval echo "\"\$as_me:9300: $lt_compile\"" >&5)
    (eval "$lt_compile" 2>conftest.err)
    ac_status=$?
    cat conftest.err >&5
-   echo "$as_me:9271: \$? = $ac_status" >&5
+   echo "$as_me:9304: \$? = $ac_status" >&5
    if (exit $ac_status) && test -s "$ac_outfile"; then
      # The compiler can only warn and ignore the option if not recognized
      # So say no if there are warnings other than the usual output.
@@ -9372,11 +9405,11 @@ else case e in #(
    -e 's:.*FLAGS}\{0,1\} :&$lt_compiler_flag :; t' \
    -e 's: [^ ]*conftest\.: $lt_compiler_flag&:; t' \
    -e 's:$: $lt_compiler_flag:'`
-   (eval echo "\"\$as_me:9375: $lt_compile\"" >&5)
+   (eval echo "\"\$as_me:9408: $lt_compile\"" >&5)
    (eval "$lt_compile" 2>out/conftest.err)
    ac_status=$?
    cat out/conftest.err >&5
-   echo "$as_me:9379: \$? = $ac_status" >&5
+   echo "$as_me:9412: \$? = $ac_status" >&5
    if (exit $ac_status) && test -s out/conftest2.$ac_objext
    then
      # The compiler can only warn and ignore the option if not recognized
@@ -11382,7 +11415,7 @@ else
   lt_dlunknown=0; lt_dlno_uscore=1; lt_dlneed_uscore=2
   lt_status=$lt_dlunknown
   cat > conftest.$ac_ext <<EOF
-#line 11385 "configure"
+#line 11418 "configure"
 #include "confdefs.h"
 
 #if HAVE_DLFCN_H
@@ -11484,7 +11517,7 @@ else
   lt_dlunknown=0; lt_dlno_uscore=1; lt_dlneed_uscore=2
   lt_status=$lt_dlunknown
   cat > conftest.$ac_ext <<EOF
-#line 11487 "configure"
+#line 11520 "configure"
 #include "confdefs.h"
 
 #if HAVE_DLFCN_H
@@ -13775,11 +13808,11 @@ else case e in #(
    -e 's:.*FLAGS}\{0,1\} :&$lt_compiler_flag :; t' \
    -e 's: [^ ]*conftest\.: $lt_compiler_flag&:; t' \
    -e 's:$: $lt_compiler_flag:'`
-   (eval echo "\"\$as_me:13778: $lt_compile\"" >&5)
+   (eval echo "\"\$as_me:13811: $lt_compile\"" >&5)
    (eval "$lt_compile" 2>conftest.err)
    ac_status=$?
    cat conftest.err >&5
-   echo "$as_me:13782: \$? = $ac_status" >&5
+   echo "$as_me:13815: \$? = $ac_status" >&5
    if (exit $ac_status) && test -s "$ac_outfile"; then
      # The compiler can only warn and ignore the option if not recognized
      # So say no if there are warnings other than the usual output.
@@ -13883,11 +13916,11 @@ else case e in #(
    -e 's:.*FLAGS}\{0,1\} :&$lt_compiler_flag :; t' \
    -e 's: [^ ]*conftest\.: $lt_compiler_flag&:; t' \
    -e 's:$: $lt_compiler_flag:'`
-   (eval echo "\"\$as_me:13886: $lt_compile\"" >&5)
+   (eval echo "\"\$as_me:13919: $lt_compile\"" >&5)
    (eval "$lt_compile" 2>out/conftest.err)
    ac_status=$?
    cat out/conftest.err >&5
-   echo "$as_me:13890: \$? = $ac_status" >&5
+   echo "$as_me:13923: \$? = $ac_status" >&5
    if (exit $ac_status) && test -s out/conftest2.$ac_objext
    then
      # The compiler can only warn and ignore the option if not recognized
@@ -15446,11 +15479,11 @@ else case e in #(
    -e 's:.*FLAGS}\{0,1\} :&$lt_compiler_flag :; t' \
    -e 's: [^ ]*conftest\.: $lt_compiler_flag&:; t' \
    -e 's:$: $lt_compiler_flag:'`
-   (eval echo "\"\$as_me:15449: $lt_compile\"" >&5)
+   (eval echo "\"\$as_me:15482: $lt_compile\"" >&5)
    (eval "$lt_compile" 2>conftest.err)
    ac_status=$?
    cat conftest.err >&5
-   echo "$as_me:15453: \$? = $ac_status" >&5
+   echo "$as_me:15486: \$? = $ac_status" >&5
    if (exit $ac_status) && test -s "$ac_outfile"; then
      # The compiler can only warn and ignore the option if not recognized
      # So say no if there are warnings other than the usual output.
@@ -15554,11 +15587,11 @@ else case e in #(
    -e 's:.*FLAGS}\{0,1\} :&$lt_compiler_flag :; t' \
    -e 's: [^ ]*conftest\.: $lt_compiler_flag&:; t' \
    -e 's:$: $lt_compiler_flag:'`
-   (eval echo "\"\$as_me:15557: $lt_compile\"" >&5)
+   (eval echo "\"\$as_me:15590: $lt_compile\"" >&5)
    (eval "$lt_compile" 2>out/conftest.err)
    ac_status=$?
    cat out/conftest.err >&5
-   echo "$as_me:15561: \$? = $ac_status" >&5
+   echo "$as_me:15594: \$? = $ac_status" >&5
    if (exit $ac_status) && test -s out/conftest2.$ac_objext
    then
      # The compiler can only warn and ignore the option if not recognized
@@ -17703,11 +17736,11 @@ else case e in #(
    -e 's:.*FLAGS}\{0,1\} :&$lt_compiler_flag :; t' \
    -e 's: [^ ]*conftest\.: $lt_compiler_flag&:; t' \
    -e 's:$: $lt_compiler_flag:'`
-   (eval echo "\"\$as_me:17706: $lt_compile\"" >&5)
+   (eval echo "\"\$as_me:17739: $lt_compile\"" >&5)
    (eval "$lt_compile" 2>conftest.err)
    ac_status=$?
    cat conftest.err >&5
-   echo "$as_me:17710: \$? = $ac_status" >&5
+   echo "$as_me:17743: \$? = $ac_status" >&5
    if (exit $ac_status) && test -s "$ac_outfile"; then
      # The compiler can only warn and ignore the option if not recognized
      # So say no if there are warnings other than the usual output.
@@ -17973,11 +18006,11 @@ else case e in #(
    -e 's:.*FLAGS}\{0,1\} :&$lt_compiler_flag :; t' \
    -e 's: [^ ]*conftest\.: $lt_compiler_flag&:; t' \
    -e 's:$: $lt_compiler_flag:'`
-   (eval echo "\"\$as_me:17976: $lt_compile\"" >&5)
+   (eval echo "\"\$as_me:18009: $lt_compile\"" >&5)
    (eval "$lt_compile" 2>conftest.err)
    ac_status=$?
    cat conftest.err >&5
-   echo "$as_me:17980: \$? = $ac_status" >&5
+   echo "$as_me:18013: \$? = $ac_status" >&5
    if (exit $ac_status) && test -s "$ac_outfile"; then
      # The compiler can only warn and ignore the option if not recognized
      # So say no if there are warnings other than the usual output.
@@ -18081,11 +18114,11 @@ else case e in #(
    -e 's:.*FLAGS}\{0,1\} :&$lt_compiler_flag :; t' \
    -e 's: [^ ]*conftest\.: $lt_compiler_flag&:; t' \
    -e 's:$: $lt_compiler_flag:'`
-   (eval echo "\"\$as_me:18084: $lt_compile\"" >&5)
+   (eval echo "\"\$as_me:18117: $lt_compile\"" >&5)
    (eval "$lt_compile" 2>out/conftest.err)
    ac_status=$?
    cat out/conftest.err >&5
-   echo "$as_me:18088: \$? = $ac_status" >&5
+   echo "$as_me:18121: \$? = $ac_status" >&5
    if (exit $ac_status) && test -s out/conftest2.$ac_objext
    then
      # The compiler can only warn and ignore the option if not recognized
@@ -21227,6 +21260,128 @@ printf "%s\n" "$XMMS_PATH" >&6; }
 else
   { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: no" >&5
 printf "%s\n" "no" >&6; }
+fi
+
+
+
+
+GTK_MCP_CFLAGS=${GTK_MCP_CFLAGS-}
+GTK_MCP_LIBS=${GTK_MCP_LIBS-}
+if test "x$enable_gtk_mcp" = "xyes"; then
+				if test -z "$GTK_MCP_CFLAGS" && test -z "$GTK_MCP_LIBS"; then
+
+pkg_failed=no
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for gtk-mcp-agent >= 0.3.1" >&5
+printf %s "checking for gtk-mcp-agent >= 0.3.1... " >&6; }
+
+if test -n "$GTK_MCP_CFLAGS"; then
+    pkg_cv_GTK_MCP_CFLAGS="$GTK_MCP_CFLAGS"
+ elif test -n "$PKG_CONFIG"; then
+    if test -n "$PKG_CONFIG" && \
+    { { printf "%s\n" "$as_me:${as_lineno-$LINENO}: \$PKG_CONFIG --exists --print-errors \"gtk-mcp-agent >= 0.3.1\""; } >&5
+  ($PKG_CONFIG --exists --print-errors "gtk-mcp-agent >= 0.3.1") 2>&5
+  ac_status=$?
+  printf "%s\n" "$as_me:${as_lineno-$LINENO}: \$? = $ac_status" >&5
+  test $ac_status = 0; }; then
+  pkg_cv_GTK_MCP_CFLAGS=`$PKG_CONFIG --cflags "gtk-mcp-agent >= 0.3.1" 2>/dev/null`
+		      test "x$?" != "x0" && pkg_failed=yes
+else
+  pkg_failed=yes
+fi
+ else
+    pkg_failed=untried
+fi
+if test -n "$GTK_MCP_LIBS"; then
+    pkg_cv_GTK_MCP_LIBS="$GTK_MCP_LIBS"
+ elif test -n "$PKG_CONFIG"; then
+    if test -n "$PKG_CONFIG" && \
+    { { printf "%s\n" "$as_me:${as_lineno-$LINENO}: \$PKG_CONFIG --exists --print-errors \"gtk-mcp-agent >= 0.3.1\""; } >&5
+  ($PKG_CONFIG --exists --print-errors "gtk-mcp-agent >= 0.3.1") 2>&5
+  ac_status=$?
+  printf "%s\n" "$as_me:${as_lineno-$LINENO}: \$? = $ac_status" >&5
+  test $ac_status = 0; }; then
+  pkg_cv_GTK_MCP_LIBS=`$PKG_CONFIG --libs "gtk-mcp-agent >= 0.3.1" 2>/dev/null`
+		      test "x$?" != "x0" && pkg_failed=yes
+else
+  pkg_failed=yes
+fi
+ else
+    pkg_failed=untried
+fi
+
+
+
+if test $pkg_failed = yes; then
+        { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: no" >&5
+printf "%s\n" "no" >&6; }
+
+if $PKG_CONFIG --atleast-pkgconfig-version 0.20; then
+        _pkg_short_errors_supported=yes
+else
+        _pkg_short_errors_supported=no
+fi
+        if test $_pkg_short_errors_supported = yes; then
+                GTK_MCP_PKG_ERRORS=`$PKG_CONFIG --short-errors --print-errors --cflags --libs "gtk-mcp-agent >= 0.3.1" 2>&1`
+        else
+                GTK_MCP_PKG_ERRORS=`$PKG_CONFIG --print-errors --cflags --libs "gtk-mcp-agent >= 0.3.1" 2>&1`
+        fi
+        # Put the nasty error message in config.log where it belongs
+        echo "$GTK_MCP_PKG_ERRORS" >&5
+
+        :
+elif test $pkg_failed = untried; then
+        { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: no" >&5
+printf "%s\n" "no" >&6; }
+        :
+else
+        GTK_MCP_CFLAGS=$pkg_cv_GTK_MCP_CFLAGS
+        GTK_MCP_LIBS=$pkg_cv_GTK_MCP_LIBS
+        { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: yes" >&5
+printf "%s\n" "yes" >&6; }
+
+fi
+	fi
+	if test -z "$GTK_MCP_LIBS"; then
+		if test -n "$gtk_mcp_prefix"; then
+			if test -z "$GTK_MCP_CFLAGS"; then
+				GTK_MCP_CFLAGS="-I$gtk_mcp_prefix/include"
+			fi
+			GTK_MCP_LIBS="-L$gtk_mcp_prefix/lib -lgtk_mcp_agent_capi"
+		else
+			GTK_MCP_LIBS="-lgtk_mcp_agent_capi"
+		fi
+	fi
+	CPPFLAGS_save=$CPPFLAGS
+	LIBS_save=$LIBS
+	CPPFLAGS="$CPPFLAGS $GTK_MCP_CFLAGS $GTK_CFLAGS"
+	LIBS="$GTK_MCP_LIBS $GTK_LIBS $LIBS"
+	cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+/* end confdefs.h.  */
+#include <gtk-mcp-agent.h>
+int
+main (void)
+{
+gtk_mcp_agent_attach ((GtkApplication *) 0);
+  ;
+  return 0;
+}
+_ACEOF
+if ac_fn_c_try_link "$LINENO"
+then :
+
+else case e in #(
+  e) as_fn_error $? "*** gtk-mcp agent not found - install it, or pass --with-gtk-mcp-prefix=DIR ***" "$LINENO" 5 ;;
+esac
+fi
+rm -f core conftest.err conftest.$ac_objext conftest.beam \
+    conftest$ac_exeext conftest.$ac_ext
+	CPPFLAGS=$CPPFLAGS_save
+	LIBS=$LIBS_save
+
+printf "%s\n" "#define HAVE_GTK_MCP 1" >>confdefs.h
+
+	{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: gtk-mcp debug agent: $GTK_MCP_CFLAGS $GTK_MCP_LIBS" >&5
+printf "%s\n" "$as_me: gtk-mcp debug agent: $GTK_MCP_CFLAGS $GTK_MCP_LIBS" >&6;}
 fi
 
 

@@ -21,6 +21,10 @@ for XMMS Classic.
   captures from `tests/baselines/` and the classic screenshot from
   `docs/images/`, and `.github/workflows/pages.yml` publishes it to the
   `xmms-classic.github.io` repository on merges to `main` that touch `site/`.
+- `--enable-gtk-mcp` builds the player with the
+  [gtk-mcp](https://github.com/alex-oleshkevich/gtk-mcp) debug agent, so a
+  coding agent can inspect and drive the running UI. Off by default; meant
+  for development builds only.
 
 ### Changed
 - The app now picks the X11 backend itself at startup
