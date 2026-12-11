@@ -14,6 +14,10 @@ managed by beads: `core.hooksPath` points at `.beads/hooks`.
 Work is tracked in bd (Beads), see `docs/agents/issue-tracker.md` for the workflow.
 Triage uses the five canonical roles as bd labels (`docs/agents/triage-labels.md`).
 
+# Debugging the project
+
+- Use `gtk-mcp` skill when inspecting, testing or debugging a running GTK4 application.
+
 ## Completing a task
 
 1. Keep changes limited to the assigned task.

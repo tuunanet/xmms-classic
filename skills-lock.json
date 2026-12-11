@@ -1,0 +1,26 @@
+{
+  "skills": {
+    "desktop-gnome": {
+      "commit": "bee4cfce58544ee4cb602cd12a4be61ee8956886",
+      "computedHash": "f8ceb051993509fe85985a595d06a2260d4a00df70ee994cfed019f5cf1e2ef1",
+      "skillPath": "skills/desktop/gnome/SKILL.md",
+      "source": "j4flmao/agent-skills",
+      "sourceType": "github"
+    },
+    "desktop-gtk": {
+      "commit": "bee4cfce58544ee4cb602cd12a4be61ee8956886",
+      "computedHash": "975c048361ff4384fb6cb67a182a7ab0ae9ec695f43637fdfe623b3a96224aba",
+      "skillPath": "skills/desktop/gtk/SKILL.md",
+      "source": "j4flmao/agent-skills",
+      "sourceType": "github"
+    },
+    "gtk-mcp": {
+      "commit": "f38941473e9940a778c5f3cad4901baa4d789e86",
+      "computedHash": "abf17f3f1e7e6b0b4b197202679858388e4602bfde356f9e79afbb3bf13634ef",
+      "skillPath": "skills/gtk-mcp/SKILL.md",
+      "source": "alex-oleshkevich/gtk-mcp",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
