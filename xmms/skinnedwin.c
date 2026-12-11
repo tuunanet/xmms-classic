@@ -120,7 +120,7 @@ static void sw_create_shell(SkinnedWindow * sw)
 	gtk_window_set_decorated(GTK_WINDOW(sw->window),
 				 cfg.show_wm_decorations);
 	gtk_window_set_title(GTK_WINDOW(sw->window), _(spec->title));
-	if (mainwin && mainwin != sw->window)
+	if (mainwin && spec->role != SKINNED_ROLE_PLAYER)
 		gtk_window_set_transient_for(GTK_WINDOW(sw->window),
 					     GTK_WINDOW(mainwin));
 
@@ -133,7 +133,6 @@ static void sw_create_shell(SkinnedWindow * sw)
 	gtk_widget_realize(sw->window);
 	if (spec->xclass)
 		sw_set_class_hint(sw->window, spec->xclass);
-	hint_set_skip_winlist(sw->window);
 	util_set_cursor(sw->window);
 
 	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(sw->area),
@@ -167,14 +166,19 @@ SkinnedWindow *skinnedwin_create(const SkinnedWindowSpec * spec)
 
 void skinnedwin_recreate(SkinnedWindow * sw)
 {
+	gboolean was_visible;
+
 	sw_check_thread();
 
+	was_visible = gtk_widget_get_visible(sw->window);
 	dock_window_list = g_list_remove(dock_window_list, sw->window);
 	gtk_window_destroy(GTK_WINDOW(sw->window));
 	sw->window = NULL;
 	sw->area = NULL;
 
 	sw_create_shell(sw);
+	if (was_visible)
+		gtk_widget_set_visible(sw->window, TRUE);
 
 	if (sw->spec->mask != SKINNED_MASK_NONE)
 		skinnedwin_set_shape_mask(sw);
@@ -276,11 +280,6 @@ void skinnedwin_set_shade(SkinnedWindow * sw, gboolean shaded)
 
 	skinnedwin_set_shape_mask(sw);
 	skinnedwin_draw(sw, TRUE);
-}
-
-void skinnedwin_shade_toggle(SkinnedWindow * sw)
-{
-	skinnedwin_set_shade(sw, !*sw->spec->shaded);
 }
 
 void skinnedwin_set_shape_mask(SkinnedWindow * sw)
@@ -399,23 +398,20 @@ void skinnedwin_raise(SkinnedWindow * sw)
 			     GDK_SURFACE_XID(surface));
 }
 
+gint skinnedwin_skin_width(SkinnedWindow * sw)
+{
+	return sw_skin_w(sw);
+}
+
+gint skinnedwin_skin_height(SkinnedWindow * sw)
+{
+	return sw_skin_h(sw);
+}
+
 void skinnedwin_apply_scale(SkinnedWindow * sw)
 {
 	if (sw->spec->apply_scale)
 		sw->spec->apply_scale(sw);
-}
-
-void skinnedwin_set_scale(SkinnedWindow * sw, gint extra_scale)
-{
-	gint scale = extra_scale + 1;
-
-	if (scale < 1)
-		scale = 1;
-
-	dock_resize(dock_window_list, sw->window, sw_skin_w(sw) * scale,
-		    sw_skin_h(sw) * scale);
-	skinnedwin_set_shape_mask(sw);
-	skinnedwin_draw(sw, TRUE);
 }
 
 void skinnedwin_resize_surface(SkinnedWindow * sw, gint skin_w, gint skin_h)
@@ -427,6 +423,19 @@ void skinnedwin_resize_surface(SkinnedWindow * sw, gint skin_w, gint skin_h)
 	if (old)
 		cairo_surface_destroy(old);
 	widget_list_change_surface(*sw->spec->widgets, *sw->spec->surface);
+}
+
+void skinnedwin_set_scale(SkinnedWindow * sw, gint scale_minus_one)
+{
+	gint scale = scale_minus_one + 1;
+
+	if (scale < 1)
+		scale = 1;
+
+	dock_resize(dock_window_list, sw->window, sw_skin_w(sw) * scale,
+		    sw_skin_h(sw) * scale);
+	skinnedwin_set_shape_mask(sw);
+	skinnedwin_draw(sw, TRUE);
 }
 
 static gboolean sw_xevent(GdkDisplay * display, gpointer xevent_data,
@@ -478,12 +487,3 @@ GtkWidget *skinnedwin_window(SkinnedWindow * sw)
 	return sw->window;
 }
 
-GtkWidget *skinnedwin_area(SkinnedWindow * sw)
-{
-	return sw->area;
-}
-
-cairo_surface_t *skinnedwin_surface(SkinnedWindow * sw)
-{
-	return *sw->spec->surface;
-}

@@ -81,7 +81,6 @@ void skinnedwin_show(SkinnedWindow * sw, gboolean show);
 void skinnedwin_real_show(SkinnedWindow * sw);
 void skinnedwin_real_hide(SkinnedWindow * sw);
 void skinnedwin_set_shade(SkinnedWindow * sw, gboolean shaded);
-void skinnedwin_shade_toggle(SkinnedWindow * sw);
 void skinnedwin_set_shape_mask(SkinnedWindow * sw);
 void skinnedwin_record_position(SkinnedWindow * sw);
 void skinnedwin_configure(SkinnedWindow * sw, WidgetEvent * event);
@@ -89,14 +88,12 @@ void skinnedwin_paint(SkinnedWindow * sw, cairo_t * cr);
 void skinnedwin_queue_redraw(SkinnedWindow * sw);
 void skinnedwin_draw(SkinnedWindow * sw, gboolean force);
 void skinnedwin_raise(SkinnedWindow * sw);
-void skinnedwin_set_scale(SkinnedWindow * sw, gint extra_scale);
+void skinnedwin_set_scale(SkinnedWindow * sw, gint scale_minus_one);
+void skinnedwin_resize_surface(SkinnedWindow * sw, gint skin_w, gint skin_h);
 void skinnedwin_set_scale_all(gboolean ds, gint target);
 void skinnedwin_resnap_startup(gboolean positions_scaled);
-void skinnedwin_resize_surface(SkinnedWindow * sw, gint skin_w, gint skin_h);
 void skinnedwin_xevent_init(void);
 
 GtkWidget *skinnedwin_window(SkinnedWindow * sw);
-GtkWidget *skinnedwin_area(SkinnedWindow * sw);
-cairo_surface_t *skinnedwin_surface(SkinnedWindow * sw);
 
 #endif

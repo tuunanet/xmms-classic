@@ -274,7 +274,7 @@ void playlistwin_set_shade_menu_cb(gboolean shaded)
 
 static void playlistwin_shade_toggle(void)
 {
-	skinnedwin_shade_toggle(playlist_sw);
+	playlistwin_set_shade(!cfg.playlist_shaded);
 }
 
 static void playlistwin_set_shade(gboolean shaded)
@@ -360,7 +360,6 @@ static void playlistwin_inverse_selection(void)
 static void playlistwin_resize(int width, int height)
 {
 	int bx, by, nw, nh;
-	cairo_surface_t *oldbg;
 	gboolean dummy;
 
 	bx = (width - 275) / 25;
@@ -411,18 +410,14 @@ static void playlistwin_resize(int width, int height)
 	else
 		hide_widget(playlistwin_vis);
 
-	oldbg = playlistwin_bg;
-	playlistwin_bg = cairo_image_surface_create(CAIRO_FORMAT_ARGB32,
-						    cfg.playlist_width,
-						    cfg.playlist_height);
-	widget_list_change_surface(playlistwin_wlist, playlistwin_bg);
+	skinnedwin_resize_surface(playlist_sw, cfg.playlist_width,
+				  cfg.playlist_height);
 	playlistwin_create_mask();
 
 	playlistwin_draw_frame();
 	draw_widget_list(playlistwin_wlist, &dummy, TRUE);
 	clear_widget_list_redraw(playlistwin_wlist);
 	playlistwin_queue_redraw();
-	cairo_surface_destroy(oldbg);
 }
 
 static gboolean playlistwin_resize_handler(gpointer data)
@@ -1888,6 +1883,7 @@ static void playlist_connect_events(SkinnedWindow * sw, GtkWidget * window,
 	playlistwin_area = area;
 
 	playlistwin_set_hints();
+	hint_set_skip_winlist(window);
 	util_set_cursor(window);
 	gtk_widget_insert_action_group(window, "pl",
 				       G_ACTION_GROUP(playlistwin_menu_actions));

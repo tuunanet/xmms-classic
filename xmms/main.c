@@ -4816,6 +4816,14 @@ static void first_run_layout(gint scale)
 	cfg.playlist_y = y + 116 * scale;
 }
 
+static void rescale_position(gint * x, gint * y, gdouble ratio)
+{
+	if (*x == -1)
+		return;
+	*x = (gint) rint(*x * ratio);
+	*y = (gint) rint(*y * ratio);
+}
+
 int main(int argc, char **argv)
 {
 	gboolean skin_autoscaled = FALSE;
@@ -4912,21 +4920,11 @@ int main(int argc, char **argv)
 		gdouble ratio = (gdouble) (cfg.doublesize + 1) /
 			saved_window_scale;
 
-		if (cfg.player_x != -1)
-		{
-			cfg.player_x = (gint) rint(cfg.player_x * ratio);
-			cfg.player_y = (gint) rint(cfg.player_y * ratio);
-		}
-		if (cfg.playlist_x != -1)
-		{
-			cfg.playlist_x = (gint) rint(cfg.playlist_x * ratio);
-			cfg.playlist_y = (gint) rint(cfg.playlist_y * ratio);
-		}
-		if (cfg.equalizer_x != -1)
-		{
-			cfg.equalizer_x = (gint) rint(cfg.equalizer_x * ratio);
-			cfg.equalizer_y = (gint) rint(cfg.equalizer_y * ratio);
-		}
+		rescale_position(&cfg.player_x, &cfg.player_y, ratio);
+		rescale_position(&cfg.playlist_x, &cfg.playlist_y, ratio);
+		if (cfg.eq_doublesize_linked)
+			rescale_position(&cfg.equalizer_x, &cfg.equalizer_y,
+					 ratio);
 	}
 	if (xmms_first_run)
 		first_run_layout(cfg.doublesize + 1);

@@ -214,9 +214,9 @@ void equalizerwin_set_shape_mask(void)
 	skinnedwin_set_shape_mask(equalizer_sw);
 }
 
-void equalizerwin_set_scale(gint extra_scale)
+void equalizerwin_set_scale(gint scale_minus_one)
 {
-	skinnedwin_set_scale(equalizer_sw, extra_scale);
+	skinnedwin_set_scale(equalizer_sw, scale_minus_one);
 }
 
 void equalizerwin_set_shade_menu_cb(gboolean shaded)
@@ -226,7 +226,7 @@ void equalizerwin_set_shade_menu_cb(gboolean shaded)
 
 void equalizerwin_shade_toggle(void)
 {
-	skinnedwin_shade_toggle(equalizer_sw);
+	equalizerwin_set_shade(!cfg.equalizer_shaded);
 }
 
 void equalizerwin_set_shade(gboolean shaded)
@@ -771,6 +771,7 @@ static void eq_connect_events(SkinnedWindow * sw, GtkWidget * window,
 	equalizerwin = window;
 	equalizerwin_area = area;
 	equalizerwin_presets_popover = NULL;
+	hint_set_skip_winlist(window);
 
 	equalizerwin_create_presets_popup();
 	widget_connect_close(window, equalizerwin_delete, NULL);
