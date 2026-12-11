@@ -71,6 +71,7 @@ autom4te.cache/
 /tests/test-output-pacing
 /tests/test-app-icon
 /tests/test-charset-repair
+/tests/test-playlist-model
 /tests/test-text-filter
 /tests/test-app-icon
 
