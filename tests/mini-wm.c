@@ -1,13 +1,7 @@
-/* Minimal window manager shared by the popup tests: takes
- * SubstructureRedirect on the root window and applies the placement
- * policy mainstream WMs use: transient windows without a USPosition
- * hint are centered on their transient parent, plain windows are
- * mapped in place, and client ConfigureRequests are honored.
- *
- * Built two ways: as a standalone process (MINI_WM_STANDALONE, runs an
- * event loop until killed, used by tests that spawn a WM before the
- * player) and as an in-process library linked into tests that pump X
- * events themselves. */
+/* Mini window manager for the popup tests: SubstructureRedirect on the
+ * root, transients without USPosition centered on their parent, plain
+ * windows mapped in place, ConfigureRequests honored. Built as a
+ * standalone process (MINI_WM_STANDALONE) or linked in-process. */
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
 #include <X11/Xutil.h>

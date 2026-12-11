@@ -1,4 +1,3 @@
-/* Mini window manager for the popup tests; see mini-wm.c. */
 #ifndef XMMS_TEST_MINI_WM_H
 #define XMMS_TEST_MINI_WM_H
 

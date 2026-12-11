@@ -1,5 +1,4 @@
-/* Shared spawn/scaffold helpers for the integration tests that launch
- * the real xmms binary on a throwaway Xvfb display. */
+/* Spawn helpers for tests that launch xmms on a throwaway Xvfb. */
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
 #include <X11/Xutil.h>
