@@ -154,7 +154,10 @@ flowchart LR
 
 Window positions, visibility, shade mode, and the skin scale live in
 **`Config cfg`** ([`main.h`](../../xmms/main.h)) and are saved on exit
-(`doublesize` persists as "scaled vs 1x"). Before the windows are
+(`doublesize` persists as "scaled vs 1x"). `window_scale` records the
+integer scale that produced the saved window coordinates, so a relaunch at a
+different scale converts them before the dock group is resnapped. Before the
+windows are
 created, `main.c` computes a startup skin scale (`startup_skin_scale()`):
 an explicit `skin_scale` coefficient in the config wins; otherwise the
 strongest automatic signal decides — the display resolution relative to

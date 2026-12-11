@@ -534,6 +534,10 @@ Here you change most of XMMS's behavior and settings.
   and the session's chosen scale for the running session. To keep a
   non-default size across restarts, set `skin_scale` — note that XMMS
   rewrites its config on exit, so edit it while XMMS is not running.
+  `window_scale` in the same section records the integer scale that produced
+  the saved window positions; XMMS writes it on exit and uses it to keep
+  docked windows aligned after a scale change. It is bookkeeping, not a
+  user setting.
   A fresh install (no `~/.xmms/config` yet) opens in doublesize on any
   display: XMMS creates the config at first startup with
   `doublesize=TRUE`, `skin_autoscale=TRUE`, and `skin_scale=1.5`.
