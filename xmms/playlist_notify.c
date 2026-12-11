@@ -27,8 +27,6 @@
 #define NOTIFY_CLEAR		(1u << 2)
 #define NOTIFY_INFO_TEXT	(1u << 3)
 #define NOTIFY_SONG_INFO	(1u << 4)
-#define NOTIFY_PLAYBACK_START	(1u << 5)
-#define NOTIFY_PLAYBACK_STARTED	(1u << 6)
 
 static pthread_t notify_main_thread;
 static gboolean notify_main_thread_set;
@@ -36,7 +34,6 @@ static GMutex notify_mutex;
 static guint notify_pending;
 static guint notify_idle;
 static int notify_rate, notify_freq, notify_nch;
-static gchar *notify_started_filename;
 static gint viewport_first, viewport_count;
 
 static gboolean notify_on_main_thread(void)
@@ -53,8 +50,8 @@ static void notify_position_dispatch(void)
 		return;
 	pos = get_playlist_position();
 	playlistwin_check_pos_current(pos);
-	playlistwin_update_list();
 	mainwin_set_info_text();
+	playlistwin_update_list();
 }
 
 static void notify_playback_started_dispatch(const char *filename)
@@ -66,8 +63,10 @@ static void notify_playback_started_dispatch(const char *filename)
 		     cfg.equalizer_bands);
 }
 
-static void notify_dispatch(guint pending)
+static void notify_dispatch(guint pending, int rate, int freq, int nch)
 {
+	g_assert(notify_on_main_thread());
+
 	if (pending & NOTIFY_CLEAR)
 		mainwin_clear_song_info();
 	if (pending & NOTIFY_LIST)
@@ -77,25 +76,13 @@ static void notify_dispatch(guint pending)
 	if (pending & NOTIFY_INFO_TEXT)
 		mainwin_set_info_text();
 	if (pending & NOTIFY_SONG_INFO)
-		mainwin_set_song_info(notify_rate, notify_freq, notify_nch);
-	if (pending & NOTIFY_PLAYBACK_START)
-	{
-		vis_clear_data(mainwin_vis);
-		vis_clear_data(playlistwin_vis);
-		svis_clear_data(mainwin_svis);
-		mainwin_disable_seekbar();
-	}
-	if (pending & NOTIFY_PLAYBACK_STARTED)
-	{
-		notify_playback_started_dispatch(notify_started_filename);
-		g_free(notify_started_filename);
-		notify_started_filename = NULL;
-	}
+		mainwin_set_song_info(rate, freq, nch);
 }
 
 static gboolean notify_idle_cb(gpointer data)
 {
 	guint pending;
+	int rate, freq, nch;
 
 	(void) data;
 
@@ -103,25 +90,39 @@ static gboolean notify_idle_cb(gpointer data)
 	pending = notify_pending;
 	notify_pending = 0;
 	notify_idle = 0;
+	rate = notify_rate;
+	freq = notify_freq;
+	nch = notify_nch;
 	g_mutex_unlock(&notify_mutex);
 
-	notify_dispatch(pending);
+	notify_dispatch(pending, rate, freq, nch);
 	return G_SOURCE_REMOVE;
+}
+
+static void notify_queue_locked(guint event)
+{
+	notify_pending |= event;
+	if (!notify_idle)
+		notify_idle = g_idle_add(notify_idle_cb, NULL);
+}
+
+/* Callers must not hold PL_LOCK: dispatch takes the widget lock, and the
+ * list painter takes PL_LOCK, so notifying under PL_LOCK can deadlock. */
+static void notify_queue(guint event)
+{
+	g_mutex_lock(&notify_mutex);
+	notify_queue_locked(event);
+	g_mutex_unlock(&notify_mutex);
 }
 
 static void notify_post(guint event)
 {
 	if (notify_on_main_thread())
 	{
-		notify_dispatch(event);
+		notify_dispatch(event, 0, 0, 0);
 		return;
 	}
-
-	g_mutex_lock(&notify_mutex);
-	notify_pending |= event;
-	if (!notify_idle)
-		notify_idle = g_idle_add(notify_idle_cb, NULL);
-	g_mutex_unlock(&notify_mutex);
+	notify_queue(event);
 }
 
 void playlist_notify_init(pthread_t main_thread)
@@ -149,11 +150,7 @@ void playlist_notify_check_position(int pos)
 		playlistwin_check_pos_current(pos);
 		return;
 	}
-	g_mutex_lock(&notify_mutex);
-	notify_pending |= NOTIFY_POSITION;
-	if (!notify_idle)
-		notify_idle = g_idle_add(notify_idle_cb, NULL);
-	g_mutex_unlock(&notify_mutex);
+	notify_queue(NOTIFY_POSITION);
 }
 
 void playlist_notify_clear(void)
@@ -178,32 +175,23 @@ void playlist_notify_song_info(int rate, int freq, int nch)
 	notify_rate = rate;
 	notify_freq = freq;
 	notify_nch = nch;
-	notify_pending |= NOTIFY_SONG_INFO;
-	if (!notify_idle)
-		notify_idle = g_idle_add(notify_idle_cb, NULL);
+	notify_queue_locked(NOTIFY_SONG_INFO);
 	g_mutex_unlock(&notify_mutex);
 }
 
 void playlist_notify_playback_start(void)
 {
-	notify_post(NOTIFY_PLAYBACK_START);
+	g_assert(notify_on_main_thread());
+	vis_clear_data(mainwin_vis);
+	vis_clear_data(playlistwin_vis);
+	svis_clear_data(mainwin_svis);
+	mainwin_disable_seekbar();
 }
 
 void playlist_notify_playback_started(const char *filename)
 {
-	if (notify_on_main_thread())
-	{
-		notify_playback_started_dispatch(filename);
-		return;
-	}
-
-	g_mutex_lock(&notify_mutex);
-	g_free(notify_started_filename);
-	notify_started_filename = g_strdup(filename);
-	notify_pending |= NOTIFY_PLAYBACK_STARTED;
-	if (!notify_idle)
-		notify_idle = g_idle_add(notify_idle_cb, NULL);
-	g_mutex_unlock(&notify_mutex);
+	g_assert(notify_on_main_thread());
+	notify_playback_started_dispatch(filename);
 }
 
 void playlist_notify_set_viewport(int first, int count)
