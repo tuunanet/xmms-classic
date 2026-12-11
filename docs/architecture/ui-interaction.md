@@ -18,8 +18,9 @@ Primary sources:
 | --- | --- |
 | Main window & global config | [`xmms/mainwin_window.c`](../../xmms/mainwin_window.c), [`xmms/mainwin_config.c`](../../xmms/mainwin_config.c), [`xmms/main.c`](../../xmms/main.c), [`xmms/main.h`](../../xmms/main.h) |
 | Custom skinned widgets | [`xmms/widget.h`](../../xmms/widget.h), `pbutton.c`, `hslider.c`, … |
-| Playlist window | [`xmms/playlistwin.c`](../../xmms/playlistwin.c) |
-| Playlist model | [`xmms/playlist.c`](../../xmms/playlist.c) |
+| Playlist window | [`xmms/playlistwin.c`](../../xmms/playlistwin.c) and `playlistwin_content.c`, `playlistwin_input.c`, `playlistwin_dialogs.c`, `playlistwin_menu.c`, `playlistwin_delete.c` |
+| Playlist model | [`xmms/playlist.c`](../../xmms/playlist.c) and `playlist_playback.c`, `playlist_load.c`, `playlist_sort.c`, `playlist_info.c`, `playlist_api.c` |
+| Model to view updates | [`xmms/playlist_notify.c`](../../xmms/playlist_notify.c) |
 | Equalizer window | [`xmms/equalizer.c`](../../xmms/equalizer.c) |
 | Preferences | [`xmms/prefswin.c`](../../xmms/prefswin.c) |
 | Skins | [`xmms/skin.c`](../../xmms/skin.c) |
@@ -123,7 +124,7 @@ several plain GTK dialogs handle configuration.
 flowchart LR
     subgraph Skinned["Skinned / WinAmp-compatible"]
         MW[mainwin<br/>mainwin_window.c]
-        PW[playlistwin<br/>playlistwin.c]
+        PW[playlistwin<br/>playlistwin.c + view modules]
         EQ[equalizerwin<br/>equalizer.c]
     end
 
@@ -151,6 +152,16 @@ flowchart LR
 | **Equalizer** | `equalizerwin` | On/off, preamp, 10 bands, presets; volume/balance mirrors |
 | **Preferences** | (prefswin) | Plugin lists, output selection, title format, misc options |
 | **Skin browser** | (skinwin) | Pick `.wsz` / skin directories |
+
+The playlist window is split by responsibility: `playlistwin.c` keeps the
+exported list API and the `SkinnedWindow` lifecycle, while `playlistwin_content.c`
+draws the frame/status area, `playlistwin_input.c` handles pointer and key
+events, `playlistwin_dialogs.c` owns the add/save/load dialogs,
+`playlistwin_menu.c` builds the actions and popovers, and
+`playlistwin_delete.c` runs the physical-delete flow. The model updates the
+view through `playlist_notify.c`; the view still calls model APIs directly
+under `PL_LOCK`. Selection lives only in `PlaylistEntry.selected`, with the
+window keeping just its keyboard anchor (`pl_prev_*`).
 
 Window positions, visibility, shade mode, and the skin scale live in
 **`Config cfg`** ([`main.h`](../../xmms/main.h)) and are saved on exit
