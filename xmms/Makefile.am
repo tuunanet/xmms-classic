@@ -30,6 +30,7 @@ playlist.c playlist.h \
 controlsocket.c controlsocket.h \
 dock.c dock.h \
 skinnedwin.c skinnedwin.h \
+skinnedwin_layout.c skinnedwin_internal.h \
 widget.c widget.h \
 sbutton.c sbutton.h \
 pbutton.c pbutton.h \

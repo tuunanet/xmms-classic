@@ -751,6 +751,11 @@ static void eq_shown(SkinnedWindow * sw)
 	hint_set_skip_winlist(equalizerwin);
 }
 
+static void eq_apply_scale(SkinnedWindow * sw)
+{
+	skinnedwin_set_scale(sw, cfg.doublesize);
+}
+
 static void eq_hidden(SkinnedWindow * sw)
 {
 	(void) sw;
@@ -779,6 +784,7 @@ static void eq_connect_events(SkinnedWindow * sw, GtkWidget * window,
 static const SkinnedWindowSpec equalizer_spec = {
 	.title = "XMMS Equalizer",
 	.xclass = "XMMS_Equalizer",
+	.role = SKINNED_ROLE_EQUALIZER,
 	.resizable = FALSE,
 	.gtk_shade_resize = FALSE,
 	.draw_on_decorated_show = TRUE,
@@ -803,6 +809,7 @@ static const SkinnedWindowSpec equalizer_spec = {
 	.widgets = &equalizerwin_wlist,
 	.paint_bg = eq_paint_bg,
 	.apply_shade = eq_apply_shade,
+	.apply_scale = eq_apply_scale,
 	.shown = eq_shown,
 	.hidden = eq_hidden,
 	.connect_events = eq_connect_events

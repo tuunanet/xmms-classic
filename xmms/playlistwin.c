@@ -1872,6 +1872,13 @@ static void playlist_hidden(SkinnedWindow * sw)
 	tbutton_set_toggled(mainwin_pl, FALSE);
 }
 
+static void playlist_apply_scale(SkinnedWindow * sw)
+{
+	(void) sw;
+
+	playlistwin_set_scale();
+}
+
 static void playlist_connect_events(SkinnedWindow * sw, GtkWidget * window,
 				    GtkWidget * area)
 {
@@ -1897,6 +1904,7 @@ static void playlist_connect_events(SkinnedWindow * sw, GtkWidget * window,
 static const SkinnedWindowSpec playlist_spec = {
 	.title = "XMMS Playlist",
 	.xclass = "XMMS_Playlist",
+	.role = SKINNED_ROLE_PLAYLIST,
 	.resizable = TRUE,
 	.gtk_shade_resize = TRUE,
 	.draw_on_decorated_show = TRUE,
@@ -1922,6 +1930,7 @@ static const SkinnedWindowSpec playlist_spec = {
 	.paint_bg = playlist_paint_bg,
 	.configure_hook = playlist_configure_hook,
 	.apply_shade = playlist_apply_shade,
+	.apply_scale = playlist_apply_scale,
 	.shown = playlist_shown,
 	.hidden = playlist_hidden,
 	.connect_events = playlist_connect_events

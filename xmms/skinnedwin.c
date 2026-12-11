@@ -26,6 +26,21 @@ struct _SkinnedWindow
 
 static GList *skinnedwin_windows = NULL;
 
+SkinnedWindow *skinnedwin_by_role(SkinnedRole role)
+{
+	GList *node = skinnedwin_windows;
+
+	while (node)
+	{
+		SkinnedWindow *sw = node->data;
+
+		if (sw->spec->role == role)
+			return sw;
+		node = node->next;
+	}
+	return NULL;
+}
+
 static void sw_check_thread(void)
 {
 	static GThread *main_thread;
@@ -54,12 +69,12 @@ static gint sw_skin_h(SkinnedWindow * sw)
 	return *sw->spec->shaded ? sw->spec->shade_height : sw->spec->skin_height();
 }
 
-static gint sw_device_w(SkinnedWindow * sw)
+gint skinnedwin_device_w(SkinnedWindow * sw)
 {
 	return sw_skin_w(sw) * sw_scale(sw);
 }
 
-static gint sw_device_h(SkinnedWindow * sw)
+gint skinnedwin_device_h(SkinnedWindow * sw)
 {
 	return sw_skin_h(sw) * sw_scale(sw);
 }
@@ -112,7 +127,7 @@ static void sw_create_shell(SkinnedWindow * sw)
 		dock_set_uposition(sw->window, *spec->pos_x, *spec->pos_y);
 
 	util_set_default_window_size(GTK_WINDOW(sw->window),
-				     sw_device_w(sw), sw_device_h(sw));
+				     skinnedwin_device_w(sw), skinnedwin_device_h(sw));
 
 	gtk_widget_realize(sw->window);
 	if (spec->xclass)
@@ -207,7 +222,7 @@ void skinnedwin_real_show(SkinnedWindow * sw)
 
 	if (spec->set_default_size_on_show)
 		util_set_default_window_size(GTK_WINDOW(sw->window),
-					     sw_device_w(sw), sw_device_h(sw));
+					     skinnedwin_device_w(sw), skinnedwin_device_h(sw));
 
 	skinnedwin_draw(sw, TRUE);
 	if (spec->raise_on_show)
@@ -248,7 +263,7 @@ void skinnedwin_set_shade(SkinnedWindow * sw, gboolean shaded)
 
 	if (cfg.show_wm_decorations && spec->gtk_shade_resize)
 		util_set_default_window_size(GTK_WINDOW(sw->window),
-					     sw_device_w(sw), new_h);
+					     skinnedwin_device_w(sw), new_h);
 	else
 		dock_shade(dock_window_list, sw->window, new_h);
 
@@ -319,6 +334,9 @@ void skinnedwin_draw(SkinnedWindow * sw, gboolean force)
 
 	sw_check_thread();
 
+	if (spec->draw_requires_visible && !*spec->visible)
+		return;
+
 	lock_widget_list(wlist);
 	if (force)
 	{
@@ -375,6 +393,12 @@ void skinnedwin_raise(SkinnedWindow * sw)
 	if (surface)
 		XRaiseWindow(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()),
 			     GDK_SURFACE_XID(surface));
+}
+
+void skinnedwin_apply_scale(SkinnedWindow * sw)
+{
+	if (sw->spec->apply_scale)
+		sw->spec->apply_scale(sw);
 }
 
 void skinnedwin_set_scale(SkinnedWindow * sw, gint extra_scale)

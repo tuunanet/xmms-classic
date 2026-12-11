@@ -29,14 +29,23 @@ typedef enum
 }
 SkinnedMask;
 
+typedef enum
+{
+	SKINNED_ROLE_NONE, SKINNED_ROLE_PLAYER, SKINNED_ROLE_PLAYLIST,
+	SKINNED_ROLE_EQUALIZER
+}
+SkinnedRole;
+
 typedef struct
 {
 	const gchar *title;
 	const gchar *xclass;
+	SkinnedRole role;
 	gboolean resizable;
 	gboolean gtk_shade_resize;
 	gboolean draw_on_decorated_show;
 	gboolean draw_on_recreate;
+	gboolean draw_requires_visible;
 	gboolean shape_on_configure;
 	gboolean shape_on_show;
 	gboolean shape_requires_visible;
@@ -61,6 +70,7 @@ typedef struct
 	void (*shown) (SkinnedWindow * sw);
 	void (*before_hide) (SkinnedWindow * sw);
 	void (*hidden) (SkinnedWindow * sw);
+	void (*apply_scale) (SkinnedWindow * sw);
 	void (*connect_events) (SkinnedWindow * sw, GtkWidget * window,
 				GtkWidget * area);
 } SkinnedWindowSpec;
@@ -80,6 +90,8 @@ void skinnedwin_queue_redraw(SkinnedWindow * sw);
 void skinnedwin_draw(SkinnedWindow * sw, gboolean force);
 void skinnedwin_raise(SkinnedWindow * sw);
 void skinnedwin_set_scale(SkinnedWindow * sw, gint extra_scale);
+void skinnedwin_set_scale_all(gboolean ds, gint target);
+void skinnedwin_resnap_startup(void);
 void skinnedwin_resize_surface(SkinnedWindow * sw, gint skin_w, gint skin_h);
 void skinnedwin_xevent_init(void);
 

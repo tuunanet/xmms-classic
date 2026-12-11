@@ -159,7 +159,9 @@ require_absent_text packaging/xmms.desktop 'Encoding=' \
 	'does not use the obsolete desktop Encoding key'
 require_text packaging/xmms.desktop 'StartupWMClass=xmms' \
 	'associates XMMS windows with the launcher explicitly'
-require_text xmms/main.c '"XMMS_Player", "xmms"' \
+require_text xmms/main.c '"XMMS_Player"' \
+	'keeps the player window name the launcher entry matches'
+require_text xmms/skinnedwin.c '"xmms"' \
 	'keeps the window class the launcher entry matches'
 require_absent_file xmms/xmms.desktop \
 	'drops the legacy desktop entry'

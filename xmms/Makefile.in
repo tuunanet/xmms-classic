@@ -59,6 +59,7 @@ am_xmms_OBJECTS = bmp.$(OBJEXT) skin.$(OBJEXT) util.$(OBJEXT) \
 	fullscreen.$(OBJEXT) pluginenum.$(OBJEXT) outputplugin.$(OBJEXT) \
 	playlist.$(OBJEXT) \
 	controlsocket.$(OBJEXT) dock.$(OBJEXT) skinnedwin.$(OBJEXT) \
+	skinnedwin_layout.$(OBJEXT) \
 	widget.$(OBJEXT) \
 	dnd.$(OBJEXT) \
 	sbutton.$(OBJEXT) pbutton.$(OBJEXT) tbutton.$(OBJEXT) \
@@ -336,6 +337,7 @@ playlist.c playlist.h \
 controlsocket.c controlsocket.h \
 dock.c dock.h \
 skinnedwin.c skinnedwin.h \
+skinnedwin_layout.c skinnedwin_internal.h \
 widget.c widget.h \
 sbutton.c sbutton.h \
 pbutton.c pbutton.h \
@@ -467,6 +469,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/controlsocket.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/dock.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/skinnedwin.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/skinnedwin_layout.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/dnd.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/effect.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/eq_graph.Po@am__quote@
