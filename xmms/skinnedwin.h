@@ -55,6 +55,7 @@ typedef struct
 	cairo_surface_t **surface;
 	GList **widgets;
 	void (*paint_bg) (SkinnedWindow * sw, cairo_t * cr);
+	void (*configure_hook) (SkinnedWindow * sw, WidgetEvent * event);
 	void (*apply_shade) (SkinnedWindow * sw, gboolean shaded);
 	void (*before_show) (SkinnedWindow * sw);
 	void (*shown) (SkinnedWindow * sw);

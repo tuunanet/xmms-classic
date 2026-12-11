@@ -289,9 +289,11 @@ void skinnedwin_record_position(SkinnedWindow * sw)
 
 void skinnedwin_configure(SkinnedWindow * sw, WidgetEvent * event)
 {
-	(void) event;
+	if (sw->spec->configure_hook)
+		sw->spec->configure_hook(sw, event);
+	else
+		skinnedwin_record_position(sw);
 
-	skinnedwin_record_position(sw);
 	if (sw->spec->shape_on_configure)
 		skinnedwin_set_shape_mask(sw);
 }

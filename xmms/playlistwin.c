@@ -23,6 +23,7 @@
 #include <X11/Xutil.h>
 
 GtkWidget *playlistwin;
+static SkinnedWindow *playlist_sw;
 static GtkWidget *playlistwin_url_window = NULL;
 static GSimpleActionGroup *playlistwin_menu_actions;
 static GMenu *playlistwin_sort_menu, *playlistwin_sub_menu;
@@ -84,13 +85,6 @@ static void playlistwin_popup_menu_callback(gpointer cb_data, guint action, GtkW
 static void playlistwin_draw_frame(void);
 static void playlistwin_pop_menu(GtkWidget ** slot, GMenu * model,
 				 gint x_root, gint y_root);
-
-static void playlistwin_paint(GtkDrawingArea *area, cairo_t *cr, gint width,
-			      gint height, gpointer data)
-{
-	widget_surface_paint(cr, playlistwin_bg,
-			     util_to_logical_scale(cfg.doublesize + 1));
-}
 
 
 enum
@@ -245,14 +239,9 @@ static void playlistwin_create_mask(void)
 {
 }
 
-void playlistwin_set_shade_menu_cb(gboolean shaded)
+static void playlist_apply_shade(SkinnedWindow * sw, gboolean shaded)
 {
-	cfg.playlist_shaded = shaded;
-	if (!cfg.show_wm_decorations)
-		dock_shade(dock_window_list, playlistwin, PLAYLIST_HEIGHT);
-	else
-		util_set_default_window_size(GTK_WINDOW(playlistwin),
-					     PLAYLIST_WIDTH, PLAYLIST_HEIGHT);
+	(void) sw;
 
 	if (shaded)
 	{
@@ -275,32 +264,28 @@ void playlistwin_set_shade_menu_cb(gboolean shaded)
 		playlistwin_close->pb_ny = 3;
 	}
 
-	playlistwin_create_mask();
 	playlistwin_set_hints();
-	draw_playlist_window(TRUE);
+}
+
+void playlistwin_set_shade_menu_cb(gboolean shaded)
+{
+	skinnedwin_set_shade(playlist_sw, shaded);
 }
 
 static void playlistwin_shade_toggle(void)
 {
-	playlistwin_set_shade(!cfg.playlist_shaded);
+	skinnedwin_shade_toggle(playlist_sw);
 }
 
 static void playlistwin_set_shade(gboolean shaded)
 {
 	mainwin_menu_set_checked("opt-playlist-shade", shaded);
-	playlistwin_set_shade_menu_cb(shaded);
+	skinnedwin_set_shade(playlist_sw, shaded);
 }
 
 void playlistwin_raise(void)
 {
-	GdkSurface *surface;
-
-	if (!cfg.playlist_visible)
-		return;
-	surface = gtk_native_get_surface(GTK_NATIVE(playlistwin));
-	if (surface)
-		XRaiseWindow(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()),
-			     GDK_SURFACE_XID(surface));
+	skinnedwin_raise(playlist_sw);
 }
 
 static void playlistwin_release(GtkWidget * widget, WidgetEvent * event, gpointer callback_data)
@@ -1241,16 +1226,15 @@ static void playlistwin_focus_out(GtkWidget * widget, WidgetEvent * event, gpoin
 
 void playlistwin_record_position(void)
 {
-	if (!gtk_widget_get_visible(playlistwin))
-		return;
-	widget_surface_root_origin(playlistwin, &cfg.playlist_x,
-				   &cfg.playlist_y);
+	skinnedwin_record_position(playlist_sw);
 }
 
-static gboolean playlistwin_configure(GtkWidget * window, WidgetEvent *event, gpointer data)
+static void playlist_configure_hook(SkinnedWindow * sw, WidgetEvent * event)
 {
+	GtkWidget *window = skinnedwin_window(sw);
+
 	if (!gtk_widget_get_visible(window))
-		return FALSE;
+		return;
 
 	if (cfg.show_wm_decorations || hint_move_resize_available())
 	{
@@ -1263,16 +1247,12 @@ static gboolean playlistwin_configure(GtkWidget * window, WidgetEvent *event, gp
 						 event->height / scale);
 	}
 
-	playlistwin_record_position();
-
-	return FALSE;
+	skinnedwin_record_position(sw);
 }
 
 void playlistwin_queue_redraw(void)
 {
-	widget_queue_draw_area(playlistwin_area, 0, 0, cfg.playlist_width,
-			       cfg.playlist_shaded ? 14 : cfg.playlist_height,
-			       cfg.doublesize + 1);
+	skinnedwin_queue_redraw(playlist_sw);
 }
 
 static void playlistwin_restore_background(gint x, gint y, gint width,
@@ -1649,51 +1629,17 @@ static void playlistwin_draw_frame(void)
 	cairo_destroy(cr);
 }
 
+static void playlist_paint_bg(SkinnedWindow * sw, cairo_t * cr)
+{
+	(void) sw;
+	(void) cr;
+
+	playlistwin_draw_frame();
+}
+
 void draw_playlist_window(gboolean force)
 {
-	gboolean redraw;
-	GList *wl;
-	Widget *w;
-	gint scale = cfg.doublesize + 1;
-
-	if (force)
-	{
-		playlistwin_draw_frame();
-		lock_widget_list(playlistwin_wlist);
-		draw_widget_list(playlistwin_wlist, &redraw, TRUE);
-
-	}
-	else
-	{
-		lock_widget_list(playlistwin_wlist);
-		draw_widget_list(playlistwin_wlist, &redraw, FALSE);
-	}
-	if (redraw || force)
-	{
-		if (force)
-			widget_queue_draw_area(playlistwin_area, 0, 0,
-					       cfg.playlist_width,
-					       cfg.playlist_shaded ? 14 : cfg.playlist_height,
-					       scale);
-		else
-		{
-			wl = playlistwin_wlist;
-			while (wl)
-			{
-				w = (Widget *) wl->data;
-				if (w->redraw && w->visible)
-				{
-					widget_queue_draw_area(playlistwin_area,
-							       w->x, w->y,
-							       w->width, w->height,
-							       scale);
-					w->redraw = FALSE;
-				}
-				wl = wl->next;
-			}
-		}
-	}
-	unlock_widget_list(playlistwin_wlist);
+	skinnedwin_draw(playlist_sw, force);
 }
 
 static void playlistwin_sort_menu_callback(gpointer cb_data, guint action, GtkWidget * w)
@@ -1892,57 +1838,94 @@ static void playlistwin_paste_ready(GObject * source, GAsyncResult * res,
 	}
 }
 
-static void playlistwin_create_gtk(void)
+static gint playlist_skin_width(void)
 {
-	GdkSurface *surface;
+	return cfg.playlist_width;
+}
 
-	playlistwin = gtk_window_new();
-	dock_add_window(dock_window_list, playlistwin);
-	gtk_window_set_resizable(GTK_WINDOW(playlistwin),
-				 cfg.show_wm_decorations);
-	if (!cfg.show_wm_decorations)
-		gtk_window_set_decorated(GTK_WINDOW(playlistwin), FALSE);
-	gtk_window_set_title(GTK_WINDOW(playlistwin), _("XMMS Playlist"));
-	gtk_window_set_transient_for(GTK_WINDOW(playlistwin), GTK_WINDOW(mainwin));
-	if (cfg.playlist_x != -1 && cfg.save_window_position)
-		dock_set_uposition(playlistwin, cfg.playlist_x, cfg.playlist_y);
-	util_set_default_window_size(GTK_WINDOW(playlistwin),
-				     PLAYLIST_WIDTH, PLAYLIST_HEIGHT);
-	gtk_widget_realize(playlistwin);
-	surface = gtk_native_get_surface(GTK_NATIVE(playlistwin));
-	if (surface)
-	{
-		XClassHint *class_hint = XAllocClassHint();
+static gint playlist_skin_height(void)
+{
+	return cfg.playlist_height;
+}
 
-		class_hint->res_name = "XMMS_Playlist";
-		class_hint->res_class = "xmms";
-		XSetWMProperties(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()),
-				 GDK_SURFACE_XID(surface), NULL, NULL, NULL, 0,
-				 NULL, NULL, class_hint);
-		XFree(class_hint);
-	}
+static gint playlist_scale(void)
+{
+	return cfg.doublesize + 1;
+}
+
+static void playlist_shown(SkinnedWindow * sw)
+{
+	(void) sw;
+
+	tbutton_set_toggled(mainwin_pl, TRUE);
+	playlistwin_set_toprow(0);
+	playlist_check_pos_current();
+	hint_set_always(cfg.always_on_top);
+	hint_set_sticky(cfg.sticky);
 	hint_set_skip_winlist(playlistwin);
-	playlistwin_set_hints();
-	util_set_cursor(playlistwin);
+}
 
-	gtk_widget_insert_action_group(playlistwin, "pl",
+static void playlist_hidden(SkinnedWindow * sw)
+{
+	(void) sw;
+
+	tbutton_set_toggled(mainwin_pl, FALSE);
+}
+
+static void playlist_connect_events(SkinnedWindow * sw, GtkWidget * window,
+				    GtkWidget * area)
+{
+	(void) sw;
+
+	playlistwin = window;
+	playlistwin_area = area;
+
+	playlistwin_set_hints();
+	util_set_cursor(window);
+	gtk_widget_insert_action_group(window, "pl",
 				       G_ACTION_GROUP(playlistwin_menu_actions));
 
-	widget_connect_close(playlistwin, playlistwin_delete, NULL);
-	widget_connect_click(playlistwin, playlistwin_press, playlistwin_release, NULL);
-	widget_connect_motion(playlistwin, playlistwin_motion, NULL);
-	widget_connect_scroll(playlistwin, playlistwin_scroll_event, NULL);
-	widget_connect_focus(playlistwin, playlistwin_focus_in, playlistwin_focus_out, NULL);
-	widget_connect_key(playlistwin, playlistwin_keypress, NULL);
-	xmms_drop_dest_set(playlistwin, G_CALLBACK(playlistwin_drop));
-
-	playlistwin_area = gtk_drawing_area_new();
-	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(playlistwin_area),
-				       playlistwin_paint, NULL, NULL);
-	gtk_window_set_child(GTK_WINDOW(playlistwin), playlistwin_area);
-	widget_connect_configure(playlistwin_area, playlistwin_configure, NULL);
-	playlistwin_create_mask();
+	widget_connect_close(window, playlistwin_delete, NULL);
+	widget_connect_click(window, playlistwin_press, playlistwin_release, NULL);
+	widget_connect_motion(window, playlistwin_motion, NULL);
+	widget_connect_scroll(window, playlistwin_scroll_event, NULL);
+	widget_connect_focus(window, playlistwin_focus_in, playlistwin_focus_out, NULL);
+	widget_connect_key(window, playlistwin_keypress, NULL);
+	xmms_drop_dest_set(window, G_CALLBACK(playlistwin_drop));
 }
+
+static const SkinnedWindowSpec playlist_spec = {
+	.title = "XMMS Playlist",
+	.xclass = "XMMS_Playlist",
+	.resizable = TRUE,
+	.gtk_shade_resize = TRUE,
+	.draw_on_decorated_show = TRUE,
+	.draw_on_recreate = FALSE,
+	.shape_on_configure = FALSE,
+	.shape_on_show = FALSE,
+	.shape_requires_visible = FALSE,
+	.raise_on_show = FALSE,
+	.raise_requires_visible = TRUE,
+	.use_present_for_raise = FALSE,
+	.set_default_size_on_show = TRUE,
+	.mask = SKINNED_MASK_NONE,
+	.shade_height = 14,
+	.skin_width = playlist_skin_width,
+	.skin_height = playlist_skin_height,
+	.scale = playlist_scale,
+	.shaded = &cfg.playlist_shaded,
+	.visible = &cfg.playlist_visible,
+	.pos_x = &cfg.playlist_x,
+	.pos_y = &cfg.playlist_y,
+	.surface = &playlistwin_bg,
+	.widgets = &playlistwin_wlist,
+	.paint_bg = playlist_paint_bg,
+	.configure_hook = playlist_configure_hook,
+	.apply_shade = playlist_apply_shade,
+	.shown = playlist_shown,
+	.hidden = playlist_hidden,
+	.connect_events = playlist_connect_events
+};
 
 
 static void playlistwin_sort_action(GSimpleAction * action,
@@ -2145,11 +2128,8 @@ static void playlistwin_pop_menu(GtkWidget ** slot, GMenu * model,
 void playlistwin_create(void)
 {
 	playlistwin_build_menus();
-	playlistwin_bg = cairo_image_surface_create(CAIRO_FORMAT_ARGB32,
-						   cfg.playlist_width,
-						   cfg.playlist_height);
 
-	playlistwin_create_gtk();
+	playlist_sw = skinnedwin_create(&playlist_spec);
 	playlistwin_create_widgets();
 
 	playlistwin_update_info();
@@ -2157,49 +2137,28 @@ void playlistwin_create(void)
 
 void playlistwin_recreate(void)
 {
-	dock_window_list = g_list_remove(dock_window_list, playlistwin);
 	playlistwin_sort_popover = NULL;
 	playlistwin_sub_popover = NULL;
 	playlistwin_popup_popover = NULL;
-	gtk_window_destroy(GTK_WINDOW(playlistwin));
-	playlistwin_create_gtk();
+
+	skinnedwin_recreate(playlist_sw);
 }
 
 
 void playlistwin_show(gboolean show)
 {
 	mainwin_menu_set_checked("gen-show-playlist", show);
-	if (show)
-		playlistwin_real_show();
-	else
-		playlistwin_real_hide();
+	skinnedwin_show(playlist_sw, show);
 }
 
 void playlistwin_real_show(void)
 {
-	if (!pposition_broken && cfg.playlist_x != -1 &&
-	    cfg.save_window_position && cfg.show_wm_decorations)
-		dock_set_uposition(playlistwin, cfg.playlist_x, cfg.playlist_y);
-	gtk_widget_show(playlistwin);
-	if (pposition_broken && cfg.playlist_x != -1 && cfg.save_window_position)
-		dock_set_uposition(playlistwin, cfg.playlist_x, cfg.playlist_y);
-	util_set_default_window_size(GTK_WINDOW(playlistwin),
-				     PLAYLIST_WIDTH, PLAYLIST_HEIGHT);
-	draw_playlist_window(TRUE);
-	tbutton_set_toggled(mainwin_pl, TRUE);
-	cfg.playlist_visible = TRUE;
-	playlistwin_set_toprow(0);
-	playlist_check_pos_current();
-	hint_set_always(cfg.always_on_top);
-	hint_set_sticky(cfg.sticky);
-	hint_set_skip_winlist(playlistwin);
+	skinnedwin_real_show(playlist_sw);
 }
 
 void playlistwin_real_hide(void)
 {
-	gtk_widget_hide(playlistwin);
-	cfg.playlist_visible = FALSE;
-	tbutton_set_toggled(mainwin_pl, FALSE);
+	skinnedwin_real_hide(playlist_sw);
 }
 
 static void playlistwin_popup_menu_callback(gpointer cb_data, guint action, GtkWidget * w)
