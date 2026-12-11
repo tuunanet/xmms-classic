@@ -54,6 +54,7 @@
 #include "playlist.h"
 #include "controlsocket.h"
 #include "dock.h"
+#include "skinnedwin.h"
 #include "sbutton.h"
 #include "pbutton.h"
 #include "tbutton.h"
