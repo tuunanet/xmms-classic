@@ -18,6 +18,7 @@
  *  Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
  */
 #include "xmms.h"
+#include "playlist_internal.h"
 #include <time.h>
 #include "libxmms/util.h"
 #include "libxmms/charset.h"
@@ -32,10 +33,6 @@ gboolean playlist_get_info_going = FALSE;
 static pthread_t playlist_get_info_thread;
 pthread_mutex_t playlist_mutex = PTHREAD_MUTEX_INITIALIZER;
 static PlaylistEntry *playlist_position;
-
-extern PlayList_List *playlistwin_list;
-extern Vis *mainwin_vis;
-extern SVis *mainwin_svis;
 
 static gboolean playlist_get_info_entry(PlaylistEntry *entry);
 static int playlist_sort_str_by_path_cmpfunc(gconstpointer a, gconstpointer b);
@@ -108,7 +105,7 @@ void playlist_clear(void)
 
 	PL_UNLOCK();
 	playlist_generate_shuffle_list();
-	playlistwin_update_list();
+	playlist_notify_list();
 }
 
 void playlist_delete_node(GList *node, gboolean *set_info_text, gboolean *restart_playing)
@@ -186,16 +183,16 @@ void playlist_delete_index(glong index)
 
 	PL_UNLOCK();
 
-	playlistwin_update_list();
+	playlist_notify_list();
 	if (restart_playing)
 	{
 		if (playlist_position)
 			playlist_play();
 		else
-			mainwin_clear_song_info();
+			playlist_notify_clear();
 	}
 	else if (set_info_text)
-		mainwin_set_info_text();
+		playlist_notify_info_text();
 }
 
 void playlist_delete_filenames(GList *filenames)
@@ -220,16 +217,16 @@ void playlist_delete_filenames(GList *filenames)
 
 	PL_UNLOCK();
 
-	playlistwin_update_list();
+	playlist_notify_list();
 	if (restart_playing)
 	{
 		if (playlist_position)
 			playlist_play();
 		else
-			mainwin_clear_song_info();
+			playlist_notify_clear();
 	}
 	else if (set_info_text)
-		mainwin_set_info_text();
+		playlist_notify_info_text();
 }
 
 void playlist_delete(gboolean crop)
@@ -252,16 +249,16 @@ void playlist_delete(gboolean crop)
 	}
 	PL_UNLOCK();
 
-	playlistwin_update_list();
+	playlist_notify_list();
 	if (restart_playing)
 	{
 		if (playlist_position)
 			playlist_play();
 		else
-			mainwin_clear_song_info();
+			playlist_notify_clear();
 	}
 	else if (set_info_text)
-		mainwin_set_info_text();
+		playlist_notify_info_text();
 }
 
 static void __playlist_ins_with_info(char *filename, long pos, char* title, int len)
@@ -339,7 +336,7 @@ void playlist_ins(char * filename, long pos)
 		{
 			__playlist_ins(filename, pos);
 			playlist_generate_shuffle_list();
-			playlistwin_update_list();
+			playlist_notify_list();
 		}
 }
 
@@ -478,7 +475,7 @@ guint playlist_ins_dir(char *path, long pos, gboolean background)
 	g_list_free(list);
 
 	playlist_generate_shuffle_list();
-	playlistwin_update_list();
+	playlist_notify_list();
 	return entries;
 }
 
@@ -523,7 +520,7 @@ guint playlist_ins_url_string(char * string, long pos)
 		string = temp + 1;
 	}
 	playlist_generate_shuffle_list();
-	playlistwin_update_list();
+	playlist_notify_list();
 
 	return entries;
 }
@@ -555,10 +552,7 @@ void playlist_play(void)
 	if (get_input_playing())
 		input_stop();
 
-	vis_clear_data(mainwin_vis);
-	vis_clear_data(playlistwin_vis);
-	svis_clear_data(mainwin_svis);
-	mainwin_disable_seekbar();
+	playlist_notify_playback_start();
 
 	PL_LOCK();
 	if (playlist)
@@ -580,11 +574,7 @@ void playlist_play(void)
 	input_play(filename);
 
 	if (input_get_time() != -1)
-	{
-		equalizerwin_load_auto_preset(filename);
-		input_set_eq(cfg.equalizer_active, cfg.equalizer_preamp,
-			     cfg.equalizer_bands);
-	}
+		playlist_notify_playback_started(filename);
 	playlist_check_pos_current();
 }
 
@@ -602,33 +592,23 @@ void playlist_set_info(char *title, int length, int rate, int freq, int nch)
 		playlist_position->length = length;
 	}
 	PL_UNLOCK();
-	mainwin_set_song_info(rate, freq, nch);
+	playlist_notify_song_info(rate, freq, nch);
 }
 
 void playlist_check_pos_current(void)
 {
-	int pos, row, bottom;
+	int pos;
 
 	PL_LOCK();
-	if (!playlist || !playlist_position || !playlistwin_list)
+	if (!playlist || !playlist_position)
 	{
 		PL_UNLOCK();
 		return;
 	}
-
 	pos = g_list_index(playlist, playlist_position);
-
-	if (playlistwin_item_visible(pos))
-	{
-		PL_UNLOCK();
-		return;
-	}
-
-	bottom = MAX(0, __get_playlist_length() -
-		     playlistwin_list->pl_num_visible);
-	row = CLAMP(pos - playlistwin_list->pl_num_visible / 2, 0, bottom);
 	PL_UNLOCK();
-	playlistwin_set_toprow(row);
+
+	playlist_notify_check_position(pos);
 }
 
 void playlist_next(void)
@@ -674,15 +654,14 @@ void playlist_next(void)
 			playlist_position = playlist->data;
 	}
 	PL_UNLOCK();
-	playlist_check_pos_current();
 
 	if (restart_playing)
-		playlist_play();
-	else
 	{
-		mainwin_set_info_text();
-		playlistwin_update_list();
+		playlist_check_pos_current();
+		playlist_play();
 	}
+	else
+		playlist_notify_position();
 }
 
 void playlist_prev(void)
@@ -729,15 +708,14 @@ void playlist_prev(void)
 			playlist_position = node->data;
 	}
 	PL_UNLOCK();
-	playlist_check_pos_current();
 
 	if (restart_playing)
-		playlist_play();
-	else
 	{
-		mainwin_set_info_text();
-		playlistwin_update_list();
+		playlist_check_pos_current();
+		playlist_play();
 	}
+	else
+		playlist_notify_position();
 }
 
 static void playlist_queue_toggle(void *data)
@@ -781,7 +759,7 @@ void playlist_queue_selected(void)
 	}
 	PL_UNLOCK();
 
-	playlistwin_update_list();
+	playlist_notify_list();
 }
 
 void playlist_queue_position(int pos)
@@ -793,7 +771,7 @@ void playlist_queue_position(int pos)
 	playlist_queue_toggle(entry);
 	PL_UNLOCK();
 
-	playlistwin_update_list();
+	playlist_notify_list();
 }
 
 gboolean playlist_is_position_queued(int pos)
@@ -829,7 +807,7 @@ void playlist_clear_queue(void)
 	queued_list = NULL;
 	PL_UNLOCK();
 
-	playlistwin_update_list();
+	playlist_notify_list();
 }
 
 void playlist_queue_remove(int pos)
@@ -841,7 +819,7 @@ void playlist_queue_remove(int pos)
 	queued_list = g_list_remove(queued_list, entry);
 	PL_UNLOCK();
 
-	playlistwin_update_list();
+	playlist_notify_list();
 }
 
 void playlist_queue_move(int oldpos, int newpos)
@@ -855,7 +833,7 @@ void playlist_queue_move(int oldpos, int newpos)
 	g_list_free_1 (tmp);
 	PL_UNLOCK();
 
-	playlistwin_update_list();
+	playlist_notify_list();
 }
 
 int playlist_get_queue_position(PlaylistEntry *entry)
@@ -902,15 +880,14 @@ void playlist_set_position(int pos)
 
 	playlist_position = node->data;
 	PL_UNLOCK();
-	playlist_check_pos_current();
 
 	if (restart_playing)
-		playlist_play();
-	else
 	{
-		mainwin_set_info_text();
-		playlistwin_update_list();
+		playlist_check_pos_current();
+		playlist_play();
 	}
+	else
+		playlist_notify_position();
 
 	playlist_generate_shuffle_list();
 }
@@ -927,7 +904,7 @@ void playlist_eof_reached(void)
 	if (cfg.no_playlist_advance)
 	{
 		PL_UNLOCK();
-		mainwin_clear_song_info();
+		playlist_notify_clear();
 		if (cfg.repeat)
 			playlist_play();
 		return;
@@ -946,8 +923,8 @@ void playlist_eof_reached(void)
 		if (!cfg.repeat)
 		{
 			PL_UNLOCK();
-			mainwin_clear_song_info();
-			mainwin_set_info_text();
+			playlist_notify_clear();
+			playlist_notify_info_text();
 			return;
 		}
 	}
@@ -956,8 +933,8 @@ void playlist_eof_reached(void)
 	PL_UNLOCK();
 	playlist_check_pos_current();
 	playlist_play();
-	mainwin_set_info_text();
-	playlistwin_update_list();
+	playlist_notify_info_text();
+	playlist_notify_list();
 }
 
 int get_playlist_length(void)
@@ -1045,47 +1022,42 @@ gboolean playlist_save(char *filename, gboolean is_pls)
 {
 	GList *node;
 	FILE *file;
+	GString *body;
+	gboolean metadata;
+	gint count = 0;
 
 	if ((file = fopen(filename, "w")) == NULL)
 		return FALSE;
-
-	if (is_pls)
-	{
-		is_pls = TRUE;
-		fprintf(file, "[playlist]\n");
-		fprintf(file, "NumberOfEntries=%d\n", get_playlist_length());
-	}
-	else if (cfg.use_pl_metadata)
-		fprintf(file, "#EXTM3U\n");
-
+	metadata = cfg.use_pl_metadata;
+	body = g_string_new(NULL);
 	PL_LOCK();
-	node = playlist;
-	while (node)
+	for (node = playlist; node; node = g_list_next(node))
 	{
 		PlaylistEntry *entry = node->data;
+
+		count++;
 		if (is_pls)
-			fprintf(file, "File%d=%s\n",
-				g_list_position(playlist, node) + 1,
-				entry->filename);
+			g_string_append_printf(body, "File%d=%s\n", count,
+					       entry->filename);
 		else
 		{
-			if (entry->title && cfg.use_pl_metadata)
-			{
-				int seconds;
-
-				if (entry->length > 0)
-					seconds = (entry->length) / 1000;
-				else
-					seconds = -1;
-
-				fprintf(file, "#EXTINF:%d,%s\n",
-					seconds, entry->title);
-			}
-			fprintf(file, "%s\n", entry->filename);
+			if (entry->title && metadata)
+				g_string_append_printf(body, "#EXTINF:%d,%s\n",
+					entry->length > 0 ?
+					entry->length / 1000 : -1,
+					entry->title);
+			g_string_append_printf(body, "%s\n", entry->filename);
 		}
-		node = g_list_next(node);
 	}
 	PL_UNLOCK();
+
+	if (is_pls)
+		fprintf(file, "[playlist]\nNumberOfEntries=%d\n", count);
+	else if (metadata)
+		fprintf(file, "#EXTM3U\n");
+	fwrite(body->str, 1, body->len, file);
+	g_string_free(body, TRUE);
+
 	return (fclose(file) == 0);
 }
 
@@ -1208,7 +1180,7 @@ static guint playlist_load_ins(char * filename, long pos)
 			g_free(ext_title);
 		}
 		playlist_generate_shuffle_list();
-		playlistwin_update_list();
+		playlist_notify_list();
 		return entries;
 	}
 
@@ -1275,7 +1247,7 @@ static guint playlist_load_ins(char * filename, long pos)
 	fclose(file);
 	g_free(line);
 	playlist_generate_shuffle_list();
-	playlistwin_update_list();
+	playlist_notify_list();
 
 	return entries;
 }
@@ -1841,6 +1813,11 @@ static void *playlist_get_info_func(void *arg)
 			 cfg.playlist_visible && !cfg.playlist_shaded)
 		{
 			gboolean found = FALSE;
+			gint first, count;
+
+			playlist_notify_get_viewport(&first, &count);
+			if (first < 0)
+				first = 0;
 
 			PL_LOCK();
 			if (!get_playlist())
@@ -1850,8 +1827,9 @@ static void *playlist_get_info_func(void *arg)
 				continue;
 			}
 
-			for (node = g_list_nth(get_playlist(), playlistwin_get_toprow());
-			     node && playlistwin_item_visible(g_list_position(get_playlist(), node));
+			for (node = g_list_nth(get_playlist(), first);
+			     node && g_list_position(get_playlist(), node) <
+				     first + count;
 			     node = g_list_next(node))
 			{
 				entry = node->data;
@@ -1861,7 +1839,7 @@ static void *playlist_get_info_func(void *arg)
 				if (!playlist_get_info_entry(entry))
 				{
 					if (g_list_index(get_playlist(), entry) == -1)
-						node = g_list_nth(get_playlist(), playlistwin_get_toprow());
+						node = g_list_nth(get_playlist(), first);
 				}
 				else if (entry->title || entry->length != -1)
 				{
@@ -1884,12 +1862,12 @@ static void *playlist_get_info_func(void *arg)
 
 		if (update_playlistwin)
 		{
-			playlistwin_update_list();
+			playlist_notify_list();
 			update_playlistwin = FALSE;
 		}
 		if (update_mainwin)
 		{
-			mainwin_set_info_text();
+			playlist_notify_info_text();
 			update_mainwin = FALSE;
 		}
 	}
@@ -1914,48 +1892,70 @@ void playlist_start_get_info_scan(void)
 	playlist_get_info_scan_active = TRUE;
 }
 
+typedef struct { PlaylistEntry *entry; char *filename; gboolean dead; } DeadFileEntry;
+
+static void dead_file_entry_free(gpointer data)
+{
+	DeadFileEntry *entry = data;
+	g_free(entry->filename);
+	g_free(entry);
+}
+
+static void probe_dead_file(DeadFileEntry *candidate)
+{
+	GList *scan = input_scan_dir(candidate->filename);
+
+	if (scan)
+		g_list_free(scan);
+	else if (access(candidate->filename, R_OK))
+		candidate->dead = TRUE;
+}
+
 void playlist_remove_dead_files(void)
 {
-	GList *node, *next_node, *temp = NULL;
-	PlaylistEntry *entry;
+	GList *node, *item, *candidates = NULL;
 	gboolean list_changed = FALSE;
-
 	PL_LOCK();
-	node = playlist;
-	while (node)
+	for (node = playlist; node; node = g_list_next(node))
 	{
-		next_node = g_list_next(node);
-		entry = node->data;
+		PlaylistEntry *entry = node->data;
+		DeadFileEntry *candidate;
 
-		if (entry && entry->filename &&
-		    !strstr(entry->filename, "://") &&
-		    ((temp = input_scan_dir(entry->filename)) == NULL) &&
-		    access(entry->filename, R_OK))
-		{
-			gboolean set_info_text = FALSE, restart_playing = FALSE;
-			if (entry == playlist_position && get_input_playing())
-			{
-				node = next_node;
-				continue;
-			}
-
-			playlist_delete_node(node, &set_info_text, &restart_playing);
-			if (set_info_text)
-				list_changed = TRUE;
-		}
-		else if (temp)
-		{
-			g_list_free(temp);
-			temp = NULL;
-		}
-		node = next_node;
+		if (!entry || !entry->filename ||
+		    strstr(entry->filename, "://"))
+			continue;
+		candidate = g_new0(DeadFileEntry, 1);
+		candidate->entry = entry;
+		candidate->filename = g_strdup(entry->filename);
+		candidates = g_list_append(candidates, candidate);
 	}
 	PL_UNLOCK();
 
+	for (item = candidates; item; item = g_list_next(item))
+		probe_dead_file(item->data);
+
+	PL_LOCK();
+	for (item = candidates; item; item = g_list_next(item))
+	{
+		DeadFileEntry *candidate = item->data;
+		gboolean set_info_text = FALSE, restart_playing = FALSE;
+
+		if (!candidate->dead ||
+		    (candidate->entry == playlist_position &&
+		     get_input_playing()) ||
+		    !(node = g_list_find(playlist, candidate->entry)))
+			continue;
+		playlist_delete_node(node, &set_info_text, &restart_playing);
+		if (set_info_text)
+			list_changed = TRUE;
+	}
+	PL_UNLOCK();
+
+	g_list_free_full(candidates, dead_file_entry_free);
 	if (list_changed)
 	{
 		playlist_generate_shuffle_list();
-		playlistwin_update_list();
+		playlist_notify_list();
 	}
 }
 
@@ -2085,7 +2085,7 @@ gboolean playlist_read_info_selection(void)
 		}
 	}
 	PL_UNLOCK();
-	playlistwin_update_list();
+	playlist_notify_list();
 	return retval;
 }
 
@@ -2105,7 +2105,7 @@ void playlist_read_info(int pos)
 		playlist_get_info_entry(entry);
 	}
 	PL_UNLOCK();
-	playlistwin_update_list();
+	playlist_notify_list();
 }
 
 void playlist_set_shuffle(gboolean shuffle)

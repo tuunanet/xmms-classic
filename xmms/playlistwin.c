@@ -229,10 +229,26 @@ void playlistwin_update_list(void)
 {
 	g_return_if_fail(playlistwin_list != NULL);
 
+	playlist_notify_set_viewport(playlistwin_list->pl_first,
+				     playlistwin_list->pl_num_visible);
 	draw_widget(playlistwin_list);
 	draw_widget(playlistwin_slider);
 	playlistwin_update_info();
 	playlistwin_update_sinfo();
+}
+
+void playlistwin_check_pos_current(int pos)
+{
+	int row, bottom;
+
+	if (!playlistwin_list)
+		return;
+	if (playlistwin_item_visible(pos))
+		return;
+
+	bottom = MAX(0, get_playlist_length() - playlistwin_list->pl_num_visible);
+	row = CLAMP(pos - playlistwin_list->pl_num_visible / 2, 0, bottom);
+	playlistwin_set_toprow(row);
 }
 
 static void playlistwin_create_mask(void)
@@ -1634,6 +1650,9 @@ static void playlist_paint_bg(SkinnedWindow * sw, cairo_t * cr)
 
 void draw_playlist_window(gboolean force)
 {
+	if (playlistwin_list)
+		playlist_notify_set_viewport(playlistwin_list->pl_first,
+					     playlistwin_list->pl_num_visible);
 	skinnedwin_draw(playlist_sw, force);
 }
 

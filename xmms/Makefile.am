@@ -35,6 +35,8 @@ fullscreen.c fullscreen.h \
 pluginenum.c pluginenum.h \
 outputplugin.c outputplugin.h \
 playlist.c playlist.h \
+playlist_internal.h \
+playlist_notify.c playlist_notify.h \
 controlsocket.c controlsocket.h \
 dock.c dock.h \
 skinnedwin.c skinnedwin.h \
