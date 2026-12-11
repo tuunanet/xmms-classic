@@ -72,16 +72,21 @@ model is split by responsibility:
 | `playlist_load.c` | M3U/PLS save and load, directory scan and insertion |
 | `playlist_sort.c` | Sort comparators, selected sorts, shuffle, selection mutators |
 | `playlist_info.c` | Metadata probes, get-info thread, dead-file removal, total time |
-| `playlist_api.c` | Read-only accessors: lists, positions, filenames, titles, info text |
+| `playlist_api.c` | List, position, filename, title and info-text accessors; title/time getters may probe missing metadata, dropping and reacquiring `PL_LOCK` |
 
-The model never calls the playlist window, main window, or equalizer directly.
-`playlist_notify.c` turns mutations into a small set of events: list refresh,
-position refresh, song-info clear/text, playback start, and playback started
-(with the EQ auto-preset). On the main thread an event dispatches immediately,
-so the old call order is preserved. From the info or decode thread it records
-a pending bit and lets one idle callback drain it in a fixed order
-(`CLEAR → LIST → POSITION → INFO`). The model's window updates go only through
-this module, which keeps both background threads off the toolkit.
+The model does not call the playlist, main, or equalizer window APIs directly.
+Two non-event exceptions remain: `playlist_playback.c` calls the skin loader
+(`scan_skins`, `load_skin`) for the random-skin option, and `playlist_info.c`
+opens the plugin info dialog with `input_file_info_box`. Everything else goes
+through `playlist_notify.c`, which turns mutations into a small set of events:
+list refresh, position refresh, song-info clear/text, playback start, and
+playback started (with the EQ auto-preset). On the main thread an event
+dispatches immediately in call order; a queued event drains in a fixed order
+(`CLEAR → LIST → POSITION → INFO`). `POSITION` replays the pre-split sequence:
+scroll the current row into view, update the main-window title, then refresh
+the list. The two playback events are synchronous only, never queued, and
+assert that they run on the main thread. The model's window updates go only
+through this module, which keeps both background threads off the toolkit.
 
 The view → model direction stays a direct call: the window issues commands and
 reads the lists under `PL_LOCK`. Selection has one owner, `PlaylistEntry.selected`;
@@ -150,8 +155,9 @@ identity. Neither path holds the playlist mutex across file or directory I/O.
 | **`get_info_on_demand`** | Only probe rows currently visible in the playlist window |
 | Neither path busy | Thread sleeps; UI stays responsive |
 
-`playlist_start_get_info_scan()` sets `playlist_get_info_scan_active` so a
-fresh load can trigger a full pass when on-load mode is enabled.
+`playlist_request_info_scan()` sets `playlist_get_info_scan_active` so a fresh
+load can trigger a full pass when on-load mode is enabled. Its public alias is
+`playlist_start_get_info_scan()`.
 
 ### What `input_get_song_info` does
 
