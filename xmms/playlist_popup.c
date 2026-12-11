@@ -61,7 +61,11 @@ static void playlist_popup_draw(PlaylistPopup * popup)
 	}
 	cairo_destroy(cr);
 
-	gtk_widget_queue_draw(popup->window);
+	/* GTK 4.22: queueing the draw on the toplevel window does not
+	 * trigger a repaint of the child surface, so the popup would
+	 * freeze after its first frame; the drawing area owns the
+	 * pixels. */
+	gtk_widget_queue_draw(popup->area);
 }
 
 static void playlist_popup_paint(GtkDrawingArea * area, cairo_t *cr,

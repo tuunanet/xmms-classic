@@ -100,6 +100,8 @@ EXTRA_DIST = \
 	tests/test-pluginenum.c \
 	tests/test-playlist-font-scale.c \
 	tests/test-popup-position.c \
+	tests/test-popup-interaction.c \
+	tests/mini-wm.c \
 	tests/test-release-tools.sh \
 	tests/test-text-filter.c \
 	tests/test-util-header.c \

@@ -79,6 +79,52 @@ static void test_popup_window_uses_requested_coordinates(void)
 	gtk_window_destroy(GTK_WINDOW(popup));
 }
 
+/* A window shown through the helper must keep painting: queue_draw
+ * after it is mapped has to reach a frame, or the skinned menu would
+ * freeze after its first paint and stop responding visually. */
+static gint paint_counter = 0;
+
+static void count_paint(GtkDrawingArea * area, cairo_t *cr, gint width,
+			gint height, gpointer data)
+{
+	paint_counter++;
+}
+
+static void test_popup_window_paints_after_show(void)
+{
+	GtkWidget *popup;
+	GtkWidget *area;
+	gint base;
+
+	popup = gtk_window_new();
+	gtk_window_set_decorated(GTK_WINDOW(popup), FALSE);
+	gtk_window_set_default_size(GTK_WINDOW(popup), 25, 54);
+	gtk_window_set_resizable(GTK_WINDOW(popup), FALSE);
+	area = gtk_drawing_area_new();
+	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(area), count_paint,
+				       NULL, NULL);
+	gtk_window_set_child(GTK_WINDOW(popup), area);
+	gtk_widget_realize(popup);
+
+	util_show_popup_window_at(popup, 300, 250);
+	while (!gtk_widget_get_mapped(popup))
+		g_main_context_iteration(NULL, TRUE);
+
+	pump();
+	base = paint_counter;
+	g_test_message("paints after map: %d", base);
+	g_assert_cmpint(base, >=, 1);
+
+	gtk_widget_queue_draw(area);
+	pump();
+	gtk_widget_queue_draw(area);
+	pump();
+	g_test_message("paints after queue_draw: %d", paint_counter);
+	g_assert_cmpint(paint_counter, >=, base + 2);
+
+	gtk_window_destroy(GTK_WINDOW(popup));
+}
+
 static void test_popup_uses_requested_coordinates(void)
 {
 	GtkWidget *window;
@@ -355,6 +401,8 @@ int main(int argc, char **argv)
 
 	g_test_add_func("/popup-position/popup-window-uses-requested-coordinates",
 			test_popup_window_uses_requested_coordinates);
+	g_test_add_func("/popup-position/popup-window-paints-after-show",
+			test_popup_window_paints_after_show);
 	g_test_add_func("/popup-position/uses-requested-coordinates",
 			test_popup_uses_requested_coordinates);
 	g_test_add_func("/popup-position/transient-popup-window-survives-wm-placement",

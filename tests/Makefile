@@ -8,7 +8,7 @@ LDLIBS += $(shell pkg-config --libs gtk4)
 
 .PHONY: check clean test-bare-launch test-c-lint test-comment-guard test-file-length-guard test-intl-generated-sources test-package-recipes test-plugin-linkage test-release-tools
 
-check: test-bare-launch test-xentry test-util-header test-filebrowser test-font-load test-equalizer-presets test-bitmap-font test-playlist-font-scale test-popup-position test-menu-popup test-keyboard-shortcuts test-pluginenum test-outputplugin test-output-pacing test-alsa-pcm-state test-alsa-volume test-mpg123-file-duration test-mpg123-fileinfo test-mpg123-stream-position test-hidpi-scale test-hidpi-startup test-dock-resnap test-playlist-wheel test-app-icon test-golden-parity test-charset-repair test-text-filter test-c-lint test-comment-guard test-file-length-guard test-intl-generated-sources test-package-recipes test-plugin-linkage test-release-tools
+check: test-bare-launch test-xentry test-util-header test-filebrowser test-font-load test-equalizer-presets test-bitmap-font test-playlist-font-scale test-popup-position test-popup-interaction test-menu-popup test-keyboard-shortcuts test-pluginenum test-outputplugin test-output-pacing test-alsa-pcm-state test-alsa-volume test-mpg123-file-duration test-mpg123-fileinfo test-mpg123-stream-position test-hidpi-scale test-hidpi-startup test-dock-resnap test-playlist-wheel test-app-icon test-golden-parity test-charset-repair test-text-filter test-c-lint test-comment-guard test-file-length-guard test-intl-generated-sources test-package-recipes test-plugin-linkage test-release-tools
 	./test-xentry
 	./test-util-header
 	./test-filebrowser
@@ -17,6 +17,7 @@ check: test-bare-launch test-xentry test-util-header test-filebrowser test-font-
 	./test-bitmap-font
 	./test-playlist-font-scale
 	./test-popup-position
+	./test-popup-interaction
 	./test-menu-popup
 	./test-keyboard-shortcuts
 	./test-pluginenum
@@ -119,6 +120,15 @@ test-popup-position: LDFLAGS += -Wl,--gc-sections
 test-popup-position: $(srcdir)/test-popup-position.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/util.h $(top_srcdir)/xmms/widget.c $(top_srcdir)/xmms/widget.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-popup-position.c $(top_srcdir)/xmms/util.c $(top_srcdir)/xmms/widget.c $(LDLIBS) -lX11
 
+# Popup interaction (xmms-gtk4-q3i): drives the real xmms binary under a
+# mini window manager with XTest, so pointer tracking and selection are
+# exercised the way a desktop session runs them.
+mini-wm: $(srcdir)/mini-wm.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/mini-wm.c -lX11
+
+test-popup-interaction: $(srcdir)/test-popup-interaction.c mini-wm $(top_builddir)/xmms/xmms
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-popup-interaction.c $(LDLIBS) -lX11 -lXtst
+
 # Menu popups (xmms-gtk4-nt4): util_menu_popup() against a real X
 # server. Blocked on the same shared headers as test-filebrowser until
 # xmms-gtk4-s9m lands (util.h's GtkSignalFunc/GtkFileSelection).
@@ -202,4 +212,4 @@ test-release-tools:
 	$(srcdir)/test-release-tools.sh $(top_srcdir)
 
 clean:
-	rm -rf test-xentry test-util-header test-filebrowser test-font-load test-equalizer-presets test-bitmap-font test-playlist-font-scale test-popup-position test-menu-popup test-keyboard-shortcuts test-pluginenum test-outputplugin test-output-pacing test-alsa-pcm-state test-alsa-volume test-mpg123-file-duration test-mpg123-fileinfo test-mpg123-stream-position test-hidpi-scale test-hidpi-startup test-dock-resnap test-playlist-wheel test-app-icon test-golden-parity test-charset-repair test-text-filter test-plugins test-outputplugin-plugins
+	rm -rf test-xentry test-util-header test-filebrowser test-font-load test-equalizer-presets test-bitmap-font test-playlist-font-scale test-popup-position test-popup-interaction mini-wm test-menu-popup test-keyboard-shortcuts test-pluginenum test-outputplugin test-output-pacing test-alsa-pcm-state test-alsa-volume test-mpg123-file-duration test-mpg123-fileinfo test-mpg123-stream-position test-hidpi-scale test-hidpi-startup test-dock-resnap test-playlist-wheel test-app-icon test-golden-parity test-charset-repair test-text-filter test-plugins test-outputplugin-plugins
