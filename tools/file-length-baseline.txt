@@ -42,7 +42,6 @@ xmms/equalizer.c	1825
 xmms/fullscreen.c	539
 xmms/getopt.c	727
 xmms/input.c	586
-xmms/main.c	5166
 xmms/playlist.c	2117
 xmms/playlist_list.c	525
 xmms/playlistwin.c	2319

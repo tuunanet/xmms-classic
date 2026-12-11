@@ -57,6 +57,22 @@ playlist_popup.c playlist_popup.h \
 eq_graph.c eq_graph.h \
 eq_slider.c eq_slider.h \
 main.c main.h \
+main_internal.h \
+mainwin_menu.c mainwin_menu.h \
+mainwin_menu_build.c mainwin_menu_build.h \
+mainwin_config.c mainwin_config.h \
+mainwin_window.c mainwin_window.h \
+mainwin_events.c mainwin_events.h \
+mainwin_dialogs.c mainwin_dialogs.h \
+mainwin_list.c mainwin_list.h \
+mainwin_jtf.c mainwin_jtf.h \
+mainwin_queue.c mainwin_queue.h \
+mainwin_controls.c mainwin_controls.h \
+mainwin_menu_cb.c mainwin_menu_cb.h \
+mainwin_icons.c mainwin_icons.h \
+mainwin_create.c mainwin_create.h \
+mainwin_idle.c mainwin_idle.h \
+cmdline.c cmdline.h \
 gtk_mcp.c \
 skinwin.c skinwin.h \
 prefswin.c prefswin.h \

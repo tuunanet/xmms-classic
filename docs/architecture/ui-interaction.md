@@ -16,7 +16,7 @@ Primary sources:
 
 | Area | Files |
 | --- | --- |
-| Main window & global config | [`xmms/main.c`](../../xmms/main.c), [`xmms/main.h`](../../xmms/main.h) |
+| Main window & global config | [`xmms/mainwin_window.c`](../../xmms/mainwin_window.c), [`xmms/mainwin_config.c`](../../xmms/mainwin_config.c), [`xmms/main.c`](../../xmms/main.c), [`xmms/main.h`](../../xmms/main.h) |
 | Custom skinned widgets | [`xmms/widget.h`](../../xmms/widget.h), `pbutton.c`, `hslider.c`, … |
 | Playlist window | [`xmms/playlistwin.c`](../../xmms/playlistwin.c) |
 | Playlist model | [`xmms/playlist.c`](../../xmms/playlist.c) |
@@ -25,7 +25,7 @@ Primary sources:
 | Skins | [`xmms/skin.c`](../../xmms/skin.c) |
 | Window docking | [`xmms/dock.c`](../../xmms/dock.c) |
 | Remote control | [`xmms/controlsocket.c`](../../xmms/controlsocket.c), [`libxmms/xmmsctrl.h`](../../libxmms/xmmsctrl.h) |
-| Idle / refresh loop | `idle_func()` in [`xmms/main.c`](../../xmms/main.c) |
+| Idle / refresh loop | `idle_func()` in [`xmms/mainwin_idle.c`](../../xmms/mainwin_idle.c) |
 
 ---
 
@@ -122,7 +122,7 @@ several plain GTK dialogs handle configuration.
 ```mermaid
 flowchart LR
     subgraph Skinned["Skinned / WinAmp-compatible"]
-        MW[mainwin<br/>main.c]
+        MW[mainwin<br/>mainwin_window.c]
         PW[playlistwin<br/>playlistwin.c]
         EQ[equalizerwin<br/>equalizer.c]
     end
@@ -229,11 +229,11 @@ flowchart TB
 
 | Layer | What it is | Where to look |
 | --- | --- | --- |
-| GTK shell | `GtkWindow`, gesture/controller events, menus (`GMenu` + `GSimpleActionGroup`) | `main.c`, `playlistwin.c`, `equalizer.c` |
+| GTK shell | `GtkWindow`, gesture/controller events, menus (`GMenu` + `GSimpleActionGroup`) | `mainwin_*.c`, `playlistwin.c`, `equalizer.c` |
 | Widget list | Hit-testing + draw callbacks | `widget.c` / `widget.h` |
 | Controls | Buttons, sliders, text, built-in vis | `pbutton.c`, `hslider.c`, `textbox.c`, `vis.c`, … |
 | Skin | Bitmaps, colors, window shapes | `skin.c`, `bmp.c`, `defskin/` |
-| Callbacks | `void (*)(void)` or small helpers | end of each control’s create site in `main.c` |
+| Callbacks | `void (*)(void)` or small helpers | end of each control’s create site in `mainwin_create.c` |
 
 Example (conceptual): the Play button is created roughly as “a `PButton` on
 `mainwin_wlist` at skin coords …, callback `mainwin_play_pushed`.” The skin
@@ -345,7 +345,7 @@ sequenceDiagram
     MW->>EQ: mirror volume slider UI
 ```
 
-Balance works the same way: UI math in `main.c`, device control via
+Balance works the same way: UI math in `mainwin_controls.c`, device control via
 `input_set_volume`.
 
 ### 5.3 User moves an EQ slider
@@ -498,7 +498,7 @@ flowchart TB
 
 | State | Owner | UI interaction |
 | --- | --- | --- |
-| `Config cfg` | `main.c` load/save | Almost every toggle writes a field |
+| `Config cfg` | defined in `main.c`, loaded/saved by `mainwin_config.c` | Almost every toggle writes a field |
 | Playlist entries | `playlist.c` (locked) | Playlist window + main transport |
 | Current plugins | `*_data` structs in glue files | Prefs + play-time selection |
 | Skin | `skin.c` global | Skin browser / reload; all draws read it |
@@ -522,7 +522,7 @@ A simplified startup order when reading `main.c`:
 ### Reading order from the UI outward
 
 1. **`xmms/main.h`** — `Config` and the main window API surface  
-2. **`mainwin_play_pushed` / `idle_func` in `main.c`** — transport + heartbeat  
+2. **`mainwin_play_pushed` in `mainwin_controls.c` / `idle_func` in `mainwin_idle.c`** — transport + heartbeat
 3. **`playlist_play` in `playlist.c`** — how UI play becomes a filename  
 4. **`input_play` in `input.c`** — bridge into plugins  
 5. **`widget.h` + one control (`pbutton.c`)** — how skinned hit-testing works  
@@ -534,8 +534,8 @@ A simplified startup order when reading `main.c`:
 
 | Want to change… | Start in |
 | --- | --- |
-| Play/pause/stop buttons | `main.c` callbacks → `playlist.c` / `input.c` |
-| Title scroll / time display | `main.c` + `textbox.c` + `idle_func` |
+| Play/pause/stop buttons | `mainwin_controls.c` callbacks → `playlist.c` / `input.c` |
+| Title scroll / time display | `mainwin_window.c` + `textbox.c` + `idle_func` in `mainwin_idle.c` |
 | Playlist look & selection | `playlistwin.c`, `playlist_list.c` |
 | Playlist data structure | `playlist.c` |
 | EQ sliders | `equalizer.c`, `eq_slider.c` |

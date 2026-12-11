@@ -70,7 +70,6 @@ Config;
 extern Config cfg;
 
 extern GtkWidget *mainwin;
-extern gboolean mainwin_moving;
 extern GList *disabled_iplugins;
 extern GtkWidget *equalizerwin;
 extern GtkWidget *playlistwin;
@@ -115,7 +114,6 @@ gboolean mainwin_keypress(GtkWidget * w, WidgetEvent * event, gpointer data);
 void mainwin_show(gboolean);
 void mainwin_real_show(void);
 void mainwin_real_hide(void);
-void mainwin_move(gint x, gint y);
 void mainwin_menu_set_checked(const gchar * item, gboolean checked);
 void mainwin_shuffle_pushed(gboolean toggled);
 void mainwin_repeat_pushed(gboolean toggled);
