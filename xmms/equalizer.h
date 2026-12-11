@@ -24,7 +24,7 @@
 #define EQUALIZER_HEIGHT ((cfg.equalizer_shaded ? 14 : 116) * (EQUALIZER_SCALE + 1))
 #define EQUALIZER_WIDTH ( 275 * (EQUALIZER_SCALE + 1))
 
-void equalizerwin_set_scale(gint extra_scale);
+void equalizerwin_set_scale(gint scale_minus_one);
 void equalizerwin_set_shade_menu_cb(gboolean shaded);
 void equalizerwin_set_shade(gboolean shaded);
 void equalizerwin_shade_toggle(void);

@@ -84,7 +84,7 @@ invalidPrintfArgType_sint:xmms/fft.c:152 # legacy warning
 readdirCalled:xmms/playlist.c:418 # legacy portability (Cppcheck 2.13)
 readdirCalled:xmms/pluginenum.c:376 # legacy portability (Cppcheck 2.13)
 readdirCalled:xmms/pluginenum.c:398 # legacy portability (Cppcheck 2.13)
-invalidPrintfArgType_uint:xmms/prefswin.c:1444 # legacy warning
+invalidPrintfArgType_uint:xmms/prefswin.c:1429 # legacy warning
 memleak:xmms/skin.c:675 # legacy error
 memleak:xmms/skin.c:677 # legacy error
 readdirCalled:xmms/skinwin.c:153 # legacy portability (Cppcheck 2.13)

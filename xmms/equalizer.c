@@ -21,6 +21,7 @@
 #include "libxmms/configfile.h"
 
 GtkWidget *equalizerwin;
+static SkinnedWindow *equalizer_sw;
 
 static GtkWidget *equalizerwin_load_window = NULL;
 static GtkWidget *equalizerwin_load_auto_window = NULL;
@@ -184,41 +185,12 @@ static void equalizerwin_create_presets_popup(void)
 	gtk_popover_set_has_arrow(GTK_POPOVER(equalizerwin_presets_popover), FALSE);
 }
 
-void equalizerwin_set_shape_mask(void)
+static void eq_apply_shade(SkinnedWindow * sw, gboolean shaded)
 {
-	if (cfg.show_wm_decorations)
-		return;
-
-	dock_apply_shape_mask(equalizerwin,
-			      skin_get_mask(SKIN_MASK_EQ,
-					    EQUALIZER_SCALE + 1,
-					    cfg.equalizer_shaded));
-}
-
-void equalizerwin_set_scale(gint extra_scale)
-{
-	gint height, scale = extra_scale + 1;
-
-	if(cfg.equalizer_shaded)
-		height = 14;
-	else
-		height = 116;
-
-	if (extra_scale)
-		dock_resize(dock_window_list, equalizerwin, 275 * scale, height * scale);
-	else
-		dock_resize(dock_window_list, equalizerwin, 275, height);
-	equalizerwin_set_shape_mask();
-	draw_equalizer_window(TRUE);
-}
-
-void equalizerwin_set_shade_menu_cb(gboolean shaded)
-{
-	cfg.equalizer_shaded = shaded;
+	(void) sw;
 
 	if (shaded)
 	{
-		dock_shade(dock_window_list, equalizerwin, 14 * (EQUALIZER_SCALE + 1));
 		pbutton_set_button_data(equalizerwin_shade, -1, 3, -1, 47);
 		pbutton_set_skin_index1(equalizerwin_shade, SKIN_EQ_EX);
 		pbutton_set_button_data(equalizerwin_close, 11, 38, 11, 47);
@@ -228,7 +200,6 @@ void equalizerwin_set_shade_menu_cb(gboolean shaded)
 	}
 	else
 	{
-		dock_shade(dock_window_list, equalizerwin, 116 * (EQUALIZER_SCALE + 1));
 		pbutton_set_button_data(equalizerwin_shade, -1, 137, -1, 38);
 		pbutton_set_skin_index1(equalizerwin_shade, SKIN_EQMAIN);
 		pbutton_set_button_data(equalizerwin_close, 0, 116, 0, 125);
@@ -236,9 +207,21 @@ void equalizerwin_set_shade_menu_cb(gboolean shaded)
 		hide_widget(equalizerwin_volume);
 		hide_widget(equalizerwin_balance);
 	}
+}
 
-	equalizerwin_set_shape_mask();
-	draw_equalizer_window(TRUE);
+void equalizerwin_set_shape_mask(void)
+{
+	skinnedwin_set_shape_mask(equalizer_sw);
+}
+
+void equalizerwin_set_scale(gint scale_minus_one)
+{
+	skinnedwin_set_scale(equalizer_sw, scale_minus_one);
+}
+
+void equalizerwin_set_shade_menu_cb(gboolean shaded)
+{
+	skinnedwin_set_shade(equalizer_sw, shaded);
 }
 
 void equalizerwin_shade_toggle(void)
@@ -248,14 +231,13 @@ void equalizerwin_shade_toggle(void)
 
 void equalizerwin_set_shade(gboolean shaded)
 {
-	equalizerwin_set_shade_menu_cb(shaded);
+	skinnedwin_set_shade(equalizer_sw, shaded);
 	mainwin_menu_set_checked("opt-eq-shade", shaded);
 }
 
 void equalizerwin_raise(void)
 {
-	if (cfg.equalizer_visible)
-		gtk_window_present(GTK_WINDOW(equalizerwin));
+	skinnedwin_raise(equalizer_sw);
 }
 
 void equalizerwin_eq_changed(void)
@@ -303,69 +285,34 @@ void equalizerwin_auto_pushed(gboolean toggled)
 	cfg.equalizer_autoload = toggled;
 }
 
-void draw_equalizer_window(gboolean force)
+static void eq_paint_bg(SkinnedWindow * sw, cairo_t * cr)
 {
-	GList *wl;
-	Widget *w;
-	gboolean redraw;
+	(void) sw;
 
-	lock_widget_list(equalizerwin_wlist);
-	if (force)
+	skin_draw_pixmap(cr, SKIN_EQMAIN, 0, 0, 0, 0, 275, 116);
+	if (equalizerwin_focus || !cfg.dim_titlebar)
 	{
-		cairo_t *cr = cairo_create(equalizerwin_bg);
-
-		skin_draw_pixmap(cr, SKIN_EQMAIN, 0, 0, 0, 0, 275, 116);
-		if (equalizerwin_focus || !cfg.dim_titlebar)
-		{
-			if (!cfg.equalizer_shaded)
-				skin_draw_pixmap(cr, SKIN_EQMAIN,
-						 0, 134, 0, 0, 275, 14);
-			else
-				skin_draw_pixmap(cr, SKIN_EQ_EX,
-						 0, 0, 0, 0, 275, 14);
-		}
+		if (!cfg.equalizer_shaded)
+			skin_draw_pixmap(cr, SKIN_EQMAIN,
+					 0, 134, 0, 0, 275, 14);
 		else
-		{
-			if(!cfg.equalizer_shaded)
-				skin_draw_pixmap(cr, SKIN_EQMAIN,
-						 0, 149, 0, 0, 275, 14);
-			else
-				skin_draw_pixmap(cr, SKIN_EQ_EX,
-						 0, 15, 0, 0, 275, 14);
-
-		}
-		cairo_destroy(cr);
-		draw_widget_list(equalizerwin_wlist, &redraw, TRUE);
+			skin_draw_pixmap(cr, SKIN_EQ_EX,
+					 0, 0, 0, 0, 275, 14);
 	}
 	else
-		draw_widget_list(equalizerwin_wlist, &redraw, FALSE);
-
-	if (force || redraw)
 	{
-		gint scale = EQUALIZER_SCALE + 1;
-
-		if (force)
-			widget_queue_draw_area(equalizerwin_area, 0, 0, 275,
-					       116, scale);
+		if (!cfg.equalizer_shaded)
+			skin_draw_pixmap(cr, SKIN_EQMAIN,
+					 0, 149, 0, 0, 275, 14);
 		else
-		{
-			wl = equalizerwin_wlist;
-			while (wl)
-			{
-				w = (Widget *) wl->data;
-				if (w->redraw && w->visible)
-				{
-					widget_queue_draw_area(equalizerwin_area,
-							       w->x, w->y,
-							       w->width, w->height,
-							       scale);
-					w->redraw = FALSE;
-				}
-				wl = wl->next;
-			}
-		}
+			skin_draw_pixmap(cr, SKIN_EQ_EX,
+					 0, 15, 0, 0, 275, 14);
 	}
-	unlock_widget_list(equalizerwin_wlist);
+}
+
+void draw_equalizer_window(gboolean force)
+{
+	skinnedwin_draw(equalizer_sw, force);
 }
 
 static gboolean inside_sensitive_widgets(gint x, gint y)
@@ -607,29 +554,12 @@ gboolean equalizerwin_keypress(GtkWidget * w, WidgetEvent * event, gpointer data
 
 void equalizerwin_record_position(void)
 {
-	if (!gtk_widget_get_visible(equalizerwin))
-		return;
-	widget_surface_root_origin(equalizerwin, &cfg.equalizer_x,
-				   &cfg.equalizer_y);
-}
-
-static gboolean equalizerwin_configure(GtkWidget * window, WidgetEvent *event, gpointer data)
-{
-	equalizerwin_record_position();
-	return FALSE;
-}
-
-static void equalizerwin_paint(GtkDrawingArea *area, cairo_t *cr, gint width,
-			       gint height, gpointer data)
-{
-	widget_surface_paint(cr, equalizerwin_bg,
-			     util_to_logical_scale(EQUALIZER_SCALE + 1));
+	skinnedwin_record_position(equalizer_sw);
 }
 
 void equalizerwin_queue_redraw(void)
 {
-	widget_queue_draw_area(equalizerwin_area, 0, 0, 275, 116,
-			       EQUALIZER_SCALE + 1);
+	skinnedwin_queue_redraw(equalizer_sw);
 }
 
 void equalizerwin_close_cb(void)
@@ -796,106 +726,124 @@ static void equalizerwin_create_widgets(void)
 }
 
 
-static void equalizerwin_create_gtk(void)
+static gint eq_skin_width(void)
 {
-	equalizerwin_presets_popover = NULL;
-
-	equalizerwin = gtk_window_new();
-	dock_add_window(dock_window_list, equalizerwin);
-	gtk_window_set_resizable(GTK_WINDOW(equalizerwin), FALSE);
-	gtk_window_set_title(GTK_WINDOW(equalizerwin), _("XMMS Equalizer"));
-	gtk_window_set_transient_for(GTK_WINDOW(equalizerwin), GTK_WINDOW(mainwin));
-	if (cfg.equalizer_x != -1 && cfg.save_window_position)
-		dock_set_uposition(equalizerwin, cfg.equalizer_x, cfg.equalizer_y);
-	util_set_default_window_size(GTK_WINDOW(equalizerwin),
-				     EQUALIZER_WIDTH, EQUALIZER_HEIGHT);
-
-	gtk_widget_realize(equalizerwin);
-	{
-		GdkSurface *surface =
-			gtk_native_get_surface(GTK_NATIVE(equalizerwin));
-
-		if (surface)
-		{
-			XClassHint class_hint = { "XMMS_Equalizer", "xmms" };
-
-			XSetClassHint(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()),
-				      GDK_SURFACE_XID(surface), &class_hint);
-		}
-	}
-	hint_set_skip_winlist(equalizerwin);
-	util_set_cursor(equalizerwin);
-	if (!cfg.show_wm_decorations)
-		gtk_window_set_decorated(GTK_WINDOW(equalizerwin), FALSE);
-
-	equalizerwin_area = gtk_drawing_area_new();
-	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(equalizerwin_area),
-				       equalizerwin_paint, NULL, NULL);
-	gtk_window_set_child(GTK_WINDOW(equalizerwin), equalizerwin_area);
-	equalizerwin_queue_redraw();
-
-	equalizerwin_create_presets_popup();
-
-	widget_connect_close(equalizerwin, equalizerwin_delete, NULL);
-	widget_connect_click(equalizerwin, equalizerwin_press, equalizerwin_release, NULL);
-	widget_connect_motion(equalizerwin, equalizerwin_motion, NULL);
-	widget_connect_scroll(equalizerwin, equalizerwin_scroll_event, NULL);
-	widget_connect_focus(equalizerwin, equalizerwin_focus_in, equalizerwin_focus_out, NULL);
-	widget_connect_key(equalizerwin, equalizerwin_keypress, NULL);
-	widget_connect_configure(equalizerwin_area, equalizerwin_configure, NULL);
+	return 275;
 }
 
-void equalizerwin_create(void)
+static gint eq_skin_height(void)
 {
-	equalizer_presets = equalizerwin_read_presets("eq.preset");
-	equalizer_auto_presets = equalizerwin_read_presets("eq.auto_preset");
-
-	equalizerwin_bg = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 275, 116);
-	equalizerwin_create_gtk();
-	equalizerwin_create_widgets();
+	return 116;
 }
 
-void equalizerwin_recreate(void)
+static gint eq_scale(void)
 {
-	dock_window_list = g_list_remove(dock_window_list, equalizerwin);
-	gtk_window_destroy(GTK_WINDOW(equalizerwin));
-	equalizerwin_create_gtk();
-
-	equalizerwin_set_shape_mask();
+	return EQUALIZER_SCALE + 1;
 }
 
-void equalizerwin_show(gboolean show)
+static void eq_shown(SkinnedWindow * sw)
 {
-	if (show)
-		equalizerwin_real_show();
-	else
-		equalizerwin_real_hide();
-	mainwin_menu_set_checked("gen-show-eq", show);
-}
+	(void) sw;
 
-void equalizerwin_real_show(void)
-{
-	if (!pposition_broken && cfg.equalizer_x != -1 &&
-	    cfg.save_window_position && cfg.show_wm_decorations)
-		dock_set_uposition(equalizerwin, cfg.equalizer_x, cfg.equalizer_y);
-	gtk_widget_set_visible(equalizerwin, TRUE);
-	if (pposition_broken && cfg.equalizer_x != -1 && cfg.save_window_position)
-		dock_set_uposition(equalizerwin, cfg.equalizer_x, cfg.equalizer_y);
-	util_set_default_window_size(GTK_WINDOW(equalizerwin),
-				     EQUALIZER_WIDTH, EQUALIZER_HEIGHT);
-	draw_equalizer_window(TRUE);
-	cfg.equalizer_visible = TRUE;
 	tbutton_set_toggled(mainwin_eq, TRUE);
 	hint_set_always(cfg.always_on_top);
 	hint_set_sticky(cfg.sticky);
 	hint_set_skip_winlist(equalizerwin);
 }
 
+static void eq_apply_scale(SkinnedWindow * sw)
+{
+	skinnedwin_set_scale(sw, cfg.doublesize);
+}
+
+static void eq_hidden(SkinnedWindow * sw)
+{
+	(void) sw;
+
+	tbutton_set_toggled(mainwin_eq, FALSE);
+}
+
+static void eq_connect_events(SkinnedWindow * sw, GtkWidget * window,
+			      GtkWidget * area)
+{
+	(void) sw;
+
+	equalizerwin = window;
+	equalizerwin_area = area;
+	equalizerwin_presets_popover = NULL;
+	hint_set_skip_winlist(window);
+
+	equalizerwin_create_presets_popup();
+	widget_connect_close(window, equalizerwin_delete, NULL);
+	widget_connect_click(window, equalizerwin_press, equalizerwin_release, NULL);
+	widget_connect_motion(window, equalizerwin_motion, NULL);
+	widget_connect_scroll(window, equalizerwin_scroll_event, NULL);
+	widget_connect_focus(window, equalizerwin_focus_in, equalizerwin_focus_out, NULL);
+	widget_connect_key(window, equalizerwin_keypress, NULL);
+}
+
+static const SkinnedWindowSpec equalizer_spec = {
+	.title = "XMMS Equalizer",
+	.xclass = "XMMS_Equalizer",
+	.role = SKINNED_ROLE_EQUALIZER,
+	.resizable = FALSE,
+	.gtk_shade_resize = FALSE,
+	.draw_on_decorated_show = TRUE,
+	.draw_on_recreate = FALSE,
+	.shape_on_configure = FALSE,
+	.shape_on_show = FALSE,
+	.shape_requires_visible = FALSE,
+	.raise_on_show = FALSE,
+	.raise_requires_visible = TRUE,
+	.use_present_for_raise = TRUE,
+	.set_default_size_on_show = TRUE,
+	.mask = SKINNED_MASK_EQ,
+	.shade_height = 14,
+	.skin_width = eq_skin_width,
+	.skin_height = eq_skin_height,
+	.scale = eq_scale,
+	.shaded = &cfg.equalizer_shaded,
+	.visible = &cfg.equalizer_visible,
+	.pos_x = &cfg.equalizer_x,
+	.pos_y = &cfg.equalizer_y,
+	.surface = &equalizerwin_bg,
+	.widgets = &equalizerwin_wlist,
+	.paint_bg = eq_paint_bg,
+	.apply_shade = eq_apply_shade,
+	.apply_scale = eq_apply_scale,
+	.shown = eq_shown,
+	.hidden = eq_hidden,
+	.connect_events = eq_connect_events
+};
+
+void equalizerwin_create(void)
+{
+	equalizer_presets = equalizerwin_read_presets("eq.preset");
+	equalizer_auto_presets = equalizerwin_read_presets("eq.auto_preset");
+
+	equalizer_sw = skinnedwin_create(&equalizer_spec);
+	equalizerwin_create_widgets();
+}
+
+void equalizerwin_recreate(void)
+{
+	skinnedwin_recreate(equalizer_sw);
+}
+
+void equalizerwin_show(gboolean show)
+{
+	skinnedwin_show(equalizer_sw, show);
+	mainwin_menu_set_checked("gen-show-eq", show);
+}
+
+void equalizerwin_real_show(void)
+{
+	skinnedwin_real_show(equalizer_sw);
+}
+
 void equalizerwin_real_hide(void)
 {
-	gtk_widget_set_visible(equalizerwin, FALSE);
-	cfg.equalizer_visible = FALSE;
-	tbutton_set_toggled(mainwin_eq, FALSE);
+	skinnedwin_real_hide(equalizer_sw);
 }
 
 static EqualizerPreset *equalizerwin_find_preset(GList * list, const gchar * name)

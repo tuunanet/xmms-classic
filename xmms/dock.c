@@ -26,7 +26,7 @@ static Window dock_window_xid(GtkWidget *w)
 	return GDK_SURFACE_XID(surface);
 }
 
-static void dock_window_size(GtkWidget *w, gint *width, gint *height)
+void dock_get_widget_size(GtkWidget *w, gint *width, gint *height)
 {
 	Window xwin = dock_window_xid(w);
 	XWindowAttributes attrs;
@@ -125,7 +125,7 @@ static void calc_snap_offset(GList *dlist, GList *wlist, gint x, gint y,gint *of
 	for (dnode = dlist; dnode; dnode = g_list_next(dnode))
 	{
 		dw = dnode->data;
-		dock_window_size(dw->w, &nw, &nh);
+		dock_get_widget_size(dw->w, &nw, &nh);
 
 
 		nx = dw->offset_x + *off_x + x;
@@ -148,7 +148,7 @@ static void calc_snap_offset(GList *dlist, GList *wlist, gint x, gint y,gint *of
 
 			w = GTK_WIDGET(wnode->data);
 			dock_get_widget_pos(w, &sx, &sy);
-			dock_window_size(w, &sw, &sh);
+			dock_get_widget_size(w, &sw, &sh);
 
 			nx = dw->offset_x + *off_x + x;
 			ny = dw->offset_y + *off_y + y;
@@ -186,7 +186,7 @@ static GList *get_docked_list(GList *dlist, GList *wlist, GtkWidget *w, gint ini
 
 
 	dock_get_widget_pos(w, &w_x, &w_y);
-	dock_window_size(w, &w_width, &w_height);
+	dock_get_widget_size(w, &w_width, &w_height);
 	if (!dlist)
 	{
 		dwin = g_malloc0(sizeof(DockedWindow));
@@ -201,7 +201,7 @@ static GList *get_docked_list(GList *dlist, GList *wlist, GtkWidget *w, gint ini
 			continue;
 
 		dock_get_widget_pos(GTK_WIDGET(node->data), &t_x, &t_y);
-		dock_window_size(GTK_WIDGET(node->data), &t_width, &t_height);
+		dock_get_widget_size(GTK_WIDGET(node->data), &t_width, &t_height);
 		if (is_docked(w_x, w_y, w_width, w_height, t_x, t_y, t_width, t_height))
 		{
 			dwin = g_malloc(sizeof(DockedWindow));
@@ -247,7 +247,7 @@ static GList *shade_move_list(GList *list, GtkWidget *widget, gint offset)
 	DockedWindow *dw;
 
 	dock_get_widget_pos(widget, &x, &y);
-	dock_window_size(widget, &w, &h);
+	dock_get_widget_size(widget, &w, &h);
 
 
 	for (node = list; node;)
@@ -256,7 +256,7 @@ static GList *shade_move_list(GList *list, GtkWidget *widget, gint offset)
 
 		dw = node->data;
 		dock_get_widget_pos(dw->w, &dx, &dy);
-		dock_window_size(dw->w, &dwidth, &dheight);
+		dock_get_widget_size(dw->w, &dwidth, &dheight);
 		if (is_docked(x, y, w, h, dx, dy, dwidth, dheight) &&
 		    ((dx + dwidth) > x && dx < (x + w)))
 		{
@@ -279,14 +279,14 @@ static GList *find_shade_list(GtkWidget *widget, GList *winlist, GList *shade_li
 	GList *node;
 
 	dock_get_widget_pos(widget, &x, &y);
-	dock_window_size(widget, &w, &h);
+	dock_get_widget_size(widget, &w, &h);
 	for(node = winlist; node; node = g_list_next(node))
 	{
 		DockedWindow *dw = node->data;
 		if (g_list_find_custom(shade_list, dw, (GCompareFunc)docked_list_compare))
 			continue;
 		dock_get_widget_pos(dw->w, &dx, &dy);
-		dock_window_size(dw->w, &dwidth, &dheight);
+		dock_get_widget_size(dw->w, &dwidth, &dheight);
 
 		if (is_docked(x, y, w, h, dx, dy, dwidth, dheight) &&
 		    ((dx + dwidth) > x && dx < (x + w)))
@@ -328,7 +328,7 @@ void dock_shade(GList *window_list, GtkWidget *widget, gint new_h)
 	DockedWindow *dw;
 
 	dock_get_widget_pos(widget, &x, &y);
-	dock_window_size(widget, &w, &h);
+	dock_get_widget_size(widget, &w, &h);
 	dock_screen_size(&screen_w, &screen_h);
 
 	if (cfg.show_wm_decorations)
@@ -352,7 +352,7 @@ void dock_shade(GList *window_list, GtkWidget *widget, gint new_h)
 			if (dw->w == widget)
 				continue;
 			dock_get_widget_pos(dw->w, &dx, &dy);
-			dock_window_size(dw->w, &dwidth, &dheight);
+			dock_get_widget_size(dw->w, &dwidth, &dheight);
 			if ((dy >= y) &&
 			    ((dy + off_y + dheight) > screen_h))
 				off_y -= (dy + off_y + dheight) - screen_h;
@@ -388,7 +388,7 @@ void dock_shade(GList *window_list, GtkWidget *widget, gint new_h)
 			dw = node->data;
 
 			dock_get_widget_pos(dw->w, &dx, &dy);
-			dock_window_size(dw->w, &dwidth,&dheight);
+			dock_get_widget_size(dw->w, &dwidth,&dheight);
 			if (is_docked(x, y, w, h, dx, dy, dwidth, dheight) &&
 			    ((dx + dwidth) > x && dx < (x + w)))
 			{
@@ -420,7 +420,7 @@ static GList *resize_move_list(GList *list, GtkWidget *widget, gint offset_x, gi
 	DockedWindow *dw;
 
 	dock_get_widget_pos(widget,&x,&y);
-	dock_window_size(widget, &w,&h);
+	dock_get_widget_size(widget, &w,&h);
 
 
 	for(node = list; node;)
@@ -428,7 +428,7 @@ static GList *resize_move_list(GList *list, GtkWidget *widget, gint offset_x, gi
 		gint dx, dy, dwidth, dheight;
 		dw = node->data;
 		dock_get_widget_pos(dw->w, &dx, &dy);
-		dock_window_size(dw->w, &dwidth,&dheight);
+		dock_get_widget_size(dw->w, &dwidth,&dheight);
 		if(is_docked(x,y,w,h,dx,dy,dwidth,dheight))
 		{
 
@@ -451,7 +451,7 @@ static GList *resize_calc_offset(GList *list, GtkWidget *widget, gint offset_x, 
 	DockedWindow *dw;
 
 	dock_get_widget_pos(widget, &x, &y);
-	dock_window_size(widget, &w, &h);
+	dock_get_widget_size(widget, &w, &h);
 	dock_screen_size(&screen_w, &screen_h);
 
 
@@ -460,7 +460,7 @@ static GList *resize_calc_offset(GList *list, GtkWidget *widget, gint offset_x, 
 		gint dx, dy, dwidth, dheight;
 		dw = node->data;
 		dock_get_widget_pos(dw->w, &dx, &dy);
-		dock_window_size(dw->w, &dwidth,&dheight);
+		dock_get_widget_size(dw->w, &dwidth,&dheight);
 		if (is_docked(x, y, w, h, dx, dy, dwidth, dheight))
 		{
 			if (dx + offset_x + dwidth > screen_w)
@@ -493,7 +493,7 @@ void dock_resize(GList *window_list, GtkWidget *widget, gint new_w, gint new_h)
 	DockedWindow *dw;
 
 	dock_get_widget_pos(widget, &x, &y);
-	dock_window_size(widget, &w, &h);
+	dock_get_widget_size(widget, &w, &h);
 	dock_screen_size(&screen_w, &screen_h);
 	if (cfg.show_wm_decorations)
 	{
@@ -512,7 +512,7 @@ void dock_resize(GList *window_list, GtkWidget *widget, gint new_w, gint new_h)
 		if(dw->w != widget)
 		{
 			dock_get_widget_pos(dw->w, &dx, &dy);
-			dock_window_size(dw->w, &dwidth,&dheight);
+			dock_get_widget_size(dw->w, &dwidth,&dheight);
 			if(is_docked(x, y, w, h, dx, dy, dwidth, dheight))
 				dlist = g_list_append(dlist, dw);
 			else
@@ -525,7 +525,7 @@ void dock_resize(GList *window_list, GtkWidget *widget, gint new_w, gint new_h)
 		gint doff_x, doff_y;
 		dw = node->data;
 		dock_get_widget_pos(dw->w, &dx, &dy);
-		dock_window_size(dw->w, &dwidth,&dheight);
+		dock_get_widget_size(dw->w, &dwidth,&dheight);
 		if (dx - x - w == 0)
 			doff_x = (x + off_x + new_w) - dx;
 		else

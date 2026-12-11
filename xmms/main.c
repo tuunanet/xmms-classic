@@ -47,6 +47,7 @@
 #define RANDTABLE_SIZE 128
 
 GtkWidget *mainwin, *mainwin_url_window = NULL, *mainwin_dir_browser = NULL;
+static SkinnedWindow *main_sw;
 GtkWidget *mainwin_jtt = NULL, *mainwin_jtf = NULL, *mainwin_qm = NULL;
 GMenu *mainwin_options_menu, *mainwin_songname_menu, *mainwin_vis_menu;
 GMenu *mainwin_general_menu;
@@ -865,6 +866,7 @@ static void read_config(void)
 	cfg.equalizer_y = 136;
 
 	cfg.snap_distance = 10;
+	cfg.window_scale = 0;
 	cfg.pause_between_songs_time = 2;
 
 	cfg.vis_type = VIS_ANALYZER;
@@ -945,6 +947,7 @@ static void read_config(void)
 		xmms_cfg_read_int(cfgfile, "xmms", "equalizer_x", &cfg.equalizer_x);
 		xmms_cfg_read_int(cfgfile, "xmms", "equalizer_y", &cfg.equalizer_y);
 		xmms_cfg_read_int(cfgfile, "xmms", "snap_distance", &cfg.snap_distance);
+		xmms_cfg_read_int(cfgfile, "xmms", "window_scale", &cfg.window_scale);
 		xmms_cfg_read_boolean(cfgfile, "xmms", "equalizer_visible", &cfg.equalizer_visible);
 		xmms_cfg_read_boolean(cfgfile, "xmms", "equalizer_active", &cfg.equalizer_active);
 		xmms_cfg_read_boolean(cfgfile, "xmms", "equalizer_shaded", &cfg.equalizer_shaded);
@@ -1156,6 +1159,7 @@ void save_config(void)
 	xmms_cfg_write_int(cfgfile, "xmms", "equalizer_x", cfg.equalizer_x);
 	xmms_cfg_write_int(cfgfile, "xmms", "equalizer_y", cfg.equalizer_y);
 	xmms_cfg_write_int(cfgfile, "xmms", "snap_distance", cfg.snap_distance);
+	xmms_cfg_write_int(cfgfile, "xmms", "window_scale", cfg.doublesize + 1);
 	xmms_cfg_write_boolean(cfgfile, "xmms", "equalizer_visible", cfg.equalizer_visible);
 	xmms_cfg_write_boolean(cfgfile, "xmms", "equalizer_shaded", cfg.equalizer_shaded);
 	xmms_cfg_write_boolean(cfgfile, "xmms", "equalizer_active", cfg.equalizer_active);
@@ -1261,121 +1265,13 @@ static void mainwin_raise_widget(GtkWidget * widget)
 
 void mainwin_set_shape_mask(void)
 {
-	if (!cfg.player_visible || cfg.show_wm_decorations)
-		return;
-	dock_apply_shape_mask(mainwin,
-			      skin_get_mask(SKIN_MASK_MAIN,
-					    cfg.doublesize + 1,
-					    cfg.player_shaded));
+	skinnedwin_set_shape_mask(main_sw);
 }
 
-
-typedef struct
-{
-	gint x, y, w, h;
-} DockGeom;
-
-static gboolean dock_resnap_pair(GtkWidget *follower, gint *fx, gint *fy,
-				 gint fw, gint fh,
-				 const DockGeom *leader_old,
-				 const DockGeom *leader_new)
-{
-	gint nx = *fx, ny = *fy;
-
-	if (abs(*fx - leader_old->x) <= cfg.snap_distance)
-	{
-		if (abs(*fy - (leader_old->y + leader_old->h)) <= cfg.snap_distance)
-			ny = leader_new->y + leader_new->h;
-		else if (abs((*fy + fh) - leader_old->y) <= cfg.snap_distance)
-			ny = leader_new->y - fh;
-	}
-	if (abs(*fy - leader_old->y) <= cfg.snap_distance)
-	{
-		if (abs(*fx - (leader_old->x + leader_old->w)) <= cfg.snap_distance)
-			nx = leader_new->x + leader_new->w;
-		else if (abs((*fx + fw) - leader_old->x) <= cfg.snap_distance)
-			nx = leader_new->x - fw;
-	}
-	if (nx == *fx && ny == *fy)
-		return FALSE;
-	*fx = nx;
-	*fy = ny;
-	dock_set_uposition(follower, nx, ny);
-	return TRUE;
-}
-
-static void resnap_dock_group(const DockGeom *main_old, const DockGeom *eq_old,
-			      const DockGeom *pl_old, gboolean eq_resized)
-{
-	gint ms = cfg.doublesize + 1;
-	gint playlist_h = PLAYLIST_HEIGHT;
-	DockGeom main_new, eq_new, pl_new;
-
-	main_new = *main_old;
-	main_new.w = 275 * ms;
-	main_new.h = (cfg.player_shaded ? 14 : 116) * ms;
-
-	eq_new = *eq_old;
-	if (eq_resized)
-	{
-		eq_new.w = 275 * ms;
-		eq_new.h = (cfg.equalizer_shaded ? 14 : 116) * ms;
-	}
-
-	pl_new = *pl_old;
-	pl_new.w = PLAYLIST_WIDTH;
-	pl_new.h = playlist_h;
-
-	if (eq_resized)
-		dock_resnap_pair(equalizerwin, &eq_new.x, &eq_new.y,
-				 eq_new.w, eq_new.h, main_old, &main_new);
-	if (eq_resized &&
-	    dock_resnap_pair(playlistwin, &pl_new.x, &pl_new.y,
-			     pl_new.w, pl_new.h, eq_old, &eq_new))
-		return;
-	dock_resnap_pair(playlistwin, &pl_new.x, &pl_new.y,
-			 pl_new.w, pl_new.h, main_old, &main_new);
-}
 
 void set_doublesize(gboolean ds)
 {
-	gint height, old_scale, new_scale;
-	DockGeom main_old, eq_old, pl_old;
-	gboolean eq_resized;
-
-	old_scale = cfg.doublesize + 1;
-	new_scale = ds ? skin_scale_target : 1;
-	cfg.doublesize = new_scale - 1;
-	eq_resized = cfg.eq_doublesize_linked;
-
-	if (cfg.player_shaded)
-		height = 14;
-	else
-		height = 116;
-
-	dock_get_widget_pos(mainwin, &main_old.x, &main_old.y);
-	main_old.w = 275 * old_scale;
-	main_old.h = height * old_scale;
-	dock_get_widget_pos(equalizerwin, &eq_old.x, &eq_old.y);
-	eq_old.w = 275 * old_scale;
-	eq_old.h = (cfg.equalizer_shaded ? 14 : 116) * old_scale;
-	dock_get_widget_pos(playlistwin, &pl_old.x, &pl_old.y);
-	pl_old.w = cfg.playlist_width * old_scale;
-	pl_old.h = (cfg.playlist_shaded ? 14 : cfg.playlist_height) * old_scale;
-
-	if (cfg.doublesize)
-		dock_resize(dock_window_list, mainwin, 275 * new_scale, height * new_scale);
-	else
-		dock_resize(dock_window_list, mainwin, 275, height);
-	mainwin_set_shape_mask();
-	draw_main_window(TRUE);
-
-	if (eq_resized)
-		equalizerwin_set_scale(cfg.doublesize);
-
-	playlistwin_set_scale();
-
-	resnap_dock_group(&main_old, &eq_old, &pl_old, eq_resized);
+	skinnedwin_set_scale_all(ds, skin_scale_target);
 }
 
 void mainwin_set_shade(gboolean shaded)
@@ -1384,14 +1280,12 @@ void mainwin_set_shade(gboolean shaded)
 			  MAINWIN_OPT_WS, shaded);
 }
 
-void mainwin_set_shade_menu_cb(gboolean shaded)
+static void player_apply_shade(SkinnedWindow * sw, gboolean shaded)
 {
-	cfg.player_shaded = shaded;
+	(void) sw;
 
 	if (shaded)
 	{
-		dock_shade(dock_window_list, mainwin, 14 * (cfg.doublesize + 1));
-
 		show_widget(mainwin_svis);
 		vis_clear_data(mainwin_vis);
 
@@ -1409,12 +1303,9 @@ void mainwin_set_shade_menu_cb(gboolean shaded)
 			show_widget(mainwin_sposition);
 
 		mainwin_shade->pb_ny = mainwin_shade->pb_py = 27;
-
 	}
 	else
 	{
-		dock_shade(dock_window_list, mainwin, 116 * (cfg.doublesize + 1));
-
 		hide_widget(mainwin_svis);
 		svis_clear_data(mainwin_svis);
 
@@ -1431,9 +1322,11 @@ void mainwin_set_shade_menu_cb(gboolean shaded)
 
 		mainwin_shade->pb_ny = mainwin_shade->pb_py = 18;
 	}
+}
 
-	mainwin_set_shape_mask();
-	draw_main_window(TRUE);
+void mainwin_set_shade_menu_cb(gboolean shaded)
+{
+	skinnedwin_set_shade(main_sw, shaded);
 }
 
 enum
@@ -1570,54 +1463,18 @@ void draw_mainwin_titlebar(int focus)
 	cairo_destroy(cr);
 }
 
+static void player_paint_bg(SkinnedWindow * sw, cairo_t * cr)
+{
+	(void) sw;
+
+	skin_draw_pixmap(cr, SKIN_MAIN, 0, 0, 0, 0, 275,
+			 cfg.player_shaded ? 14 : 116);
+	mainwin_paint_titlebar(cr, mainwin_focus);
+}
+
 void draw_main_window(gboolean force)
 {
-	GList *wl;
-	Widget *w;
-	gboolean redraw;
-
-	if (!cfg.player_visible)
-		return;
-	lock_widget_list(mainwin_wlist);
-	if (force)
-	{
-		cairo_t *cr = cairo_create(mainwin_bg);
-
-		skin_draw_pixmap(cr, SKIN_MAIN,
-				 0, 0, 0, 0, 275, cfg.player_shaded ? 14 : 116);
-		mainwin_paint_titlebar(cr, mainwin_focus);
-		cairo_destroy(cr);
-		draw_widget_list(mainwin_wlist, &redraw, TRUE);
-	}
-	else
-		draw_widget_list(mainwin_wlist, &redraw, FALSE);
-
-	if (redraw || force)
-	{
-		gint scale = cfg.doublesize + 1;
-
-		if (force)
-			widget_queue_draw_area(mainwin_area, 0, 0, 275,
-					       cfg.player_shaded ? 14 : 116, scale);
-		else
-		{
-			wl = mainwin_wlist;
-			while (wl)
-			{
-				w = (Widget *) wl->data;
-				if (w->redraw && w->visible)
-				{
-					widget_queue_draw_area(mainwin_area,
-							       w->x, w->y,
-							       w->width, w->height,
-							       scale);
-					w->redraw = FALSE;
-				}
-				wl = wl->next;
-			}
-		}
-	}
-	unlock_widget_list(mainwin_wlist);
+	skinnedwin_draw(main_sw, force);
 }
 
 static void mainwin_update_title_text(void)
@@ -3040,30 +2897,12 @@ void mainwin_queue_manager(void)
 
 void mainwin_record_position(void)
 {
-	if (!gtk_widget_get_visible(mainwin))
-		return;
-	widget_surface_root_origin(mainwin, &cfg.player_x, &cfg.player_y);
-}
-
-static gboolean mainwin_configure(GtkWidget * window, WidgetEvent *event, gpointer data)
-{
-	mainwin_record_position();
-	mainwin_set_shape_mask();
-	return FALSE;
-}
-
-static void mainwin_paint(GtkDrawingArea *area, cairo_t *cr, gint width,
-			  gint height, gpointer data)
-{
-	widget_surface_paint(cr, mainwin_bg,
-			     util_to_logical_scale(cfg.doublesize + 1));
+	skinnedwin_record_position(main_sw);
 }
 
 void mainwin_queue_redraw(void)
 {
-	widget_queue_draw_area(mainwin_area, 0, 0, 275,
-			       cfg.player_shaded ? 14 : 116,
-			       cfg.doublesize + 1);
+	skinnedwin_queue_redraw(main_sw);
 }
 
 static void mainwin_restore_background(gint x, gint y, gint width, gint height)
@@ -3081,48 +2920,6 @@ static void mainwin_restore_background(gint x, gint y, gint width, gint height)
 	cairo_destroy(cr);
 	widget_queue_draw_area(mainwin_area, x, y, width, height,
 			       cfg.doublesize + 1);
-}
-
-static Window toplevel_xid(GtkWidget *w)
-{
-	GdkSurface *surface;
-
-	if (!GTK_IS_NATIVE(w))
-		return None;
-	surface = gtk_native_get_surface(GTK_NATIVE(w));
-	if (!surface || !GDK_IS_X11_SURFACE(surface))
-		return None;
-	return GDK_SURFACE_XID(surface);
-}
-
-static gboolean mainwin_xevent(GdkDisplay *display, gpointer xevent_data, gpointer data)
-{
-	XEvent *xevent = xevent_data;
-
-	if (xevent->type == ConfigureNotify)
-	{
-		Window moved = xevent->xconfigure.window;
-
-		if (mainwin && toplevel_xid(mainwin) == moved)
-			mainwin_record_position();
-		else if (playlistwin && toplevel_xid(playlistwin) == moved)
-			playlistwin_record_position();
-		else if (equalizerwin && toplevel_xid(equalizerwin) == moved)
-			equalizerwin_record_position();
-	}
-
-	return FALSE;
-}
-
-void mainwin_xevent_init(void)
-{
-	static gboolean installed = FALSE;
-	GdkDisplay *display = gdk_display_get_default();
-
-	if (installed || !display || !GDK_IS_X11_DISPLAY(display))
-		return;
-	installed = TRUE;
-	g_signal_connect(display, "xevent", G_CALLBACK(mainwin_xevent), NULL);
 }
 
 static gboolean mainwin_drop(GtkDropTarget * target, const GValue * value,
@@ -3471,46 +3268,44 @@ void mainwin_set_balance_diff(gint diff)
 void mainwin_show(gboolean show)
 {
 	mainwin_menu_set_checked("gen-show-main", show);
-	if (show)
-		mainwin_real_show();
-	else
-		mainwin_real_hide();
+	skinnedwin_show(main_sw, show);
 }
 
-void mainwin_real_show(void)
+static void player_before_show(SkinnedWindow * sw)
 {
-	cfg.player_visible = TRUE;
+	(void) sw;
 
 	if (cfg.player_shaded)
 		vis_clear_data(active_vis);
-
 	mainwin_vis_set_active_vis(MAINWIN_VIS_ACTIVE_MAINWIN);
-	mainwin_set_shape_mask();
-	if (cfg.show_wm_decorations)
-	{
-		if (!pposition_broken && cfg.player_x != -1 && cfg.save_window_position)
-			dock_set_uposition(mainwin, cfg.player_x, cfg.player_y);
-		gtk_widget_show(mainwin);
-		if (pposition_broken && cfg.player_x != -1 && cfg.save_window_position)
-			dock_set_uposition(mainwin, cfg.player_x, cfg.player_y);
-		return;
-	}
-	gtk_widget_show(mainwin);
-	draw_main_window(TRUE);
-	mainwin_raise_widget(mainwin);
 }
 
-void mainwin_real_hide(void)
+static void player_before_hide(SkinnedWindow * sw)
 {
+	(void) sw;
 
 	if (cfg.player_shaded)
 	{
 		svis_clear_data(mainwin_svis);
 		vis_clear_data(playlistwin_vis);
 	}
-	gtk_widget_hide(mainwin);
+}
+
+static void player_hidden(SkinnedWindow * sw)
+{
+	(void) sw;
+
 	mainwin_vis_set_active_vis(MAINWIN_VIS_ACTIVE_PLAYLISTWIN);
-	cfg.player_visible = FALSE;
+}
+
+void mainwin_real_show(void)
+{
+	skinnedwin_real_show(main_sw);
+}
+
+void mainwin_real_hide(void)
+{
+	skinnedwin_real_hide(main_sw);
 }
 
 void mainwin_songname_menu_callback(gpointer cb_data, guint action, GtkWidget * w)
@@ -4291,72 +4086,87 @@ static void mainwin_create_widgets(void)
 
 }
 
-static void mainwin_create_gtk(void)
+static gint player_skin_width(void)
 {
-	mainwin = gtk_window_new();
-	dock_window_list = dock_add_window(dock_window_list, mainwin);
-	gtk_window_set_resizable(GTK_WINDOW(mainwin), FALSE);
-	gtk_window_set_title(GTK_WINDOW(mainwin), "XMMS");
-	if (!cfg.show_wm_decorations)
-		gtk_window_set_decorated(GTK_WINDOW(mainwin), FALSE);
-
-	if (cfg.player_x != -1 && cfg.save_window_position)
-		dock_set_uposition(mainwin, cfg.player_x, cfg.player_y);
-	mainwin_area = gtk_drawing_area_new();
-	gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(mainwin_area),
-				       mainwin_paint, NULL, NULL);
-	gtk_window_set_child(GTK_WINDOW(mainwin), mainwin_area);
-
-	gtk_widget_realize(mainwin);
-
-	{
-		GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(mainwin));
-
-		if (surface)
-		{
-			XClassHint class_hint = { "XMMS_Player", "xmms" };
-
-			XSetClassHint(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()),
-				      GDK_SURFACE_XID(surface), &class_hint);
-		}
-	}
-
-	mainwin_set_icon(mainwin);
-	util_set_cursor(mainwin);
-
-	util_set_default_window_size(GTK_WINDOW(mainwin), PLAYER_WIDTH,
-				     PLAYER_HEIGHT);
-	mainwin_install_accelerators();
-
-	g_signal_connect(mainwin, "destroy", G_CALLBACK(mainwin_destroy),
-			 NULL);
-	widget_connect_click(mainwin, mainwin_press, mainwin_release, NULL);
-	widget_connect_motion(mainwin, mainwin_motion, NULL);
-	widget_connect_scroll(mainwin, mainwin_scroll_event, NULL);
-	widget_connect_key(mainwin, mainwin_keypress, NULL);
-	widget_connect_focus(mainwin, mainwin_focus_in, mainwin_focus_out, NULL);
-	widget_connect_configure(mainwin_area, mainwin_configure, NULL);
-	xmms_drop_dest_set(mainwin, G_CALLBACK(mainwin_drop));
-	mainwin_xevent_init();
-
-	mainwin_queue_redraw();
+	return 275;
 }
+
+static gint player_skin_height(void)
+{
+	return 116;
+}
+
+static gint player_scale(void)
+{
+	return cfg.doublesize + 1;
+}
+
+static void player_connect_events(SkinnedWindow * sw, GtkWidget * window,
+				  GtkWidget * area)
+{
+	(void) sw;
+
+	mainwin = window;
+	mainwin_area = area;
+
+	mainwin_set_icon(window);
+	mainwin_install_accelerators();
+	g_signal_connect(window, "destroy", G_CALLBACK(mainwin_destroy),
+			 NULL);
+	widget_connect_click(window, mainwin_press, mainwin_release, NULL);
+	widget_connect_motion(window, mainwin_motion, NULL);
+	widget_connect_scroll(window, mainwin_scroll_event, NULL);
+	widget_connect_key(window, mainwin_keypress, NULL);
+	widget_connect_focus(window, mainwin_focus_in, mainwin_focus_out, NULL);
+	xmms_drop_dest_set(window, G_CALLBACK(mainwin_drop));
+	skinnedwin_xevent_init();
+}
+
+static const SkinnedWindowSpec player_spec = {
+	.title = "XMMS",
+	.xclass = "XMMS_Player",
+	.role = SKINNED_ROLE_PLAYER,
+	.resizable = FALSE,
+	.gtk_shade_resize = FALSE,
+	.draw_on_decorated_show = FALSE,
+	.draw_on_recreate = TRUE,
+	.draw_requires_visible = TRUE,
+	.shape_on_configure = TRUE,
+	.shape_on_show = TRUE,
+	.shape_requires_visible = TRUE,
+	.raise_on_show = TRUE,
+	.raise_requires_visible = FALSE,
+	.use_present_for_raise = FALSE,
+	.set_default_size_on_show = FALSE,
+	.mask = SKINNED_MASK_MAIN,
+	.shade_height = 14,
+	.skin_width = player_skin_width,
+	.skin_height = player_skin_height,
+	.scale = player_scale,
+	.shaded = &cfg.player_shaded,
+	.visible = &cfg.player_visible,
+	.pos_x = &cfg.player_x,
+	.pos_y = &cfg.player_y,
+	.surface = &mainwin_bg,
+	.widgets = &mainwin_wlist,
+	.paint_bg = player_paint_bg,
+	.apply_shade = player_apply_shade,
+	.before_show = player_before_show,
+	.before_hide = player_before_hide,
+	.hidden = player_hidden,
+	.connect_events = player_connect_events
+};
 
 void mainwin_create(void)
 {
-	mainwin_bg = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 275, 116);
-	mainwin_create_gtk();
+	main_sw = skinnedwin_create(&player_spec);
 	mainwin_create_widgets();
 }
 
 void mainwin_recreate(void)
 {
 	g_signal_handlers_disconnect_by_func(mainwin, mainwin_destroy, NULL);
-	dock_window_list = g_list_remove(dock_window_list, mainwin);
-	gtk_window_destroy(GTK_WINDOW(mainwin));
-	mainwin_create_gtk();
-	mainwin_set_shape_mask();
-	draw_main_window(TRUE);
+	skinnedwin_recreate(main_sw);
 }
 
 
@@ -5000,16 +4810,25 @@ static void first_run_layout(gint scale)
 
 	cfg.player_x = x;
 	cfg.player_y = y;
-	cfg.equalizer_x = x + 275;
+	cfg.equalizer_x = x + 275 * scale;
 	cfg.equalizer_y = y;
 	cfg.playlist_x = x;
-	cfg.playlist_y = y + 116;
+	cfg.playlist_y = y + 116 * scale;
+}
+
+static void rescale_position(gint * x, gint * y, gdouble ratio)
+{
+	if (*x == -1)
+		return;
+	*x = (gint) rint(*x * ratio);
+	*y = (gint) rint(*y * ratio);
 }
 
 int main(int argc, char **argv)
 {
 	gboolean skin_autoscaled = FALSE;
 	gint scale;
+	gint saved_window_scale;
 	char *filename;
 	const char *sm_client_id;
 	struct cmdlineopt options;
@@ -5046,6 +4865,7 @@ int main(int argc, char **argv)
 #endif
 
 	read_config();
+	saved_window_scale = cfg.window_scale;
 
 #if defined(HAVE_SCHED_SETSCHEDULER) && defined(HAVE_SCHED_GET_PRIORITY_MAX)
 	if (cfg.use_realtime)
@@ -5094,6 +4914,18 @@ int main(int argc, char **argv)
 		cfg.playlist_font_scale =
 			util_playlist_font_scale_for_skin_scale(cfg.doublesize + 1);
 	skin_scale_target = (cfg.doublesize >= 1) ? cfg.doublesize + 1 : 2;
+	if (!xmms_first_run && saved_window_scale > 0 &&
+	    saved_window_scale != cfg.doublesize + 1)
+	{
+		gdouble ratio = (gdouble) (cfg.doublesize + 1) /
+			saved_window_scale;
+
+		rescale_position(&cfg.player_x, &cfg.player_y, ratio);
+		rescale_position(&cfg.playlist_x, &cfg.playlist_y, ratio);
+		if (cfg.eq_doublesize_linked)
+			rescale_position(&cfg.equalizer_x, &cfg.equalizer_y,
+					 ratio);
+	}
 	if (xmms_first_run)
 		first_run_layout(cfg.doublesize + 1);
 	mainwin_create();
@@ -5103,24 +4935,8 @@ int main(int argc, char **argv)
 	playlistwin_create();
 	equalizerwin_create();
 	if (skin_autoscaled)
-	{
-		DockGeom main_old, eq_old, pl_old;
-
-		main_old.x = cfg.player_x;
-		main_old.y = cfg.player_y;
-		main_old.w = 275;
-		main_old.h = cfg.player_shaded ? 14 : 116;
-		eq_old.x = cfg.equalizer_x;
-		eq_old.y = cfg.equalizer_y;
-		eq_old.w = 275;
-		eq_old.h = cfg.equalizer_shaded ? 14 : 116;
-		pl_old.x = cfg.playlist_x;
-		pl_old.y = cfg.playlist_y;
-		pl_old.w = cfg.playlist_width;
-		pl_old.h = cfg.playlist_shaded ? 14 : cfg.playlist_height;
-		resnap_dock_group(&main_old, &eq_old, &pl_old,
-				  cfg.eq_doublesize_linked);
-	}
+		skinnedwin_resnap_startup(xmms_first_run ||
+					 saved_window_scale > 0);
 	init_skins();
 	load_skin(cfg.skin);
 	create_popups();

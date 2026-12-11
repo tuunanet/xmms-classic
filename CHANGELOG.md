@@ -53,6 +53,11 @@ for XMMS Classic.
   `tests/test-golden-parity` against the committed baselines
   ([ADR-0003](docs/adr/0003-remove-gtk2-reference-harness.md)).
 
+- The player, playlist, and equalizer share one skinned-window chrome module
+  (`xmms/skinnedwin.c`) for create/recreate, show/hide, shade, shape, position,
+  and scale. The exported `*win_*` functions remain wrappers, so plugins and
+  cross-window callers are unchanged.
+
 ### Removed
 - Dead code left behind by the port and by upstream: the no-op
   `util_dump_menu_rc()`/`util_read_menu_rc()` pair and its call sites, unused
@@ -86,6 +91,13 @@ for XMMS Classic.
   re-applies its shape after a resize so the region refreshes once the window
   reaches its final size. The playlist was unaffected because it is never
   shaped.
+- Saved window positions now survive a skin-scale change. XMMS records the
+  integer scale that produced the saved coordinates (`window_scale`), converts
+  them to the startup scale, and resnaps the dock group from the live window
+  sizes instead of reconstructing 1x geometry. A 1.5-scale layout relaunched at
+  2x no longer overlaps or leaves a gap (`xmms-gtk4-ewb`). Shade and DoubleSize
+  changes also verify the X window size against the skin geometry, so the
+  device-pixel invariant cannot drift silently.
 
 ## [1.2.17] - 2026-11-29
 

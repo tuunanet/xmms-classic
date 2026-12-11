@@ -333,24 +333,9 @@ void prefswin_rt_callback(GtkCheckButton * w, gpointer data)
 
 static void prefswin_toggle_wm_decorations(void)
 {
-	gboolean hide_player = !cfg.player_visible;
-	if (hide_player)
-		mainwin_real_show();
-	gtk_widget_hide(mainwin);
-	if (cfg.playlist_visible)
-		gtk_widget_hide(playlistwin);
-	if (cfg.equalizer_visible)
-		gtk_widget_hide(equalizerwin);
 	mainwin_recreate();
 	equalizerwin_recreate();
 	playlistwin_recreate();
-	gtk_widget_show(mainwin);
-	if (hide_player)
-		mainwin_real_hide();
-	if (cfg.playlist_visible)
-		gtk_widget_show(playlistwin);
-	if (cfg.equalizer_visible)
-		gtk_widget_show(equalizerwin);
 	hint_set_always(cfg.always_on_top);
 	hint_set_sticky(cfg.sticky);
 	hint_set_skip_winlist(equalizerwin);

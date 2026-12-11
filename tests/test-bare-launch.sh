@@ -45,7 +45,7 @@ trap cleanup EXIT INT TERM
 
 # 1. --version with no environment prefixes: the wrapper must find its
 # libraries and run without any help from LD_LIBRARY_PATH.
-if version=$(env -u LD_LIBRARY_PATH -u GDK_BACKEND HOME="$home" \
+if version=$(env -u LD_LIBRARY_PATH -u GDK_BACKEND HOME="$home" TMPDIR="$home" \
 	"$xmms" --version 2>&1) &&
 	printf '%s\n' "$version" | grep '^xmms ' >/dev/null; then
 	ok "bare --version runs and prints the version"
@@ -66,7 +66,7 @@ else
 	# Launched directly instead of through run_bare: under dash a
 	# backgrounded function leaves $! at the wrapper subshell, and the
 	# maps check below would then read the wrong process.
-	env -u LD_LIBRARY_PATH -u GDK_BACKEND HOME="$home" "$xmms" &
+	env -u LD_LIBRARY_PATH -u GDK_BACKEND HOME="$home" TMPDIR="$home" "$xmms" &
 	child=$!
 	wins=0
 	deadline=30

@@ -207,6 +207,9 @@ else
 	not_ok "current HEAD tree passes"
 fi
 
+if [ ! -f "$hook" ]; then
+	echo "ok - hook checks skipped (no .beads/hooks/pre-push)"
+else
 if grep -q 'check-comment-ratio\.py' "$hook" \
 	&& grep -q 'BEGIN PUSH GUARDRAILS' "$hook"; then
 	ok "hook references the ratio checker"
@@ -240,6 +243,7 @@ if (cd "$srcdir" && printf 'refs/heads/x %s refs/heads/x %s\n' \
 	ok "hook allows a push of the current tree"
 else
 	not_ok "hook allows a push of the current tree"
+fi
 fi
 
 if test "$failures" -ne 0; then
