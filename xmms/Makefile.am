@@ -37,6 +37,11 @@ outputplugin.c outputplugin.h \
 playlist.c playlist.h \
 playlist_internal.h \
 playlist_notify.c playlist_notify.h \
+playlist_playback.c \
+playlist_load.c \
+playlist_sort.c \
+playlist_info.c \
+playlist_api.c \
 controlsocket.c controlsocket.h \
 dock.c dock.h \
 skinnedwin.c skinnedwin.h \

@@ -22,4 +22,24 @@
 
 #include "playlist.h"
 
+extern GList *playlist;
+extern GList *shuffle_list;
+extern GList *queued_list;
+
+PlaylistEntry *playlist_current_locked(void);
+void playlist_set_current_locked(PlaylistEntry *entry);
+
+GList *find_playlist_position_list(void);
+void play_queued(void);
+void __playlist_ins_with_info(char *filename, long pos, char *title, int len);
+void __playlist_ins(char *filename, long pos);
+void playlist_generate_shuffle_list(void);
+void __playlist_generate_shuffle_list(void);
+gboolean playlist_get_info_entry(PlaylistEntry *entry);
+void playlist_request_info_scan(void);
+int playlist_sort_str_by_path_cmpfunc(gconstpointer a, gconstpointer b);
+guint playlist_load_ins(char *filename, long pos);
+void playlist_delete_node(GList *node, gboolean *set_info_text,
+			  gboolean *restart_playing);
+
 #endif

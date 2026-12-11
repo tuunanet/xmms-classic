@@ -61,6 +61,9 @@ am_xmms_OBJECTS = bmp.$(OBJEXT) skin.$(OBJEXT) \
 	effect.$(OBJEXT) general.$(OBJEXT) visualization.$(OBJEXT) \
 	fullscreen.$(OBJEXT) pluginenum.$(OBJEXT) outputplugin.$(OBJEXT) \
 	playlist.$(OBJEXT) playlist_notify.$(OBJEXT) \
+	playlist_playback.$(OBJEXT) playlist_load.$(OBJEXT) \
+	playlist_sort.$(OBJEXT) playlist_info.$(OBJEXT) \
+	playlist_api.$(OBJEXT) \
 	controlsocket.$(OBJEXT) dock.$(OBJEXT) skinnedwin.$(OBJEXT) \
 	skinnedwin_layout.$(OBJEXT) \
 	widget.$(OBJEXT) \
@@ -357,6 +360,11 @@ outputplugin.c outputplugin.h \
 playlist.c playlist.h \
 playlist_internal.h \
 playlist_notify.c playlist_notify.h \
+playlist_playback.c \
+playlist_load.c \
+playlist_sort.c \
+playlist_info.c \
+playlist_api.c \
 controlsocket.c controlsocket.h \
 dock.c dock.h \
 skinnedwin.c skinnedwin.h \
@@ -553,6 +561,11 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/pbutton.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/playlist.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/playlist_notify.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/playlist_playback.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/playlist_load.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/playlist_sort.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/playlist_info.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/playlist_api.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/playlist_list.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/playlist_popup.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/playlist_slider.Po@am__quote@
