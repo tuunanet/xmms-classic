@@ -4,7 +4,7 @@
 
 ## Verification
 
-- [ ] `./configure --disable-esd`
+- [ ] `./configure`
 - [ ] `make -j"$(nproc)"`
 - [ ] `make check`
 - [ ] Relevant manual runtime testing (describe below), or not applicable

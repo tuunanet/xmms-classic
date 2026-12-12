@@ -40,11 +40,8 @@
        - [3.6.1.5 Ogg Vorbis player](#3615-ogg-vorbis-player)
        - [3.6.1.6 Wave player](#3616-wave-player)
      - [3.6.2 Output plugins](#362-output-plugins)
-       - [3.6.2.1 OSS Driver](#3621-oss-driver)
-       - [3.6.2.2 Disk Writer](#3622-disk-writer)
-       - [3.6.2.3 eSound Output](#3623-esound-output)
-       - [3.6.2.4 BSD Sun Output](#3624-bsd-sun-output)
-       - [3.6.2.5 ALSA Output](#3625-alsa-output)
+       - [3.6.2.1 Disk Writer](#3621-disk-writer)
+       - [3.6.2.2 ALSA Output](#3622-alsa-output)
      - [3.6.3 Effect plugins](#363-effect-plugins)
        - [3.6.3.1 Echo](#3631-echo)
        - [3.6.3.2 Extra Stereo](#3632-extra-stereo)
@@ -455,7 +452,7 @@ plugins. The list box displays the name of the plugin, its file name and
 
 The **Output Plugin** is where you tell XMMS how it should play the audio back.
 Today you can only have one Output Plugin active at a time. So you can't both
-listen to the music through the OSS Driver and save the music to disk with Disk
+listen to the music through ALSA and save the music to disk with Disk
 Writer.
 
 #### 3.5.2 Effect Plugins
@@ -650,7 +647,6 @@ Before I explain the usage we better have a look on the configuration first.
   - **No mixer** — You can't control the volume at all.
   - **CDROM drive** — The volume is controlled directly on the CDROM; not all
     drives support this though.
-  - **OSS mixer** — The volume is controlled through the OSS mixer.
 - **Check drive** — Makes a rudimentary check if everything is properly
   configured.
 - **Remove drive** — If you have more than 1 drive configured this will remove
@@ -844,80 +840,12 @@ wave files.
 This type of plugin is what is used to send the audio data to your soundcard or
 alternative devices.
 
-##### 3.6.2.1 OSS Driver
-
-This plugin is probably what most of you will use if your system is equipped
-with the OpenSoundSystem (<http://www.opensound.com/>) drivers or compatible.
-Compatible drivers are ALSA with their OSS emulation, and Linux kernel sound
-drivers.
-
-> ℹ️ On modern Linux this fork defaults to the **ALSA** output plugin. The OSS
-> driver remains available for legacy systems.
-
-In the **Devices** tab you can change the soundcard which XMMS is going to use.
-If your driver has more than one dsp, you can change the one XMMS uses by
-enabling **Use alternate device** and changing the `/dev/dsp` to suit your
-needs.
-
-If you have changed your Audio Device to another soundcard (if you for some
-reason have two cards) don't forget to change the **Mixer device** setting to
-the soundcard you want to use.
-
-In the **Buffering** tab you can change how much data the OSS plugin will
-buffer. The **Buffer size** ranges from 200–10000 ms. If you want the plugin to
-wait for the buffer to be filled before it starts playing the music, change the
-**Pre-buffer** value; this ranges from 0%–90% of the Buffer size value.
-
-In the **Mixer** tab you can change which volume setting XMMS should change when
-you alter the volume from XMMS. Enable **Volume controls Master not PCM** if you
-want XMMS to change the volume of all sounds instead of only PCM/wave sound.
-
-##### 3.6.2.2 Disk Writer
+##### 3.6.2.1 Disk Writer
 
 The **Disk Writer** plugin will only output the music into a `.wav` file in the
 **Path** you set in its configuration window.
 
-##### 3.6.2.3 eSound Output
-
-The **ESD** plugin will use the 'Enlightened Sound Daemon' to play back the
-audio. It's useful if you want to be able to have sound effects in your programs
-and still be able to listen to music with XMMS.
-
-In the **Server** tab of the configuration, you can tell the plugin where to
-send the audio data. Enable **Use remote host** and enter the name/ip of the
-server and port to send to. This is probably only useful in a LAN environment,
-since the audio data is sent uncompressed to the remote ESD.
-
-The **Buffering** tab works just like the OSS Driver one.
-
-##### 3.6.2.4 BSD Sun Output
-
-The **Sun** output plugin will use the native `audio(4)` interface provided by
-OpenBSD and NetBSD for playback and mixing.
-
-The `$AUDIODEVICE` and `$MIXERDEVICE` environment variables will override the
-current configuration settings. Defaults are `/dev/audio` and `/dev/mixer`.
-
-In the **Devices** tab you can change the audio, audioctl and mixer devices XMMS
-is going to use. The audioctl device is used for `ioctl(2)` calls independent of
-audio data I/O.
-
-In the **Buffering** tab you can change how much data the Sun plugin will
-buffer. The **Buffer size** ranges from 200–10000 ms. If you want the plugin to
-wait for the buffer to be filled before it starts playing the music, change the
-**Pre-buffer** value; this ranges from 0%–90% of the Buffer size value.
-
-In the **Mixer** tab you can select the volume device to be affected when you
-alter the volume from XMMS. **XMMS uses mixer exclusively** causes XMMS to keep
-the mixer device open instead of re-opening it for each operation.
-
-There may also be some more options depending on what your audio mixer device
-supports (e.g. loudness, spatial, surround, preamp).
-
-In the **Status** tab you can see audio device information and real-time
-playback status.
-
-##### 3.6.2.5 ALSA Output
+##### 3.6.2.2 ALSA Output
 
 Undocumented.
 

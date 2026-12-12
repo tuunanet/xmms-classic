@@ -14,6 +14,7 @@ msgstr ""
 "PO-Revision-Date: 2004-01-17 09:58-0300\n"
 "Last-Translator: Fabian Mandelbaum <fabman@mandrakesoft.com>\n"
 "Language-Team: Español <es@li.org>\n"
+"Language: \n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -52,13 +53,10 @@ msgstr "Acerca del plugin de Eco"
 #: Input/mpg123/fileinfo.c:193 Input/mpg123/http.c:208
 #: Input/mpg123/mpg123.c:1151 Input/tonegen/tonegen.c:55
 #: Input/vorbis/configure.c:449 Input/vorbis/fileinfo.c:210
-#: Input/vorbis/http.c:208 Input/vorbis/vorbis.c:778 Output/OSS/about.c:45
-#: Output/OSS/configure.c:308 Output/disk_writer/disk_writer.c:145
-#: Output/disk_writer/disk_writer.c:438 Output/esd/about.c:44
-#: Output/esd/configure.c:208 Output/solaris/about.c:24
-#: Output/solaris/configure.c:266 Output/sun/about.c:36
-#: Output/sun/configure.c:557 Output/alsa/about.c:46
-#: Output/alsa/configure.c:437 Visualization/blur_scope/config.c:101
+#: Input/vorbis/http.c:208 Input/vorbis/vorbis.c:778
+#: Output/disk_writer/disk_writer.c:145 Output/disk_writer/disk_writer.c:438
+#: Output/alsa/about.c:46 Output/alsa/configure.c:437
+#: Visualization/blur_scope/config.c:101
 #: Visualization/opengl_spectrum/configure.c:73 libxmms/dirbrowser.c:342
 #: xmms/equalizer.c:1371 xmms/equalizer.c:1377 xmms/equalizer.c:1441
 #: xmms/equalizer.c:1450 xmms/equalizer.c:1701 xmms/input.c:254
@@ -94,9 +92,7 @@ msgstr "Eco envolvente"
 #: Input/cdaudio/cddb.c:778 Input/cdaudio/configure.c:682
 #: Input/mikmod/plugin.c:623 Input/mpg123/configure.c:592
 #: Input/mpg123/fileinfo.c:442 Input/vorbis/configure.c:455
-#: Input/vorbis/fileinfo.c:714 Output/OSS/configure.c:314
-#: Output/disk_writer/disk_writer.c:445 Output/esd/configure.c:215
-#: Output/solaris/configure.c:278 Output/sun/configure.c:565
+#: Input/vorbis/fileinfo.c:714 Output/disk_writer/disk_writer.c:445
 #: Output/alsa/configure.c:443 Visualization/blur_scope/config.c:109
 #: Visualization/opengl_spectrum/configure.c:80 libxmms/dirbrowser.c:351
 #: xmms/equalizer.c:1371 xmms/equalizer.c:1377 xmms/equalizer.c:1441
@@ -107,8 +103,7 @@ msgid "Cancel"
 msgstr "Cancelar"
 
 #: Effect/echo_plugin/gui.c:150 Effect/stereo_plugin/stereo.c:136
-#: General/joystick/configure.c:285 Output/solaris/configure.c:273
-#: xmms/equalizer.c:1711 xmms/prefswin.c:1166
+#: General/joystick/configure.c:285 xmms/equalizer.c:1711 xmms/prefswin.c:1166
 msgid "Apply"
 msgstr "Aplicar"
 
@@ -522,7 +517,7 @@ msgstr "Reproductor de CD de audio %s"
 msgid "CD Audio Track %02u"
 msgstr "Pista de CD de audio %02u"
 
-#: Input/cdaudio/cddb.c:722 Output/esd/configure.c:161
+#: Input/cdaudio/cddb.c:722
 msgid "Server"
 msgstr "Servidor"
 
@@ -866,9 +861,9 @@ msgstr "Separación de paneo predeterminada"
 msgid "Quality"
 msgstr "Calidad"
 
-#: Input/mikmod/plugin.c:606 Input/mpg123/configure.c:367
-#: xmms/equalizer.c:1653 xmms/equalizer.c:1689 xmms/prefswin.c:960
-#: xmms/prefswin.c:1055 xmms/prefswin.c:1062
+#: Input/mikmod/plugin.c:606 Input/mpg123/configure.c:367 xmms/equalizer.c:1653
+#: xmms/equalizer.c:1689 xmms/prefswin.c:960 xmms/prefswin.c:1055
+#: xmms/prefswin.c:1062
 msgid "Options"
 msgstr "Opciones"
 
@@ -925,8 +920,6 @@ msgid "Decoder"
 msgstr "Decodificador"
 
 #: Input/mpg123/configure.c:407 Input/vorbis/configure.c:238
-#: Output/OSS/configure.c:264 Output/esd/configure.c:163
-#: Output/solaris/configure.c:231 Output/sun/configure.c:255
 msgid "Buffering:"
 msgstr "Buffering:"
 
@@ -935,8 +928,6 @@ msgid "Buffer size (kb):"
 msgstr "Tamaño del buffer (kb):"
 
 #: Input/mpg123/configure.c:428 Input/vorbis/configure.c:257
-#: Output/OSS/configure.c:285 Output/esd/configure.c:190
-#: Output/solaris/configure.c:252 Output/sun/configure.c:286
 msgid "Pre-buffer (percent):"
 msgstr "Pre-buffer (porcentaje):"
 
@@ -949,12 +940,10 @@ msgid "Use proxy"
 msgstr "Usar proxy"
 
 #: Input/mpg123/configure.c:455 Input/vorbis/configure.c:284
-#: Output/esd/configure.c:105 Output/esd/configure.c:136
 msgid "Host:"
 msgstr "Host:"
 
 #: Input/mpg123/configure.c:462 Input/vorbis/configure.c:291
-#: Output/esd/configure.c:145
 msgid "Port:"
 msgstr "Puerto:"
 
@@ -1865,8 +1854,8 @@ msgstr ""
 "Generador de tonos senoidales por Håvard Kvålen <havardk@xmms.org>\n"
 "Modificado por Daniel J. Peng <danielpeng@bigfoot.com>\n"
 "\n"
-"Para usarlo, agregue una URL: tone://frecuenciai1;frecuencia2;"
-"frecuencia3;...\n"
+"Para usarlo, agregue una URL: tone://"
+"frecuenciai1;frecuencia2;frecuencia3;...\n"
 "ej. tone://2000;2005 para reproducir un tono de 2000Hz y otro de 2005Hz"
 
 #: Input/tonegen/tonegen.c:164
@@ -2076,16 +2065,13 @@ msgstr ""
 msgid "Wave Player %s"
 msgstr "Reproductor de ondas %s"
 
-#: Output/OSS/OSS.c:44
 #, c-format
 msgid "OSS Driver %s"
 msgstr "Controlador OSS %s"
 
-#: Output/OSS/about.c:30
 msgid "About OSS Driver"
 msgstr "Acerca del controlador OSS"
 
-#: Output/OSS/about.c:31
 msgid ""
 "XMMS OSS Driver\n"
 "\n"
@@ -2122,57 +2108,42 @@ msgstr ""
 "Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307,\n"
 "USA."
 
-#: Output/OSS/configure.c:133
 #, c-format
 msgid "Default (%s)"
 msgstr "Predeterminado (%s)"
 
-#: Output/OSS/configure.c:151
 msgid "Default"
 msgstr "Predeterminado"
 
-#: Output/OSS/configure.c:180
 msgid "OSS Driver configuration"
 msgstr "Configuración del controlador OSS"
 
-#: Output/OSS/configure.c:194 Output/sun/configure.c:179
 #: Output/alsa/configure.c:289
 msgid "Audio device:"
 msgstr "Dispositivo de audio:"
 
-#: Output/OSS/configure.c:212 Output/OSS/configure.c:246
 msgid "Use alternate device:"
 msgstr "Usar dispositivo alternativo:"
 
-#: Output/OSS/configure.c:228 Output/sun/configure.c:216
 #: Output/alsa/configure.c:334
 msgid "Mixer device:"
 msgstr "Dispositivo mezclador"
 
-#: Output/OSS/configure.c:262 Output/solaris/configure.c:229
-#: Output/sun/configure.c:244
 msgid "Devices"
 msgstr "Dispositivos"
 
-#: Output/OSS/configure.c:276 Output/esd/configure.c:176
-#: Output/solaris/configure.c:243 Output/sun/configure.c:268
 msgid "Buffer size (ms):"
 msgstr "Tamaño del buffer (ms):"
 
-#: Output/OSS/configure.c:292 Output/esd/configure.c:201
-#: Output/solaris/configure.c:259 Output/sun/configure.c:300
 msgid "Buffering"
 msgstr "Buffering"
 
-#: Output/OSS/configure.c:293
 msgid "Mixer Settings:"
 msgstr "Configuraciones del mezclador:"
 
-#: Output/OSS/configure.c:298
 msgid "Volume controls Master not PCM"
 msgstr "El volumen controla al Maestro no al PCM"
 
-#: Output/OSS/configure.c:301 Output/sun/configure.c:390
 msgid "Mixer"
 msgstr "Mezclador"
 
@@ -2201,11 +2172,9 @@ msgstr "Configuración de Disk Writer"
 msgid "Don't strip file name extension"
 msgstr ""
 
-#: Output/esd/about.c:29
 msgid "About ESounD Plugin"
 msgstr "Acerca del plugin ESounD"
 
-#: Output/esd/about.c:30
 msgid ""
 "XMMS ESounD Plugin\n"
 "\n"
@@ -2242,33 +2211,26 @@ msgstr ""
 "Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307,\n"
 "USA."
 
-#: Output/esd/configure.c:95
 msgid "ESD Plugin configuration"
 msgstr "Configuración del plugin de ESD"
 
-#: Output/esd/configure.c:117
 msgid "Use remote host"
 msgstr "Usar host remoto"
 
-#: Output/esd/configure.c:124
 msgid "Volume controls OSS mixer"
 msgstr "El volumen controla el mezclador OSS"
 
-#: Output/esd/esd.c:45
 #, c-format
 msgid "eSound Output Plugin %s"
 msgstr "Plugin de salida por eSound %s"
 
-#: Output/solaris/Sun.c:32
 #, c-format
 msgid "Solaris audio plugin %s"
 msgstr "Plugin de audio para Solaris %s"
 
-#: Output/solaris/about.c:20
 msgid "About Solaris Audio Driver"
 msgstr "Acerca del controlador de audio para Solaris"
 
-#: Output/solaris/about.c:21
 msgid ""
 "XMMS Solaris Audio Driver\n"
 "\n"
@@ -2280,45 +2242,35 @@ msgstr ""
 "Escrito por John Riddoch (jr@scms.rgu.ac.uk)\n"
 "con la ayuda de muchos contribuyentes."
 
-#: Output/solaris/configure.c:101
 #, c-format
 msgid "Default - %s"
 msgstr "Predeterminado - %s"
 
-#: Output/solaris/configure.c:121
 #, c-format
 msgid "Soundcard #%d - %s"
 msgstr "Tarjeta de sonido #%d - %s"
 
-#: Output/solaris/configure.c:154
 msgid "Configure Solaris driver"
 msgstr "Configurar controlador para Solaris"
 
-#: Output/solaris/configure.c:190
 msgid "Always use AUDIODEV environment variable"
 msgstr "Usar la variable de entorno AUDIODEV siempre"
 
-#: Output/solaris/configure.c:196
 msgid "Output ports:"
 msgstr "Puertos de salida:"
 
-#: Output/solaris/configure.c:206
 msgid "Line out"
 msgstr "Línea de salida"
 
-#: Output/solaris/configure.c:207
 msgid "Headphones"
 msgstr "Auriculares"
 
-#: Output/solaris/configure.c:208
 msgid "Internal speaker"
 msgstr "Altavoz interno"
 
-#: Output/sun/about.c:32
 msgid "About the Sun Driver"
 msgstr "Acerca del controlador Sun"
 
-#: Output/sun/about.c:33
 msgid ""
 "XMMS BSD Sun Driver\n"
 "\n"
@@ -2330,27 +2282,21 @@ msgstr ""
 "Copyright (c) 2001 CubeSoft Communications, Inc.\n"
 "Mantenido por: <vedge at csoft.org>.\n"
 
-#: Output/sun/configure.c:197
 msgid "Audio control device:"
 msgstr "Dispositivo de control de audio:"
 
-#: Output/sun/configure.c:346
 msgid "Volume controls device:"
 msgstr "Dispositivo de controles de volumen:"
 
-#: Output/sun/configure.c:359
 msgid "XMMS uses mixer exclusively."
 msgstr "XMMS usa el mezclador exclusivamente."
 
-#: Output/sun/configure.c:486
 msgid "Status"
 msgstr "Estado"
 
-#: Output/sun/configure.c:536
 msgid "Sun driver configuration"
 msgstr "Configuración del controlador Sun"
 
-#: Output/sun/sun.c:52
 #, c-format
 msgid "BSD Sun Driver %s"
 msgstr "Controlador BSD Sun %s"

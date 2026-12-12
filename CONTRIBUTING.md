@@ -24,7 +24,7 @@ ALSA, OpenGL, Vorbis, and MikMod development packages enable their respective
 plugins. See the [README](README.md#requirements) for details.
 
 ```sh
-./configure --disable-esd
+./configure
 make -j"$(nproc)"
 make check
 ```

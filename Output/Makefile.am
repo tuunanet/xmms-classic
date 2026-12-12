@@ -1,2 +1,2 @@
-ALL_PLUGINS = OSS esd disk_writer solaris sun alsa
+ALL_PLUGINS = disk_writer alsa
 SUBDIRS = core @OUTPUT_PLUGINS@

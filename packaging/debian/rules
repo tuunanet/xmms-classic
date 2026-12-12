@@ -17,8 +17,7 @@ override_dh_auto_configure:
 		--build=$$(dpkg-architecture -qDEB_BUILD_GNU_TYPE) \
 		--host=$$(dpkg-architecture -qDEB_HOST_GNU_TYPE) \
 		--prefix=/usr \
-		--libdir=/usr/lib/$$(dpkg-architecture -qDEB_HOST_MULTIARCH) \
-		--disable-esd
+		--libdir=/usr/lib/$$(dpkg-architecture -qDEB_HOST_MULTIARCH)
 
 override_dh_auto_test:
 ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))

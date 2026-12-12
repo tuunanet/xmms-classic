@@ -55,7 +55,7 @@ validate exactly what will be tagged:
 git archive HEAD | tar -x -C /tmp/release-check/src
 cd /tmp/release-check/src
 tools/check-release-version.sh "$VERSION" .
-./configure --disable-esd && make -j"$(nproc)"
+./configure && make -j"$(nproc)"
 HOME="$PWD" ./xmms/xmms --version        # prints: xmms $VERSION
 xvfb-run --auto-servernum make check     # e2e suites self-host their Xvfb
 make lint

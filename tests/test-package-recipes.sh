@@ -295,8 +295,6 @@ require_text packaging/debian/rules '-Wno-error=incompatible-pointer-types' \
 	'permits legacy GTK callbacks with newer Ubuntu GCC'
 require_text packaging/debian/rules 'DEB_BUILD_OPTIONS' \
 	'honors Debian package test controls'
-require_text packaging/debian/rules '--disable-esd' \
-	'disables the obsolete ESD plugin in Debian builds'
 require_absent_text Makefile.am 'xmms.spec' \
 	'does not ship legacy RPM package metadata'
 require_absent_text Makefile.am 'packaging/rpm' \

@@ -201,7 +201,7 @@ jobs:
           touch aclocal.m4 configure config.h.in Makefile.in
           touch libxmms/aclocal.m4 libxmms/configure \
             libxmms/config.h.in libxmms/Makefile.in
-          ./configure --disable-esd
+          ./configure
           make dist-gzip
           mkdir -p release-artifacts/raw
           make \

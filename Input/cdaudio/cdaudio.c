@@ -167,17 +167,16 @@ static void cdda_init(void)
 	cdda_playing.fd = -1;
 	memset(&cdda_cfg, 0, sizeof(CDDAConfig));
 
-#ifdef HAVE_OSS
-  	drive->mixer = CDDA_MIXER_OSS;
-	drive->oss_mixer = SOUND_MIXER_CD;
-#endif
-
 	cfgfile = xmms_cfg_open_default_file();
 
 	xmms_cfg_read_string(cfgfile, "CDDA", "device", &drive->device);
 	xmms_cfg_read_string(cfgfile, "CDDA", "directory", &drive->directory);
 	xmms_cfg_read_int(cfgfile, "CDDA", "mixer", &drive->mixer);
 	xmms_cfg_read_int(cfgfile, "CDDA", "readmode", &drive->dae);
+
+	/* Old configs could store CDDA_MIXER_OSS (2); OSS mixing is gone. */
+	if (drive->mixer != CDDA_MIXER_DRIVE)
+		drive->mixer = CDDA_MIXER_NONE;
 
 	if (!drive->device)
 		drive->device = g_strdup(CDDA_DEVICE);
@@ -1089,41 +1088,6 @@ static void get_song_info(char *filename, char **title, int *len)
 	*title = cdda_get_title(&toc, t);
 }
 
-#ifdef HAVE_OSS
-static void oss_get_volume(int *l, int *r, int mixer_line)
-{
-	int fd, v;
-
-	fd = open(DEV_MIXER, O_RDONLY);
-	if (fd != -1)
-	{
-		ioctl(fd, MIXER_READ(mixer_line), &v);
-		*r = (v & 0xFF00) >> 8;
-		*l = (v & 0x00FF);
-		close(fd);
-	}
-}
-
-static void oss_set_volume(int l, int r, int mixer_line)
-{
-	int fd, v;
-
-	fd = open(DEV_MIXER, O_RDONLY);
-	if (fd != -1)
-	{
-		v = (r << 8) | l;
-		ioctl(fd, MIXER_WRITE(mixer_line), &v);
-		close(fd);
-	}
-}
-#else
-static void oss_get_volume(int *l, int *r, int mixer_line)
-{}
-static void oss_set_volume(int l, int r, int mixer_line)
-{}
-#endif
-
-
 static void get_volume(int *l, int *r)
 {
 	if (cdda_playing.drive.dae)
@@ -1131,9 +1095,7 @@ static void get_volume(int *l, int *r)
 		if (cdda_ip.output->get_volume)
 			cdda_ip.output->get_volume(l, r);
 	}
-	else if (cdda_playing.drive.mixer == CDDA_MIXER_OSS)
-		oss_get_volume(l, r, cdda_playing.drive.oss_mixer);
-	else if(cdda_playing.drive.mixer == CDDA_MIXER_DRIVE)
+	else if (cdda_playing.drive.mixer == CDDA_MIXER_DRIVE)
 		drive_get_volume(l, r);
 }
 
@@ -1141,8 +1103,6 @@ static void set_volume(int l, int r)
 {
 	if (cdda_playing.drive.dae)
 		cdda_ip.output->set_volume(l, r);
-	else if (cdda_playing.drive.mixer == CDDA_MIXER_OSS)
-		oss_set_volume(l, r, cdda_playing.drive.oss_mixer);
 	else if (cdda_playing.drive.mixer == CDDA_MIXER_DRIVE)
 		drive_set_volume(l, r);
 }

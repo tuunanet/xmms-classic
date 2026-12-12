@@ -12,6 +12,7 @@ msgstr ""
 "PO-Revision-Date: 2004-01-26 00:09+0100\n"
 "Last-Translator: Iñigo Salvador Azurmendi <xalba@euskalnet.net>\n"
 "Language-Team: Euskara <linux-eu@chanae.alphanet.ch>\n"
+"Language: \n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -50,13 +51,10 @@ msgstr "Oihartzunaren plugin-ari buruz"
 #: Input/mpg123/fileinfo.c:193 Input/mpg123/http.c:208
 #: Input/mpg123/mpg123.c:1151 Input/tonegen/tonegen.c:55
 #: Input/vorbis/configure.c:449 Input/vorbis/fileinfo.c:210
-#: Input/vorbis/http.c:208 Input/vorbis/vorbis.c:778 Output/OSS/about.c:45
-#: Output/OSS/configure.c:308 Output/disk_writer/disk_writer.c:145
-#: Output/disk_writer/disk_writer.c:438 Output/esd/about.c:44
-#: Output/esd/configure.c:208 Output/solaris/about.c:24
-#: Output/solaris/configure.c:266 Output/sun/about.c:36
-#: Output/sun/configure.c:557 Output/alsa/about.c:46
-#: Output/alsa/configure.c:437 Visualization/blur_scope/config.c:101
+#: Input/vorbis/http.c:208 Input/vorbis/vorbis.c:778
+#: Output/disk_writer/disk_writer.c:145 Output/disk_writer/disk_writer.c:438
+#: Output/alsa/about.c:46 Output/alsa/configure.c:437
+#: Visualization/blur_scope/config.c:101
 #: Visualization/opengl_spectrum/configure.c:73 libxmms/dirbrowser.c:342
 #: xmms/equalizer.c:1371 xmms/equalizer.c:1377 xmms/equalizer.c:1441
 #: xmms/equalizer.c:1450 xmms/equalizer.c:1701 xmms/input.c:254
@@ -92,9 +90,7 @@ msgstr "Inguruko oihartzuna"
 #: Input/cdaudio/cddb.c:778 Input/cdaudio/configure.c:682
 #: Input/mikmod/plugin.c:623 Input/mpg123/configure.c:592
 #: Input/mpg123/fileinfo.c:442 Input/vorbis/configure.c:455
-#: Input/vorbis/fileinfo.c:714 Output/OSS/configure.c:314
-#: Output/disk_writer/disk_writer.c:445 Output/esd/configure.c:215
-#: Output/solaris/configure.c:278 Output/sun/configure.c:565
+#: Input/vorbis/fileinfo.c:714 Output/disk_writer/disk_writer.c:445
 #: Output/alsa/configure.c:443 Visualization/blur_scope/config.c:109
 #: Visualization/opengl_spectrum/configure.c:80 libxmms/dirbrowser.c:351
 #: xmms/equalizer.c:1371 xmms/equalizer.c:1377 xmms/equalizer.c:1441
@@ -105,8 +101,7 @@ msgid "Cancel"
 msgstr "Utzi"
 
 #: Effect/echo_plugin/gui.c:150 Effect/stereo_plugin/stereo.c:136
-#: General/joystick/configure.c:285 Output/solaris/configure.c:273
-#: xmms/equalizer.c:1711 xmms/prefswin.c:1166
+#: General/joystick/configure.c:285 xmms/equalizer.c:1711 xmms/prefswin.c:1166
 msgid "Apply"
 msgstr "Aplikatu"
 
@@ -523,7 +518,7 @@ msgstr "%s CD audio-erreproduzigailua"
 msgid "CD Audio Track %02u"
 msgstr "%02u CD audio-pista "
 
-#: Input/cdaudio/cddb.c:722 Output/esd/configure.c:161
+#: Input/cdaudio/cddb.c:722
 msgid "Server"
 msgstr "Zerbitzaria"
 
@@ -866,9 +861,9 @@ msgstr "Banantze panoramiko lehenetsia"
 msgid "Quality"
 msgstr "Kalitatea"
 
-#: Input/mikmod/plugin.c:606 Input/mpg123/configure.c:367
-#: xmms/equalizer.c:1653 xmms/equalizer.c:1689 xmms/prefswin.c:960
-#: xmms/prefswin.c:1055 xmms/prefswin.c:1062
+#: Input/mikmod/plugin.c:606 Input/mpg123/configure.c:367 xmms/equalizer.c:1653
+#: xmms/equalizer.c:1689 xmms/prefswin.c:960 xmms/prefswin.c:1055
+#: xmms/prefswin.c:1062
 msgid "Options"
 msgstr "Aukerak"
 
@@ -925,8 +920,6 @@ msgid "Decoder"
 msgstr "Deskodetzailea"
 
 #: Input/mpg123/configure.c:407 Input/vorbis/configure.c:238
-#: Output/OSS/configure.c:264 Output/esd/configure.c:163
-#: Output/solaris/configure.c:231 Output/sun/configure.c:255
 msgid "Buffering:"
 msgstr "Bufferreratzen:"
 
@@ -935,8 +928,6 @@ msgid "Buffer size (kb):"
 msgstr "Bufferraren tamaina (kb):"
 
 #: Input/mpg123/configure.c:428 Input/vorbis/configure.c:257
-#: Output/OSS/configure.c:285 Output/esd/configure.c:190
-#: Output/solaris/configure.c:252 Output/sun/configure.c:286
 msgid "Pre-buffer (percent):"
 msgstr "Aurrebufferra (ehunekoa):"
 
@@ -949,12 +940,10 @@ msgid "Use proxy"
 msgstr "Erabili proxy-a"
 
 #: Input/mpg123/configure.c:455 Input/vorbis/configure.c:284
-#: Output/esd/configure.c:105 Output/esd/configure.c:136
 msgid "Host:"
 msgstr "Ostalaria:"
 
 #: Input/mpg123/configure.c:462 Input/vorbis/configure.c:291
-#: Output/esd/configure.c:145
 msgid "Port:"
 msgstr "Ataka:"
 
@@ -1862,8 +1851,8 @@ msgstr ""
 "Sinus tonu sortzailearen egilea Haarvard Kvaalen <havardk@xmms.org>\n"
 "Daniel J. Peng-ek aldatua<danielpeng@bigfoot.com>\n"
 "\n"
-"Berau erabiltzeko, erantsi URL bat: tone://Maiztasuna1;Maiztasuna2;"
-"Maiztasuna3;...\n"
+"Berau erabiltzeko, erantsi URL bat: tone://"
+"Maiztasuna1;Maiztasuna2;Maiztasuna3;...\n"
 "adibidez tone://2000;2005   2000Hz eta 2005Hz-ko tonu bana jotzeko"
 
 #: Input/tonegen/tonegen.c:164
@@ -2072,16 +2061,13 @@ msgstr ""
 msgid "Wave Player %s"
 msgstr "%s soinu-erreproduzigailua"
 
-#: Output/OSS/OSS.c:44
 #, c-format
 msgid "OSS Driver %s"
 msgstr "OSS gidaria %s"
 
-#: Output/OSS/about.c:30
 msgid "About OSS Driver"
 msgstr "OSS gidariari buruz"
 
-#: Output/OSS/about.c:31
 msgid ""
 "XMMS OSS Driver\n"
 "\n"
@@ -2118,57 +2104,42 @@ msgstr ""
 "Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307,\n"
 "USA. "
 
-#: Output/OSS/configure.c:133
 #, c-format
 msgid "Default (%s)"
 msgstr "Lehenetsi (%s)"
 
-#: Output/OSS/configure.c:151
 msgid "Default"
 msgstr "Lehenetsi"
 
-#: Output/OSS/configure.c:180
 msgid "OSS Driver configuration"
 msgstr "OSS gidariaren konfigurazioa"
 
-#: Output/OSS/configure.c:194 Output/sun/configure.c:179
 #: Output/alsa/configure.c:289
 msgid "Audio device:"
 msgstr "Audio-gailuak:"
 
-#: Output/OSS/configure.c:212 Output/OSS/configure.c:246
 msgid "Use alternate device:"
 msgstr "Erabili beste gailu batzuk:"
 
-#: Output/OSS/configure.c:228 Output/sun/configure.c:216
 #: Output/alsa/configure.c:334
 msgid "Mixer device:"
 msgstr "Nahastailea:"
 
-#: Output/OSS/configure.c:262 Output/solaris/configure.c:229
-#: Output/sun/configure.c:244
 msgid "Devices"
 msgstr "Gailuak"
 
-#: Output/OSS/configure.c:276 Output/esd/configure.c:176
-#: Output/solaris/configure.c:243 Output/sun/configure.c:268
 msgid "Buffer size (ms):"
 msgstr "Bufferraren tamaina (ms):"
 
-#: Output/OSS/configure.c:292 Output/esd/configure.c:201
-#: Output/solaris/configure.c:259 Output/sun/configure.c:300
 msgid "Buffering"
 msgstr "Bufferreratzen"
 
-#: Output/OSS/configure.c:293
 msgid "Mixer Settings:"
 msgstr "Nahastailearen ezarpenak:"
 
-#: Output/OSS/configure.c:298
 msgid "Volume controls Master not PCM"
 msgstr "Bolumenak Maisua kontrolatzen du, ez PCMa"
 
-#: Output/OSS/configure.c:301 Output/sun/configure.c:390
 msgid "Mixer"
 msgstr "Nahastailea"
 
@@ -2197,11 +2168,9 @@ msgstr "Disko-idazlearen konfigurazioa"
 msgid "Don't strip file name extension"
 msgstr ""
 
-#: Output/esd/about.c:29
 msgid "About ESounD Plugin"
 msgstr "ESounD plugin-ari buruz"
 
-#: Output/esd/about.c:30
 msgid ""
 "XMMS ESounD Plugin\n"
 "\n"
@@ -2237,33 +2206,26 @@ msgstr ""
 "Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, \n"
 "USA."
 
-#: Output/esd/configure.c:95
 msgid "ESD Plugin configuration"
 msgstr "ESD plugin-aren konfigurazioa"
 
-#: Output/esd/configure.c:117
 msgid "Use remote host"
 msgstr "Erabili urrutiko ostalaria"
 
-#: Output/esd/configure.c:124
 msgid "Volume controls OSS mixer"
 msgstr "Bolumenak OSS nahastailea kontrolatzen du"
 
-#: Output/esd/esd.c:45
 #, c-format
 msgid "eSound Output Plugin %s"
 msgstr "eSound %s irteera-plugina"
 
-#: Output/solaris/Sun.c:32
 #, c-format
 msgid "Solaris audio plugin %s"
 msgstr "Solaris %s audio-plugin-a"
 
-#: Output/solaris/about.c:20
 msgid "About Solaris Audio Driver"
 msgstr "Solaris audio-gidariari buruz"
 
-#: Output/solaris/about.c:21
 msgid ""
 "XMMS Solaris Audio Driver\n"
 "\n"
@@ -2275,45 +2237,35 @@ msgstr ""
 "John Riddoch-ek idatzia (jr@scms.rgu.ac.uk)\n"
 "lagun askoren lankidetzarekin. "
 
-#: Output/solaris/configure.c:101
 #, c-format
 msgid "Default - %s"
 msgstr "Lehenetsi - %s"
 
-#: Output/solaris/configure.c:121
 #, c-format
 msgid "Soundcard #%d - %s"
 msgstr "Soinu-txartela #%d - %s"
 
-#: Output/solaris/configure.c:154
 msgid "Configure Solaris driver"
 msgstr "Konfiguratu Solaris gidaria"
 
-#: Output/solaris/configure.c:190
 msgid "Always use AUDIODEV environment variable"
 msgstr "Erabili beti AUDIODEV ingurune-aldagaia"
 
-#: Output/solaris/configure.c:196
 msgid "Output ports:"
 msgstr "Irteera-atakak:"
 
-#: Output/solaris/configure.c:206
 msgid "Line out"
 msgstr "Irteera-linea"
 
-#: Output/solaris/configure.c:207
 msgid "Headphones"
 msgstr "Aurikularrak"
 
-#: Output/solaris/configure.c:208
 msgid "Internal speaker"
 msgstr "Barne-bozgorailua"
 
-#: Output/sun/about.c:32
 msgid "About the Sun Driver"
 msgstr "Sun gidariari buruz"
 
-#: Output/sun/about.c:33
 msgid ""
 "XMMS BSD Sun Driver\n"
 "\n"
@@ -2325,27 +2277,21 @@ msgstr ""
 "Copyright (c) 2001 CubeSoft Communications, Inc.\n"
 "Mantenu lanak: <vedge at csoft.org>.\n"
 
-#: Output/sun/configure.c:197
 msgid "Audio control device:"
 msgstr "Audio aginte gailua:"
 
-#: Output/sun/configure.c:346
 msgid "Volume controls device:"
 msgstr "Bolumen aginte gailua:"
 
-#: Output/sun/configure.c:359
 msgid "XMMS uses mixer exclusively."
 msgstr "XMMS-k nahastailea erabiltzen du soilik."
 
-#: Output/sun/configure.c:486
 msgid "Status"
 msgstr "Egoera"
 
-#: Output/sun/configure.c:536
 msgid "Sun driver configuration"
 msgstr "Sun gidariaren konfigurazioa"
 
-#: Output/sun/sun.c:52
 #, c-format
 msgid "BSD Sun Driver %s"
 msgstr "BSD Sun gidaria %s"

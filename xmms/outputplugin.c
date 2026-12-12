@@ -1,5 +1,3 @@
-#include <string.h>
-
 #include <glib.h>
 
 #include "outputplugin.h"
@@ -31,18 +29,14 @@ gchar *output_plugin_find_alsa(const gchar *output_plugin_dir)
 	return existing_plugin_path(path);
 }
 
-gboolean output_plugin_is_unavailable_oss(const gchar *filename)
+gchar *output_plugin_resolve_default(const gchar *configured,
+				     const gchar *output_plugin_dir)
 {
-	const gchar *basename;
+	gchar *alsa;
 
-	if (filename == NULL || g_file_test("/dev/dsp", G_FILE_TEST_EXISTS))
-		return FALSE;
+	if (configured && g_file_test(configured, G_FILE_TEST_EXISTS))
+		return g_strdup(configured);
 
-	basename = strrchr(filename, G_DIR_SEPARATOR);
-	if (basename)
-		basename++;
-	else
-		basename = filename;
-
-	return !strcmp(basename, "libOSS.so");
+	alsa = output_plugin_find_alsa(output_plugin_dir);
+	return alsa ? alsa : g_strdup("");
 }

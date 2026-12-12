@@ -71,7 +71,7 @@ flowchart LR
 | Decode | **Input** plugin | Open file/stream, decode to interleaved PCM, drive playback loop |
 | EQ (optional) | Input plugin `set_eq` | Applied inside the decoder when supported (e.g. mpg123) |
 | Vis tap | Core (`input_add_vis_pcm`) | Normalize PCM to `gint16[2][512]`, queue by output timestamp |
-| Buffering | **Output** plugin | Often a ring buffer + worker thread (e.g. ALSA/OSS; not every backend) |
+| Buffering | **Output** plugin | Often a ring buffer + worker thread (e.g. ALSA; not every backend) |
 | Effects | **Effect** plugins via pseudo-plugin | In-place `mod_samples`, optional format negotiation |
 | Device write | **Output** plugin | Convert format/rate/channels, optional soft volume, write to h/w or file |
 | Vis render | Core + **Vis** plugins | FFT / mono-stereo prep, `render_pcm` / `render_freq` |
@@ -392,7 +392,7 @@ flowchart TB
 | Control-socket reader | Accept clients and queue remote commands |
 | `idle_func` | Poll `input_get_time()`, advance playlist on EOF, drain vis queue, apply queued socket commands |
 | Input plugin | Blocking decode, `buffer_free` wait, `write_audio` |
-| Output plugin | Drain ring buffer, run effects, write to ALSA/OSS/… |
+| Output plugin | Drain ring buffer, run effects, write to ALSA/disk |
 
 Cross-thread rules of thumb from the existing code:
 
@@ -466,7 +466,7 @@ Shipped plugins that participate in this story:
 | Kind | Examples |
 | --- | --- |
 | Input | `mpg123`, `vorbis`, `wav`, `mikmod`, `cdaudio`, `tonegen` |
-| Output | `alsa` (default on modern Linux), `OSS`, `esd`, `disk_writer`, `solaris`, `sun` |
+| Output | `alsa` (default on modern Linux), `disk_writer` |
 | Effect | `echo_plugin`, `stereo_plugin`, `voice` |
 | Visualization | `blur_scope`, `opengl_spectrum`, `sanalyzer` |
 

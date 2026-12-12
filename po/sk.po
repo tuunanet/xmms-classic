@@ -4,8 +4,8 @@
 # Jan Matis <damned@hq.alert.sk>, 2000
 # Pavol Cvengros <orpheus@hq.alert.sk>, 2000-2002
 # Peter Cernak <pcernak@naex.sk>, 2004
-# 
-# 
+#
+#
 msgid ""
 msgstr ""
 "Project-Id-Version: xmms 1.2.10\n"
@@ -14,6 +14,7 @@ msgstr ""
 "PO-Revision-Date: 2004-03-12 23:37+0100\n"
 "Last-Translator: Peter Cernak <pcernak@naex.sk>\n"
 "Language-Team: Slovak <pcernak@naex.sk>\n"
+"Language: sk\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -51,13 +52,10 @@ msgstr "O Echo Plugine"
 #: Input/mpg123/fileinfo.c:193 Input/mpg123/http.c:208
 #: Input/mpg123/mpg123.c:1151 Input/tonegen/tonegen.c:55
 #: Input/vorbis/configure.c:449 Input/vorbis/fileinfo.c:210
-#: Input/vorbis/http.c:208 Input/vorbis/vorbis.c:778 Output/OSS/about.c:45
-#: Output/OSS/configure.c:308 Output/disk_writer/disk_writer.c:145
-#: Output/disk_writer/disk_writer.c:438 Output/esd/about.c:44
-#: Output/esd/configure.c:208 Output/solaris/about.c:24
-#: Output/solaris/configure.c:266 Output/sun/about.c:36
-#: Output/sun/configure.c:557 Output/alsa/about.c:46
-#: Output/alsa/configure.c:437 Visualization/blur_scope/config.c:101
+#: Input/vorbis/http.c:208 Input/vorbis/vorbis.c:778
+#: Output/disk_writer/disk_writer.c:145 Output/disk_writer/disk_writer.c:438
+#: Output/alsa/about.c:46 Output/alsa/configure.c:437
+#: Visualization/blur_scope/config.c:101
 #: Visualization/opengl_spectrum/configure.c:73 libxmms/dirbrowser.c:342
 #: xmms/equalizer.c:1371 xmms/equalizer.c:1377 xmms/equalizer.c:1441
 #: xmms/equalizer.c:1450 xmms/equalizer.c:1701 xmms/input.c:254
@@ -93,9 +91,7 @@ msgstr "Priestorová ozvena"
 #: Input/cdaudio/cddb.c:778 Input/cdaudio/configure.c:682
 #: Input/mikmod/plugin.c:623 Input/mpg123/configure.c:592
 #: Input/mpg123/fileinfo.c:442 Input/vorbis/configure.c:455
-#: Input/vorbis/fileinfo.c:714 Output/OSS/configure.c:314
-#: Output/disk_writer/disk_writer.c:445 Output/esd/configure.c:215
-#: Output/solaris/configure.c:278 Output/sun/configure.c:565
+#: Input/vorbis/fileinfo.c:714 Output/disk_writer/disk_writer.c:445
 #: Output/alsa/configure.c:443 Visualization/blur_scope/config.c:109
 #: Visualization/opengl_spectrum/configure.c:80 libxmms/dirbrowser.c:351
 #: xmms/equalizer.c:1371 xmms/equalizer.c:1377 xmms/equalizer.c:1441
@@ -106,8 +102,7 @@ msgid "Cancel"
 msgstr "Zrušiť"
 
 #: Effect/echo_plugin/gui.c:150 Effect/stereo_plugin/stereo.c:136
-#: General/joystick/configure.c:285 Output/solaris/configure.c:273
-#: xmms/equalizer.c:1711 xmms/prefswin.c:1166
+#: General/joystick/configure.c:285 xmms/equalizer.c:1711 xmms/prefswin.c:1166
 msgid "Apply"
 msgstr "Použiť"
 
@@ -521,7 +516,7 @@ msgstr "Prehrávač CD Audio %s"
 msgid "CD Audio Track %02u"
 msgstr "CD Audio Stopa %02u"
 
-#: Input/cdaudio/cddb.c:722 Output/esd/configure.c:161
+#: Input/cdaudio/cddb.c:722
 msgid "Server"
 msgstr "Server"
 
@@ -870,9 +865,9 @@ msgstr "Predvolená separácia kanálov"
 msgid "Quality"
 msgstr "Kvalita"
 
-#: Input/mikmod/plugin.c:606 Input/mpg123/configure.c:367
-#: xmms/equalizer.c:1653 xmms/equalizer.c:1689 xmms/prefswin.c:960
-#: xmms/prefswin.c:1055 xmms/prefswin.c:1062
+#: Input/mikmod/plugin.c:606 Input/mpg123/configure.c:367 xmms/equalizer.c:1653
+#: xmms/equalizer.c:1689 xmms/prefswin.c:960 xmms/prefswin.c:1055
+#: xmms/prefswin.c:1062
 msgid "Options"
 msgstr "Nastavenia"
 
@@ -929,8 +924,6 @@ msgid "Decoder"
 msgstr "Dekodér"
 
 #: Input/mpg123/configure.c:407 Input/vorbis/configure.c:238
-#: Output/OSS/configure.c:264 Output/esd/configure.c:163
-#: Output/solaris/configure.c:231 Output/sun/configure.c:255
 msgid "Buffering:"
 msgstr "Vyrovnávacia pamäť:"
 
@@ -939,8 +932,6 @@ msgid "Buffer size (kb):"
 msgstr "Veľkosť vyrovnávacej pamäte (kb):"
 
 #: Input/mpg123/configure.c:428 Input/vorbis/configure.c:257
-#: Output/OSS/configure.c:285 Output/esd/configure.c:190
-#: Output/solaris/configure.c:252 Output/sun/configure.c:286
 msgid "Pre-buffer (percent):"
 msgstr "Prebuffering (%):"
 
@@ -953,12 +944,10 @@ msgid "Use proxy"
 msgstr "Používať proxy"
 
 #: Input/mpg123/configure.c:455 Input/vorbis/configure.c:284
-#: Output/esd/configure.c:105 Output/esd/configure.c:136
 msgid "Host:"
 msgstr "Adresa:"
 
 #: Input/mpg123/configure.c:462 Input/vorbis/configure.c:291
-#: Output/esd/configure.c:145
 msgid "Port:"
 msgstr "Port:"
 
@@ -2076,16 +2065,13 @@ msgstr ""
 msgid "Wave Player %s"
 msgstr "Wave Prehrávač %s"
 
-#: Output/OSS/OSS.c:44
 #, c-format
 msgid "OSS Driver %s"
 msgstr "Ovládač OSS %s"
 
-#: Output/OSS/about.c:30
 msgid "About OSS Driver"
 msgstr "O ovládači OSS"
 
-#: Output/OSS/about.c:31
 msgid ""
 "XMMS OSS Driver\n"
 "\n"
@@ -2120,57 +2106,42 @@ msgstr ""
 "Foundation, Inc., 59 Temple Place - Suite 330, Boston,\n"
 "MA 02111-1307, USA"
 
-#: Output/OSS/configure.c:133
 #, c-format
 msgid "Default (%s)"
 msgstr "Predvolené (%s)"
 
-#: Output/OSS/configure.c:151
 msgid "Default"
 msgstr "Predvolené"
 
-#: Output/OSS/configure.c:180
 msgid "OSS Driver configuration"
 msgstr "Konfigurácia ovládača OSS"
 
-#: Output/OSS/configure.c:194 Output/sun/configure.c:179
 #: Output/alsa/configure.c:289
 msgid "Audio device:"
 msgstr "Audio zariadenie:"
 
-#: Output/OSS/configure.c:212 Output/OSS/configure.c:246
 msgid "Use alternate device:"
 msgstr "Používať iné zariadenie:"
 
-#: Output/OSS/configure.c:228 Output/sun/configure.c:216
 #: Output/alsa/configure.c:334
 msgid "Mixer device:"
 msgstr "Mixovacie zariadenie:"
 
-#: Output/OSS/configure.c:262 Output/solaris/configure.c:229
-#: Output/sun/configure.c:244
 msgid "Devices"
 msgstr "Zariadenia"
 
-#: Output/OSS/configure.c:276 Output/esd/configure.c:176
-#: Output/solaris/configure.c:243 Output/sun/configure.c:268
 msgid "Buffer size (ms):"
 msgstr "Veľkosť vyrovnávacej pamäte (ms):"
 
-#: Output/OSS/configure.c:292 Output/esd/configure.c:201
-#: Output/solaris/configure.c:259 Output/sun/configure.c:300
 msgid "Buffering"
 msgstr "Vyrovnávacia pamäť"
 
-#: Output/OSS/configure.c:293
 msgid "Mixer Settings:"
 msgstr "Nastavenia mixeru:"
 
-#: Output/OSS/configure.c:298
 msgid "Volume controls Master not PCM"
 msgstr "Meniť celkovú hlasitosť (Master), nie PCM"
 
-#: Output/OSS/configure.c:301 Output/sun/configure.c:390
 msgid "Mixer"
 msgstr "Mixer"
 
@@ -2199,11 +2170,9 @@ msgstr "Konfigurácia zapisovania na disk"
 msgid "Don't strip file name extension"
 msgstr ""
 
-#: Output/esd/about.c:29
 msgid "About ESounD Plugin"
 msgstr "O EsounD Plugine"
 
-#: Output/esd/about.c:30
 msgid ""
 "XMMS ESounD Plugin\n"
 "\n"
@@ -2238,33 +2207,26 @@ msgstr ""
 "Foundation, Inc., 59 Temple Place - Suite 330, Boston,\n"
 "MA 02111-1307, USA"
 
-#: Output/esd/configure.c:95
 msgid "ESD Plugin configuration"
 msgstr "Konfigurácia ESD Pluginu"
 
-#: Output/esd/configure.c:117
 msgid "Use remote host"
 msgstr "Používať vzdialený počítač"
 
-#: Output/esd/configure.c:124
 msgid "Volume controls OSS mixer"
 msgstr "Zmena hlasitosti cez OSS mixer"
 
-#: Output/esd/esd.c:45
 #, c-format
 msgid "eSound Output Plugin %s"
 msgstr "Výstup cez eSound %s"
 
-#: Output/solaris/Sun.c:32
 #, c-format
 msgid "Solaris audio plugin %s"
 msgstr "Plugin pre Solaris audio %s"
 
-#: Output/solaris/about.c:20
 msgid "About Solaris Audio Driver"
 msgstr "O ovládači Solaris Audio"
 
-#: Output/solaris/about.c:21
 msgid ""
 "XMMS Solaris Audio Driver\n"
 "\n"
@@ -2276,45 +2238,35 @@ msgstr ""
 "Napísal John Riddoch (jr@scms.rgu.ac.uk)\n"
 "s pomocou mnohých prispievateľov."
 
-#: Output/solaris/configure.c:101
 #, c-format
 msgid "Default - %s"
 msgstr "Predvolený - %s"
 
-#: Output/solaris/configure.c:121
 #, c-format
 msgid "Soundcard #%d - %s"
 msgstr "Zvuková karta #%d - %s"
 
-#: Output/solaris/configure.c:154
 msgid "Configure Solaris driver"
 msgstr "Konfigurácia ovládača pre Solaris"
 
-#: Output/solaris/configure.c:190
 msgid "Always use AUDIODEV environment variable"
 msgstr "Vždy použiť premennú prostredia AUDIODEV"
 
-#: Output/solaris/configure.c:196
 msgid "Output ports:"
 msgstr "Výstupné porty:"
 
-#: Output/solaris/configure.c:206
 msgid "Line out"
 msgstr "Line out"
 
-#: Output/solaris/configure.c:207
 msgid "Headphones"
 msgstr "Slúchadlá"
 
-#: Output/solaris/configure.c:208
 msgid "Internal speaker"
 msgstr "Vnútorný reproduktor"
 
-#: Output/sun/about.c:32
 msgid "About the Sun Driver"
 msgstr "O ovládači Sun Audio"
 
-#: Output/sun/about.c:33
 msgid ""
 "XMMS BSD Sun Driver\n"
 "\n"
@@ -2326,28 +2278,22 @@ msgstr ""
 "Copyright (c) 2001 CubeSoft Communications, Inc.\n"
 "Správca: <vedge at csoft.org>.\n"
 
-#: Output/sun/configure.c:197
 #, fuzzy
 msgid "Audio control device:"
 msgstr "Audio zariadenie:"
 
-#: Output/sun/configure.c:346
 msgid "Volume controls device:"
 msgstr ""
 
-#: Output/sun/configure.c:359
 msgid "XMMS uses mixer exclusively."
 msgstr "XMMS používa mixer exkluzívne."
 
-#: Output/sun/configure.c:486
 msgid "Status"
 msgstr "Stav"
 
-#: Output/sun/configure.c:536
 msgid "Sun driver configuration"
 msgstr "Konfigurácia ovládača Sun"
 
-#: Output/sun/sun.c:52
 #, c-format
 msgid "BSD Sun Driver %s"
 msgstr "Ovládač BSD Sun %s"

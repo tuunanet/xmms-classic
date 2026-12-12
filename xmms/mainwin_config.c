@@ -275,27 +275,12 @@ void read_config(void)
 	}
 	if (cfg.gentitle_format == NULL)
 		cfg.gentitle_format = g_strdup("%p - %t");
-	if (output_plugin_is_unavailable_oss(cfg.outputplugin))
 	{
-		gchar *alsa_plugin = output_plugin_find_alsa(plugin_dir_list[0]);
+		gchar *plugin = output_plugin_resolve_default(cfg.outputplugin,
+							      plugin_dir_list[0]);
 
-		if (alsa_plugin)
-		{
-			g_free(cfg.outputplugin);
-			cfg.outputplugin = alsa_plugin;
-		}
-	}
-	if (cfg.outputplugin == NULL)
-		cfg.outputplugin = output_plugin_find_alsa(plugin_dir_list[0]);
-	if (cfg.outputplugin == NULL)
-	{
-#ifdef HAVE_OSS
-		cfg.outputplugin = g_strdup_printf("%s/%s/libOSS.so", PLUGIN_DIR, plugin_dir_list[0]);
-#elif defined(sun)
-		cfg.outputplugin = g_strdup_printf("%s/%s/libSolaris.so", PLUGIN_DIR, plugin_dir_list[0]);
-#else
-		cfg.outputplugin = g_strdup("");
-#endif
+		g_free(cfg.outputplugin);
+		cfg.outputplugin = plugin;
 	}
 	if (cfg.eqpreset_default_file == NULL)
 		cfg.eqpreset_default_file = g_strdup("dir_default.preset");

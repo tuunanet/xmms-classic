@@ -59,6 +59,14 @@ for XMMS Classic.
   cross-window callers are unchanged.
 
 ### Removed
+- The Solaris, BSD Sun, eSound, and native OSS output plugins. The fork targets
+  modern Linux, where ALSA is the device backend and Disk Writer is the file
+  backend; the removed plugins either never built here or were already disabled
+  by the Debian recipe and release workflow. `configure` no longer accepts
+  `--disable-esd`, `--disable-oss`, `--with-dev-dsp`, or `--with-dev-mixer`,
+  and the CD audio plugin no longer offers an OSS mixer volume option.
+  Output selection now falls back to ALSA when the configured plugin file is
+  missing, including old `libOSS.so` paths.
 - Dead code left behind by the port and by upstream: the no-op
   `util_dump_menu_rc()`/`util_read_menu_rc()` pair and its call sites, unused
   locals (`scale`, `mx`/`my`, `numsongs`, `prefswin_audio_odropdown`), the

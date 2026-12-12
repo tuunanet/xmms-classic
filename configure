@@ -808,10 +808,6 @@ EFFECT_PLUGIN_DIR
 OUTPUT_PLUGIN_DIR
 INPUT_PLUGIN_DIR
 plugindir
-HAVE_SUN_FALSE
-HAVE_SUN_TRUE
-HAVE_SOLARIS_FALSE
-HAVE_SOLARIS_TRUE
 USE_X86ASM_FALSE
 USE_X86ASM_TRUE
 ARCH_X86_FALSE
@@ -826,8 +822,6 @@ HAVE_ALSA_FALSE
 HAVE_ALSA_TRUE
 ALSA_LIBS
 ALSA_CFLAGS
-HAVE_OSS_FALSE
-HAVE_OSS_TRUE
 USE_IPV6
 USE_IPV6_FALSE
 USE_IPV6_TRUE
@@ -879,11 +873,6 @@ LIBMIKMOD_LDADD
 LIBMIKMOD_LIBS
 LIBMIKMOD_CFLAGS
 LIBMIKMOD_CONFIG
-HAVE_ESD_FALSE
-HAVE_ESD_TRUE
-ESD_LIBS
-ESD_CFLAGS
-ESD_CONFIG
 Z_LIBS
 HAVE_OPENGL_FALSE
 HAVE_OPENGL_TRUE
@@ -1019,8 +1008,6 @@ enable_one_plugin_dir
 enable_user_plugin_dir
 enable_gtk_mcp
 with_gtk_mcp_prefix
-with_dev_dsp
-with_dev_mixer
 with_cdda_device
 with_cdda_dir
 enable_dependency_tracking
@@ -1036,10 +1023,6 @@ with_x
 enable_rpath
 with_libiconv_prefix
 enable_opengl
-enable_esd
-with_esd_prefix
-with_esd_exec_prefix
-enable_esdtest
 enable_mikmod
 with_libmikmod_prefix
 with_libmikmod_exec_prefix
@@ -1058,7 +1041,6 @@ with_included_gettext
 with_libintl_prefix
 enable_simd
 enable_ipv6
-enable_oss
 with_alsa_prefix
 with_alsa_inc_prefix
 enable_alsatest
@@ -1730,8 +1712,6 @@ Optional Features:
   --disable-glibtest      do not try to compile and run a test GLIB program
   --disable-rpath         do not hardcode runtime library paths
   --disable-opengl        Disable OpenGL plugin(s) default=enabled
-  --disable-esd           Disable esound output plugin default=enabled
-  --disable-esdtest       Do not try to compile and run a test ESD program
   --disable-mikmod        Disable mikmod input plugin default=enabled
   --disable-libmikmodtest       Do not try to compile and run a test libmikmod program
   --disable-vorbis        Disable Ogg Vorbis input plugin default=enabled
@@ -1740,15 +1720,12 @@ Optional Features:
   --disable-nls           do not use Native Language Support
   --enable-simd           build with x86 SIMD(3DNow!/MMX) instructions support (default=no)
   --enable-ipv6           enable IPv6 support (default=no)
-  --disable-oss           disable the OSS output plugin
   --disable-alsatest      Do not try to compile and run a test Alsa program
 
 Optional Packages:
   --with-PACKAGE[=ARG]    use PACKAGE [ARG=yes]
   --without-PACKAGE       do not use PACKAGE (same as --with-PACKAGE=no)
   --with-gtk-mcp-prefix=DIR  prefix holding the gtk-mcp agent library
-  --with-dev-dsp=path     Path to OSS DSP data pipe, default is /dev/dsp.
-  --with-dev-mixer=path   Path to OSS sound mixer, default is /dev/mixer.
   --with-cdda-device=path Path to default cdaudio device.
   --with-cdda-dir=path    Path to default cdaudio directory.
   --with-gnu-ld           assume the C compiler uses GNU ld [default=no]
@@ -1759,8 +1736,6 @@ Optional Packages:
   --with-gnu-ld           assume the C compiler uses GNU ld default=no
   --with-libiconv-prefix[=DIR]  search for libiconv in DIR/include and DIR/lib
   --without-libiconv-prefix     don't search for libiconv in includedir and libdir
-  --with-esd-prefix=PFX   Prefix where ESD is installed (optional)
-  --with-esd-exec-prefix=PFX Exec prefix where ESD is installed (optional)
   --with-libmikmod-prefix=PFX   Prefix where libmikmod is installed (optional)
   --with-libmikmod-exec-prefix=PFX Exec prefix where libmikmod is installed (optional)
   --with-ogg=PFX   Prefix where libogg is installed (optional)
@@ -4217,34 +4192,6 @@ else case e in #(
   e) gtk_mcp_prefix="" ;;
 esac
 fi
-
-
-
-# Check whether --with-dev-dsp was given.
-if test ${with_dev_dsp+y}
-then :
-  withval=$with_dev_dsp; dev_dsp="$withval"
-else case e in #(
-  e) dev_dsp="/dev/dsp" ;;
-esac
-fi
-
-
-printf "%s\n" "#define DEV_DSP \"$dev_dsp\"" >>confdefs.h
-
-
-
-# Check whether --with-dev-mixer was given.
-if test ${with_dev_mixer+y}
-then :
-  withval=$with_dev_mixer; dev_mixer="$withval"
-else case e in #(
-  e) dev_mixer="/dev/mixer" ;;
-esac
-fi
-
-
-printf "%s\n" "#define DEV_MIXER \"$dev_mixer\"" >>confdefs.h
 
 
 
@@ -6979,7 +6926,7 @@ ia64-*-hpux*)
   ;;
 *-*-irix6*)
   # Find out which ABI we are using.
-  echo '#line 6982 "configure"' > conftest.$ac_ext
+  echo '#line 6929 "configure"' > conftest.$ac_ext
   if { { eval echo "\"\$as_me\":${as_lineno-$LINENO}: \"$ac_compile\""; } >&5
   (eval $ac_compile) 2>&5
   ac_status=$?
@@ -9027,11 +8974,11 @@ else case e in #(
    -e 's:.*FLAGS}\{0,1\} :&$lt_compiler_flag :; t' \
    -e 's: [^ ]*conftest\.: $lt_compiler_flag&:; t' \
    -e 's:$: $lt_compiler_flag:'`
-   (eval echo "\"\$as_me:9030: $lt_compile\"" >&5)
+   (eval echo "\"\$as_me:8977: $lt_compile\"" >&5)
    (eval "$lt_compile" 2>conftest.err)
    ac_status=$?
    cat conftest.err >&5
-   echo "$as_me:9034: \$? = $ac_status" >&5
+   echo "$as_me:8981: \$? = $ac_status" >&5
    if (exit $ac_status) && test -s "$ac_outfile"; then
      # The compiler can only warn and ignore the option if not recognized
      # So say no if there are warnings other than the usual output.
@@ -9297,11 +9244,11 @@ else case e in #(
    -e 's:.*FLAGS}\{0,1\} :&$lt_compiler_flag :; t' \
    -e 's: [^ ]*conftest\.: $lt_compiler_flag&:; t' \
    -e 's:$: $lt_compiler_flag:'`
-   (eval echo "\"\$as_me:9300: $lt_compile\"" >&5)
+   (eval echo "\"\$as_me:9247: $lt_compile\"" >&5)
    (eval "$lt_compile" 2>conftest.err)
    ac_status=$?
    cat conftest.err >&5
-   echo "$as_me:9304: \$? = $ac_status" >&5
+   echo "$as_me:9251: \$? = $ac_status" >&5
    if (exit $ac_status) && test -s "$ac_outfile"; then
      # The compiler can only warn and ignore the option if not recognized
      # So say no if there are warnings other than the usual output.
@@ -9405,11 +9352,11 @@ else case e in #(
    -e 's:.*FLAGS}\{0,1\} :&$lt_compiler_flag :; t' \
    -e 's: [^ ]*conftest\.: $lt_compiler_flag&:; t' \
    -e 's:$: $lt_compiler_flag:'`
-   (eval echo "\"\$as_me:9408: $lt_compile\"" >&5)
+   (eval echo "\"\$as_me:9355: $lt_compile\"" >&5)
    (eval "$lt_compile" 2>out/conftest.err)
    ac_status=$?
    cat out/conftest.err >&5
-   echo "$as_me:9412: \$? = $ac_status" >&5
+   echo "$as_me:9359: \$? = $ac_status" >&5
    if (exit $ac_status) && test -s out/conftest2.$ac_objext
    then
      # The compiler can only warn and ignore the option if not recognized
@@ -11415,7 +11362,7 @@ else
   lt_dlunknown=0; lt_dlno_uscore=1; lt_dlneed_uscore=2
   lt_status=$lt_dlunknown
   cat > conftest.$ac_ext <<EOF
-#line 11418 "configure"
+#line 11365 "configure"
 #include "confdefs.h"
 
 #if HAVE_DLFCN_H
@@ -11517,7 +11464,7 @@ else
   lt_dlunknown=0; lt_dlno_uscore=1; lt_dlneed_uscore=2
   lt_status=$lt_dlunknown
   cat > conftest.$ac_ext <<EOF
-#line 11520 "configure"
+#line 11467 "configure"
 #include "confdefs.h"
 
 #if HAVE_DLFCN_H
@@ -13808,11 +13755,11 @@ else case e in #(
    -e 's:.*FLAGS}\{0,1\} :&$lt_compiler_flag :; t' \
    -e 's: [^ ]*conftest\.: $lt_compiler_flag&:; t' \
    -e 's:$: $lt_compiler_flag:'`
-   (eval echo "\"\$as_me:13811: $lt_compile\"" >&5)
+   (eval echo "\"\$as_me:13758: $lt_compile\"" >&5)
    (eval "$lt_compile" 2>conftest.err)
    ac_status=$?
    cat conftest.err >&5
-   echo "$as_me:13815: \$? = $ac_status" >&5
+   echo "$as_me:13762: \$? = $ac_status" >&5
    if (exit $ac_status) && test -s "$ac_outfile"; then
      # The compiler can only warn and ignore the option if not recognized
      # So say no if there are warnings other than the usual output.
@@ -13916,11 +13863,11 @@ else case e in #(
    -e 's:.*FLAGS}\{0,1\} :&$lt_compiler_flag :; t' \
    -e 's: [^ ]*conftest\.: $lt_compiler_flag&:; t' \
    -e 's:$: $lt_compiler_flag:'`
-   (eval echo "\"\$as_me:13919: $lt_compile\"" >&5)
+   (eval echo "\"\$as_me:13866: $lt_compile\"" >&5)
    (eval "$lt_compile" 2>out/conftest.err)
    ac_status=$?
    cat out/conftest.err >&5
-   echo "$as_me:13923: \$? = $ac_status" >&5
+   echo "$as_me:13870: \$? = $ac_status" >&5
    if (exit $ac_status) && test -s out/conftest2.$ac_objext
    then
      # The compiler can only warn and ignore the option if not recognized
@@ -15479,11 +15426,11 @@ else case e in #(
    -e 's:.*FLAGS}\{0,1\} :&$lt_compiler_flag :; t' \
    -e 's: [^ ]*conftest\.: $lt_compiler_flag&:; t' \
    -e 's:$: $lt_compiler_flag:'`
-   (eval echo "\"\$as_me:15482: $lt_compile\"" >&5)
+   (eval echo "\"\$as_me:15429: $lt_compile\"" >&5)
    (eval "$lt_compile" 2>conftest.err)
    ac_status=$?
    cat conftest.err >&5
-   echo "$as_me:15486: \$? = $ac_status" >&5
+   echo "$as_me:15433: \$? = $ac_status" >&5
    if (exit $ac_status) && test -s "$ac_outfile"; then
      # The compiler can only warn and ignore the option if not recognized
      # So say no if there are warnings other than the usual output.
@@ -15587,11 +15534,11 @@ else case e in #(
    -e 's:.*FLAGS}\{0,1\} :&$lt_compiler_flag :; t' \
    -e 's: [^ ]*conftest\.: $lt_compiler_flag&:; t' \
    -e 's:$: $lt_compiler_flag:'`
-   (eval echo "\"\$as_me:15590: $lt_compile\"" >&5)
+   (eval echo "\"\$as_me:15537: $lt_compile\"" >&5)
    (eval "$lt_compile" 2>out/conftest.err)
    ac_status=$?
    cat out/conftest.err >&5
-   echo "$as_me:15594: \$? = $ac_status" >&5
+   echo "$as_me:15541: \$? = $ac_status" >&5
    if (exit $ac_status) && test -s out/conftest2.$ac_objext
    then
      # The compiler can only warn and ignore the option if not recognized
@@ -17736,11 +17683,11 @@ else case e in #(
    -e 's:.*FLAGS}\{0,1\} :&$lt_compiler_flag :; t' \
    -e 's: [^ ]*conftest\.: $lt_compiler_flag&:; t' \
    -e 's:$: $lt_compiler_flag:'`
-   (eval echo "\"\$as_me:17739: $lt_compile\"" >&5)
+   (eval echo "\"\$as_me:17686: $lt_compile\"" >&5)
    (eval "$lt_compile" 2>conftest.err)
    ac_status=$?
    cat conftest.err >&5
-   echo "$as_me:17743: \$? = $ac_status" >&5
+   echo "$as_me:17690: \$? = $ac_status" >&5
    if (exit $ac_status) && test -s "$ac_outfile"; then
      # The compiler can only warn and ignore the option if not recognized
      # So say no if there are warnings other than the usual output.
@@ -18006,11 +17953,11 @@ else case e in #(
    -e 's:.*FLAGS}\{0,1\} :&$lt_compiler_flag :; t' \
    -e 's: [^ ]*conftest\.: $lt_compiler_flag&:; t' \
    -e 's:$: $lt_compiler_flag:'`
-   (eval echo "\"\$as_me:18009: $lt_compile\"" >&5)
+   (eval echo "\"\$as_me:17956: $lt_compile\"" >&5)
    (eval "$lt_compile" 2>conftest.err)
    ac_status=$?
    cat conftest.err >&5
-   echo "$as_me:18013: \$? = $ac_status" >&5
+   echo "$as_me:17960: \$? = $ac_status" >&5
    if (exit $ac_status) && test -s "$ac_outfile"; then
      # The compiler can only warn and ignore the option if not recognized
      # So say no if there are warnings other than the usual output.
@@ -18114,11 +18061,11 @@ else case e in #(
    -e 's:.*FLAGS}\{0,1\} :&$lt_compiler_flag :; t' \
    -e 's: [^ ]*conftest\.: $lt_compiler_flag&:; t' \
    -e 's:$: $lt_compiler_flag:'`
-   (eval echo "\"\$as_me:18117: $lt_compile\"" >&5)
+   (eval echo "\"\$as_me:18064: $lt_compile\"" >&5)
    (eval "$lt_compile" 2>out/conftest.err)
    ac_status=$?
    cat out/conftest.err >&5
-   echo "$as_me:18121: \$? = $ac_status" >&5
+   echo "$as_me:18068: \$? = $ac_status" >&5
    if (exit $ac_status) && test -s out/conftest2.$ac_objext
    then
      # The compiler can only warn and ignore the option if not recognized
@@ -23137,365 +23084,6 @@ fi
 LIBS=$LIBS_save
 
 
-# Check whether --enable-esd was given.
-if test ${enable_esd+y}
-then :
-  enableval=$enable_esd;
-else case e in #(
-  e) enable_esd="yes" ;;
-esac
-fi
-
-
-if test "x$enable_esd" = "xyes"; then
-
-# Check whether --with-esd-prefix was given.
-if test ${with_esd_prefix+y}
-then :
-  withval=$with_esd_prefix; esd_prefix="$withval"
-else case e in #(
-  e) esd_prefix="" ;;
-esac
-fi
-
-
-# Check whether --with-esd-exec-prefix was given.
-if test ${with_esd_exec_prefix+y}
-then :
-  withval=$with_esd_exec_prefix; esd_exec_prefix="$withval"
-else case e in #(
-  e) esd_exec_prefix="" ;;
-esac
-fi
-
-# Check whether --enable-esdtest was given.
-if test ${enable_esdtest+y}
-then :
-  enableval=$enable_esdtest;
-else case e in #(
-  e) enable_esdtest=yes ;;
-esac
-fi
-
-
-  if test x$esd_exec_prefix != x ; then
-     esd_args="$esd_args --exec-prefix=$esd_exec_prefix"
-     if test x${ESD_CONFIG+set} != xset ; then
-        ESD_CONFIG=$esd_exec_prefix/bin/esd-config
-     fi
-  fi
-  if test x$esd_prefix != x ; then
-     esd_args="$esd_args --prefix=$esd_prefix"
-     if test x${ESD_CONFIG+set} != xset ; then
-        ESD_CONFIG=$esd_prefix/bin/esd-config
-     fi
-  fi
-
-  # Extract the first word of "esd-config", so it can be a program name with args.
-set dummy esd-config; ac_word=$2
-{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for $ac_word" >&5
-printf %s "checking for $ac_word... " >&6; }
-if test ${ac_cv_path_ESD_CONFIG+y}
-then :
-  printf %s "(cached) " >&6
-else case e in #(
-  e) case $ESD_CONFIG in
-  [\\/]* | ?:[\\/]*)
-  ac_cv_path_ESD_CONFIG="$ESD_CONFIG" # Let the user override the test with a path.
-  ;;
-  *)
-  as_save_IFS=$IFS; IFS=$PATH_SEPARATOR
-for as_dir in $PATH
-do
-  IFS=$as_save_IFS
-  case $as_dir in #(((
-    '') as_dir=./ ;;
-    */) ;;
-    *) as_dir=$as_dir/ ;;
-  esac
-    for ac_exec_ext in '' $ac_executable_extensions; do
-  if as_fn_executable_p "$as_dir$ac_word$ac_exec_ext"; then
-    ac_cv_path_ESD_CONFIG="$as_dir$ac_word$ac_exec_ext"
-    printf "%s\n" "$as_me:${as_lineno-$LINENO}: found $as_dir$ac_word$ac_exec_ext" >&5
-    break 2
-  fi
-done
-  done
-IFS=$as_save_IFS
-
-  test -z "$ac_cv_path_ESD_CONFIG" && ac_cv_path_ESD_CONFIG="no"
-  ;;
-esac ;;
-esac
-fi
-ESD_CONFIG=$ac_cv_path_ESD_CONFIG
-if test -n "$ESD_CONFIG"; then
-  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $ESD_CONFIG" >&5
-printf "%s\n" "$ESD_CONFIG" >&6; }
-else
-  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: no" >&5
-printf "%s\n" "no" >&6; }
-fi
-
-
-  min_esd_version=0.2.8
-  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for ESD - version >= $min_esd_version" >&5
-printf %s "checking for ESD - version >= $min_esd_version... " >&6; }
-  no_esd=""
-  if test "$ESD_CONFIG" = "no" ; then
-    no_esd=yes
-  else
-
-    ac_ext=c
-ac_cpp='$CPP $CPPFLAGS'
-ac_compile='$CC -c $CFLAGS $CPPFLAGS conftest.$ac_ext >&5'
-ac_link='$CC -o conftest$ac_exeext $CFLAGS $CPPFLAGS $LDFLAGS conftest.$ac_ext $LIBS >&5'
-ac_compiler_gnu=$ac_cv_c_compiler_gnu
-
-    ESD_CFLAGS=`$ESD_CONFIG $esdconf_args --cflags`
-    ESD_LIBS=`$ESD_CONFIG $esdconf_args --libs`
-
-    esd_major_version=`$ESD_CONFIG $esd_args --version | \
-           sed 's/\([0-9]*\).\([0-9]*\).\([0-9]*\)/\1/'`
-    esd_minor_version=`$ESD_CONFIG $esd_args --version | \
-           sed 's/\([0-9]*\).\([0-9]*\).\([0-9]*\)/\2/'`
-    esd_micro_version=`$ESD_CONFIG $esd_config_args --version | \
-           sed 's/\([0-9]*\).\([0-9]*\).\([0-9]*\)/\3/'`
-    if test "x$enable_esdtest" = "xyes" ; then
-      ac_save_CFLAGS="$CFLAGS"
-      ac_save_LIBS="$LIBS"
-      CFLAGS="$CFLAGS $ESD_CFLAGS"
-      LIBS="$LIBS $ESD_LIBS"
-      rm -f conf.esdtest
-      if test "$cross_compiling" = yes
-then :
-  echo $ac_n "cross compiling; assumed OK... $ac_c"
-else case e in #(
-  e) cat confdefs.h - <<_ACEOF >conftest.$ac_ext
-/* end confdefs.h.  */
-
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <esd.h>
-
-char*
-my_strdup (char *str)
-{
-  char *new_str;
-
-  if (str)
-    {
-      new_str = malloc ((strlen (str) + 1) * sizeof(char));
-      strcpy (new_str, str);
-    }
-  else
-    new_str = NULL;
-
-  return new_str;
-}
-
-int main ()
-{
-  int major, minor, micro;
-  char *tmp_version;
-
-  system ("touch conf.esdtest");
-
-  /* HP/UX 9 (%@#!) writes to sscanf strings */
-  tmp_version = my_strdup("$min_esd_version");
-  if (sscanf(tmp_version, "%d.%d.%d", &major, &minor, &micro) != 3) {
-     printf("%s, bad version string\n", "$min_esd_version");
-     exit(1);
-   }
-
-   if (($esd_major_version > major) ||
-      (($esd_major_version == major) && ($esd_minor_version > minor)) ||
-      (($esd_major_version == major) && ($esd_minor_version == minor) && ($esd_micro_version >= micro)))
-    {
-      return 0;
-    }
-  else
-    {
-      printf("\n*** 'esd-config --version' returned %d.%d.%d, but the minimum version\n", $esd_major_version, $esd_minor_version, $esd_micro_version);
-      printf("*** of ESD required is %d.%d.%d. If esd-config is correct, then it is\n", major, minor, micro);
-      printf("*** best to upgrade to the required version.\n");
-      printf("*** If esd-config was wrong, set the environment variable ESD_CONFIG\n");
-      printf("*** to point to the correct copy of esd-config, and remove the file\n");
-      printf("*** config.cache before re-running configure\n");
-      return 1;
-    }
-}
-
-
-_ACEOF
-if ac_fn_c_try_run "$LINENO"
-then :
-
-else case e in #(
-  e) no_esd=yes ;;
-esac
-fi
-rm -f core *.core core.conftest.* gmon.out bb.out conftest$ac_exeext \
-  conftest.$ac_objext conftest.beam conftest.$ac_ext ;;
-esac
-fi
-
-       CFLAGS="$ac_save_CFLAGS"
-       LIBS="$ac_save_LIBS"
-       ac_ext=c
-ac_cpp='$CPP $CPPFLAGS'
-ac_compile='$CC -c $CFLAGS $CPPFLAGS conftest.$ac_ext >&5'
-ac_link='$CC -o conftest$ac_exeext $CFLAGS $CPPFLAGS $LDFLAGS conftest.$ac_ext $LIBS >&5'
-ac_compiler_gnu=$ac_cv_c_compiler_gnu
-
-     fi
-  fi
-  if test "x$no_esd" = x ; then
-     { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: yes" >&5
-printf "%s\n" "yes" >&6; }
-     have_esd=yes
-	    { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for esd_get_latency in -lesd" >&5
-printf %s "checking for esd_get_latency in -lesd... " >&6; }
-if test ${ac_cv_lib_esd_esd_get_latency+y}
-then :
-  printf %s "(cached) " >&6
-else case e in #(
-  e) ac_check_lib_save_LIBS=$LIBS
-LIBS="-lesd  $LIBS"
-cat confdefs.h - <<_ACEOF >conftest.$ac_ext
-/* end confdefs.h.  */
-
-/* Override any GCC internal prototype to avoid an error.
-   Use char because int might match the return type of a GCC
-   builtin and then its argument prototype would still apply.
-   The 'extern "C"' is for builds by C++ compilers;
-   although this is not generally supported in C code supporting it here
-   has little cost and some practical benefit (sr 110532).  */
-#ifdef __cplusplus
-extern "C"
-#endif
-char esd_get_latency (void);
-int
-main (void)
-{
-return esd_get_latency ();
-  ;
-  return 0;
-}
-_ACEOF
-if ac_fn_c_try_link "$LINENO"
-then :
-  ac_cv_lib_esd_esd_get_latency=yes
-else case e in #(
-  e) ac_cv_lib_esd_esd_get_latency=no ;;
-esac
-fi
-rm -f core conftest.err conftest.$ac_objext conftest.beam \
-    conftest$ac_exeext conftest.$ac_ext
-LIBS=$ac_check_lib_save_LIBS ;;
-esac
-fi
-{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $ac_cv_lib_esd_esd_get_latency" >&5
-printf "%s\n" "$ac_cv_lib_esd_esd_get_latency" >&6; }
-if test "x$ac_cv_lib_esd_esd_get_latency" = xyes
-then :
-
-printf "%s\n" "#define HAVE_ESD_GET_LATENCY /**/" >>confdefs.h
-
-fi
-
-  else
-     { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: no" >&5
-printf "%s\n" "no" >&6; }
-     if test "$ESD_CONFIG" = "no" ; then
-       echo "*** The esd-config script installed by ESD could not be found"
-       echo "*** If ESD was installed in PREFIX, make sure PREFIX/bin is in"
-       echo "*** your path, or set the ESD_CONFIG environment variable to the"
-       echo "*** full path to esd-config."
-     else
-       if test -f conf.esdtest ; then
-        :
-       else
-          echo "*** Could not run ESD test program, checking why..."
-          CFLAGS="$CFLAGS $ESD_CFLAGS"
-          LIBS="$LIBS $ESD_LIBS"
-
-          ac_ext=c
-ac_cpp='$CPP $CPPFLAGS'
-ac_compile='$CC -c $CFLAGS $CPPFLAGS conftest.$ac_ext >&5'
-ac_link='$CC -o conftest$ac_exeext $CFLAGS $CPPFLAGS $LDFLAGS conftest.$ac_ext $LIBS >&5'
-ac_compiler_gnu=$ac_cv_c_compiler_gnu
-
-          cat confdefs.h - <<_ACEOF >conftest.$ac_ext
-/* end confdefs.h.  */
-
-#include <stdio.h>
-#include <esd.h>
-
-int
-main (void)
-{
- return 0;
-  ;
-  return 0;
-}
-_ACEOF
-if ac_fn_c_try_link "$LINENO"
-then :
-   echo "*** The test program compiled, but did not run. This usually means"
-          echo "*** that the run-time linker is not finding ESD or finding the wrong"
-          echo "*** version of ESD. If it is not finding ESD, you'll need to set your"
-          echo "*** LD_LIBRARY_PATH environment variable, or edit /etc/ld.so.conf to point"
-          echo "*** to the installed location  Also, make sure you have run ldconfig if that"
-          echo "*** is required on your system"
-	  echo "***"
-          echo "*** If you have an old version installed, it is best to remove it, although"
-          echo "*** you may also be able to get things to work by modifying LD_LIBRARY_PATH"
-else case e in #(
-  e)  echo "*** The test program failed to compile or link. See the file config.log for the"
-          echo "*** exact error that occured. This usually means ESD was incorrectly installed"
-          echo "*** or that you have moved ESD since it was installed. In the latter case, you"
-          echo "*** may want to edit the esd-config script: $ESD_CONFIG"  ;;
-esac
-fi
-rm -f core conftest.err conftest.$ac_objext conftest.beam \
-    conftest$ac_exeext conftest.$ac_ext
-          CFLAGS="$ac_save_CFLAGS"
-          LIBS="$ac_save_LIBS"
-          ac_ext=c
-ac_cpp='$CPP $CPPFLAGS'
-ac_compile='$CC -c $CFLAGS $CPPFLAGS conftest.$ac_ext >&5'
-ac_link='$CC -o conftest$ac_exeext $CFLAGS $CPPFLAGS $LDFLAGS conftest.$ac_ext $LIBS >&5'
-ac_compiler_gnu=$ac_cv_c_compiler_gnu
-
-       fi
-     fi
-     ESD_CFLAGS=""
-     ESD_LIBS=""
-     have_esd=no
-  fi
-
-
-  rm -f conf.esdtest
-
-else
-	{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: *** esound plugin disabled per user request ***" >&5
-printf "%s\n" "*** esound plugin disabled per user request ***" >&6; }
-	have_esd=no
-fi
-
-
-if test "x$have_esd" = "xyes"; then
-  HAVE_ESD_TRUE=
-  HAVE_ESD_FALSE='#'
-else
-  HAVE_ESD_TRUE='#'
-  HAVE_ESD_FALSE=
-fi
-
-
-
 # Check whether --enable-mikmod was given.
 if test ${enable_mikmod+y}
 then :
@@ -27735,84 +27323,6 @@ printf "%s\n" "#define socklen_t int" >>confdefs.h
 fi
 
 
-# Check whether --enable-oss was given.
-if test ${enable_oss+y}
-then :
-  enableval=$enable_oss; have_oss=$enableval
-else case e in #(
-  e) have_oss=yes ;;
-esac
-fi
-
-
-if test "x$have_oss" = "xauto"; then
-    { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for OSS include dir" >&5
-printf %s "checking for OSS include dir... " >&6; }
-    OSS_CFLAGS=""
-    if test -f "/etc/oss.conf"
-    then
-        for i in `cat /etc/oss.conf`;
-        do
-            t=`echo $i | sed -e 's/OSSLIBDIR=//'`
-            if test "x$i" != "x$t"
-            then
-                if test -f "$t/include/sys/soundcard.h"
-                then
-                    OSS_CFLAGS="-I$t/include"
-                fi
-            fi
-        done
-    fi
-    if test -n "$OSS_CFLAGS"
-    then
-        { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $OSS_CFLAGS" >&5
-printf "%s\n" "$OSS_CFLAGS" >&6; }
-    else
-        { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: not found" >&5
-printf "%s\n" "not found" >&6; }
-    fi
-    CPPFLAGS_save=$CPPFLAGS
-    CPPFLAGS="$CPPFLAGS $OSS_CFLAGS"
-    ac_fn_c_check_header_compile "$LINENO" "sys/soundcard.h" "ac_cv_header_sys_soundcard_h" "$ac_includes_default"
-if test "x$ac_cv_header_sys_soundcard_h" = xyes
-then :
-  printf "%s\n" "#define HAVE_SYS_SOUNDCARD_H 1" >>confdefs.h
-
-fi
-
-    ac_fn_c_check_header_compile "$LINENO" "machine/soundcard.h" "ac_cv_header_machine_soundcard_h" "$ac_includes_default"
-if test "x$ac_cv_header_machine_soundcard_h" = xyes
-then :
-  printf "%s\n" "#define HAVE_MACHINE_SOUNDCARD_H 1" >>confdefs.h
-
-fi
-
-    CPPFLAGS=$CPPFLAGS_save
-
-    if test "x${ac_cv_header_sys_soundcard_h}" = "xyes" || test "x${ac_cv_header_machine_soundcard_h}" = "xyes"; then
-        have_oss=yes
-    fi
-fi
-
-if test "x$have_oss" = "xyes"; then
-
-printf "%s\n" "#define HAVE_OSS 1" >>confdefs.h
-
-else
-    have_oss=no
-fi
-
-
-if test "x$have_oss" = "xyes"; then
-  HAVE_OSS_TRUE=
-  HAVE_OSS_FALSE='#'
-else
-  HAVE_OSS_TRUE='#'
-  HAVE_OSS_FALSE=
-fi
-
-
-
 LIBS_save=$LIBS
 CFLAGS_save=$CFLAGS
 LDFLAGS_save=$LDFLAGS
@@ -28507,12 +28017,9 @@ rm -rf conftest*
 printf "%s\n" "${is_elf}" >&6; }
 
 
-have_solaris=no
-have_sun=no
 ARCH_DEFINES=""
 case "$host" in
 	*-*-openbsd* | *-*-netbsd*)
-		have_sun=yes
 		if test "x${is_elf}" = "xno"
 		then
 
@@ -28527,9 +28034,6 @@ printf "%s\n" "#define SYMBOL_PREFIX \"_\"" >>confdefs.h
 	;;
 	*-hpux-*)
 		ARCH_DEFINES="-DHPUX"
-	;;
-	*-*-solaris* | *-*-sunos*)
-		have_solaris=yes
 	;;
 esac
 
@@ -28569,26 +28073,6 @@ if test "x$x86_asm" = "xyes"; then
 else
   USE_X86ASM_TRUE='#'
   USE_X86ASM_FALSE=
-fi
-
-
-
-if test "x$have_solaris" = "xyes"; then
-  HAVE_SOLARIS_TRUE=
-  HAVE_SOLARIS_FALSE='#'
-else
-  HAVE_SOLARIS_TRUE='#'
-  HAVE_SOLARIS_FALSE=
-fi
-
-
-
-if test "x$have_sun" = "xyes"; then
-  HAVE_SUN_TRUE=
-  HAVE_SUN_FALSE='#'
-else
-  HAVE_SUN_TRUE='#'
-  HAVE_SUN_FALSE=
 fi
 
 
@@ -28640,7 +28124,7 @@ subdirs="$subdirs libxmms"
 
 
 
-ac_config_files="$ac_config_files Makefile xmms.1 wmxmms.1 xmms-config xmms/Makefile xmms/defskin/Makefile Output/Makefile Output/core/Makefile Output/OSS/Makefile Output/esd/Makefile Output/disk_writer/Makefile Output/solaris/Makefile Output/sun/Makefile Output/alsa/Makefile Input/Makefile Input/wav/Makefile Input/mpg123/Makefile Input/mikmod/Makefile Input/cdaudio/Makefile Input/tonegen/Makefile Input/vorbis/Makefile Effect/Makefile Effect/voice/Makefile Effect/echo_plugin/Makefile Effect/stereo_plugin/Makefile General/Makefile General/ir/Makefile General/joystick/Makefile General/song_change/Makefile Visualization/Makefile Visualization/blur_scope/Makefile Visualization/sanalyzer/Makefile Visualization/opengl_spectrum/Makefile wmxmms/Makefile po/Makefile.in intl/Makefile"
+ac_config_files="$ac_config_files Makefile xmms.1 wmxmms.1 xmms-config xmms/Makefile xmms/defskin/Makefile Output/Makefile Output/core/Makefile Output/disk_writer/Makefile Output/alsa/Makefile Input/Makefile Input/wav/Makefile Input/mpg123/Makefile Input/mikmod/Makefile Input/cdaudio/Makefile Input/tonegen/Makefile Input/vorbis/Makefile Effect/Makefile Effect/voice/Makefile Effect/echo_plugin/Makefile Effect/stereo_plugin/Makefile General/Makefile General/ir/Makefile General/joystick/Makefile General/song_change/Makefile Visualization/Makefile Visualization/blur_scope/Makefile Visualization/sanalyzer/Makefile Visualization/opengl_spectrum/Makefile wmxmms/Makefile po/Makefile.in intl/Makefile"
 
 ac_config_commands="$ac_config_commands default"
 
@@ -28770,10 +28254,6 @@ if test -z "${HAVE_OPENGL_TRUE}" && test -z "${HAVE_OPENGL_FALSE}"; then
   as_fn_error $? "conditional \"HAVE_OPENGL\" was never defined.
 Usually this means the macro was only invoked conditionally." "$LINENO" 5
 fi
-if test -z "${HAVE_ESD_TRUE}" && test -z "${HAVE_ESD_FALSE}"; then
-  as_fn_error $? "conditional \"HAVE_ESD\" was never defined.
-Usually this means the macro was only invoked conditionally." "$LINENO" 5
-fi
 if test -z "${HAVE_MIKMOD_TRUE}" && test -z "${HAVE_MIKMOD_FALSE}"; then
   as_fn_error $? "conditional \"HAVE_MIKMOD\" was never defined.
 Usually this means the macro was only invoked conditionally." "$LINENO" 5
@@ -28788,10 +28268,6 @@ Usually this means the macro was only invoked conditionally." "$LINENO" 5
 fi
 if test -z "${USE_IPV6_TRUE}" && test -z "${USE_IPV6_FALSE}"; then
   as_fn_error $? "conditional \"USE_IPV6\" was never defined.
-Usually this means the macro was only invoked conditionally." "$LINENO" 5
-fi
-if test -z "${HAVE_OSS_TRUE}" && test -z "${HAVE_OSS_FALSE}"; then
-  as_fn_error $? "conditional \"HAVE_OSS\" was never defined.
 Usually this means the macro was only invoked conditionally." "$LINENO" 5
 fi
 if test -z "${HAVE_ALSA_TRUE}" && test -z "${HAVE_ALSA_FALSE}"; then
@@ -28812,14 +28288,6 @@ Usually this means the macro was only invoked conditionally." "$LINENO" 5
 fi
 if test -z "${USE_X86ASM_TRUE}" && test -z "${USE_X86ASM_FALSE}"; then
   as_fn_error $? "conditional \"USE_X86ASM\" was never defined.
-Usually this means the macro was only invoked conditionally." "$LINENO" 5
-fi
-if test -z "${HAVE_SOLARIS_TRUE}" && test -z "${HAVE_SOLARIS_FALSE}"; then
-  as_fn_error $? "conditional \"HAVE_SOLARIS\" was never defined.
-Usually this means the macro was only invoked conditionally." "$LINENO" 5
-fi
-if test -z "${HAVE_SUN_TRUE}" && test -z "${HAVE_SUN_FALSE}"; then
-  as_fn_error $? "conditional \"HAVE_SUN\" was never defined.
 Usually this means the macro was only invoked conditionally." "$LINENO" 5
 fi
 
@@ -29430,11 +28898,7 @@ do
     "xmms/defskin/Makefile") CONFIG_FILES="$CONFIG_FILES xmms/defskin/Makefile" ;;
     "Output/Makefile") CONFIG_FILES="$CONFIG_FILES Output/Makefile" ;;
     "Output/core/Makefile") CONFIG_FILES="$CONFIG_FILES Output/core/Makefile" ;;
-    "Output/OSS/Makefile") CONFIG_FILES="$CONFIG_FILES Output/OSS/Makefile" ;;
-    "Output/esd/Makefile") CONFIG_FILES="$CONFIG_FILES Output/esd/Makefile" ;;
     "Output/disk_writer/Makefile") CONFIG_FILES="$CONFIG_FILES Output/disk_writer/Makefile" ;;
-    "Output/solaris/Makefile") CONFIG_FILES="$CONFIG_FILES Output/solaris/Makefile" ;;
-    "Output/sun/Makefile") CONFIG_FILES="$CONFIG_FILES Output/sun/Makefile" ;;
     "Output/alsa/Makefile") CONFIG_FILES="$CONFIG_FILES Output/alsa/Makefile" ;;
     "Input/Makefile") CONFIG_FILES="$CONFIG_FILES Input/Makefile" ;;
     "Input/wav/Makefile") CONFIG_FILES="$CONFIG_FILES Input/wav/Makefile" ;;
@@ -30432,10 +29896,6 @@ if test "x$XMMS_PATH" != "xno"; then
 echo "  Current xmms                $XMMS_PATH"
 fi
 
-echo "  Build OSS plugin:           $have_oss"
-echo "  Build esd plugin:           $have_esd"
-echo "  Build Solaris plugin:       $have_solaris"
-echo "  Build BSD Sun plugin:       $have_sun"
 echo "  Build ALSA plugin:          $have_alsa"
 echo "  Build mikmod plugin:        $have_mikmod"
 echo "  Build Ogg Vorbis plugin:    $have_oggvorbis"

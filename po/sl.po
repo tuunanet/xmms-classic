@@ -15,6 +15,7 @@ msgstr ""
 "PO-Revision-Date: 2004-04-18 23:05+0200\n"
 "Last-Translator: Matjaz Horvat <matjaz@owca.info>\n"
 "Language-Team: Slovenian <sl@li.org>\n"
+"Language: sl\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -56,13 +57,10 @@ msgstr "O vstavku Odmev"
 #: Input/mpg123/fileinfo.c:193 Input/mpg123/http.c:208
 #: Input/mpg123/mpg123.c:1151 Input/tonegen/tonegen.c:55
 #: Input/vorbis/configure.c:449 Input/vorbis/fileinfo.c:210
-#: Input/vorbis/http.c:208 Input/vorbis/vorbis.c:778 Output/OSS/about.c:45
-#: Output/OSS/configure.c:308 Output/disk_writer/disk_writer.c:145
-#: Output/disk_writer/disk_writer.c:438 Output/esd/about.c:44
-#: Output/esd/configure.c:208 Output/solaris/about.c:24
-#: Output/solaris/configure.c:266 Output/sun/about.c:36
-#: Output/sun/configure.c:557 Output/alsa/about.c:46
-#: Output/alsa/configure.c:437 Visualization/blur_scope/config.c:101
+#: Input/vorbis/http.c:208 Input/vorbis/vorbis.c:778
+#: Output/disk_writer/disk_writer.c:145 Output/disk_writer/disk_writer.c:438
+#: Output/alsa/about.c:46 Output/alsa/configure.c:437
+#: Visualization/blur_scope/config.c:101
 #: Visualization/opengl_spectrum/configure.c:73 libxmms/dirbrowser.c:342
 #: xmms/equalizer.c:1371 xmms/equalizer.c:1377 xmms/equalizer.c:1441
 #: xmms/equalizer.c:1450 xmms/equalizer.c:1701 xmms/input.c:254
@@ -98,9 +96,7 @@ msgstr "Odmev okolja"
 #: Input/cdaudio/cddb.c:778 Input/cdaudio/configure.c:682
 #: Input/mikmod/plugin.c:623 Input/mpg123/configure.c:592
 #: Input/mpg123/fileinfo.c:442 Input/vorbis/configure.c:455
-#: Input/vorbis/fileinfo.c:714 Output/OSS/configure.c:314
-#: Output/disk_writer/disk_writer.c:445 Output/esd/configure.c:215
-#: Output/solaris/configure.c:278 Output/sun/configure.c:565
+#: Input/vorbis/fileinfo.c:714 Output/disk_writer/disk_writer.c:445
 #: Output/alsa/configure.c:443 Visualization/blur_scope/config.c:109
 #: Visualization/opengl_spectrum/configure.c:80 libxmms/dirbrowser.c:351
 #: xmms/equalizer.c:1371 xmms/equalizer.c:1377 xmms/equalizer.c:1441
@@ -111,8 +107,7 @@ msgid "Cancel"
 msgstr "Prekliīi"
 
 #: Effect/echo_plugin/gui.c:150 Effect/stereo_plugin/stereo.c:136
-#: General/joystick/configure.c:285 Output/solaris/configure.c:273
-#: xmms/equalizer.c:1711 xmms/prefswin.c:1166
+#: General/joystick/configure.c:285 xmms/equalizer.c:1711 xmms/prefswin.c:1166
 msgid "Apply"
 msgstr "Uveljavi"
 
@@ -523,7 +518,7 @@ msgstr "Predvajalnik glasbenih ploŷī CD %s"
 msgid "CD Audio Track %02u"
 msgstr "Steza ploŷīe CD %02u"
 
-#: Input/cdaudio/cddb.c:722 Output/esd/configure.c:161
+#: Input/cdaudio/cddb.c:722
 msgid "Server"
 msgstr "Streŵnik"
 
@@ -867,9 +862,9 @@ msgstr "Privzeto deljenje izvora zvoka"
 msgid "Quality"
 msgstr "Kakovost"
 
-#: Input/mikmod/plugin.c:606 Input/mpg123/configure.c:367
-#: xmms/equalizer.c:1653 xmms/equalizer.c:1689 xmms/prefswin.c:960
-#: xmms/prefswin.c:1055 xmms/prefswin.c:1062
+#: Input/mikmod/plugin.c:606 Input/mpg123/configure.c:367 xmms/equalizer.c:1653
+#: xmms/equalizer.c:1689 xmms/prefswin.c:960 xmms/prefswin.c:1055
+#: xmms/prefswin.c:1062
 msgid "Options"
 msgstr "Moŵnosti"
 
@@ -926,8 +921,6 @@ msgid "Decoder"
 msgstr "Dekoder"
 
 #: Input/mpg123/configure.c:407 Input/vorbis/configure.c:238
-#: Output/OSS/configure.c:264 Output/esd/configure.c:163
-#: Output/solaris/configure.c:231 Output/sun/configure.c:255
 msgid "Buffering:"
 msgstr "Medpomnilnik:"
 
@@ -936,8 +929,6 @@ msgid "Buffer size (kb):"
 msgstr "Velikost medpomnilnika (kb):"
 
 #: Input/mpg123/configure.c:428 Input/vorbis/configure.c:257
-#: Output/OSS/configure.c:285 Output/esd/configure.c:190
-#: Output/solaris/configure.c:252 Output/sun/configure.c:286
 msgid "Pre-buffer (percent):"
 msgstr "Izravnalnik (odstotki):"
 
@@ -950,12 +941,10 @@ msgid "Use proxy"
 msgstr "Uporabi posrednik"
 
 #: Input/mpg123/configure.c:455 Input/vorbis/configure.c:284
-#: Output/esd/configure.c:105 Output/esd/configure.c:136
 msgid "Host:"
 msgstr "Gostitelj:"
 
 #: Input/mpg123/configure.c:462 Input/vorbis/configure.c:291
-#: Output/esd/configure.c:145
 msgid "Port:"
 msgstr "Vrata:"
 
@@ -1862,8 +1851,8 @@ msgstr ""
 "Ustvarjalec sinusnega tona avtorja Hávarda Kválena <havardk@xmms.org>\n"
 "Spremenil: Daniel J. Peng <danielpeng@bigfoot.com>\n"
 "\n"
-"Ħe ga ŵelite uporabiti, dodajte URL: tone://frekvenca1;frekvenca2;"
-"frekvenca3; ...\n"
+"Ħe ga ŵelite uporabiti, dodajte URL: tone://"
+"frekvenca1;frekvenca2;frekvenca3; ...\n"
 "npr. tone://2000;2005 za predvajanje tonov s frekvenco 2000Hz in 2005Hz."
 
 #: Input/tonegen/tonegen.c:164
@@ -2074,16 +2063,13 @@ msgstr ""
 msgid "Wave Player %s"
 msgstr "Predvajalnik Wave %s"
 
-#: Output/OSS/OSS.c:44
 #, c-format
 msgid "OSS Driver %s"
 msgstr "Gonilnik OSS %s"
 
-#: Output/OSS/about.c:30
 msgid "About OSS Driver"
 msgstr "O gonilniku OSS"
 
-#: Output/OSS/about.c:31
 msgid ""
 "XMMS OSS Driver\n"
 "\n"
@@ -2119,57 +2105,42 @@ msgstr ""
 "Foundation, Inc., 59 Temple Place - Suite 330, Boston,\n"
 "MA 02111-1307, USA."
 
-#: Output/OSS/configure.c:133
 #, c-format
 msgid "Default (%s)"
 msgstr "Privzeto (%s)"
 
-#: Output/OSS/configure.c:151
 msgid "Default"
 msgstr "Privzeto"
 
-#: Output/OSS/configure.c:180
 msgid "OSS Driver configuration"
 msgstr "Nastavitve gonilnika OSS"
 
-#: Output/OSS/configure.c:194 Output/sun/configure.c:179
 #: Output/alsa/configure.c:289
 msgid "Audio device:"
 msgstr "Zvoīna naprava:"
 
-#: Output/OSS/configure.c:212 Output/OSS/configure.c:246
 msgid "Use alternate device:"
 msgstr "Uporabi drugo napravo:"
 
-#: Output/OSS/configure.c:228 Output/sun/configure.c:216
 #: Output/alsa/configure.c:334
 msgid "Mixer device:"
 msgstr "Naprava meŷalke:"
 
-#: Output/OSS/configure.c:262 Output/solaris/configure.c:229
-#: Output/sun/configure.c:244
 msgid "Devices"
 msgstr "Naprave"
 
-#: Output/OSS/configure.c:276 Output/esd/configure.c:176
-#: Output/solaris/configure.c:243 Output/sun/configure.c:268
 msgid "Buffer size (ms):"
 msgstr "Velikost medpomnilnika (ms):"
 
-#: Output/OSS/configure.c:292 Output/esd/configure.c:201
-#: Output/solaris/configure.c:259 Output/sun/configure.c:300
 msgid "Buffering"
 msgstr "Medpomnjenje"
 
-#: Output/OSS/configure.c:293
 msgid "Mixer Settings:"
 msgstr "Nastavitve meŷalke:"
 
-#: Output/OSS/configure.c:298
 msgid "Volume controls Master not PCM"
 msgstr "Nadzor glasnosti Master ni PCM"
 
-#: Output/OSS/configure.c:301 Output/sun/configure.c:390
 msgid "Mixer"
 msgstr "Meŷalka"
 
@@ -2198,11 +2169,9 @@ msgstr "Nastavitve pisanja na disk"
 msgid "Don't strip file name extension"
 msgstr "Ne odreŵi pripon v imenih datotek"
 
-#: Output/esd/about.c:29
 msgid "About ESounD Plugin"
 msgstr "O vstavku ESounD"
 
-#: Output/esd/about.c:30
 msgid ""
 "XMMS ESounD Plugin\n"
 "\n"
@@ -2238,33 +2207,26 @@ msgstr ""
 "Foundation, Inc., 59 Temple Place - Suite 330, Boston,\n"
 "MA 02111-1307, USA."
 
-#: Output/esd/configure.c:95
 msgid "ESD Plugin configuration"
 msgstr "Nastavitve vstavka ESD"
 
-#: Output/esd/configure.c:117
 msgid "Use remote host"
 msgstr "Uporabi oddaljenega gostitelja"
 
-#: Output/esd/configure.c:124
 msgid "Volume controls OSS mixer"
 msgstr "Nadzor glasnosti meŷalka OSS"
 
-#: Output/esd/esd.c:45
 #, c-format
 msgid "eSound Output Plugin %s"
 msgstr "Izhodni vstavek eSound %s"
 
-#: Output/solaris/Sun.c:32
 #, c-format
 msgid "Solaris audio plugin %s"
 msgstr "Zvoīni vstavek Solaris %s"
 
-#: Output/solaris/about.c:20
 msgid "About Solaris Audio Driver"
 msgstr "O zvoīnem gonilniku Solaris"
 
-#: Output/solaris/about.c:21
 msgid ""
 "XMMS Solaris Audio Driver\n"
 "\n"
@@ -2276,45 +2238,35 @@ msgstr ""
 "Avtor: John Riddoch (jr@scms.rgu.ac.uk)\n"
 "s pomoījo ŷtevilnih sodelavcev."
 
-#: Output/solaris/configure.c:101
 #, c-format
 msgid "Default - %s"
 msgstr "Privzeto - %s"
 
-#: Output/solaris/configure.c:121
 #, c-format
 msgid "Soundcard #%d - %s"
 msgstr "Zvoīna kartica #%d - %s"
 
-#: Output/solaris/configure.c:154
 msgid "Configure Solaris driver"
 msgstr "Nastavi gonilnik Solaris"
 
-#: Output/solaris/configure.c:190
 msgid "Always use AUDIODEV environment variable"
 msgstr "Vedno uporabljaj spremenljivko okolja AUDIODEV"
 
-#: Output/solaris/configure.c:196
 msgid "Output ports:"
 msgstr "Izhodna vrata:"
 
-#: Output/solaris/configure.c:206
 msgid "Line out"
 msgstr "Povezava ven"
 
-#: Output/solaris/configure.c:207
 msgid "Headphones"
 msgstr "Sluŷalke"
 
-#: Output/solaris/configure.c:208
 msgid "Internal speaker"
 msgstr "Notranji zvoīnik"
 
-#: Output/sun/about.c:32
 msgid "About the Sun Driver"
 msgstr "O gonilniku Sun"
 
-#: Output/sun/about.c:33
 msgid ""
 "XMMS BSD Sun Driver\n"
 "\n"
@@ -2326,27 +2278,21 @@ msgstr ""
 "Avtorske pravice (c) 2001 CubeSoft Communications, Inc.\n"
 "Vzdrŵevalec: <vedge at csoft.org>.\n"
 
-#: Output/sun/configure.c:197
 msgid "Audio control device:"
 msgstr "Naprava za nadzor zvoka:"
 
-#: Output/sun/configure.c:346
 msgid "Volume controls device:"
 msgstr "Naprava za nadzor glasnosti:"
 
-#: Output/sun/configure.c:359
 msgid "XMMS uses mixer exclusively."
 msgstr "XMMS uporablja ekskluzivno meŷalko."
 
-#: Output/sun/configure.c:486
 msgid "Status"
 msgstr "Stanje"
 
-#: Output/sun/configure.c:536
 msgid "Sun driver configuration"
 msgstr "Nastavitve gonilnika Sun"
 
-#: Output/sun/sun.c:52
 #, c-format
 msgid "BSD Sun Driver %s"
 msgstr "Gonilnik BSD Sun %s"
