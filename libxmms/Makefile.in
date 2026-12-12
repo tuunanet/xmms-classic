@@ -64,7 +64,8 @@ am__installdirs = "$(DESTDIR)$(libdir)" "$(DESTDIR)$(xmmsincludedir)"
 libLTLIBRARIES_INSTALL = $(INSTALL)
 LTLIBRARIES = $(lib_LTLIBRARIES)
 libxmms_la_DEPENDENCIES =
-am_libxmms_la_OBJECTS = configfile.lo xmmsctrl.lo dirbrowser.lo \
+am_libxmms_la_OBJECTS = configfile.lo xmmsctrl.lo xmmsctrl_commands.lo \
+	xmmsctrl_eq.lo xmmsctrl_internal.lo ctrlproto.lo dirbrowser.lo \
 	util.lo formatter.lo titlestring.lo xentry.lo xconvert.lo \
 	charset.lo
 libxmms_la_OBJECTS = $(am_libxmms_la_OBJECTS)
@@ -215,6 +216,10 @@ INCLUDES = @GTK_CFLAGS@ -I../intl -I.. -I$(top_srcdir)/..
 libxmms_la_SOURCES = \
 configfile.c configfile.h \
 xmmsctrl.c xmmsctrl.h \
+xmmsctrl_commands.c \
+xmmsctrl_eq.c \
+xmmsctrl_internal.c xmmsctrl_internal.h \
+ctrlproto.c ctrlproto.h \
 dirbrowser.c dirbrowser.h \
 util.c util.h \
 formatter.c formatter.h \
@@ -324,6 +329,10 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/xconvert.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/xentry.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/xmmsctrl.Plo@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/xmmsctrl_commands.Plo@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/xmmsctrl_eq.Plo@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/xmmsctrl_internal.Plo@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/ctrlproto.Plo@am__quote@
 
 .c.o:
 @am__fastdepCC_TRUE@	if $(COMPILE) -MT $@ -MD -MP -MF "$(DEPDIR)/$*.Tpo" -c -o $@ $<; \

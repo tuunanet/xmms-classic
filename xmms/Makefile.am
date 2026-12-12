@@ -43,6 +43,7 @@ playlist_sort.c \
 playlist_info.c \
 playlist_api.c \
 controlsocket.c controlsocket.h \
+controlsocket_actions.c controlsocket_internal.h \
 dock.c dock.h \
 skinnedwin.c skinnedwin.h \
 skinnedwin_layout.c skinnedwin_internal.h \
