@@ -105,6 +105,9 @@ xmms/playlist_slider.c
 xmms/playlistwin.c
 xmms/playstatus.c
 xmms/pluginenum.c
+xmms/prefplugin.c
+xmms/prefplugin_adapters.c
+xmms/prefs_options.c
 xmms/prefswin.c
 xmms/sbutton.c
 xmms/skin.c

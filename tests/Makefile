@@ -8,13 +8,14 @@ LDLIBS += $(shell pkg-config --libs gtk4)
 
 .PHONY: check clean test-bare-launch test-c-lint test-comment-guard test-file-length-guard test-intl-generated-sources test-package-recipes test-plugin-linkage test-release-tools test-eq-presets-isolation
 
-check: test-bare-launch test-xentry test-util-header test-filebrowser test-font-load test-equalizer-presets test-equalizer-window test-eq-presets-isolation test-bitmap-font test-playlist-font-scale test-popup-position test-popup-interaction test-save-dialog test-menu-popup test-keyboard-shortcuts test-pluginenum test-outputplugin test-output-pacing test-alsa-pcm-state test-alsa-volume test-mpg123-file-duration test-mpg123-fileinfo test-mpg123-stream-position test-hidpi-scale test-hidpi-startup test-dock-resnap test-playlist-wheel test-skinnedwin-layout test-app-icon test-golden-parity test-charset-repair test-playlist-model test-text-filter test-c-lint test-comment-guard test-file-length-guard test-intl-generated-sources test-package-recipes test-plugin-linkage test-release-tools
+check: test-bare-launch test-xentry test-util-header test-filebrowser test-font-load test-equalizer-presets test-equalizer-window test-prefplugin test-eq-presets-isolation test-bitmap-font test-playlist-font-scale test-popup-position test-popup-interaction test-save-dialog test-menu-popup test-keyboard-shortcuts test-pluginenum test-outputplugin test-output-pacing test-alsa-pcm-state test-alsa-volume test-mpg123-file-duration test-mpg123-fileinfo test-mpg123-stream-position test-hidpi-scale test-hidpi-startup test-dock-resnap test-playlist-wheel test-skinnedwin-layout test-app-icon test-golden-parity test-charset-repair test-playlist-model test-text-filter test-c-lint test-comment-guard test-file-length-guard test-intl-generated-sources test-package-recipes test-plugin-linkage test-release-tools
 	./test-xentry
 	./test-util-header
 	./test-filebrowser
 	./test-font-load
 	./test-equalizer-presets
 	./test-equalizer-window
+	./test-prefplugin
 	./test-bitmap-font
 	./test-playlist-font-scale
 	./test-popup-position
@@ -68,6 +69,9 @@ test-equalizer-window: override CFLAGS += -ffunction-sections -fdata-sections
 test-equalizer-window: LDFLAGS += -Wl,--gc-sections
 test-equalizer-window: $(srcdir)/test-equalizer-window.c $(top_srcdir)/xmms/equalizer_window.c $(top_srcdir)/xmms/equalizer_internal.h $(top_srcdir)/xmms/eq_slider.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-equalizer-window.c $(top_srcdir)/xmms/eq_slider.c $(LDLIBS) -lm -lX11
+
+test-prefplugin: $(srcdir)/test-prefplugin.c $(top_srcdir)/xmms/prefplugin.c $(top_srcdir)/xmms/prefplugin.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-prefplugin.c $(top_srcdir)/xmms/prefplugin.c $(LDLIBS)
 
 test-eq-presets-isolation:
 	@! grep -Eq '#include.*(<gtk|<gdk|<cairo|X11/|"xmms\.h"|"widget\.h"|"eq_slider\.h")' $(top_srcdir)/xmms/eq_presets.c $(top_srcdir)/xmms/eq_presets.h
@@ -232,4 +236,4 @@ test-release-tools:
 	$(srcdir)/test-release-tools.sh $(top_srcdir)
 
 clean:
-	rm -rf test-xentry test-util-header test-filebrowser test-font-load test-equalizer-presets test-equalizer-window test-bitmap-font test-playlist-font-scale test-popup-position test-popup-interaction test-save-dialog mini-wm test-menu-popup test-keyboard-shortcuts test-pluginenum test-outputplugin test-output-pacing test-alsa-pcm-state test-alsa-volume test-mpg123-file-duration test-mpg123-fileinfo test-mpg123-stream-position test-hidpi-scale test-hidpi-startup test-dock-resnap test-playlist-wheel test-skinnedwin-layout test-app-icon test-golden-parity test-charset-repair test-playlist-model test-text-filter test-plugins test-outputplugin-plugins
+	rm -rf test-xentry test-util-header test-filebrowser test-font-load test-equalizer-presets test-equalizer-window test-prefplugin test-bitmap-font test-playlist-font-scale test-popup-position test-popup-interaction test-save-dialog mini-wm test-menu-popup test-keyboard-shortcuts test-pluginenum test-outputplugin test-output-pacing test-alsa-pcm-state test-alsa-volume test-mpg123-file-duration test-mpg123-fileinfo test-mpg123-stream-position test-hidpi-scale test-hidpi-startup test-dock-resnap test-playlist-wheel test-skinnedwin-layout test-app-icon test-golden-parity test-charset-repair test-playlist-model test-text-filter test-plugins test-outputplugin-plugins

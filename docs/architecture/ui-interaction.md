@@ -22,7 +22,7 @@ Primary sources:
 | Playlist model | [`xmms/playlist.c`](../../xmms/playlist.c) and `playlist_playback.c`, `playlist_load.c`, `playlist_sort.c`, `playlist_info.c`, `playlist_api.c` |
 | Model to view updates | [`xmms/playlist_notify.c`](../../xmms/playlist_notify.c) |
 | Equalizer window | [`xmms/equalizer.c`](../../xmms/equalizer.c) and `equalizer_window.c`, `equalizer_keys.c`, `eq_presets*.c`, `eq_configure.c` |
-| Preferences | [`xmms/prefswin.c`](../../xmms/prefswin.c) |
+| Preferences | [`xmms/prefswin.c`](../../xmms/prefswin.c), `prefplugin*.c`, `prefs_options.c` |
 | Skins | [`xmms/skin.c`](../../xmms/skin.c) |
 | Window docking | [`xmms/dock.c`](../../xmms/dock.c) |
 | Remote control | [`xmms/controlsocket.c`](../../xmms/controlsocket.c), [`libxmms/xmmsctrl.h`](../../libxmms/xmmsctrl.h) |
@@ -129,7 +129,7 @@ flowchart LR
     end
 
     subgraph Dialogs["Mostly stock GTK dialogs"]
-        PREF[prefswin.c]
+        PREF[prefswin.c + prefs modules]
         SKINW[skinwin.c]
         ABOUT[about.c]
         FILE[file / URL / jump dialogs]
@@ -150,7 +150,7 @@ flowchart LR
 | **Main player** | `mainwin` | Transport, volume/balance, seek, title, bitrate, built-in vis, menus |
 | **Playlist editor** | `playlistwin` | List view, add/remove/sort, queue, its own mini transport |
 | **Equalizer** | `equalizerwin` | On/off, preamp, 10 bands, presets; volume/balance mirrors |
-| **Preferences** | (prefswin) | Plugin lists, output selection, title format, misc options |
+| **Preferences** | (prefswin) | Plugin pages, output selection, title format, misc options |
 | **Skin browser** | (skinwin) | Pick `.wsz` / skin directories |
 
 The playlist window is split by responsibility: `playlistwin.c` keeps the
@@ -386,11 +386,17 @@ feature that asks the *current input* to filter, if it can. See
 The preferences window is the main **plugin management UI**:
 
 - lists come from `get_input_list()`, `get_output_list()`, etc.
+- the five plugin pages (input and output share the Audio I/O tab) use one
+  page core in `prefplugin.c` (list and dropdown containers), driven by the
+  adapters in `prefplugin_adapters.c`
 - enabling effects/vis/general calls `enable_*_plugin`
 - choosing output calls `set_current_output_plugin` and updates
   `cfg.outputplugin`
 - About/Configure buttons call `*_about` / `*_configure`, which invoke the
   plugin’s own GTK dialogs
+- the Options, Fonts, and Title pages live in `prefs_options.c`
+
+`prefswin.c` builds the window and applies the changes.
 
 No audio flows through prefswin; it only mutates selection state and `cfg`.
 
@@ -537,7 +543,7 @@ A simplified startup order when reading `main.c`:
 3. **`playlist_play` in `playlist.c`** — how UI play becomes a filename  
 4. **`input_play` in `input.c`** — bridge into plugins  
 5. **`widget.h` + one control (`pbutton.c`)** — how skinned hit-testing works  
-6. **`prefswin.c` (plugin tabs only)** — how users enable pipeline pieces  
+6. **`prefswin.c` + `prefplugin.c` (preferences)** — how users enable pipeline pieces  
 7. **`controlsocket.c` command switch** — parallel non-GUI entry points  
 8. Then [processing-pipeline.md](processing-pipeline.md) for PCM detail  
 
@@ -551,7 +557,7 @@ A simplified startup order when reading `main.c`:
 | Playlist data structure | `playlist.c` |
 | EQ sliders | `equalizer_window.c`, `eq_slider.c` |
 | Skin loading | `skin.c`, `skinwin.c` |
-| Preferences / plugin enable | `prefswin.c` |
+| Preferences / plugin enable | `prefswin.c`, `prefplugin*.c` |
 | Built-in analyzer/scope | `vis.c`, `svis.c`, `visualization.c` |
 | Window snapping | `dock.c` |
 | Remote control socket API | `controlsocket.c`, `libxmms/xmmsctrl.c` |

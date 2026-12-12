@@ -82,6 +82,9 @@ mainwin_idle.c mainwin_idle.h \
 cmdline.c cmdline.h \
 gtk_mcp.c \
 skinwin.c skinwin.h \
+prefplugin.c prefplugin.h \
+prefplugin_adapters.c \
+prefs_options.c prefs_options.h \
 prefswin.c prefswin.h \
 playlistwin.c playlistwin.h \
 playlistwin_internal.h \
