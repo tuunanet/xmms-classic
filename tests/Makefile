@@ -6,14 +6,15 @@ CPPFLAGS += -I$(top_builddir) -I$(top_builddir)/xmms -I$(top_srcdir) -I$(top_src
 override CFLAGS += $(shell pkg-config --cflags gtk4)
 LDLIBS += $(shell pkg-config --libs gtk4)
 
-.PHONY: check clean test-bare-launch test-c-lint test-comment-guard test-file-length-guard test-intl-generated-sources test-package-recipes test-plugin-linkage test-release-tools
+.PHONY: check clean test-bare-launch test-c-lint test-comment-guard test-file-length-guard test-intl-generated-sources test-package-recipes test-plugin-linkage test-release-tools test-eq-presets-isolation
 
-check: test-bare-launch test-xentry test-util-header test-filebrowser test-font-load test-equalizer-presets test-bitmap-font test-playlist-font-scale test-popup-position test-popup-interaction test-save-dialog test-menu-popup test-keyboard-shortcuts test-pluginenum test-outputplugin test-output-pacing test-alsa-pcm-state test-alsa-volume test-mpg123-file-duration test-mpg123-fileinfo test-mpg123-stream-position test-hidpi-scale test-hidpi-startup test-dock-resnap test-playlist-wheel test-skinnedwin-layout test-app-icon test-golden-parity test-charset-repair test-playlist-model test-text-filter test-c-lint test-comment-guard test-file-length-guard test-intl-generated-sources test-package-recipes test-plugin-linkage test-release-tools
+check: test-bare-launch test-xentry test-util-header test-filebrowser test-font-load test-equalizer-presets test-equalizer-window test-eq-presets-isolation test-bitmap-font test-playlist-font-scale test-popup-position test-popup-interaction test-save-dialog test-menu-popup test-keyboard-shortcuts test-pluginenum test-outputplugin test-output-pacing test-alsa-pcm-state test-alsa-volume test-mpg123-file-duration test-mpg123-fileinfo test-mpg123-stream-position test-hidpi-scale test-hidpi-startup test-dock-resnap test-playlist-wheel test-skinnedwin-layout test-app-icon test-golden-parity test-charset-repair test-playlist-model test-text-filter test-c-lint test-comment-guard test-file-length-guard test-intl-generated-sources test-package-recipes test-plugin-linkage test-release-tools
 	./test-xentry
 	./test-util-header
 	./test-filebrowser
 	./test-font-load
 	./test-equalizer-presets
+	./test-equalizer-window
 	./test-bitmap-font
 	./test-playlist-font-scale
 	./test-popup-position
@@ -60,10 +61,17 @@ test-filebrowser: $(srcdir)/test-filebrowser.c $(top_srcdir)/xmms/util_filebrows
 test-font-load: $(srcdir)/test-font-load.c $(top_srcdir)/xmms/util_font.c $(top_srcdir)/xmms/util_font.h $(top_srcdir)/xmms/util.h $(top_srcdir)/xmms/bitmapfont.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-font-load.c $(top_srcdir)/xmms/util_font.c $(top_srcdir)/xmms/bitmapfont.c $(LDLIBS) -lX11 -lz -lm
 
-test-equalizer-presets: override CFLAGS += -ffunction-sections -fdata-sections
-test-equalizer-presets: LDFLAGS += -Wl,--gc-sections
-test-equalizer-presets: $(srcdir)/test-equalizer-presets.c $(top_srcdir)/xmms/equalizer.c $(top_srcdir)/xmms/equalizer.h $(top_srcdir)/xmms/eq_slider.c $(top_srcdir)/libxmms/configfile.c
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-equalizer-presets.c $(top_srcdir)/xmms/eq_slider.c $(top_srcdir)/libxmms/configfile.c $(LDLIBS) -lm -lX11
+test-equalizer-presets: $(srcdir)/test-equalizer-presets.c $(top_srcdir)/xmms/eq_presets.c $(top_srcdir)/xmms/eq_presets.h $(top_srcdir)/libxmms/configfile.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-equalizer-presets.c $(top_srcdir)/xmms/eq_presets.c $(top_srcdir)/libxmms/configfile.c $(LDLIBS)
+
+test-equalizer-window: override CFLAGS += -ffunction-sections -fdata-sections
+test-equalizer-window: LDFLAGS += -Wl,--gc-sections
+test-equalizer-window: $(srcdir)/test-equalizer-window.c $(top_srcdir)/xmms/equalizer_window.c $(top_srcdir)/xmms/equalizer_internal.h $(top_srcdir)/xmms/eq_slider.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-equalizer-window.c $(top_srcdir)/xmms/eq_slider.c $(LDLIBS) -lm -lX11
+
+test-eq-presets-isolation:
+	@! grep -Eq '#include.*(<gtk|<gdk|<cairo|X11/|"xmms\.h"|"widget\.h"|"eq_slider\.h")' $(top_srcdir)/xmms/eq_presets.c $(top_srcdir)/xmms/eq_presets.h
+	$(CC) -I$(top_srcdir) -I$(top_srcdir)/libxmms $$(pkg-config --cflags glib-2.0) -fsyntax-only $(top_srcdir)/xmms/eq_presets.c
 
 test-bitmap-font: $(srcdir)/test-bitmap-font.c $(top_srcdir)/xmms/bitmapfont.c $(top_srcdir)/xmms/bitmapfont.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-bitmap-font.c $(top_srcdir)/xmms/bitmapfont.c $(LDLIBS) -lz -lm -lX11
@@ -224,4 +232,4 @@ test-release-tools:
 	$(srcdir)/test-release-tools.sh $(top_srcdir)
 
 clean:
-	rm -rf test-xentry test-util-header test-filebrowser test-font-load test-equalizer-presets test-bitmap-font test-playlist-font-scale test-popup-position test-popup-interaction test-save-dialog mini-wm test-menu-popup test-keyboard-shortcuts test-pluginenum test-outputplugin test-output-pacing test-alsa-pcm-state test-alsa-volume test-mpg123-file-duration test-mpg123-fileinfo test-mpg123-stream-position test-hidpi-scale test-hidpi-startup test-dock-resnap test-playlist-wheel test-skinnedwin-layout test-app-icon test-golden-parity test-charset-repair test-playlist-model test-text-filter test-plugins test-outputplugin-plugins
+	rm -rf test-xentry test-util-header test-filebrowser test-font-load test-equalizer-presets test-equalizer-window test-bitmap-font test-playlist-font-scale test-popup-position test-popup-interaction test-save-dialog mini-wm test-menu-popup test-keyboard-shortcuts test-pluginenum test-outputplugin test-output-pacing test-alsa-pcm-state test-alsa-volume test-mpg123-file-duration test-mpg123-fileinfo test-mpg123-stream-position test-hidpi-scale test-hidpi-startup test-dock-resnap test-playlist-wheel test-skinnedwin-layout test-app-icon test-golden-parity test-charset-repair test-playlist-model test-text-filter test-plugins test-outputplugin-plugins

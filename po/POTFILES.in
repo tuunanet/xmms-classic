@@ -74,6 +74,9 @@ xmms/effect.c
 xmms/eq_graph.c
 xmms/eq_slider.c
 xmms/equalizer.c
+xmms/eq_presets_ui.c
+xmms/eq_presets_dialog.c
+xmms/eq_configure.c
 xmms/fft.c
 xmms/fullscreen.c
 xmms/general.c

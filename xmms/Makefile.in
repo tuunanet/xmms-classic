@@ -86,6 +86,10 @@ am_xmms_OBJECTS = bmp.$(OBJEXT) skin.$(OBJEXT) \
 	playlistwin_content.$(OBJEXT) playlistwin_input.$(OBJEXT) \
 	playlistwin_dialogs.$(OBJEXT) playlistwin_menu.$(OBJEXT) \
 	playlistwin_delete.$(OBJEXT) \
+	eq_presets.$(OBJEXT) eq_presets_ui.$(OBJEXT) \
+	eq_presets_dialog.$(OBJEXT) eq_configure.$(OBJEXT) \
+	equalizer_window.$(OBJEXT) \
+	equalizer_keys.$(OBJEXT) \
 	equalizer.$(OBJEXT) hints.$(OBJEXT) about.$(OBJEXT) \
 	sm.$(OBJEXT) getopt.$(OBJEXT) getopt1.$(OBJEXT) \
 	urldecode.$(OBJEXT) mkdtemp.$(OBJEXT)
@@ -413,7 +417,14 @@ playlistwin_input.c \
 playlistwin_dialogs.c \
 playlistwin_menu.c \
 playlistwin_delete.c \
+eq_presets.c eq_presets.h \
+eq_presets_ui.c eq_presets_ui.h \
+eq_presets_dialog.c eq_presets_dialog.h \
+eq_configure.c eq_configure.h \
 equalizer.c equalizer.h \
+equalizer_internal.h \
+equalizer_window.c \
+equalizer_keys.c \
 hints.c hints.h \
 about.c about.h \
 sm.c sm.h \
@@ -529,6 +540,12 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/eq_graph.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/eq_slider.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/equalizer.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/eq_presets.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/eq_presets_ui.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/eq_presets_dialog.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/eq_configure.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/equalizer_window.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/equalizer_keys.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/fft.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/fullscreen.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/general.Po@am__quote@
