@@ -76,7 +76,7 @@ void svis_timeout_func(SVis * svis, guchar * data)
 	{
 		if (!svis->vs_refresh_delay)
 		{
-			svis_draw((Widget *) svis);
+			draw_widget(&svis->vs_widget);
 			svis->vs_refresh_delay = svis_redraw_delays[cfg.vis_refresh];
 
 		}
@@ -194,6 +194,7 @@ SVis *create_svis(GList ** wlist, cairo_surface_t * parent, gint x, gint y)
 	svis->vs_widget.width = SVIS_WIDTH;
 	svis->vs_widget.height = SVIS_HEIGHT;
 	svis->vs_widget.visible = 1;
+	svis->vs_widget.draw = svis_draw;
 
 	add_widget(wlist, svis);
 	return svis;
