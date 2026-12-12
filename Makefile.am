@@ -60,6 +60,7 @@ EXTRA_DIST = \
 	tests/test-alsa-volume.c \
 	tests/test-bitmap-font.c \
 	tests/test-charset-repair.c \
+	tests/test-playlist-model.c \
 	tests/test-equalizer-presets.c \
 	tests/test-filebrowser.c \
 	tests/test-font-load.c \

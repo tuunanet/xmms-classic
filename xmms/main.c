@@ -274,6 +274,8 @@ int main(int argc, char **argv)
 		exit(0);
 	}
 
+	playlist_notify_init(pthread_self());
+
 	make_xmms_dir();
 	if (options.session != -1 || !setup_ctrlsocket())
 	{

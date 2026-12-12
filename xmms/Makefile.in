@@ -60,7 +60,10 @@ am_xmms_OBJECTS = bmp.$(OBJEXT) skin.$(OBJEXT) \
 	output.$(OBJEXT) fft.$(OBJEXT) input.$(OBJEXT) \
 	effect.$(OBJEXT) general.$(OBJEXT) visualization.$(OBJEXT) \
 	fullscreen.$(OBJEXT) pluginenum.$(OBJEXT) outputplugin.$(OBJEXT) \
-	playlist.$(OBJEXT) \
+	playlist.$(OBJEXT) playlist_notify.$(OBJEXT) \
+	playlist_playback.$(OBJEXT) playlist_load.$(OBJEXT) \
+	playlist_sort.$(OBJEXT) playlist_info.$(OBJEXT) \
+	playlist_api.$(OBJEXT) \
 	controlsocket.$(OBJEXT) dock.$(OBJEXT) skinnedwin.$(OBJEXT) \
 	skinnedwin_layout.$(OBJEXT) \
 	widget.$(OBJEXT) \
@@ -80,6 +83,9 @@ am_xmms_OBJECTS = bmp.$(OBJEXT) skin.$(OBJEXT) \
 	mainwin_create.$(OBJEXT) mainwin_idle.$(OBJEXT) cmdline.$(OBJEXT) \
 	gtk_mcp.$(OBJEXT) skinwin.$(OBJEXT) prefswin.$(OBJEXT) \
 	playlistwin.$(OBJEXT) \
+	playlistwin_content.$(OBJEXT) playlistwin_input.$(OBJEXT) \
+	playlistwin_dialogs.$(OBJEXT) playlistwin_menu.$(OBJEXT) \
+	playlistwin_delete.$(OBJEXT) \
 	equalizer.$(OBJEXT) hints.$(OBJEXT) about.$(OBJEXT) \
 	sm.$(OBJEXT) getopt.$(OBJEXT) getopt1.$(OBJEXT) \
 	urldecode.$(OBJEXT) mkdtemp.$(OBJEXT)
@@ -352,6 +358,13 @@ fullscreen.c fullscreen.h \
 pluginenum.c pluginenum.h \
 outputplugin.c outputplugin.h \
 playlist.c playlist.h \
+playlist_internal.h \
+playlist_notify.c playlist_notify.h \
+playlist_playback.c \
+playlist_load.c \
+playlist_sort.c \
+playlist_info.c \
+playlist_api.c \
 controlsocket.c controlsocket.h \
 dock.c dock.h \
 skinnedwin.c skinnedwin.h \
@@ -394,6 +407,12 @@ gtk_mcp.c \
 skinwin.c skinwin.h \
 prefswin.c prefswin.h \
 playlistwin.c playlistwin.h \
+playlistwin_internal.h \
+playlistwin_content.c \
+playlistwin_input.c \
+playlistwin_dialogs.c \
+playlistwin_menu.c \
+playlistwin_delete.c \
 equalizer.c equalizer.h \
 hints.c hints.h \
 about.c about.h \
@@ -541,10 +560,21 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/output.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/pbutton.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/playlist.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/playlist_notify.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/playlist_playback.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/playlist_load.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/playlist_sort.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/playlist_info.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/playlist_api.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/playlist_list.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/playlist_popup.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/playlist_slider.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/playlistwin.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/playlistwin_content.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/playlistwin_input.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/playlistwin_dialogs.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/playlistwin_menu.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/playlistwin_delete.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/playstatus.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/pluginenum.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/prefswin.Po@am__quote@

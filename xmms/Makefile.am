@@ -35,6 +35,13 @@ fullscreen.c fullscreen.h \
 pluginenum.c pluginenum.h \
 outputplugin.c outputplugin.h \
 playlist.c playlist.h \
+playlist_internal.h \
+playlist_notify.c playlist_notify.h \
+playlist_playback.c \
+playlist_load.c \
+playlist_sort.c \
+playlist_info.c \
+playlist_api.c \
 controlsocket.c controlsocket.h \
 dock.c dock.h \
 skinnedwin.c skinnedwin.h \
@@ -77,6 +84,12 @@ gtk_mcp.c \
 skinwin.c skinwin.h \
 prefswin.c prefswin.h \
 playlistwin.c playlistwin.h \
+playlistwin_internal.h \
+playlistwin_content.c \
+playlistwin_input.c \
+playlistwin_dialogs.c \
+playlistwin_menu.c \
+playlistwin_delete.c \
 equalizer.c equalizer.h \
 hints.c hints.h \
 about.c about.h \

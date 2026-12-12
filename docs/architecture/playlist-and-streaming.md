@@ -12,7 +12,8 @@ Primary sources:
 
 | Area | Files |
 | --- | --- |
-| Playlist model + info thread | [`xmms/playlist.c`](../../xmms/playlist.c) |
+| Playlist model | [`xmms/playlist.c`](../../xmms/playlist.c), `playlist_playback.c`, `playlist_load.c`, `playlist_sort.c`, `playlist_info.c`, `playlist_api.c` |
+| Model to view updates | [`xmms/playlist_notify.c`](../../xmms/playlist_notify.c) |
 | Song info probe API | [`xmms/input.c`](../../xmms/input.c) (`input_get_song_info`) |
 | Config knobs | `cfg.get_info_on_load`, `cfg.get_info_on_demand` in [`xmms/main.h`](../../xmms/main.h) |
 | MP3 HTTP | [`Input/mpg123/http.c`](../../Input/mpg123/http.c), `mpg123.c` |
@@ -32,9 +33,12 @@ PlaylistEntry {
     filename,   /* always */
     title,      /* NULL until probed or set from EXTINF / set_info */
     length,     /* -1 until known (ms) */
-    selected, queued, …
+    selected,   /* UI selection state, owned by the entry */
 }
 ```
+
+Queue membership is not an entry field: it is the separate `queued_list`, so an
+entry can be queued without changing its playlist data.
 
 | Who sets title/length | When |
 | --- | --- |
@@ -56,6 +60,39 @@ flowchart LR
     DEC -->|set_info| ENT
 ```
 
+### Model modules and the notify seam
+
+`playlist.c` owns the three lists (`playlist`, `shuffle_list`, `queued_list`),
+the current-entry pointer, mutations, and length helpers. The rest of the
+model is split by responsibility:
+
+| Module | Contents |
+| --- | --- |
+| `playlist_playback.c` | Play, next/previous, position, EOF, queue commands |
+| `playlist_load.c` | M3U/PLS save and load, directory scan and insertion |
+| `playlist_sort.c` | Sort comparators, selected sorts, shuffle, selection mutators |
+| `playlist_info.c` | Metadata probes, get-info thread, dead-file removal, total time |
+| `playlist_api.c` | List, position, filename, title and info-text accessors; title/time getters may probe missing metadata, dropping and reacquiring `PL_LOCK` |
+
+The model does not call the playlist, main, or equalizer window APIs directly.
+Two non-event exceptions remain: `playlist_playback.c` calls the skin loader
+(`scan_skins`, `load_skin`) for the random-skin option, and `playlist_info.c`
+opens the plugin info dialog with `input_file_info_box`. Everything else goes
+through `playlist_notify.c`, which turns mutations into a small set of events:
+list refresh, position refresh, song-info clear/text, playback start, and
+playback started (with the EQ auto-preset). On the main thread an event
+dispatches immediately in call order; a queued event drains in a fixed order
+(`CLEAR → LIST → POSITION → INFO`). `POSITION` replays the pre-split sequence:
+scroll the current row into view, update the main-window title, then refresh
+the list. The two playback events are synchronous only, never queued, and
+assert that they run on the main thread. The model's window updates go only
+through this module, which keeps both background threads off the toolkit.
+
+The view → model direction stays a direct call: the window issues commands and
+reads the lists under `PL_LOCK`. Selection has one owner, `PlaylistEntry.selected`;
+the window only keeps its anchor/range fields (`pl_prev_*`) for keyboard and
+shift-click behaviour.
+
 ---
 
 ## 2. Get-info thread
@@ -68,7 +105,7 @@ flowchart TB
     T[playlist_get_info_func loop]
     T --> M{mode}
     M -->|get_info_on_load<br/>and scan active| L[Walk full playlist<br/>first entry still missing title/length]
-    M -->|get_info_on_demand<br/>and playlist visible unshaded| V[Walk only visible rows<br/>from playlist top row]
+    M -->|get_info_on_demand<br/>and playlist visible unshaded| V[Walk only visible rows<br/>from the viewport snapshot]
     M -->|else| S["sleep ~0.5–1 s"]
     L --> E[playlist_get_info_entry]
     V --> E
@@ -89,6 +126,27 @@ Critical detail when reading or modifying playlist code:
 So info probing never holds the playlist mutex across slow I/O. Callers must
 tolerate “entry disappeared” and restart iteration (the thread already does).
 
+### Viewport snapshot and main-thread delivery
+
+The info thread must not read the playlist widget state: that would race the
+draw path and risk a lock-order inversion (`PL_LOCK` versus the widget-list
+lock). Instead the window publishes `pl_first` and `pl_num_visible` through
+`playlist_notify_set_viewport()` whenever it redraws, and the info thread reads
+them with `playlist_notify_get_viewport()` before taking `PL_LOCK`. A stale
+snapshot only probes a slightly shifted window; it cannot crash.
+
+The same thread never calls `playlistwin_update_list()` or
+`mainwin_set_info_text()` directly. It posts a list or info event, which
+queues one idle callback on the main thread.
+
+### Save and dead-file scans
+
+`playlist_save` appends formatted rows to a `GString` while it holds
+`PL_LOCK`, releases the lock, then writes the buffer. `playlist_remove_dead_files`
+snapshots filenames under the lock, probes them (`input_scan_dir`, `access`)
+without it, and re-locks to delete only entries still present by pointer
+identity. Neither path holds the playlist mutex across file or directory I/O.
+
 ### Config behavior
 
 | Setting | Effect |
@@ -97,8 +155,9 @@ tolerate “entry disappeared” and restart iteration (the thread already does)
 | **`get_info_on_demand`** | Only probe rows currently visible in the playlist window |
 | Neither path busy | Thread sleeps; UI stays responsive |
 
-`playlist_start_get_info_scan()` sets `playlist_get_info_scan_active` so a
-fresh load can trigger a full pass when on-load mode is enabled.
+`playlist_request_info_scan()` sets `playlist_get_info_scan_active` so a fresh
+load can trigger a full pass when on-load mode is enabled. Its public alias is
+`playlist_start_get_info_scan()`.
 
 ### What `input_get_song_info` does
 

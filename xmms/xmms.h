@@ -52,6 +52,7 @@
 #include "fullscreen.h"
 #include "pluginenum.h"
 #include "playlist.h"
+#include "playlist_notify.h"
 #include "controlsocket.h"
 #include "dock.h"
 #include "skinnedwin.h"
