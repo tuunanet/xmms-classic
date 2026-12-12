@@ -64,7 +64,8 @@ am_xmms_OBJECTS = bmp.$(OBJEXT) skin.$(OBJEXT) \
 	playlist_playback.$(OBJEXT) playlist_load.$(OBJEXT) \
 	playlist_sort.$(OBJEXT) playlist_info.$(OBJEXT) \
 	playlist_api.$(OBJEXT) \
-	controlsocket.$(OBJEXT) dock.$(OBJEXT) skinnedwin.$(OBJEXT) \
+	controlsocket.$(OBJEXT) controlsocket_actions.$(OBJEXT) \
+	dock.$(OBJEXT) skinnedwin.$(OBJEXT) \
 	skinnedwin_layout.$(OBJEXT) \
 	widget.$(OBJEXT) \
 	dnd.$(OBJEXT) \
@@ -372,6 +373,7 @@ playlist_sort.c \
 playlist_info.c \
 playlist_api.c \
 controlsocket.c controlsocket.h \
+controlsocket_actions.c controlsocket_internal.h \
 dock.c dock.h \
 skinnedwin.c skinnedwin.h \
 skinnedwin_layout.c skinnedwin_internal.h \
@@ -537,6 +539,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/bmp.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cmdline.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/controlsocket.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/controlsocket_actions.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/dock.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/skinnedwin.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/skinnedwin_layout.Po@am__quote@

@@ -63,15 +63,12 @@ readdirCalled:libxmms/dirbrowser.c:191 # legacy portability (Cppcheck 2.13)
 memleak:libxmms/dirbrowser.c:175 # legacy error
 readdirCalled:libxmms/dirbrowser.c:195 # legacy portability (Cppcheck 2.13)
 memleak:libxmms/dirbrowser.c:383 # legacy error
-invalidFunctionArg:libxmms/xmmsctrl.c:304 # legacy warning
-invalidPointerCast:libxmms/xmmsctrl.c:851 # legacy portability
 assertWithSideEffect:tests/test-filebrowser.c:116 # legacy warning
 assertWithSideEffect:tests/test-filebrowser.c:163 # legacy warning
 assertWithSideEffect:tests/test-filebrowser.c:164 # legacy warning
 invalidPrintfArgType_sint:xmms/bmp.c:195 # legacy warning
 invalidPrintfArgType_sint:xmms/bmp.c:249 # legacy warning
 invalidPrintfArgType_sint:xmms/bmp.c:258 # legacy warning
-invalidPointerCast:xmms/controlsocket.c:674 # legacy portability
 memleak:xmms/dock.c:501 # legacy error
 negativeIndex:xmms/eq_slider.c:84 # legacy warning
 signConversion:xmms/fft.c:120 # legacy warning

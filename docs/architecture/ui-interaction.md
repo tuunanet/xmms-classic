@@ -472,8 +472,8 @@ flowchart LR
 | `setup_ctrlsocket` | Opens the Unix socket and starts the reader thread |
 | Reader thread (`ctrlsocket_func`) | Accepts clients and queues parsed commands |
 | `check_ctrlsocket` (from `idle_func`) | Applies queued commands on the GTK/main thread |
-| `libxmms/xmmsctrl.c` | Client API used by tools and plugins |
-| `CMD_*` enum in `controlsocket.h` | Play, playlist edit, volume, EQ, window toggles, quit, … |
+| `libxmms/xmmsctrl*.c` | Client API used by tools and plugins; framing lives in `libxmms/ctrlproto.c` |
+| `CMD_*` enum in `libxmms/ctrlproto.h` | Play, playlist edit, volume, EQ, window toggles, quit, … |
 
 Design consequence: **anything a remote command can do, the UI can do through
 the same core functions** (and vice versa for most transport ops). When
@@ -560,7 +560,7 @@ A simplified startup order when reading `main.c`:
 | Preferences / plugin enable | `prefswin.c`, `prefplugin*.c` |
 | Built-in analyzer/scope | `vis.c`, `svis.c`, `visualization.c` |
 | Window snapping | `dock.c` |
-| Remote control socket API | `controlsocket.c`, `libxmms/xmmsctrl.c` |
+| Remote control socket API | `controlsocket.c`, `controlsocket_actions.c`, `libxmms/xmmsctrl*.c`, `libxmms/ctrlproto.c` |
 | Actual audio decode/output | `Input/*`, `Output/*` (not UI files) |
 
 ---

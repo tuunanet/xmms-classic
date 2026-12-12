@@ -27,12 +27,10 @@ Output/sun/configure.c	647
 Visualization/opengl_spectrum/opengl_spectrum.c	532
 libxmms/dirbrowser.c	641
 libxmms/xconvert.c	729
-libxmms/xmmsctrl.c	866
 wmxmms/getopt.c	727
 wmxmms/wmxmms.c	937
 xmms/bitmapfont.c	1270
 xmms/bmp.c	625
-xmms/controlsocket.c	716
 xmms/dock.c	766
 xmms/fullscreen.c	539
 xmms/getopt.c	727

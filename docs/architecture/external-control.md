@@ -13,8 +13,9 @@ Primary sources:
 
 | Area | Files |
 | --- | --- |
-| Client API | [`libxmms/xmmsctrl.c`](../../libxmms/xmmsctrl.c), [`libxmms/xmmsctrl.h`](../../libxmms/xmmsctrl.h) |
-| Server | [`xmms/controlsocket.c`](../../xmms/controlsocket.c), [`xmms/controlsocket.h`](../../xmms/controlsocket.h) |
+| Client API | [`libxmms/xmmsctrl.c`](../../libxmms/xmmsctrl.c), [`libxmms/xmmsctrl_commands.c`](../../libxmms/xmmsctrl_commands.c), [`libxmms/xmmsctrl_eq.c`](../../libxmms/xmmsctrl_eq.c), [`libxmms/xmmsctrl_internal.c`](../../libxmms/xmmsctrl_internal.c), [`libxmms/xmmsctrl.h`](../../libxmms/xmmsctrl.h) |
+| Wire codec | [`libxmms/ctrlproto.c`](../../libxmms/ctrlproto.c), [`libxmms/ctrlproto.h`](../../libxmms/ctrlproto.h) |
+| Server | [`xmms/controlsocket.c`](../../xmms/controlsocket.c), [`xmms/controlsocket_actions.c`](../../xmms/controlsocket_actions.c), [`xmms/controlsocket.h`](../../xmms/controlsocket.h) |
 | Dock app | [`wmxmms/wmxmms.c`](../../wmxmms/wmxmms.c) |
 | General glue | [`xmms/general.c`](../../xmms/general.c), [`xmms/general.h`](../../xmms/general.h) |
 | Shipped General plugins | [`General/ir`](../../General/ir), [`General/joystick`](../../General/joystick), [`General/song_change`](../../General/song_change) |
@@ -71,7 +72,8 @@ control.
 
 | Module | Role |
 | --- | --- |
-| **`xmmsctrl`** | Client side of the control protocol (`xmms_remote_play`, …) |
+| **`xmmsctrl`** | Client side of the control protocol (`xmms_remote_play`, …), split into session transport (`xmmsctrl_internal`), commands (`xmmsctrl_commands`), and EQ (`xmmsctrl_eq`) |
+| **`ctrlproto`** | Private wire codec shared by client and server: header layouts, command ids, frame read/write |
 | **`configfile`** | Read/write `~/.xmms/config`-style key/value files |
 | **`titlestring` / `formatter`** | Title format expansion for playlist/display |
 | **`dirbrowser` / `xentry` / `xconvert` / `charset` / `util`** | UI/string helpers reused by the player and plugins |
@@ -116,7 +118,7 @@ sequenceDiagram
 | Piece | Detail |
 | --- | --- |
 | Transport | `AF_UNIX` stream socket |
-| Framing | `ClientPktHeader` / `ServerPktHeader` in [`controlsocket.h`](../../xmms/controlsocket.h) |
+| Framing | `ClientPktHeader` / `ServerPktHeader` in [`libxmms/ctrlproto.h`](../../libxmms/ctrlproto.h) |
 | Commands | `CMD_PLAY`, `CMD_PAUSE`, playlist ops, volume, EQ, window toggles, quit, playqueue, … |
 | Threading | **Reader thread** accepts and parses; **`check_ctrlsocket()`** applies on the main/GTK thread from `idle_func` |
 
