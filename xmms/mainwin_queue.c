@@ -20,6 +20,8 @@
 
 #include "main_internal.h"
 
+static GtkWidget *mainwin_qm = NULL;
+
 static void mainwin_queue_manager_select_row_cb(GtkListBox * list,
 						GtkListBoxRow * row,
 						gpointer cb_data)

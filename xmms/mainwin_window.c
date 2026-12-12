@@ -20,9 +20,6 @@
 
 #include "main_internal.h"
 
-static int bitrate = 0, frequency = 0, numchannels = 0;
-static gboolean mainwin_info_text_locked = FALSE;
-
 void mainwin_set_always_on_top(gboolean always)
 {
 	mainwin_menu_sync("opt-always-on-top", MAINWIN_MENU_OPTIONS,
@@ -63,39 +60,15 @@ void player_apply_shade(SkinnedWindow * sw, gboolean shaded)
 
 	if (shaded)
 	{
-		show_widget(mainwin_svis);
 		vis_clear_data(mainwin_vis);
-
-		show_widget(mainwin_srew);
-		show_widget(mainwin_splay);
-		show_widget(mainwin_spause);
-		show_widget(mainwin_sstop);
-		show_widget(mainwin_sfwd);
-		show_widget(mainwin_seject);
-
-		show_widget(mainwin_stime_min);
-		show_widget(mainwin_stime_sec);
-
-		if (get_input_playing() && playlist_get_current_length() != -1)
-			show_widget(mainwin_sposition);
+		mainwin_view_apply_shade(TRUE);
 
 		mainwin_shade->pb_ny = mainwin_shade->pb_py = 27;
 	}
 	else
 	{
-		hide_widget(mainwin_svis);
 		svis_clear_data(mainwin_svis);
-
-		hide_widget(mainwin_srew);
-		hide_widget(mainwin_splay);
-		hide_widget(mainwin_spause);
-		hide_widget(mainwin_sstop);
-		hide_widget(mainwin_sfwd);
-		hide_widget(mainwin_seject);
-
-		hide_widget(mainwin_stime_min);
-		hide_widget(mainwin_stime_sec);
-		hide_widget(mainwin_sposition);
+		mainwin_view_apply_shade(FALSE);
 
 		mainwin_shade->pb_ny = mainwin_shade->pb_py = 18;
 	}
@@ -249,164 +222,6 @@ void draw_main_window(gboolean force)
 	skinnedwin_draw(main_sw, force);
 }
 
-static void mainwin_update_title_text(void)
-{
-	char *tmp = NULL;
-
-	tmp = playlist_get_info_text();
-
-	pthread_mutex_lock(&title_mutex);
-	g_free(mainwin_title_text);
-	if (tmp != NULL)
-	{
-		mainwin_title_text = g_strdup_printf("XMMS - %s", tmp);
-		g_free(tmp);
-	}
-	else
-		mainwin_title_text = g_strdup("XMMS");
-	pthread_mutex_unlock(&title_mutex);
-
-}
-
-void mainwin_set_info_text(void)
-{
-	char *text;
-
-	if (get_input_playing())
-		mainwin_update_title_text();
-
-	if (mainwin_info_text_locked)
-		return;
-
-	if ((text = input_get_info_text()) != NULL)
-	{
-		textbox_set_text(mainwin_info, text);
-	}
-	else if ((text = playlist_get_info_text()) != NULL)
-	{
-		textbox_set_text(mainwin_info, text);
-		g_free(text);
-	}
-	else
-	{
-		text = g_strdup_printf("%s %s", PACKAGE, VERSION);
-		textbox_set_text(mainwin_info, text);
-		g_free(text);
-	}
-}
-
-void mainwin_lock_info_text(char *text)
-{
-	mainwin_info_text_locked = TRUE;
-	textbox_set_text(mainwin_info, text);
-}
-
-void mainwin_release_info_text(void)
-{
-	mainwin_info_text_locked = FALSE;
-	mainwin_set_info_text();
-}
-
-void mainwin_set_song_info(int rate, int freq, int nch)
-{
-	bitrate = rate;
-	frequency = freq;
-	numchannels = nch;
-	mainwin_set_info_text();
-}
-
-void mainwin_get_song_info(int *rate, int *freq, int *nch)
-{
-	*rate = bitrate;
-	*freq = frequency;
-	*nch = numchannels;
-}
-
-void mainwin_update_song_info(void)
-{
-	char text[10];
-
-	if (bitrate != -1)
-	{
-		int rate = bitrate / 1000;
-		if (rate < 1000)
-		{
-			sprintf(text, "%3d", rate);
-			textbox_set_text(mainwin_rate_text, text);
-		}
-		else
-		{
-			rate /= 100;
-			sprintf(text, "%2dH", rate);
-			textbox_set_text(mainwin_rate_text, text);
-		}
-	}
-	else
-		textbox_set_text(mainwin_rate_text, "VBR");
-
-	sprintf(text, "%2d", frequency / 1000);
-	textbox_set_text(mainwin_freq_text, text);
-	monostereo_set_num_channels(mainwin_monostereo, numchannels);
-
-	show_widget(mainwin_minus_num);
-	show_widget(mainwin_10min_num);
-	show_widget(mainwin_min_num);
-	show_widget(mainwin_10sec_num);
-	show_widget(mainwin_sec_num);
-	if (!get_input_paused())
-		playstatus_set_status(mainwin_playstatus, STATUS_PLAY);
-	if (playlist_get_current_length() != -1)
-	{
-		if (cfg.player_shaded)
-			show_widget(mainwin_sposition);
-		show_widget(mainwin_position);
-	}
-	else
-	{
-		hide_widget(mainwin_position);
-		hide_widget(mainwin_sposition);
-		mainwin_force_redraw = TRUE;
-	}
-}
-
-void mainwin_clear_song_info(void)
-{
-	pthread_mutex_lock(&title_mutex);
-	g_free(mainwin_title_text);
-	mainwin_title_text = NULL;
-	pthread_mutex_unlock(&title_mutex);
-
-	bitrate = 0;
-	frequency = 0;
-	numchannels = 0;
-
-	mainwin_position->hs_pressed = FALSE;
-	mainwin_sposition->hs_pressed = FALSE;
-	textbox_set_text(mainwin_rate_text, "   ");
-	textbox_set_text(mainwin_freq_text, "  ");
-	monostereo_set_num_channels(mainwin_monostereo, 0);
-	playstatus_set_status(mainwin_playstatus, STATUS_STOP);
-	hide_widget(mainwin_minus_num);
-	hide_widget(mainwin_10min_num);
-	hide_widget(mainwin_min_num);
-	hide_widget(mainwin_10sec_num);
-	hide_widget(mainwin_sec_num);
-	textbox_set_text(mainwin_stime_min, "   ");
-	textbox_set_text(mainwin_stime_sec, "  ");
-	hide_widget(mainwin_position);
-	hide_widget(mainwin_sposition);
-	playlistwin_hide_timer();
-	draw_main_window(TRUE);
-	vis_clear(active_vis);
-	gtk_window_set_title(GTK_WINDOW(mainwin), "XMMS");
-}
-
-void mainwin_disable_seekbar(void)
-{
-	hide_widget(mainwin_position);
-	hide_widget(mainwin_sposition);
-}
-
 void mainwin_record_position(void)
 {
 	skinnedwin_record_position(main_sw);
@@ -430,7 +245,7 @@ void mainwin_restore_background(gint x, gint y, gint width, gint height)
 	if (y < 14)
 		mainwin_paint_titlebar(cr, mainwin_focus);
 	cairo_destroy(cr);
-	widget_queue_draw_area(mainwin_area, x, y, width, height,
+	widget_queue_draw_area(mainwin_area_widget(), x, y, width, height,
 			       cfg.doublesize + 1);
 }
 
@@ -447,16 +262,4 @@ gboolean mainwin_drop(GtkDropTarget * target, const GValue * value,
 	playlist_play();
 	g_free(text);
 	return TRUE;
-}
-
-gboolean mainwin_view_inside(gint x, gint y)
-{
-	return inside_widget(x, y, mainwin_info) ||
-		inside_widget(x, y, mainwin_minus_num) ||
-		inside_widget(x, y, mainwin_10min_num) ||
-		inside_widget(x, y, mainwin_min_num) ||
-		inside_widget(x, y, mainwin_10sec_num) ||
-		inside_widget(x, y, mainwin_sec_num) ||
-		inside_widget(x, y, mainwin_vis) ||
-		inside_widget(x, y, mainwin_svis);
 }

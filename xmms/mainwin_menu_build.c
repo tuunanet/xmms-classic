@@ -20,11 +20,18 @@
 
 #include "main_internal.h"
 
+static GMenu *songname_menu;
+
+GMenu *mainwin_songname_menu_model(void)
+{
+	return songname_menu;
+}
+
 void mainwin_build_menus(void)
 {
 	GMenu *menu, *section, *branch;
 
-	mainwin_menu_actions = g_simple_action_group_new();
+	mainwin_menu_set_action_group(g_simple_action_group_new());
 
 	menu = g_menu_new();
 	mainwin_menu_append(menu, _("Preferences"), MW(opt-prefs), -1);
@@ -100,8 +107,7 @@ void mainwin_build_menus(void)
 	mainwin_menu_append(menu, _("Jump To Time"), MW(song-jump-to-time), -1);
 	mainwin_menu_append(menu, _("Autoscroll Song Name"),
 			    MW(song-autoscroll), -1);
-	mainwin_songname_menu = menu;
-
+	songname_menu = menu;
 	mainwin_menu_add(MW(song-file-info), MAINWIN_MENU_SONGNAME,
 			 MAINWIN_SONGNAME_FILEINFO,
 			 G_CALLBACK(mainwin_menu_plain_cb), NULL, 0);
@@ -347,5 +353,5 @@ void mainwin_build_menus(void)
 			 MAINWIN_GENERAL_EXIT,
 			 G_CALLBACK(mainwin_menu_plain_cb), NULL, 0);
 
-	util_menu_set_action_group("mw", G_ACTION_GROUP(mainwin_menu_actions));
+	util_menu_set_action_group("mw", G_ACTION_GROUP(mainwin_menu_action_group()));
 }

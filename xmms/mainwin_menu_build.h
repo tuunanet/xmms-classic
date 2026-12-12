@@ -24,6 +24,7 @@
 #include "xmms.h"
 
 void mainwin_build_menus(void);
+GMenu *mainwin_songname_menu_model(void);
 
 
 #endif /* XMMS_MAINWIN_MENU_BUILD_H */

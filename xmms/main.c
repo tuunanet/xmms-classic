@@ -22,9 +22,8 @@
 
 #define RANDTABLE_SIZE 128
 
-GtkWidget *mainwin, *mainwin_url_window = NULL, *mainwin_dir_browser = NULL;
-GtkWidget *mainwin_jtt = NULL, *mainwin_jtf = NULL, *mainwin_qm = NULL;
-GMenu *mainwin_options_menu, *mainwin_songname_menu, *mainwin_vis_menu;
+GtkWidget *mainwin;
+GMenu *mainwin_options_menu, *mainwin_vis_menu;
 GMenu *mainwin_general_menu;
 cairo_surface_t *mainwin_bg = NULL;
 gint skin_scale_target = 2;
@@ -32,25 +31,7 @@ gboolean xmms_first_run = FALSE;
 gboolean playlist_font_scale_from_config = FALSE;
 
 gboolean mainwin_focus = FALSE;
-gboolean setting_volume = FALSE;
 gint mainwin_timeout_tag;
-
-PButton *mainwin_menubtn, *mainwin_minimize, *mainwin_shade, *mainwin_close;
-PButton *mainwin_rew, *mainwin_play, *mainwin_pause, *mainwin_stop, *mainwin_fwd,
-	*mainwin_eject;
-SButton *mainwin_srew, *mainwin_splay, *mainwin_spause, *mainwin_sstop,
-	*mainwin_sfwd, *mainwin_seject, *mainwin_about;
-TButton *mainwin_shuffle, *mainwin_repeat, *mainwin_eq, *mainwin_pl;
-TextBox *mainwin_info, *mainwin_rate_text, *mainwin_freq_text, *mainwin_stime_min,
-	*mainwin_stime_sec;
-MenuRow *mainwin_menurow;
-HSlider *mainwin_volume, *mainwin_balance, *mainwin_position, *mainwin_sposition = NULL;
-MonoStereo *mainwin_monostereo;
-PlayStatus *mainwin_playstatus;
-Number *mainwin_minus_num, *mainwin_10min_num, *mainwin_min_num, *mainwin_10sec_num,
-	*mainwin_sec_num;
-Vis *mainwin_vis;
-SVis *mainwin_svis;
 
 GList *mainwin_wlist = NULL;
 GList *disabled_iplugins = NULL;

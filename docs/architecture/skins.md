@@ -17,7 +17,7 @@ Primary implementation sources:
 | Load / free / draw | [`xmms/skin.c`](../../xmms/skin.c), [`xmms/skin.h`](../../xmms/skin.h) |
 | BMP decoder | [`xmms/bmp.c`](../../xmms/bmp.c) |
 | Default embedded skin | [`xmms/defskin/`](../../xmms/defskin) (XPM fallbacks) |
-| Main window sampling | [`xmms/mainwin_create.c`](../../xmms/mainwin_create.c) (`mainwin_create_widgets`) |
+| Main window sampling | [`xmms/mainwin_view.c`](../../xmms/mainwin_view.c), [`xmms/mainwin_controls.c`](../../xmms/mainwin_controls.c), [`xmms/mainwin_menu.c`](../../xmms/mainwin_menu.c) (`mainwin_create_widgets` composes them) |
 | Playlist / EQ sampling | [`xmms/playlistwin.c`](../../xmms/playlistwin.c), [`xmms/equalizer_window.c`](../../xmms/equalizer_window.c) |
 | User install paths | [manual §2.3](../manual.md#23-skin-installation) |
 
@@ -183,7 +183,8 @@ From `skin_load_pixmaps()`:
 
 Coordinates below are **source rectangles inside the BMP** (left, top) and
 **destination on the 275×116 main window** where relevant. They come from
-`mainwin_create_widgets` and related draw code.
+the main-window create functions in `mainwin_view.c`, `mainwin_controls.c`,
+and `mainwin_menu.c`, and from related draw code.
 
 ### 5.1 `main.bmp` — base art
 

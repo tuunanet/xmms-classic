@@ -20,7 +20,127 @@
 
 #include "main_internal.h"
 
-static gint balance;
+static PButton *mainwin_rew, *mainwin_play, *mainwin_pause, *mainwin_stop,
+	*mainwin_fwd, *mainwin_eject;
+static SButton *mainwin_srew, *mainwin_splay, *mainwin_spause,
+	*mainwin_sstop, *mainwin_sfwd, *mainwin_seject;
+static HSlider *mainwin_volume, *mainwin_position, *mainwin_sposition;
+
+TButton *mainwin_shuffle, *mainwin_repeat, *mainwin_eq, *mainwin_pl;
+HSlider *mainwin_balance;
+
+void mainwin_controls_create_transport(void)
+{
+	mainwin_rew = create_pbutton(&mainwin_wlist, mainwin_bg, 16, 88, 23, 18, 0, 0, 0, 18, playlist_prev, SKIN_CBUTTONS);
+	mainwin_play = create_pbutton(&mainwin_wlist, mainwin_bg, 39, 88, 23, 18, 23, 0, 23, 18, mainwin_play_pushed, SKIN_CBUTTONS);
+	mainwin_pause = create_pbutton(&mainwin_wlist, mainwin_bg, 62, 88, 23, 18, 46, 0, 46, 18, input_pause, SKIN_CBUTTONS);
+	mainwin_stop = create_pbutton(&mainwin_wlist, mainwin_bg, 85, 88, 23, 18, 69, 0, 69, 18, mainwin_stop_pushed, SKIN_CBUTTONS);
+	mainwin_fwd = create_pbutton(&mainwin_wlist, mainwin_bg, 108, 88, 22, 18, 92, 0, 92, 18, playlist_next, SKIN_CBUTTONS);
+	mainwin_eject = create_pbutton(&mainwin_wlist, mainwin_bg, 136, 89, 22, 16, 114, 0, 114, 16, mainwin_eject_pushed, SKIN_CBUTTONS);
+}
+
+void mainwin_controls_create_shaded_transport(void)
+{
+	mainwin_srew = create_sbutton(&mainwin_wlist, mainwin_bg, 169, 4, 8, 7, playlist_prev);
+	mainwin_splay = create_sbutton(&mainwin_wlist, mainwin_bg, 177, 4, 10, 7, mainwin_play_pushed);
+	mainwin_spause = create_sbutton(&mainwin_wlist, mainwin_bg, 187, 4, 10, 7, input_pause);
+	mainwin_sstop = create_sbutton(&mainwin_wlist, mainwin_bg, 197, 4, 9, 7, mainwin_stop_pushed);
+	mainwin_sfwd = create_sbutton(&mainwin_wlist, mainwin_bg, 206, 4, 8, 7, playlist_next);
+	mainwin_seject = create_sbutton(&mainwin_wlist, mainwin_bg, 216, 4, 9, 7, mainwin_eject_pushed);
+}
+
+void mainwin_controls_create_toggles(void)
+{
+	mainwin_shuffle = create_tbutton(&mainwin_wlist, mainwin_bg, 164, 89, 46, 15, 28, 0, 28, 15, 28, 30, 28, 45, mainwin_shuffle_pushed, SKIN_SHUFREP);
+	mainwin_repeat = create_tbutton(&mainwin_wlist, mainwin_bg, 210, 89, 28, 15, 0, 0, 0, 15, 0, 30, 0, 45, mainwin_repeat_pushed, SKIN_SHUFREP);
+
+	mainwin_eq = create_tbutton(&mainwin_wlist, mainwin_bg, 219, 58, 23, 12, 0, 61, 46, 61, 0, 73, 46, 73, equalizerwin_show, SKIN_SHUFREP);
+	tbutton_set_toggled(mainwin_eq, cfg.equalizer_visible);
+	mainwin_pl = create_tbutton(&mainwin_wlist, mainwin_bg, 242, 58, 23, 12, 23, 61, 69, 61, 23, 73, 69, 73, mainwin_pl_pushed, SKIN_SHUFREP);
+	tbutton_set_toggled(mainwin_pl, cfg.playlist_visible);
+}
+
+void mainwin_controls_create_sliders(void)
+{
+	mainwin_volume = create_hslider(&mainwin_wlist, mainwin_bg, 107, 57, 68, 13, 15, 422, 0, 422, 14, 11, 15, 0, 0, 51, mainwin_volume_framecb, mainwin_volume_motioncb, mainwin_volume_releasecb, SKIN_VOLUME);
+	mainwin_balance = create_hslider(&mainwin_wlist, mainwin_bg, 177, 57, 38, 13, 15, 422, 0, 422, 14, 11, 15, 9, 0, 24, mainwin_balance_framecb, mainwin_balance_motioncb, mainwin_balance_releasecb, SKIN_BALANCE);
+}
+
+void mainwin_controls_create_progress(void)
+{
+	mainwin_position = create_hslider(&mainwin_wlist, mainwin_bg, 16, 72, 248, 10, 248, 0, 278, 0, 29, 10, 10, 0, 0, 219, NULL, mainwin_position_motioncb, mainwin_position_releasecb, SKIN_POSBAR);
+	hide_widget(mainwin_position);
+
+	mainwin_sposition = create_hslider(&mainwin_wlist, mainwin_bg, 226, 4, 17, 7, 17, 36, 17, 36, 3, 7, 36, 0, 1, 13, mainwin_spos_frame_cb, mainwin_spos_motion_cb, mainwin_spos_release_cb, SKIN_TITLEBAR);
+	hide_widget(mainwin_sposition);
+}
+
+HSlider *mainwin_controls_volume_slider(void)
+{
+	return mainwin_volume;
+}
+
+HSlider *mainwin_controls_balance_slider(void)
+{
+	return mainwin_balance;
+}
+
+void mainwin_controls_set_shaded(gboolean shaded)
+{
+	if (shaded)
+	{
+		show_widget(mainwin_srew);
+		show_widget(mainwin_splay);
+		show_widget(mainwin_spause);
+		show_widget(mainwin_sstop);
+		show_widget(mainwin_sfwd);
+		show_widget(mainwin_seject);
+
+		if (get_input_playing() && playlist_get_current_length() != -1)
+			show_widget(mainwin_sposition);
+	}
+	else
+	{
+		hide_widget(mainwin_srew);
+		hide_widget(mainwin_splay);
+		hide_widget(mainwin_spause);
+		hide_widget(mainwin_sstop);
+		hide_widget(mainwin_sfwd);
+		hide_widget(mainwin_seject);
+		hide_widget(mainwin_sposition);
+	}
+}
+
+void mainwin_controls_set_progress(gint position, gint shaded_position)
+{
+	hslider_set_position(mainwin_position, position);
+	hslider_set_position(mainwin_sposition, shaded_position);
+}
+
+gboolean mainwin_controls_shaded_progress_pressed(void)
+{
+	return mainwin_sposition->hs_pressed;
+}
+
+void mainwin_controls_set_progress_visible(gboolean position_visible,
+					   gboolean shaded_visible)
+{
+	if (position_visible)
+		show_widget(mainwin_position);
+	else
+		hide_widget(mainwin_position);
+
+	if (shaded_visible)
+		show_widget(mainwin_sposition);
+	else
+		hide_widget(mainwin_sposition);
+}
+
+void mainwin_controls_reset_progress(void)
+{
+	mainwin_position->hs_pressed = FALSE;
+	mainwin_sposition->hs_pressed = FALSE;
+}
 
 void mainwin_eject_pushed(void)
 {
@@ -95,7 +215,7 @@ gint mainwin_spos_frame_cb(gint pos)
 void mainwin_spos_motion_cb(gint pos)
 {
 	gint time;
-	gchar *tmp;
+	gchar *tmp, *tmp2;
 
 	pos--;
 
@@ -104,18 +224,13 @@ void mainwin_spos_motion_cb(gint pos)
 	{
 		time = (playlist_get_current_length() / 1000) - time;
 		tmp = g_strdup_printf("-%2.2d", time / 60);
-		textbox_set_text(mainwin_stime_min, tmp);
-		g_free(tmp);
 	}
 	else
-	{
 		tmp = g_strdup_printf(" %2.2d", time / 60);
-		textbox_set_text(mainwin_stime_min, tmp);
-		g_free(tmp);
-	}
-	tmp = g_strdup_printf("%2.2d", time % 60);
-	textbox_set_text(mainwin_stime_sec, tmp);
+	tmp2 = g_strdup_printf("%2.2d", time % 60);
+	mainwin_view_set_shaded_time_text(tmp, tmp2);
 	g_free(tmp);
+	g_free(tmp2);
 }
 
 void mainwin_spos_release_cb(gint pos)
@@ -145,244 +260,6 @@ void mainwin_position_releasecb(gint pos)
 	mainwin_release_info_text();
 }
 
-gint mainwin_volume_framecb(gint pos)
-{
-	return (int) rint((pos / 52.0) * 28);
-}
-
-void mainwin_adjust_volume_motion(gint v)
-{
-	gchar *tmp;
-
-	setting_volume = TRUE;
-	tmp = g_strdup_printf(_("VOLUME: %d%%"), v);
-	mainwin_lock_info_text(tmp);
-	g_free(tmp);
-	if (balance < 0)
-		input_set_volume(v, (v * (100 - abs(balance))) / 100);
-	else if (balance > 0)
-		input_set_volume((v * (100 - abs(balance))) / 100, v);
-	else
-		input_set_volume(v, v);
-}
-
-void mainwin_adjust_volume_release(void)
-{
-	mainwin_release_info_text();
-	setting_volume = FALSE;
-	read_volume(VOLUME_ADJUSTED);
-}
-
-void mainwin_adjust_balance_motion(gint b)
-{
-	char *tmp;
-	gint v, pvl, pvr;
-
-	setting_volume = TRUE;
-	balance = b;
-	input_get_volume(&pvl, &pvr);
-	v = MAX(pvl, pvr);
-	if (b < 0)
-	{
-		tmp = g_strdup_printf(_("BALANCE: %d%% LEFT"), -b);
-		input_set_volume(v, (int) rint(((100 + b) / 100.0) * v));
-	}
-	else if (b == 0)
-	{
-		tmp = g_strdup_printf(_("BALANCE: CENTER"));
-		input_set_volume(v, v);
-	}
-	else
-	{
-		tmp = g_strdup_printf(_("BALANCE: %d%% RIGHT"), b);
-		input_set_volume((int) rint(((100 - b) / 100.0) * v), v);
-	}
-	mainwin_lock_info_text(tmp);
-	g_free(tmp);
-}
-
-void mainwin_adjust_balance_release(void)
-{
-	mainwin_release_info_text();
-	setting_volume = FALSE;
-	read_volume(VOLUME_ADJUSTED);
-}
-
-void mainwin_set_volume_slider(gint percent)
-{
-	hslider_set_position(mainwin_volume, (gint) rint((percent * 51) / 100.0));
-}
-
-void mainwin_set_balance_slider(gint percent)
-{
-	hslider_set_position(mainwin_balance, (gint) rint(((percent * 12) / 100.0) + 12));
-}
-
-void mainwin_volume_motioncb(gint pos)
-{
-	gint vol=(pos * 100) / 51;
-	mainwin_adjust_volume_motion(vol);
-	equalizerwin_set_volume_slider(vol);
-}
-
-void mainwin_volume_releasecb(gint pos)
-{
-	mainwin_adjust_volume_release();
-}
-
-gint mainwin_balance_framecb(gint pos)
-{
-	return ((abs(pos - 12) * 28) / 13);
-}
-
-void mainwin_balance_motioncb(gint pos)
-{
-	gint bal=((pos - 12) * 100) / 12;
-	mainwin_adjust_balance_motion(bal);
-	equalizerwin_set_balance_slider(bal);
-}
-
-void mainwin_balance_releasecb(gint pos)
-{
-	mainwin_adjust_volume_release();
-}
-
-void mainwin_set_volume_diff(gint diff)
-{
-	gint vl, vr, vol;
-	input_get_volume(&vl, &vr);
-	vol = MAX(vl,vr);
-	vol = CLAMP(vol + diff, 0, 100);
-	mainwin_adjust_volume_motion(vol);
-	setting_volume = FALSE;
-	mainwin_set_volume_slider(vol);
-	equalizerwin_set_volume_slider(vol);
-	read_volume(VOLUME_SET);
-}
-
-void mainwin_set_balance_diff(gint diff)
-{
-	gint b;
-	b = CLAMP(balance + diff, -100, 100);
-	mainwin_adjust_balance_motion(b);
-	setting_volume = FALSE;
-	mainwin_set_balance_slider(b);
-	equalizerwin_set_balance_slider(b);
-	read_volume(VOLUME_SET);
-}
-
-#define VOLSET_DISP_TIMES 5
-
-void read_volume(gint when)
-{
-	int vl, vr, b, v;
-	static int pvl = 0, pvr = 0, times = VOLSET_DISP_TIMES;
-	static gboolean changing = FALSE;
-
-	input_get_volume(&vl, &vr);
-	if (when == VOLSET_STARTUP)
-	{
-		vl = CLAMP(vl, 0, 100);
-		vr = CLAMP(vr, 0, 100);
-		pvl = vl;
-		pvr = vr;
-		v = MAX(vl,vr);
-		if(vl > vr)
-			b = (gint) rint(((gdouble) vr / vl) * 100) - 100;
-		else if(vl < vr)
-			b = 100 - (gint) rint(((gdouble) vl / vr) * 100);
-		else
-			b = 0;
-
-		balance = b;
-		mainwin_set_volume_slider(v);
-		equalizerwin_set_volume_slider(v);
-		mainwin_set_balance_slider(b);
-		equalizerwin_set_balance_slider(b);
-		return;
-	}
-
-	else if (when == VOLSET_UPDATE)
-	{
-		if (vl == -1 || vr == -1)
-			return;
-
-		if (setting_volume)
-		{
-			pvl = vl;
-			pvr = vr;
-			return;
-		}
-		else if (pvr == vr && pvl == vl && changing)
-		{
-			if (times < VOLSET_DISP_TIMES)
-				times++;
-			else
-			{
-				mainwin_release_info_text();
-				changing = FALSE;
-			}
-		}
-		else if (pvr != vr || pvl != vl)
-		{
-			gchar *tmp;
-
-			v = MAX(vl,vr);
-			if(vl > vr)
-				b = (gint) rint(((gdouble) vr / vl) * 100) - 100;
-			else if(vl < vr)
-				b = 100 - (gint) rint(((gdouble) vl / vr) * 100);
-			else
-				b = 0;
-
-			if (MAX(vl, vr) != MAX(pvl, pvr))
-				tmp = g_strdup_printf(_("VOLUME: %d%%"), v);
-			else
-			{
-				if (vl > vr)
-				{
-					tmp = g_strdup_printf(_("BALANCE: %d%% LEFT"), -b);
-				}
-				else if (vr == vl)
-					tmp = g_strdup_printf(_("BALANCE: CENTER"));
-				else
-				{
-					tmp = g_strdup_printf(_("BALANCE: %d%% RIGHT"), b);
-				}
-			}
-			mainwin_lock_info_text(tmp);
-			g_free(tmp);
-
-			pvr = vr;
-			pvl = vl;
-			times = 0;
-			changing = TRUE;
-			mainwin_set_volume_slider(v);
-			equalizerwin_set_volume_slider(v);
-
-			if (v > 0)
-			{
-				balance = b;
-				mainwin_set_balance_slider(b);
-				equalizerwin_set_balance_slider(b);
-			}
-		}
-	}
-	else if(when == VOLUME_ADJUSTED)
-	{
-		pvl = vl;
-		pvr = vr;
-	}
-	else if(when == VOLUME_SET)
-	{
-		times = 0;
-		changing = TRUE;
-		pvl = vl;
-		pvr = vr;
-	}
-
-}
-
 gboolean mainwin_controls_inside(gint x, gint y)
 {
 	return inside_widget(x, y, mainwin_rew) ||
@@ -400,8 +277,6 @@ gboolean mainwin_controls_inside(gint x, gint y)
 		(inside_widget(x, y, mainwin_position) &&
 		 ((Widget *) mainwin_position)->visible) ||
 		inside_widget(x, y, mainwin_sposition) ||
-		inside_widget(x, y, mainwin_stime_min) ||
-		inside_widget(x, y, mainwin_stime_sec) ||
 		inside_widget(x, y, mainwin_srew) ||
 		inside_widget(x, y, mainwin_splay) ||
 		inside_widget(x, y, mainwin_spause) ||

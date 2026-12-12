@@ -104,14 +104,6 @@ enum
 };
 
 extern cairo_surface_t *mainwin_bg;
-extern GtkWidget *mainwin_area;
-extern GtkWidget *mainwin_dir_browser;
-extern GtkWidget *mainwin_jtf;
-extern GtkWidget *mainwin_jtt;
-extern GtkWidget *mainwin_qm;
-extern GtkWidget *mainwin_url_window;
-extern GMenu *mainwin_songname_menu;
-extern GSimpleActionGroup *mainwin_menu_actions;
 extern GList *mainwin_wlist;
 extern SkinnedWindow *main_sw;
 extern Vis *active_vis;
@@ -124,25 +116,15 @@ extern pthread_mutex_t title_mutex;
 extern gchar *plugin_dir_list[];
 
 extern gboolean mainwin_focus;
-extern gboolean setting_volume;
 extern gint mainwin_timeout_tag;
 
 extern PButton *mainwin_menubtn, *mainwin_minimize, *mainwin_shade,
 	*mainwin_close;
-extern PButton *mainwin_rew, *mainwin_play, *mainwin_pause, *mainwin_stop,
-	*mainwin_fwd, *mainwin_eject;
-extern SButton *mainwin_srew, *mainwin_splay, *mainwin_spause,
-	*mainwin_sstop, *mainwin_sfwd, *mainwin_seject, *mainwin_about;
 extern TButton *mainwin_shuffle, *mainwin_repeat, *mainwin_eq, *mainwin_pl;
-extern TextBox *mainwin_info, *mainwin_rate_text, *mainwin_freq_text,
-	*mainwin_stime_min, *mainwin_stime_sec;
+extern TextBox *mainwin_info;
 extern MenuRow *mainwin_menurow;
-extern HSlider *mainwin_volume, *mainwin_balance, *mainwin_position,
-	*mainwin_sposition;
-extern MonoStereo *mainwin_monostereo;
+extern HSlider *mainwin_balance;
 extern PlayStatus *mainwin_playstatus;
-extern Number *mainwin_minus_num, *mainwin_10min_num, *mainwin_min_num,
-	*mainwin_10sec_num, *mainwin_sec_num;
 extern Vis *mainwin_vis;
 extern SVis *mainwin_svis;
 
@@ -150,6 +132,7 @@ extern SVis *mainwin_svis;
 #include "mainwin_menu_build.h"
 #include "mainwin_config.h"
 #include "mainwin_window.h"
+#include "mainwin_view.h"
 #include "mainwin_events.h"
 #include "mainwin_dialogs.h"
 #include "mainwin_list.h"
@@ -160,6 +143,7 @@ extern SVis *mainwin_svis;
 #include "mainwin_icons.h"
 #include "mainwin_create.h"
 #include "mainwin_idle.h"
+#include "mainwin_volume.h"
 #include "cmdline.h"
 
 

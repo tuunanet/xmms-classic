@@ -20,6 +20,8 @@
 
 #include "main_internal.h"
 
+static GtkWidget *mainwin_jtf = NULL;
+
 static void mainwin_jump_to_file_real_cb(GtkListBox * list)
 {
 	GtkListBoxRow *row;

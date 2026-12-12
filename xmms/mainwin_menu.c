@@ -20,7 +20,25 @@
 
 #include "main_internal.h"
 
-GSimpleActionGroup *mainwin_menu_actions = NULL;
+static GSimpleActionGroup *menu_actions = NULL;
+MenuRow *mainwin_menurow;
+
+void mainwin_menu_create_row(void)
+{
+	mainwin_menurow = create_menurow(&mainwin_wlist, mainwin_bg, 10, 22, 304, 0, 304, 44, mainwin_mr_change, mainwin_mr_release, SKIN_TITLEBAR);
+	mainwin_menurow->mr_doublesize_selected = (cfg.doublesize != 0);
+	mainwin_menurow->mr_always_selected = cfg.always_on_top;
+}
+
+GSimpleActionGroup *mainwin_menu_action_group(void)
+{
+	return menu_actions;
+}
+
+void mainwin_menu_set_action_group(GSimpleActionGroup *group)
+{
+	menu_actions = group;
+}
 
 static void mainwin_menu_dispatch(guint menu, guint item)
 {
@@ -78,9 +96,9 @@ static GAction *mainwin_menu_action(const gchar * name)
 {
 	GAction *action;
 
-	if (!mainwin_menu_actions)
+	if (!menu_actions)
 		return NULL;
-	action = g_action_map_lookup_action(G_ACTION_MAP(mainwin_menu_actions),
+	action = g_action_map_lookup_action(G_ACTION_MAP(menu_actions),
 					    name);
 	return action;
 }
@@ -197,7 +215,7 @@ void mainwin_menu_add(const gchar * name, guint menu, guint item,
 		action = g_simple_action_new(name, NULL);
 	g_signal_connect(action, "activate", activate,
 			 MAINWIN_MENU_ITEM(menu, item));
-	g_action_map_add_action(G_ACTION_MAP(mainwin_menu_actions),
+	g_action_map_add_action(G_ACTION_MAP(menu_actions),
 				G_ACTION(action));
 	g_object_unref(action);
 }
@@ -269,11 +287,11 @@ static gboolean mainwin_accelerator_cb(GtkWidget * widget, GVariant * args,
 	const MainwinAccel *accel = data;
 	const gchar *name = accel->action;
 
-	if (!mainwin_menu_actions)
+	if (!menu_actions)
 		return TRUE;
 	if (!strncmp(name, "mw.", 3))
 		name += 3;
-	g_action_group_activate_action(G_ACTION_GROUP(mainwin_menu_actions),
+	g_action_group_activate_action(G_ACTION_GROUP(menu_actions),
 				       name,
 				       accel->target >= 0 ?
 				       g_variant_new_int32(accel->target) :

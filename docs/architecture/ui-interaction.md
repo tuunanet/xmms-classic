@@ -16,7 +16,7 @@ Primary sources:
 
 | Area | Files |
 | --- | --- |
-| Main window & global config | [`xmms/mainwin_window.c`](../../xmms/mainwin_window.c), [`xmms/mainwin_config.c`](../../xmms/mainwin_config.c), [`xmms/main.c`](../../xmms/main.c), [`xmms/main.h`](../../xmms/main.h) |
+| Main window & global config | [`xmms/mainwin_window.c`](../../xmms/mainwin_window.c), `mainwin_view.c`, `mainwin_controls.c`, `mainwin_volume.c`, `mainwin_menu.c`, [`xmms/mainwin_config.c`](../../xmms/mainwin_config.c), [`xmms/main.c`](../../xmms/main.c), [`xmms/main.h`](../../xmms/main.h) |
 | Custom skinned widgets | [`xmms/widget.h`](../../xmms/widget.h), `pbutton.c`, `hslider.c`, … |
 | Playlist window | [`xmms/playlistwin.c`](../../xmms/playlistwin.c) and `playlistwin_content.c`, `playlistwin_input.c`, `playlistwin_dialogs.c`, `playlistwin_menu.c`, `playlistwin_delete.c` |
 | Playlist model | [`xmms/playlist.c`](../../xmms/playlist.c) and `playlist_playback.c`, `playlist_load.c`, `playlist_sort.c`, `playlist_info.c`, `playlist_api.c` |
@@ -123,7 +123,7 @@ several plain GTK dialogs handle configuration.
 ```mermaid
 flowchart LR
     subgraph Skinned["Skinned / WinAmp-compatible"]
-        MW[mainwin<br/>mainwin_window.c]
+        MW[mainwin<br/>mainwin_window.c + view/control modules]
         PW[playlistwin<br/>playlistwin.c + view modules]
         EQ[equalizerwin<br/>equalizer.c + window/preset modules]
     end
@@ -244,7 +244,7 @@ flowchart TB
 | Widget list | Hit-testing + draw callbacks | `widget.c` / `widget.h` |
 | Controls | Buttons, sliders, text, built-in vis | `pbutton.c`, `hslider.c`, `textbox.c`, `vis.c`, … |
 | Skin | Bitmaps, colors, window shapes | `skin.c`, `bmp.c`, `defskin/` |
-| Callbacks | `void (*)(void)` or small helpers | end of each control’s create site in `mainwin_create.c` |
+| Callbacks | `void (*)(void)` or small helpers | end of each control’s create site in `mainwin_controls.c`, `mainwin_view.c`, or `mainwin_menu.c` |
 
 Example (conceptual): the Play button is created roughly as “a `PButton` on
 `mainwin_wlist` at skin coords …, callback `mainwin_play_pushed`.” The skin
@@ -356,7 +356,7 @@ sequenceDiagram
     MW->>EQ: mirror volume slider UI
 ```
 
-Balance works the same way: UI math in `mainwin_controls.c`, device control via
+Balance works the same way: UI math in `mainwin_volume.c`, device control via
 `input_set_volume`.
 
 ### 5.3 User moves an EQ slider
@@ -552,7 +552,7 @@ A simplified startup order when reading `main.c`:
 | Want to change… | Start in |
 | --- | --- |
 | Play/pause/stop buttons | `mainwin_controls.c` callbacks → `playlist.c` / `input.c` |
-| Title scroll / time display | `mainwin_window.c` + `textbox.c` + `idle_func` in `mainwin_idle.c` |
+| Title scroll / time display | `mainwin_view.c` + `textbox.c` + `idle_func` in `mainwin_idle.c` |
 | Playlist look & selection | `playlistwin.c`, `playlist_list.c` |
 | Playlist data structure | `playlist.c` |
 | EQ sliders | `equalizer_window.c`, `eq_slider.c` |

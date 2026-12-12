@@ -79,6 +79,8 @@ mainwin_controls.c mainwin_controls.h \
 mainwin_menu_cb.c mainwin_menu_cb.h \
 mainwin_icons.c mainwin_icons.h \
 mainwin_create.c mainwin_create.h \
+mainwin_view.c mainwin_view.h \
+mainwin_volume.c mainwin_volume.h \
 mainwin_idle.c mainwin_idle.h \
 cmdline.c cmdline.h \
 gtk_mcp.c \
