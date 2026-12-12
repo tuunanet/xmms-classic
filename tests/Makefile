@@ -6,15 +6,16 @@ CPPFLAGS += -I$(top_builddir) -I$(top_builddir)/xmms -I$(top_srcdir) -I$(top_src
 override CFLAGS += $(shell pkg-config --cflags gtk4)
 LDLIBS += $(shell pkg-config --libs gtk4)
 
-.PHONY: check clean test-bare-launch test-c-lint test-comment-guard test-file-length-guard test-intl-generated-sources test-package-recipes test-plugin-linkage test-release-tools test-eq-presets-isolation test-vis-redraw
+.PHONY: check clean test-bare-launch test-c-lint test-comment-guard test-file-length-guard test-intl-generated-sources test-package-recipes test-plugin-linkage test-release-tools test-eq-presets-isolation test-eq-preset-incomplete test-vis-redraw
 
-check: test-bare-launch test-xentry test-util-header test-output-core test-filebrowser test-font-load test-equalizer-presets test-equalizer-window test-prefplugin test-eq-presets-isolation test-bitmap-font test-playlist-font-scale test-popup-position test-popup-interaction test-save-dialog test-menu-popup test-keyboard-shortcuts test-pluginenum test-outputplugin test-output-pacing test-alsa-pcm-state test-alsa-volume test-mpg123-file-duration test-mpg123-fileinfo test-mpg123-stream-position test-hidpi-scale test-hidpi-startup test-dock-resnap test-playlist-wheel test-skinnedwin-layout test-app-icon test-golden-parity test-charset-repair test-playlist-model test-text-filter test-ctrlproto test-vis-redraw test-c-lint test-comment-guard test-file-length-guard test-intl-generated-sources test-package-recipes test-plugin-linkage test-release-tools
+check: test-bare-launch test-xentry test-util-header test-output-core test-filebrowser test-font-load test-equalizer-presets test-eq-preset-incomplete test-equalizer-window test-prefplugin test-eq-presets-isolation test-bitmap-font test-playlist-font-scale test-popup-position test-popup-interaction test-save-dialog test-menu-popup test-keyboard-shortcuts test-pluginenum test-outputplugin test-output-pacing test-alsa-pcm-state test-alsa-volume test-mpg123-file-duration test-mpg123-fileinfo test-mpg123-stream-position test-hidpi-scale test-hidpi-startup test-dock-resnap test-playlist-wheel test-skinnedwin-layout test-app-icon test-golden-parity test-charset-repair test-playlist-model test-text-filter test-ctrlproto test-vis-redraw test-c-lint test-comment-guard test-file-length-guard test-intl-generated-sources test-package-recipes test-plugin-linkage test-release-tools
 	./test-xentry
 	./test-util-header
 	./test-output-core
 	./test-filebrowser
 	./test-font-load
 	./test-equalizer-presets
+	./test-eq-preset-incomplete
 	./test-equalizer-window
 	./test-prefplugin
 	./test-bitmap-font
@@ -67,6 +68,9 @@ test-font-load: $(srcdir)/test-font-load.c $(top_srcdir)/xmms/util_font.c $(top_
 
 test-equalizer-presets: $(srcdir)/test-equalizer-presets.c $(top_srcdir)/xmms/eq_presets.c $(top_srcdir)/xmms/eq_presets.h $(top_srcdir)/libxmms/configfile.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-equalizer-presets.c $(top_srcdir)/xmms/eq_presets.c $(top_srcdir)/libxmms/configfile.c $(LDLIBS)
+
+test-eq-preset-incomplete: $(srcdir)/test-eq-preset-incomplete.c $(top_srcdir)/xmms/eq_presets.c $(top_srcdir)/xmms/eq_presets.h $(top_srcdir)/libxmms/configfile.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(srcdir)/test-eq-preset-incomplete.c $(top_srcdir)/xmms/eq_presets.c $(top_srcdir)/libxmms/configfile.c $(LDLIBS)
 
 test-equalizer-window: override CFLAGS += -ffunction-sections -fdata-sections
 test-equalizer-window: LDFLAGS += -Wl,--gc-sections
@@ -253,4 +257,4 @@ test-release-tools:
 	$(srcdir)/test-release-tools.sh $(top_srcdir)
 
 clean:
-	rm -rf test-xentry test-util-header test-output-core test-filebrowser test-font-load test-equalizer-presets test-equalizer-window test-prefplugin test-bitmap-font test-playlist-font-scale test-popup-position test-popup-interaction test-save-dialog mini-wm test-menu-popup test-keyboard-shortcuts test-pluginenum test-outputplugin test-output-pacing test-alsa-pcm-state test-alsa-volume test-mpg123-file-duration test-mpg123-fileinfo test-mpg123-stream-position test-hidpi-scale test-hidpi-startup test-dock-resnap test-playlist-wheel test-skinnedwin-layout test-app-icon test-golden-parity test-charset-repair test-playlist-model test-text-filter test-ctrlproto test-vis-redraw test-plugins test-outputplugin-plugins
+	rm -rf test-xentry test-util-header test-output-core test-filebrowser test-font-load test-equalizer-presets test-eq-preset-incomplete test-equalizer-window test-prefplugin test-bitmap-font test-playlist-font-scale test-popup-position test-popup-interaction test-save-dialog mini-wm test-menu-popup test-keyboard-shortcuts test-pluginenum test-outputplugin test-output-pacing test-alsa-pcm-state test-alsa-volume test-mpg123-file-duration test-mpg123-fileinfo test-mpg123-stream-position test-hidpi-scale test-hidpi-startup test-dock-resnap test-playlist-wheel test-skinnedwin-layout test-app-icon test-golden-parity test-charset-repair test-playlist-model test-text-filter test-ctrlproto test-vis-redraw test-plugins test-outputplugin-plugins

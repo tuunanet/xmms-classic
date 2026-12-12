@@ -82,7 +82,7 @@ static GList *eqp_read_preset_file(const gchar * fname)
 		g_snprintf(section, sizeof (section), "Preset%d", p++);
 		if (xmms_cfg_read_string(cfgfile, "Presets", section, &name))
 		{
-			preset = g_malloc(sizeof (EqPreset));
+			preset = g_malloc0(sizeof (EqPreset));
 			preset->name = name;
 			xmms_cfg_read_float(cfgfile, name, "Preamp",
 					    &preset->preamp);

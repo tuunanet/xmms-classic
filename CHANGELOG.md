@@ -71,6 +71,10 @@ for XMMS Classic.
   `X Multimedia System` desktop-comment string in `main.c`.
 
 ### Fixed
+- Equalizer presets no longer load random preamp and band values from an
+  incomplete `~/.xmms/eq.preset` or `eq.auto_preset`. The reader allocated
+  the preset before filling only the keys present in the file, so a truncated
+  file left the missing fields undefined; they now read as 0 dB.
 - The main-window spectrum analyzer and the shaded VU meter no longer
   freeze between repaints. Their draw path painted the window surface
   without marking the widget for redraw, so GTK4 kept showing the last
