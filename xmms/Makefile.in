@@ -81,7 +81,8 @@ am_xmms_OBJECTS = bmp.$(OBJEXT) skin.$(OBJEXT) \
 	mainwin_list.$(OBJEXT) mainwin_jtf.$(OBJEXT) \
 	mainwin_queue.$(OBJEXT) mainwin_controls.$(OBJEXT) \
 	mainwin_menu_cb.$(OBJEXT) mainwin_icons.$(OBJEXT) \
-	mainwin_create.$(OBJEXT) mainwin_idle.$(OBJEXT) cmdline.$(OBJEXT) \
+	mainwin_create.$(OBJEXT) mainwin_view.$(OBJEXT) \
+	mainwin_volume.$(OBJEXT) mainwin_idle.$(OBJEXT) cmdline.$(OBJEXT) \
 	gtk_mcp.$(OBJEXT) skinwin.$(OBJEXT) prefplugin.$(OBJEXT) \
 	prefplugin_adapters.$(OBJEXT) prefs_options.$(OBJEXT) \
 	prefswin.$(OBJEXT) \
@@ -409,6 +410,8 @@ mainwin_controls.c mainwin_controls.h \
 mainwin_menu_cb.c mainwin_menu_cb.h \
 mainwin_icons.c mainwin_icons.h \
 mainwin_create.c mainwin_create.h \
+mainwin_view.c mainwin_view.h \
+mainwin_volume.c mainwin_volume.h \
 mainwin_idle.c mainwin_idle.h \
 cmdline.c cmdline.h \
 gtk_mcp.c \
@@ -577,6 +580,8 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/mainwin_menu_build.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/mainwin_menu_cb.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/mainwin_queue.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/mainwin_view.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/mainwin_volume.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/mainwin_window.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/menurow.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/mkdtemp.Po@am__quote@

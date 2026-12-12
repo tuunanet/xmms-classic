@@ -157,7 +157,7 @@ void mainwin_press(GtkWidget * widget, WidgetEvent * event, gpointer callback_da
 	{
 		if (inside_widget(event->x, event->y, mainwin_info))
 		{
-			util_menu_popup(mainwin_songname_menu,
+			util_menu_popup(mainwin_songname_menu_model(),
 					event->x_root, event->y_root);
 		}
 		else if (inside_widget(event->x, event->y, mainwin_vis) ||
@@ -176,8 +176,7 @@ void mainwin_press(GtkWidget * widget, WidgetEvent * event, gpointer callback_da
 	{
 		if ((event->x > 35 && event->x < 100 &&
 		     event->y > 25 && event->y < 40) ||
-		    inside_widget(event->x, event->y, mainwin_stime_min) ||
-		    inside_widget(event->x, event->y, mainwin_stime_sec))
+		    mainwin_view_shaded_time_inside(event->x, event->y))
 		{
 			if (cfg.timer_mode == TIMER_ELAPSED)
 				set_timer_mode(TIMER_REMAINING);

@@ -23,6 +23,9 @@
 
 #include "xmms.h"
 
+void mainwin_menu_create_row(void);
+GSimpleActionGroup *mainwin_menu_action_group(void);
+void mainwin_menu_set_action_group(GSimpleActionGroup *group);
 void mainwin_menu_plain_cb(GSimpleAction * action, GVariant * parameter,
 			   gpointer data);
 void mainwin_menu_append(GMenu * menu, const gchar * label,

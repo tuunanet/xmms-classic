@@ -49,7 +49,7 @@ static void output_failed(void)
 gint idle_func(gpointer data)
 {
 	gint time, t, length;
-	gchar stime_prefix, *tmp;
+	gchar stime_prefix;
 	static gboolean waiting = FALSE;
 	static gint count = 0;
 
@@ -74,18 +74,17 @@ gint idle_func(gpointer data)
 				}
 				timeleft = cfg.pause_between_songs_time -
 					(gint)g_timer_elapsed(pause_timer, NULL);
-				number_set_number(mainwin_10min_num, timeleft / 600);
-				number_set_number(mainwin_min_num, (timeleft / 60) % 10);
-				number_set_number(mainwin_10sec_num, (timeleft / 10) % 6);
-				number_set_number(mainwin_sec_num, timeleft % 10);
-				if (!mainwin_sposition->hs_pressed)
+				mainwin_view_set_countdown_numbers(timeleft / 600,
+								   (timeleft / 60) % 10,
+								   (timeleft / 10) % 6,
+								   timeleft % 10);
+				if (!mainwin_controls_shaded_progress_pressed())
 				{
-					char temp[3];
+					char min[3], sec[3];
 
-					sprintf(temp,"%2.2d", timeleft / 60);
-					textbox_set_text(mainwin_stime_min, temp);
-					sprintf(temp,"%2.2d", timeleft % 60);
-					textbox_set_text(mainwin_stime_sec, temp);
+					sprintf(min,"%2.2d", timeleft / 60);
+					sprintf(sec,"%2.2d", timeleft % 60);
+					mainwin_view_set_shaded_time_text(min, sec);
 				}
 
 				playlistwin_set_time(timeleft*1000, 0, TIMER_ELAPSED);
@@ -106,6 +105,8 @@ gint idle_func(gpointer data)
 		}
 		else
 		{
+			gint minus = 10, ten_min, min, ten_sec, sec;
+
 			length = playlist_get_current_length();
 			playlistwin_set_time(time, length, cfg.timer_mode);
 			input_update_vis(time);
@@ -114,20 +115,18 @@ gint idle_func(gpointer data)
 			{
 				if (length != -1)
 				{
-					number_set_number(mainwin_minus_num, 11);
+					minus = 11;
 					t = length - time;
 					stime_prefix = '-';
 				}
 				else
 				{
-					number_set_number(mainwin_minus_num, 10);
 					t = time;
 					stime_prefix = ' ';
 				}
 			}
 			else
 			{
-				number_set_number(mainwin_minus_num, 10);
 				t = time;
 				stime_prefix = ' ';
 			}
@@ -137,32 +136,29 @@ gint idle_func(gpointer data)
 			{
 				if (t >= 100 * 60)
 					t /= 60;
-				number_set_number(mainwin_10min_num, t / 600);
-				number_set_number(mainwin_min_num, (t / 60) % 10);
-				number_set_number(mainwin_10sec_num, (t / 10) % 6);
-				number_set_number(mainwin_sec_num, t % 10);
+				ten_min = t / 600;
+				min = (t / 60) % 10;
+				ten_sec = (t / 10) % 6;
+				sec = t % 10;
 			}
 			else
 			{
 				if ( ((t/(100*60)) % 10) > 0 )
-				{
-					number_set_number(mainwin_minus_num, (t / (100 * 60)) % 10);
-				}
-				number_set_number(mainwin_10min_num, (t / (10 * 60)) % 10);
-				number_set_number(mainwin_min_num, (t / 60) % 10);
-				number_set_number(mainwin_10sec_num, (t / 10) % 6);
-				number_set_number(mainwin_sec_num, t % 10);
+					minus = (t / (100 * 60)) % 10;
+				ten_min = (t / (10 * 60)) % 10;
+				min = (t / 60) % 10;
+				ten_sec = (t / 10) % 6;
+				sec = t % 10;
 			}
+			mainwin_view_set_time_numbers(minus, ten_min, min, ten_sec, sec);
 
-			if (!mainwin_sposition->hs_pressed)
+			if (!mainwin_controls_shaded_progress_pressed())
 			{
-				tmp = g_strdup_printf("%c%2.2d", stime_prefix, t / 60);
-				textbox_set_text(mainwin_stime_min, tmp);
-				g_free(tmp);
+				gchar tmin[16], tsec[16];
 
-				tmp = g_strdup_printf("%2.2d", t % 60);
-				textbox_set_text(mainwin_stime_sec, tmp);
-				g_free(tmp);
+				sprintf(tmin, "%c%2.2d", stime_prefix, t / 60);
+				sprintf(tsec, "%2.2d", t % 60);
+				mainwin_view_set_shaded_time_text(tmin, tsec);
 			}
 
 			time /= 1000;
@@ -170,21 +166,13 @@ gint idle_func(gpointer data)
 			if (length > 0)
 			{
 				if (time > length)
-				{
-					hslider_set_position(mainwin_position, 219);
-					hslider_set_position(mainwin_sposition, 13);
-				}
+					mainwin_controls_set_progress(219, 13);
 				else
-				{
-					hslider_set_position(mainwin_position, (time * 219) / length);
-					hslider_set_position(mainwin_sposition, ((time * 12) / length) + 1);
-				}
+					mainwin_controls_set_progress((time * 219) / length,
+								      ((time * 12) / length) + 1);
 			}
 			else
-			{
-				hslider_set_position(mainwin_position, 0);
-				hslider_set_position(mainwin_sposition, 1);
-			}
+				mainwin_controls_set_progress(0, 1);
 		}
 
 		if(time != -1)

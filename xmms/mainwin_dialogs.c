@@ -20,6 +20,10 @@
 
 #include "main_internal.h"
 
+static GtkWidget *mainwin_jtt = NULL;
+static GtkWidget *mainwin_url_window = NULL;
+static GtkWidget *mainwin_dir_browser = NULL;
+
 void mainwin_jump_to_time_cb(GtkWidget * widget, GtkWidget * entry)
 {
 	guint min = 0, sec = 0, params, time;

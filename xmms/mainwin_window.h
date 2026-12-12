@@ -38,9 +38,7 @@ void mainwin_menubtn_cb(void);
 void mainwin_minimize_cb(void);
 void mainwin_destroy(GtkWidget * widget, gpointer data);
 void draw_mainwin_titlebar(int focus);
-void mainwin_update_song_info(void);
 void mainwin_restore_background(gint x, gint y, gint width, gint height);
-gboolean mainwin_view_inside(gint x, gint y);
 gboolean mainwin_drop(GtkDropTarget * target, const GValue * value,
 		      gdouble x, gdouble y, gpointer user_data);
 

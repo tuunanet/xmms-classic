@@ -23,19 +23,26 @@
 
 #include "xmms.h"
 
+void mainwin_controls_create_transport(void);
+void mainwin_controls_create_shaded_transport(void);
+void mainwin_controls_create_toggles(void);
+void mainwin_controls_create_sliders(void);
+void mainwin_controls_create_progress(void);
+HSlider *mainwin_controls_volume_slider(void);
+HSlider *mainwin_controls_balance_slider(void);
+void mainwin_controls_set_shaded(gboolean shaded);
+void mainwin_controls_set_progress(gint position, gint shaded_position);
+gboolean mainwin_controls_shaded_progress_pressed(void);
+void mainwin_controls_set_progress_visible(gboolean position_visible,
+					   gboolean shaded_visible);
+void mainwin_controls_reset_progress(void);
+
 gint mainwin_spos_frame_cb(gint pos);
 void mainwin_spos_motion_cb(gint pos);
 void mainwin_spos_release_cb(gint pos);
 void mainwin_position_motioncb(gint pos);
 void mainwin_position_releasecb(gint pos);
-gint mainwin_volume_framecb(gint pos);
-void mainwin_volume_motioncb(gint pos);
-void mainwin_volume_releasecb(gint pos);
-gint mainwin_balance_framecb(gint pos);
-void mainwin_balance_motioncb(gint pos);
-void mainwin_balance_releasecb(gint pos);
 void mainwin_pl_pushed(gboolean toggled);
-void read_volume(gint when);
 gboolean mainwin_controls_inside(gint x, gint y);
 
 

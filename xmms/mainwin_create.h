@@ -26,6 +26,7 @@
 void create_popups(void);
 void mainwin_create(void);
 void mainwin_recreate(void);
+GtkWidget *mainwin_area_widget(void);
 
 
 #endif /* XMMS_MAINWIN_CREATE_H */
