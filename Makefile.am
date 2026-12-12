@@ -64,6 +64,7 @@ EXTRA_DIST = \
 	tests/test-vis-redraw.c \
 	tests/test-playlist-model.c \
 	tests/test-equalizer-presets.c \
+	tests/test-eq-preset-incomplete.c \
 	tests/test-equalizer-window.c \
 	tests/test-filebrowser.c \
 	tests/test-font-load.c \
