@@ -101,7 +101,7 @@ void vis_timeout_func(Vis * vis, guchar * data)
 	{
 		if (!vis->vs_refresh_delay)
 		{
-			vis_draw((Widget *) vis);
+			draw_widget(&vis->vs_widget);
 			vis->vs_refresh_delay = vis_redraw_delays[cfg.vis_refresh];
 
 		}
@@ -278,6 +278,7 @@ Vis *create_vis(GList ** wlist, cairo_surface_t * parent, gint x, gint y, gint w
 	vis->vs_widget.width = width;
 	vis->vs_widget.height = 16;
 	vis->vs_widget.visible = 1;
+	vis->vs_widget.draw = vis_draw;
 	add_widget(wlist, vis);
 	return vis;
 }

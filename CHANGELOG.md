@@ -71,6 +71,11 @@ for XMMS Classic.
   `X Multimedia System` desktop-comment string in `main.c`.
 
 ### Fixed
+- The main-window spectrum analyzer and the shaded VU meter no longer
+  freeze between repaints. Their draw path painted the window surface
+  without marking the widget for redraw, so GTK4 kept showing the last
+  frame until another widget forced a repaint. They now queue a redraw on
+  every update, and the three shaded main-window baselines are refreshed.
 - Skinned window sizes on scaled X11 displays: `gtk_window_set_default_size()`
   and `widget_surface_paint()` take logical pixels, while the skin geometry,
   the X shape mask and the raw X resize calls are all in device pixels. A
