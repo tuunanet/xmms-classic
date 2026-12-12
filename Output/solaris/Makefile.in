@@ -55,10 +55,12 @@ am__strip_dir = `echo $$p | sed -e 's|^.*/||'`;
 am__installdirs = "$(DESTDIR)$(libdir)"
 libLTLIBRARIES_INSTALL = $(INSTALL)
 LTLIBRARIES = $(lib_LTLIBRARIES)
-libSolaris_la_LIBADD =
+libSolaris_la_LIBADD = ../core/liboutputcore.la @PTHREAD_LIBS@
+libSolaris_la_DEPENDENCIES = ../core/liboutputcore.la
 am__libSolaris_la_SOURCES_DIST = Sun.c Sun.h about.c configure.c \
-	init.c audio.c
-am__objects_1 = Sun.lo about.lo configure.lo init.lo audio.lo
+	init.c audio.c cards.c cards.h device.c device.h
+am__objects_1 = Sun.lo about.lo configure.lo init.lo audio.lo cards.lo \
+	device.lo
 @HAVE_SOLARIS_TRUE@am__objects_2 = $(am__objects_1)
 am_libSolaris_la_OBJECTS = $(am__objects_2)
 libSolaris_la_OBJECTS = $(am_libSolaris_la_OBJECTS)
@@ -288,7 +290,9 @@ Sun.c Sun.h \
 about.c \
 configure.c \
 init.c \
-audio.c
+audio.c \
+cards.c cards.h \
+device.c device.h
 
 @HAVE_SOLARIS_FALSE@solarislib = 
 @HAVE_SOLARIS_TRUE@solarislib = libSolaris.la
@@ -298,7 +302,7 @@ EXTRA_DIST = $(solarissources) README.solaris
 lib_LTLIBRARIES = $(solarislib)
 libSolaris_la_LDFLAGS = @PLUGIN_LDFLAGS@
 libSolaris_la_SOURCES = $(solarisbuildsources)
-INCLUDES = @GTK_CFLAGS@ -I$(top_builddir)/intl -I$(top_srcdir)
+INCLUDES = @GTK_CFLAGS@ -I$(top_builddir)/intl -I$(top_srcdir) -I$(top_srcdir)/Output/core
 all: all-am
 
 .SUFFIXES:
@@ -371,6 +375,8 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/Sun.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/about.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/audio.Plo@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/cards.Plo@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/device.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/configure.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/init.Plo@am__quote@
 

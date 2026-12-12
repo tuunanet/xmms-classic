@@ -262,7 +262,7 @@ sysconfdir = @sysconfdir@
 target_alias = @target_alias@
 xmmsdir = @xmmsdir@
 ALL_PLUGINS = OSS esd disk_writer solaris sun alsa
-SUBDIRS = @OUTPUT_PLUGINS@
+SUBDIRS = core @OUTPUT_PLUGINS@
 all: all-recursive
 
 .SUFFIXES:

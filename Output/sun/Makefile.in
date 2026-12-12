@@ -55,9 +55,9 @@ am__strip_dir = `echo $$p | sed -e 's|^.*/||'`;
 am__installdirs = "$(DESTDIR)$(libdir)"
 libLTLIBRARIES_INSTALL = $(INSTALL)
 LTLIBRARIES = $(lib_LTLIBRARIES)
-libsun_la_DEPENDENCIES =
+libsun_la_DEPENDENCIES = ../core/liboutputcore.la
 am__libsun_la_SOURCES_DIST = sun.c sun.h audio.c convert.c mixer.c \
-	mixer.h configure.c about.c resample.h
+	mixer.h configure.c about.c
 @HAVE_SUN_TRUE@am__objects_1 = sun.lo audio.lo convert.lo mixer.lo \
 @HAVE_SUN_TRUE@	configure.lo about.lo
 am_libsun_la_OBJECTS = $(am__objects_1)
@@ -293,14 +293,12 @@ xmmsdir = @xmmsdir@
 @HAVE_SUN_TRUE@		mixer.c	    \
 @HAVE_SUN_TRUE@		mixer.h     \
 @HAVE_SUN_TRUE@		configure.c \
-@HAVE_SUN_TRUE@		about.c     \
-@HAVE_SUN_TRUE@		resample.h
-
-EXTRA_DIST = sun.c sun.h audio.c convert.c mixer.c mixer.h configure.c about.c resample.h
+@HAVE_SUN_TRUE@		about.c
+EXTRA_DIST = sun.c sun.h audio.c convert.c mixer.c mixer.h configure.c about.c
 lib_LTLIBRARIES = $(sunltlibs)
-INCLUDES = @GTK_CFLAGS@ -I$(top_builddir)/intl -I$(top_srcdir)
+INCLUDES = @GTK_CFLAGS@ -I$(top_builddir)/intl -I$(top_srcdir) -I$(top_srcdir)/Output/core
 libsun_la_LDFLAGS = @PLUGIN_LDFLAGS@
-libsun_la_LIBADD = @GTK_LIBS@ @PTHREAD_LIBS@
+libsun_la_LIBADD = ../core/liboutputcore.la @GTK_LIBS@ @PTHREAD_LIBS@
 libsun_la_SOURCES = $(sunsources)
 all: all-am
 

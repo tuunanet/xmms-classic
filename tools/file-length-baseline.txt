@@ -21,12 +21,8 @@ Input/vorbis/fileinfo.c	1090
 Input/vorbis/http.c	688
 Input/vorbis/vorbis.c	792
 Input/wav/wav.c	620
-Output/OSS/audio.c	691
 Output/OSS/soundcard.h	1285
-Output/alsa/audio.c	1146
 Output/alsa/configure.c	573
-Output/solaris/audio.c	824
-Output/sun/audio.c	561
 Output/sun/configure.c	647
 Visualization/opengl_spectrum/opengl_spectrum.c	532
 libxmms/dirbrowser.c	641

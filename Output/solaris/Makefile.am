@@ -3,7 +3,9 @@ Sun.c Sun.h \
 about.c \
 configure.c \
 init.c \
-audio.c
+audio.c \
+cards.c cards.h \
+device.c device.h
 
 if HAVE_SOLARIS
 
@@ -22,5 +24,6 @@ EXTRA_DIST = $(solarissources) README.solaris
 lib_LTLIBRARIES = $(solarislib)
 libSolaris_la_LDFLAGS = @PLUGIN_LDFLAGS@
 libdir = $(plugindir)/$(OUTPUT_PLUGIN_DIR)
+libSolaris_la_LIBADD = ../core/liboutputcore.la @PTHREAD_LIBS@
 libSolaris_la_SOURCES = $(solarisbuildsources)
-INCLUDES = @GTK_CFLAGS@ -I$(top_builddir)/intl -I$(top_srcdir)
+INCLUDES = @GTK_CFLAGS@ -I$(top_builddir)/intl -I$(top_srcdir) -I$(top_srcdir)/Output/core
