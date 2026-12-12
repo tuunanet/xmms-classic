@@ -86,7 +86,8 @@ def working_tree_code_paths():
         return [p for p in out.decode('latin-1').split('\x00') if p]
     paths = []
     for root, dirs, files in os.walk('.'):
-        dirs[:] = [d for d in dirs if d != '.git']
+        # distcheck builds in _build/; its generated config.h is not source.
+        dirs[:] = [d for d in dirs if d not in ('.git', '_build')]
         for name in files:
             rel = os.path.relpath(os.path.join(root, name), '.')
             if is_code_path(rel):
