@@ -18,7 +18,7 @@ Primary implementation sources:
 | BMP decoder | [`xmms/bmp.c`](../../xmms/bmp.c) |
 | Default embedded skin | [`xmms/defskin/`](../../xmms/defskin) (XPM fallbacks) |
 | Main window sampling | [`xmms/mainwin_create.c`](../../xmms/mainwin_create.c) (`mainwin_create_widgets`) |
-| Playlist / EQ sampling | [`xmms/playlistwin.c`](../../xmms/playlistwin.c), [`xmms/equalizer.c`](../../xmms/equalizer.c) |
+| Playlist / EQ sampling | [`xmms/playlistwin.c`](../../xmms/playlistwin.c), [`xmms/equalizer_window.c`](../../xmms/equalizer_window.c) |
 | User install paths | [manual §2.3](../manual.md#23-skin-installation) |
 
 ---

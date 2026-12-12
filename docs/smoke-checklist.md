@@ -88,7 +88,7 @@ first, because each had been mistaken for an app defect: submenu
 snapshots were taken *after* the row click (and GTK4 submenus open in
 place, so no new window ever appears - v2's new-window detection could
 not see them at all); the presets button was clicked 2 skin px past its
-right edge (x261 vs the button's 217-260 in `equalizer.c`), so the
+right edge (x261 vs the button's 217-260 in `equalizer_window.c`), so the
 presets menu never opened; and the queue step parsed the title with a
 quote-anchored pattern that cannot match the real
 `"XMMS - 1. track-a.wav"` format. One app defect was also found and

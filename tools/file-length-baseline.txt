@@ -38,7 +38,6 @@ xmms/bitmapfont.c	1270
 xmms/bmp.c	625
 xmms/controlsocket.c	716
 xmms/dock.c	766
-xmms/equalizer.c	1825
 xmms/fullscreen.c	539
 xmms/getopt.c	727
 xmms/input.c	586

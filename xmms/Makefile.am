@@ -90,7 +90,14 @@ playlistwin_input.c \
 playlistwin_dialogs.c \
 playlistwin_menu.c \
 playlistwin_delete.c \
+eq_presets.c eq_presets.h \
+eq_presets_ui.c eq_presets_ui.h \
+eq_presets_dialog.c eq_presets_dialog.h \
+eq_configure.c eq_configure.h \
 equalizer.c equalizer.h \
+equalizer_internal.h \
+equalizer_window.c \
+equalizer_keys.c \
 hints.c hints.h \
 about.c about.h \
 sm.c sm.h \

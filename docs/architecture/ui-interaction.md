@@ -21,7 +21,7 @@ Primary sources:
 | Playlist window | [`xmms/playlistwin.c`](../../xmms/playlistwin.c) and `playlistwin_content.c`, `playlistwin_input.c`, `playlistwin_dialogs.c`, `playlistwin_menu.c`, `playlistwin_delete.c` |
 | Playlist model | [`xmms/playlist.c`](../../xmms/playlist.c) and `playlist_playback.c`, `playlist_load.c`, `playlist_sort.c`, `playlist_info.c`, `playlist_api.c` |
 | Model to view updates | [`xmms/playlist_notify.c`](../../xmms/playlist_notify.c) |
-| Equalizer window | [`xmms/equalizer.c`](../../xmms/equalizer.c) |
+| Equalizer window | [`xmms/equalizer.c`](../../xmms/equalizer.c) and `equalizer_window.c`, `equalizer_keys.c`, `eq_presets*.c`, `eq_configure.c` |
 | Preferences | [`xmms/prefswin.c`](../../xmms/prefswin.c) |
 | Skins | [`xmms/skin.c`](../../xmms/skin.c) |
 | Window docking | [`xmms/dock.c`](../../xmms/dock.c) |
@@ -125,7 +125,7 @@ flowchart LR
     subgraph Skinned["Skinned / WinAmp-compatible"]
         MW[mainwin<br/>mainwin_window.c]
         PW[playlistwin<br/>playlistwin.c + view modules]
-        EQ[equalizerwin<br/>equalizer.c]
+        EQ[equalizerwin<br/>equalizer.c + window/preset modules]
     end
 
     subgraph Dialogs["Mostly stock GTK dialogs"]
@@ -240,7 +240,7 @@ flowchart TB
 
 | Layer | What it is | Where to look |
 | --- | --- | --- |
-| GTK shell | `GtkWindow`, gesture/controller events, menus (`GMenu` + `GSimpleActionGroup`) | `mainwin_*.c`, `playlistwin.c`, `equalizer.c` |
+| GTK shell | `GtkWindow`, gesture/controller events, menus (`GMenu` + `GSimpleActionGroup`) | `mainwin_*.c`, `playlistwin.c`, `equalizer.c`, `eq_presets_ui.c` |
 | Widget list | Hit-testing + draw callbacks | `widget.c` / `widget.h` |
 | Controls | Buttons, sliders, text, built-in vis | `pbutton.c`, `hslider.c`, `textbox.c`, `vis.c`, … |
 | Skin | Bitmaps, colors, window shapes | `skin.c`, `bmp.c`, `defskin/` |
@@ -549,7 +549,7 @@ A simplified startup order when reading `main.c`:
 | Title scroll / time display | `mainwin_window.c` + `textbox.c` + `idle_func` in `mainwin_idle.c` |
 | Playlist look & selection | `playlistwin.c`, `playlist_list.c` |
 | Playlist data structure | `playlist.c` |
-| EQ sliders | `equalizer.c`, `eq_slider.c` |
+| EQ sliders | `equalizer_window.c`, `eq_slider.c` |
 | Skin loading | `skin.c`, `skinwin.c` |
 | Preferences / plugin enable | `prefswin.c` |
 | Built-in analyzer/scope | `vis.c`, `svis.c`, `visualization.c` |
