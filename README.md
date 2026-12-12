@@ -74,7 +74,6 @@ its dependency is missing:
 - libvorbis ≥ 1.0 enables the Ogg Vorbis input plugin.
 - libmikmod ≥ 3.1.5 enables the tracker-module input plugin.
 - OpenGL enables the OpenGL spectrum analyzer.
-- esound ≥ 0.2.8 enables the eSound output plugin, a legacy option.
 
 At run time the player needs an X11 display, which on Wayland means XWayland.
 Zipped skins need `unzip`, tar skins need `tar`, and the default bitmap fonts
@@ -125,16 +124,12 @@ The `Install path:` line at the end of its output says which.
 | Option | Effect |
 | --- | --- |
 | `--prefix=PATH` | Install under `PATH` |
-| `--disable-esd` | Skip the eSound output plugin |
-| `--disable-oss` | Skip the OSS output plugin |
 | `--disable-vorbis` | Skip the Ogg Vorbis input plugin |
 | `--disable-mikmod` | Skip the tracker-module input plugin |
 | `--disable-opengl` | Skip the OpenGL spectrum analyzer |
 | `--enable-one-plugin-dir` | Put all plugins in one directory instead of one per type |
 | `--disable-user-plugin-dir` | Ignore plugins in `~/.xmms/Plugins` |
 | `--with-cdda-device=PATH` | Default CD-ROM device for the CD audio plugin |
-| `--with-dev-dsp=PATH` | OSS audio device, `/dev/dsp` by default |
-| `--with-dev-mixer=PATH` | OSS mixer device, `/dev/mixer` by default |
 | `--enable-ipv6` | Enable IPv6 support |
 | `--enable-simd` | Use 3DNow! and MMX on x86 |
 
@@ -190,7 +185,7 @@ contain.
 | Type | Plugins |
 | --- | --- |
 | [Input](docs/manual.md#361-input-plugins) | MPEG layer 1/2/3, WAV, tone generator, CD audio (needs CD-ROM headers), Ogg Vorbis (libvorbis), tracker modules (libmikmod) |
-| [Output](docs/manual.md#362-output-plugins) | ALSA (libasound), OSS (needs an OSS device), Disk Writer, eSound (esound), Solaris (Solaris), BSD Sun (NetBSD and OpenBSD) |
+| [Output](docs/manual.md#362-output-plugins) | ALSA (libasound), Disk Writer |
 | [Effect](docs/manual.md#363-effect-plugins) | Echo, Extra Stereo, Voice Removal |
 | [General](docs/manual.md#364-general-plugins) | IRman Control, Joystick Control (needs Linux joystick headers), Song Change |
 | [Visualization](docs/manual.md#365-visualization-plugins) | Blur Scope, Simple Spectrum Analyzer, OpenGL Spectrum Analyzer (OpenGL) |
@@ -262,7 +257,7 @@ Report bugs and request features in the
 exploit details there; [SECURITY.md](SECURITY.md) explains how to report a
 vulnerability privately.
 
-Before you open a pull request, build with `./configure --disable-esd` and
+Before you open a pull request, build with `./configure` and
 `make -j"$(nproc)"` and run `make check`. User-visible changes belong under
 `Unreleased` in [CHANGELOG.md](CHANGELOG.md), and a change to the UI or to
 audio playback needs a manual test described in the request.

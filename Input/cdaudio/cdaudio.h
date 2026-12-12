@@ -38,10 +38,6 @@
 
 #include "cdinfo.h"
 
-#ifdef HAVE_OSS
-#include <Output/OSS/soundcard.h>
-#endif
-
 #ifdef HAVE_MNTENT_H
 #include <mntent.h>
 #endif
@@ -94,7 +90,7 @@ int read_audio_data(int fd, int pos, int num, void *buf);
 
 struct driveinfo {
 	char *device, *directory;
-	int mixer, oss_mixer;
+	int mixer;
 	gboolean valid;
 	int dae;
 };
@@ -141,7 +137,6 @@ extern CDDAConfig cdda_cfg;
 enum {
 	CDDA_MIXER_NONE,
 	CDDA_MIXER_DRIVE,
-	CDDA_MIXER_OSS,
 };
 
 enum {

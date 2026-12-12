@@ -35,7 +35,7 @@
 
 struct driveconfig {
 	GtkWidget *device, *directory;
-	GtkWidget *mixer_oss, *mixer_drive;
+	GtkWidget *mixer_drive;
 	GtkWidget *remove_button;
 	GtkWidget *dae;
 };
@@ -108,9 +108,7 @@ static void cdda_configurewin_ok_cb(GtkWidget * w, gpointer data)
 		else
 			drive->directory = g_strconcat(tmp, "/", NULL);
 
-		if (GET_TB(config->mixer_oss))
-			drive->mixer = CDDA_MIXER_OSS;
-		else if (GET_TB(config->mixer_drive))
+		if (GET_TB(config->mixer_drive))
 			drive->mixer = CDDA_MIXER_DRIVE;
 		else
 			drive->mixer = CDDA_MIXER_NONE;
@@ -118,9 +116,6 @@ static void cdda_configurewin_ok_cb(GtkWidget * w, gpointer data)
 			drive->dae = CDDA_READ_DAE;
 		else
 			drive->dae = CDDA_READ_ANALOG;
-#ifdef HAVE_OSS
-		drive->oss_mixer = SOUND_MIXER_CD;
-#endif
 
 		cdda_cfg.drives = g_list_append(cdda_cfg.drives, drive);
 	}
@@ -452,24 +447,14 @@ static GtkWidget* configurewin_add_drive(struct driveinfo *drive, void *nb)
 				   GTK_CHECK_BUTTON(volume_none));
 	xmms_box_pack_start(GTK_BOX(volume_box), d->mixer_drive, FALSE, 0);
 
-	d->mixer_oss = gtk_check_button_new_with_label(_("OSS mixer"));
-	gtk_check_button_set_group(GTK_CHECK_BUTTON(d->mixer_oss),
-				   GTK_CHECK_BUTTON(volume_none));
-	xmms_box_pack_start(GTK_BOX(volume_box), d->mixer_oss, FALSE, 0);
-
 	g_signal_connect(readmode_analog, "toggled",
 			   G_CALLBACK(toggle_set_sensitive_cb), volume_frame);
-#ifndef HAVE_OSS
-	gtk_widget_set_sensitive(d->mixer_oss, FALSE);
-#endif
 	if (drive)
 	{
 		gtk_editable_set_text(GTK_EDITABLE(d->device), drive->device);
 		gtk_editable_set_text(GTK_EDITABLE(d->directory), drive->directory);
 		if (drive->mixer == CDDA_MIXER_DRIVE)
 			SET_TB(d->mixer_drive);
-		else if (drive->mixer == CDDA_MIXER_OSS)
-			SET_TB(d->mixer_oss);
 		if (drive->dae == CDDA_READ_DAE)
 			SET_TB(d->dae);
 	}

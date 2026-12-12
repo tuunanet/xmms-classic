@@ -17,12 +17,6 @@
 /* Define to 1 if using `alloca.c'. */
 #undef C_ALLOCA
 
-/* Path to OSS DSP, really just a data pipe, default is /dev/dsp. */
-#undef DEV_DSP
-
-/* Path to OSS mixer, default is /dev/mixer. */
-#undef DEV_MIXER
-
 /* Define to disable per user plugin directory */
 #undef DISABLE_USER_PLUGIN_DIR
 
@@ -80,9 +74,6 @@
 
 /* Define to 1 if you have the <dlfcn.h> header file. */
 #undef HAVE_DLFCN_H
-
-/* Define if libesd has the esd_get_latency function */
-#undef HAVE_ESD_GET_LATENCY
 
 /* Define to 1 if you have the <fcntl.h> header file. */
 #undef HAVE_FCNTL_H
@@ -172,9 +163,6 @@
 /* Define if you have the 'long long' type. */
 #undef HAVE_LONG_LONG
 
-/* Define to 1 if you have the <machine/soundcard.h> header file. */
-#undef HAVE_MACHINE_SOUNDCARD_H
-
 /* Define to 1 if you have the <malloc.h> header file. */
 #undef HAVE_MALLOC_H
 
@@ -198,9 +186,6 @@
 
 /* Define to 1 if you have the <nl_types.h> header file. */
 #undef HAVE_NL_TYPES_H
-
-/* Define if the OSS output plugin should be built */
-#undef HAVE_OSS
 
 /* Define if your printf() function supports format strings with positions. */
 #undef HAVE_POSIX_PRINTF
@@ -271,9 +256,6 @@
 
 /* Define to 1 if you have the <sys/sched.h> header file. */
 #undef HAVE_SYS_SCHED_H
-
-/* Define to 1 if you have the <sys/soundcard.h> header file. */
-#undef HAVE_SYS_SOUNDCARD_H
 
 /* Define to 1 if you have the <sys/stat.h> header file. */
 #undef HAVE_SYS_STAT_H

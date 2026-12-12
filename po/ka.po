@@ -10,6 +10,7 @@ msgstr ""
 "PO-Revision-Date: 2003-01-29 23:50+0400\n"
 "Last-Translator: Aiet Kolkhi <aiet@gmx.net>\n"
 "Language-Team: Georgian\n"
+"Language: \n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -48,13 +49,10 @@ msgstr "ექო ფლაგ-ინის შესახებ"
 #: Input/mpg123/fileinfo.c:193 Input/mpg123/http.c:208
 #: Input/mpg123/mpg123.c:1151 Input/tonegen/tonegen.c:55
 #: Input/vorbis/configure.c:449 Input/vorbis/fileinfo.c:210
-#: Input/vorbis/http.c:208 Input/vorbis/vorbis.c:778 Output/OSS/about.c:45
-#: Output/OSS/configure.c:308 Output/disk_writer/disk_writer.c:145
-#: Output/disk_writer/disk_writer.c:438 Output/esd/about.c:44
-#: Output/esd/configure.c:208 Output/solaris/about.c:24
-#: Output/solaris/configure.c:266 Output/sun/about.c:36
-#: Output/sun/configure.c:557 Output/alsa/about.c:46
-#: Output/alsa/configure.c:437 Visualization/blur_scope/config.c:101
+#: Input/vorbis/http.c:208 Input/vorbis/vorbis.c:778
+#: Output/disk_writer/disk_writer.c:145 Output/disk_writer/disk_writer.c:438
+#: Output/alsa/about.c:46 Output/alsa/configure.c:437
+#: Visualization/blur_scope/config.c:101
 #: Visualization/opengl_spectrum/configure.c:73 libxmms/dirbrowser.c:342
 #: xmms/equalizer.c:1371 xmms/equalizer.c:1377 xmms/equalizer.c:1441
 #: xmms/equalizer.c:1450 xmms/equalizer.c:1701 xmms/input.c:254
@@ -90,9 +88,7 @@ msgstr "სარაუნდ-ექო"
 #: Input/cdaudio/cddb.c:778 Input/cdaudio/configure.c:682
 #: Input/mikmod/plugin.c:623 Input/mpg123/configure.c:592
 #: Input/mpg123/fileinfo.c:442 Input/vorbis/configure.c:455
-#: Input/vorbis/fileinfo.c:714 Output/OSS/configure.c:314
-#: Output/disk_writer/disk_writer.c:445 Output/esd/configure.c:215
-#: Output/solaris/configure.c:278 Output/sun/configure.c:565
+#: Input/vorbis/fileinfo.c:714 Output/disk_writer/disk_writer.c:445
 #: Output/alsa/configure.c:443 Visualization/blur_scope/config.c:109
 #: Visualization/opengl_spectrum/configure.c:80 libxmms/dirbrowser.c:351
 #: xmms/equalizer.c:1371 xmms/equalizer.c:1377 xmms/equalizer.c:1441
@@ -103,8 +99,7 @@ msgid "Cancel"
 msgstr "სტოპ!"
 
 #: Effect/echo_plugin/gui.c:150 Effect/stereo_plugin/stereo.c:136
-#: General/joystick/configure.c:285 Output/solaris/configure.c:273
-#: xmms/equalizer.c:1711 xmms/prefswin.c:1166
+#: General/joystick/configure.c:285 xmms/equalizer.c:1711 xmms/prefswin.c:1166
 msgid "Apply"
 msgstr "გააქტიურება"
 
@@ -335,8 +330,8 @@ msgstr ""
 "ავტორი თიმ ფერგიუსონ (Tim Ferguson) <timf@dgs.monash.edu.au>.\n"
 "http://www.dgs.monash.edu.au/~timf/\n"
 "\n"
-"5+ ღილაკის უზრუნველყოფა ჯასთინ ვეიქის (Justin Wake) მიერ <justin@globalsoft."
-"com.au>\n"
+"5+ ღილაკის უზრუნველყოფა ჯასთინ ვეიქის (Justin Wake) მიერ "
+"<justin@globalsoft.com.au>\n"
 "\n"
 "XMMS-ის ერთი ან ორი ჯოისტიკით კონტროლი.\n"
 
@@ -515,7 +510,7 @@ msgstr "CD Audio ფლეიერი %s"
 msgid "CD Audio Track %02u"
 msgstr "CD Audio სიმღერა %02u"
 
-#: Input/cdaudio/cddb.c:722 Output/esd/configure.c:161
+#: Input/cdaudio/cddb.c:722
 msgid "Server"
 msgstr "სერვერი"
 
@@ -860,9 +855,9 @@ msgstr "სტანდარტული პანირების დან�
 msgid "Quality"
 msgstr "ხარისხი"
 
-#: Input/mikmod/plugin.c:606 Input/mpg123/configure.c:367
-#: xmms/equalizer.c:1653 xmms/equalizer.c:1689 xmms/prefswin.c:960
-#: xmms/prefswin.c:1055 xmms/prefswin.c:1062
+#: Input/mikmod/plugin.c:606 Input/mpg123/configure.c:367 xmms/equalizer.c:1653
+#: xmms/equalizer.c:1689 xmms/prefswin.c:960 xmms/prefswin.c:1055
+#: xmms/prefswin.c:1062
 msgid "Options"
 msgstr "პარამეტრები"
 
@@ -919,8 +914,6 @@ msgid "Decoder"
 msgstr "დეკოდერი"
 
 #: Input/mpg123/configure.c:407 Input/vorbis/configure.c:238
-#: Output/OSS/configure.c:264 Output/esd/configure.c:163
-#: Output/solaris/configure.c:231 Output/sun/configure.c:255
 msgid "Buffering:"
 msgstr "ბუფერირება:"
 
@@ -929,8 +922,6 @@ msgid "Buffer size (kb):"
 msgstr "ბუფერის ზომა (kb):"
 
 #: Input/mpg123/configure.c:428 Input/vorbis/configure.c:257
-#: Output/OSS/configure.c:285 Output/esd/configure.c:190
-#: Output/solaris/configure.c:252 Output/sun/configure.c:286
 msgid "Pre-buffer (percent):"
 msgstr "პრე-ბუფერირება (პროცენტი):"
 
@@ -943,12 +934,10 @@ msgid "Use proxy"
 msgstr "გამოიყენე პროქსი სერვერი"
 
 #: Input/mpg123/configure.c:455 Input/vorbis/configure.c:284
-#: Output/esd/configure.c:105 Output/esd/configure.c:136
 msgid "Host:"
 msgstr "Host:"
 
 #: Input/mpg123/configure.c:462 Input/vorbis/configure.c:291
-#: Output/esd/configure.c:145
 msgid "Port:"
 msgstr "პორტი:"
 
@@ -1853,10 +1842,10 @@ msgid ""
 "To use it, add a URL: tone://frequency1;frequency2;frequency3;...\n"
 "e.g. tone://2000;2005 to play a 2000Hz tone and a 2005Hz tone"
 msgstr ""
-"სინუს ტონ-გენერატორი ჰავარდ ქვალენის (Havard Kvalen) მიერ <havardk@xmms."
-"org>\n"
-"დამუშავებულია დენიელ ჯ. ფენგის (Daniel J. Peng) მიერ <danielpeng@bigfoot."
-"com>\n"
+"სინუს ტონ-გენერატორი ჰავარდ ქვალენის (Havard Kvalen) მიერ "
+"<havardk@xmms.org>\n"
+"დამუშავებულია დენიელ ჯ. ფენგის (Daniel J. Peng) მიერ "
+"<danielpeng@bigfoot.com>\n"
 "\n"
 "გამოსაყენებლად, დაამატეთ URL: tone://frequency1;frequency2;frequency3;...\n"
 "e.g. tone://2000;2005, რათა დაუკრათ 2000Hz ტონური სიგნალი და 2005Hz ტონური "
@@ -2069,16 +2058,13 @@ msgstr ""
 msgid "Wave Player %s"
 msgstr "Wave ფლეიერი %s"
 
-#: Output/OSS/OSS.c:44
 #, c-format
 msgid "OSS Driver %s"
 msgstr "OSS დრაივერი %s"
 
-#: Output/OSS/about.c:30
 msgid "About OSS Driver"
 msgstr "OSS დრაივერის შესახებ"
 
-#: Output/OSS/about.c:31
 msgid ""
 "XMMS OSS Driver\n"
 "\n"
@@ -2114,58 +2100,43 @@ msgstr ""
 "Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307,\n"
 "USA."
 
-#: Output/OSS/configure.c:133
 #, c-format
 msgid "Default (%s)"
 msgstr "სტანდარტი (%s)"
 
-#: Output/OSS/configure.c:151
 msgid "Default"
 msgstr "სტანდარტი"
 
-#: Output/OSS/configure.c:180
 msgid "OSS Driver configuration"
 msgstr "OSS დრაივერის კონფიგურაცია"
 
-#: Output/OSS/configure.c:194 Output/sun/configure.c:179
 #: Output/alsa/configure.c:289
 msgid "Audio device:"
 msgstr "აუდიო მოწყობილობა:"
 
-#: Output/OSS/configure.c:212 Output/OSS/configure.c:246
 msgid "Use alternate device:"
 msgstr "გამოიყენე ალტერნატიული მოწყობილობა:"
 
-#: Output/OSS/configure.c:228 Output/sun/configure.c:216
 #: Output/alsa/configure.c:334
 msgid "Mixer device:"
 msgstr "მიქშერის მოწყობილობა:"
 
-#: Output/OSS/configure.c:262 Output/solaris/configure.c:229
-#: Output/sun/configure.c:244
 msgid "Devices"
 msgstr "მოწყობილობა"
 
-#: Output/OSS/configure.c:276 Output/esd/configure.c:176
-#: Output/solaris/configure.c:243 Output/sun/configure.c:268
 msgid "Buffer size (ms):"
 msgstr "ბუფერის ზომა (ms):"
 
-#: Output/OSS/configure.c:292 Output/esd/configure.c:201
-#: Output/solaris/configure.c:259 Output/sun/configure.c:300
 msgid "Buffering"
 msgstr "ბუფერირება"
 
-#: Output/OSS/configure.c:293
 msgid "Mixer Settings:"
 msgstr "მიქშერის დასაყენებლები:"
 
 # ეს რას ნიშნავს ნეტავ?
-#: Output/OSS/configure.c:298
 msgid "Volume controls Master not PCM"
 msgstr "Volume controls Master not PCM"
 
-#: Output/OSS/configure.c:301 Output/sun/configure.c:390
 msgid "Mixer"
 msgstr "მიქშერი"
 
@@ -2194,11 +2165,9 @@ msgstr "Disk Writer-ის კონფიგურაცია"
 msgid "Don't strip file name extension"
 msgstr ""
 
-#: Output/esd/about.c:29
 msgid "About ESounD Plugin"
 msgstr "ESounD ფლაგ-ინის შესახებ"
 
-#: Output/esd/about.c:30
 msgid ""
 "XMMS ESounD Plugin\n"
 "\n"
@@ -2234,33 +2203,26 @@ msgstr ""
 "Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307,\n"
 "USA."
 
-#: Output/esd/configure.c:95
 msgid "ESD Plugin configuration"
 msgstr "ESD ფლაგ-ინის კონფიგურაცია"
 
-#: Output/esd/configure.c:117
 msgid "Use remote host"
 msgstr "გამოიყენე დისტანციური კომპიუტერი"
 
-#: Output/esd/configure.c:124
 msgid "Volume controls OSS mixer"
 msgstr "OSS მიქშერის ხმის კონტროლი"
 
-#: Output/esd/esd.c:45
 #, c-format
 msgid "eSound Output Plugin %s"
 msgstr "eSound Output ფლაგ-ინი %s"
 
-#: Output/solaris/Sun.c:32
 #, c-format
 msgid "Solaris audio plugin %s"
 msgstr "Solaris აუდიო ფლაგ-ინი %s"
 
-#: Output/solaris/about.c:20
 msgid "About Solaris Audio Driver"
 msgstr "Solaris აუდიო დრაივერის შესახებ"
 
-#: Output/solaris/about.c:21
 msgid ""
 "XMMS Solaris Audio Driver\n"
 "\n"
@@ -2272,46 +2234,36 @@ msgstr ""
 "ავტორი ჯონ რიდოქ (John Riddoch) <jr@scms.rgu.ac.uk>\n"
 "რავალი ადამიანის ხელშეწყობით."
 
-#: Output/solaris/configure.c:101
 #, c-format
 msgid "Default - %s"
 msgstr "სტანდარტი - %s"
 
-#: Output/solaris/configure.c:121
 #, c-format
 msgid "Soundcard #%d - %s"
 msgstr "ხმის პლატა #%d - %s"
 
-#: Output/solaris/configure.c:154
 msgid "Configure Solaris driver"
 msgstr "Solaris დრაივერის კონფიგურირება"
 
-#: Output/solaris/configure.c:190
 msgid "Always use AUDIODEV environment variable"
 msgstr "ყოველთვის გამოიყენე AUDIODEV გარემოს ცვლადი"
 
-#: Output/solaris/configure.c:196
 msgid "Output ports:"
 msgstr "გამოსასვლელი პორტები:"
 
-#: Output/solaris/configure.c:206
 msgid "Line out"
 msgstr "ხმის გამოსასვლელი (Line out)"
 
-#: Output/solaris/configure.c:207
 msgid "Headphones"
 msgstr "ყურსასმენები (Headphones)"
 
-#: Output/solaris/configure.c:208
 msgid "Internal speaker"
 msgstr "შიდა დინამიკი"
 
-#: Output/sun/about.c:32
 #, fuzzy
 msgid "About the Sun Driver"
 msgstr "OSS დრაივერის შესახებ"
 
-#: Output/sun/about.c:33
 msgid ""
 "XMMS BSD Sun Driver\n"
 "\n"
@@ -2319,30 +2271,24 @@ msgid ""
 "Maintainer: <vedge at csoft.org>.\n"
 msgstr ""
 
-#: Output/sun/configure.c:197
 #, fuzzy
 msgid "Audio control device:"
 msgstr "აუდიო მოწყობილობა:"
 
-#: Output/sun/configure.c:346
 #, fuzzy
 msgid "Volume controls device:"
 msgstr "ხმის კონტროლი:"
 
-#: Output/sun/configure.c:359
 msgid "XMMS uses mixer exclusively."
 msgstr ""
 
-#: Output/sun/configure.c:486
 msgid "Status"
 msgstr ""
 
-#: Output/sun/configure.c:536
 #, fuzzy
 msgid "Sun driver configuration"
 msgstr "OSS დრაივერის კონფიგურაცია"
 
-#: Output/sun/sun.c:52
 #, fuzzy, c-format
 msgid "BSD Sun Driver %s"
 msgstr "OSS დრაივერი %s"

@@ -12,6 +12,7 @@ msgstr ""
 "PO-Revision-Date: 2004-01-17 15:54+0900\n"
 "Last-Translator: Nam SungHyun <namsh@kldp.org>\n"
 "Language-Team: GTP Korean <gnome-kr-translation@gnome.or.kr>\n"
+"Language: \n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -49,13 +50,10 @@ msgstr "에코 플러그인 정보"
 #: Input/mpg123/fileinfo.c:193 Input/mpg123/http.c:208
 #: Input/mpg123/mpg123.c:1151 Input/tonegen/tonegen.c:55
 #: Input/vorbis/configure.c:449 Input/vorbis/fileinfo.c:210
-#: Input/vorbis/http.c:208 Input/vorbis/vorbis.c:778 Output/OSS/about.c:45
-#: Output/OSS/configure.c:308 Output/disk_writer/disk_writer.c:145
-#: Output/disk_writer/disk_writer.c:438 Output/esd/about.c:44
-#: Output/esd/configure.c:208 Output/solaris/about.c:24
-#: Output/solaris/configure.c:266 Output/sun/about.c:36
-#: Output/sun/configure.c:557 Output/alsa/about.c:46
-#: Output/alsa/configure.c:437 Visualization/blur_scope/config.c:101
+#: Input/vorbis/http.c:208 Input/vorbis/vorbis.c:778
+#: Output/disk_writer/disk_writer.c:145 Output/disk_writer/disk_writer.c:438
+#: Output/alsa/about.c:46 Output/alsa/configure.c:437
+#: Visualization/blur_scope/config.c:101
 #: Visualization/opengl_spectrum/configure.c:73 libxmms/dirbrowser.c:342
 #: xmms/equalizer.c:1371 xmms/equalizer.c:1377 xmms/equalizer.c:1441
 #: xmms/equalizer.c:1450 xmms/equalizer.c:1701 xmms/input.c:254
@@ -91,9 +89,7 @@ msgstr "서라운드 에코"
 #: Input/cdaudio/cddb.c:778 Input/cdaudio/configure.c:682
 #: Input/mikmod/plugin.c:623 Input/mpg123/configure.c:592
 #: Input/mpg123/fileinfo.c:442 Input/vorbis/configure.c:455
-#: Input/vorbis/fileinfo.c:714 Output/OSS/configure.c:314
-#: Output/disk_writer/disk_writer.c:445 Output/esd/configure.c:215
-#: Output/solaris/configure.c:278 Output/sun/configure.c:565
+#: Input/vorbis/fileinfo.c:714 Output/disk_writer/disk_writer.c:445
 #: Output/alsa/configure.c:443 Visualization/blur_scope/config.c:109
 #: Visualization/opengl_spectrum/configure.c:80 libxmms/dirbrowser.c:351
 #: xmms/equalizer.c:1371 xmms/equalizer.c:1377 xmms/equalizer.c:1441
@@ -104,8 +100,7 @@ msgid "Cancel"
 msgstr "취소"
 
 #: Effect/echo_plugin/gui.c:150 Effect/stereo_plugin/stereo.c:136
-#: General/joystick/configure.c:285 Output/solaris/configure.c:273
-#: xmms/equalizer.c:1711 xmms/prefswin.c:1166
+#: General/joystick/configure.c:285 xmms/equalizer.c:1711 xmms/prefswin.c:1166
 msgid "Apply"
 msgstr "적용"
 
@@ -515,7 +510,7 @@ msgstr "CD 오디오 연주기 %s"
 msgid "CD Audio Track %02u"
 msgstr "CD 오디오 트랙 %02u"
 
-#: Input/cdaudio/cddb.c:722 Output/esd/configure.c:161
+#: Input/cdaudio/cddb.c:722
 msgid "Server"
 msgstr "서버"
 
@@ -857,9 +852,9 @@ msgstr "패닝 구분 기본값"
 msgid "Quality"
 msgstr "음질"
 
-#: Input/mikmod/plugin.c:606 Input/mpg123/configure.c:367
-#: xmms/equalizer.c:1653 xmms/equalizer.c:1689 xmms/prefswin.c:960
-#: xmms/prefswin.c:1055 xmms/prefswin.c:1062
+#: Input/mikmod/plugin.c:606 Input/mpg123/configure.c:367 xmms/equalizer.c:1653
+#: xmms/equalizer.c:1689 xmms/prefswin.c:960 xmms/prefswin.c:1055
+#: xmms/prefswin.c:1062
 msgid "Options"
 msgstr "옵션"
 
@@ -916,8 +911,6 @@ msgid "Decoder"
 msgstr "디코더"
 
 #: Input/mpg123/configure.c:407 Input/vorbis/configure.c:238
-#: Output/OSS/configure.c:264 Output/esd/configure.c:163
-#: Output/solaris/configure.c:231 Output/sun/configure.c:255
 msgid "Buffering:"
 msgstr "버퍼링:"
 
@@ -926,8 +919,6 @@ msgid "Buffer size (kb):"
 msgstr "버퍼 크기 (kb):"
 
 #: Input/mpg123/configure.c:428 Input/vorbis/configure.c:257
-#: Output/OSS/configure.c:285 Output/esd/configure.c:190
-#: Output/solaris/configure.c:252 Output/sun/configure.c:286
 msgid "Pre-buffer (percent):"
 msgstr "사전 버퍼 (퍼센트):"
 
@@ -940,12 +931,10 @@ msgid "Use proxy"
 msgstr "프록시 사용"
 
 #: Input/mpg123/configure.c:455 Input/vorbis/configure.c:284
-#: Output/esd/configure.c:105 Output/esd/configure.c:136
 msgid "Host:"
 msgstr "호스트:"
 
 #: Input/mpg123/configure.c:462 Input/vorbis/configure.c:291
-#: Output/esd/configure.c:145
 msgid "Port:"
 msgstr "포트:"
 
@@ -2063,16 +2052,13 @@ msgstr ""
 msgid "Wave Player %s"
 msgstr "WAVE 연주기 %s"
 
-#: Output/OSS/OSS.c:44
 #, c-format
 msgid "OSS Driver %s"
 msgstr "OSS 드라이버 %s"
 
-#: Output/OSS/about.c:30
 msgid "About OSS Driver"
 msgstr "OSS 드라이버 정보"
 
-#: Output/OSS/about.c:31
 msgid ""
 "XMMS OSS Driver\n"
 "\n"
@@ -2108,57 +2094,42 @@ msgstr ""
 "Foundation, Inc,, 59 Template Place - Suite 330, Boston, NA 02111-1307,\n"
 "USA로 연락하시기 바랍니다."
 
-#: Output/OSS/configure.c:133
 #, c-format
 msgid "Default (%s)"
 msgstr "기본값 (%s)"
 
-#: Output/OSS/configure.c:151
 msgid "Default"
 msgstr "기본값"
 
-#: Output/OSS/configure.c:180
 msgid "OSS Driver configuration"
 msgstr "OSS 드라이버 설정"
 
-#: Output/OSS/configure.c:194 Output/sun/configure.c:179
 #: Output/alsa/configure.c:289
 msgid "Audio device:"
 msgstr "오디오 장치:"
 
-#: Output/OSS/configure.c:212 Output/OSS/configure.c:246
 msgid "Use alternate device:"
 msgstr "다른 장치 사용하기:"
 
-#: Output/OSS/configure.c:228 Output/sun/configure.c:216
 #: Output/alsa/configure.c:334
 msgid "Mixer device:"
 msgstr "믹서 장치:"
 
-#: Output/OSS/configure.c:262 Output/solaris/configure.c:229
-#: Output/sun/configure.c:244
 msgid "Devices"
 msgstr "장치"
 
-#: Output/OSS/configure.c:276 Output/esd/configure.c:176
-#: Output/solaris/configure.c:243 Output/sun/configure.c:268
 msgid "Buffer size (ms):"
 msgstr "버퍼 크기 (ms):"
 
-#: Output/OSS/configure.c:292 Output/esd/configure.c:201
-#: Output/solaris/configure.c:259 Output/sun/configure.c:300
 msgid "Buffering"
 msgstr "버퍼링"
 
-#: Output/OSS/configure.c:293
 msgid "Mixer Settings:"
 msgstr "믹서 설정:"
 
-#: Output/OSS/configure.c:298
 msgid "Volume controls Master not PCM"
 msgstr "음량 제어를 PCM으로 하지 않음"
 
-#: Output/OSS/configure.c:301 Output/sun/configure.c:390
 msgid "Mixer"
 msgstr "믹서"
 
@@ -2187,11 +2158,9 @@ msgstr "Disk Writer 설정"
 msgid "Don't strip file name extension"
 msgstr ""
 
-#: Output/esd/about.c:29
 msgid "About ESounD Plugin"
 msgstr "ESounD 플러그인 정보"
 
-#: Output/esd/about.c:30
 msgid ""
 "XMMS ESounD Plugin\n"
 "\n"
@@ -2227,33 +2196,26 @@ msgstr ""
 "Foundation, Inc,, 59 Template Place - Suite 330, Boston, MA 02111-1307,\n"
 "USA로 연락하시기 바랍니다."
 
-#: Output/esd/configure.c:95
 msgid "ESD Plugin configuration"
 msgstr "ESD 플러그인 설정"
 
-#: Output/esd/configure.c:117
 msgid "Use remote host"
 msgstr "원격 호스트 사용"
 
-#: Output/esd/configure.c:124
 msgid "Volume controls OSS mixer"
 msgstr "OSS 믹서로 음량 조정"
 
-#: Output/esd/esd.c:45
 #, c-format
 msgid "eSound Output Plugin %s"
 msgstr "eSound 출력 플러그인 %s"
 
-#: Output/solaris/Sun.c:32
 #, c-format
 msgid "Solaris audio plugin %s"
 msgstr "솔라리스 오디오 플러그인 %s"
 
-#: Output/solaris/about.c:20
 msgid "About Solaris Audio Driver"
 msgstr "솔라리스 오디오 드라이버 정보"
 
-#: Output/solaris/about.c:21
 msgid ""
 "XMMS Solaris Audio Driver\n"
 "\n"
@@ -2265,45 +2227,35 @@ msgstr ""
 "제작: John Riddoch (jr@scms.rgu.ac.uk)\n"
 "      많은 분들의 도움이 있었습니다."
 
-#: Output/solaris/configure.c:101
 #, c-format
 msgid "Default - %s"
 msgstr "기본값 - %s"
 
-#: Output/solaris/configure.c:121
 #, c-format
 msgid "Soundcard #%d - %s"
 msgstr "사운드카드 #%d - %s"
 
-#: Output/solaris/configure.c:154
 msgid "Configure Solaris driver"
 msgstr "솔라리스 드라이버 설정"
 
-#: Output/solaris/configure.c:190
 msgid "Always use AUDIODEV environment variable"
 msgstr "AUDIODEV 환경변수 항상 사용"
 
-#: Output/solaris/configure.c:196
 msgid "Output ports:"
 msgstr "출력 포트:"
 
-#: Output/solaris/configure.c:206
 msgid "Line out"
 msgstr "라인 아웃"
 
-#: Output/solaris/configure.c:207
 msgid "Headphones"
 msgstr "헤드폰"
 
-#: Output/solaris/configure.c:208
 msgid "Internal speaker"
 msgstr "내부 스피커"
 
-#: Output/sun/about.c:32
 msgid "About the Sun Driver"
 msgstr "Sun 드라이버 정보"
 
-#: Output/sun/about.c:33
 msgid ""
 "XMMS BSD Sun Driver\n"
 "\n"
@@ -2315,27 +2267,21 @@ msgstr ""
 "Copyright (c) 2001 CubeSoft Communications, Inc.\n"
 "관리자: <vedge at csoft.org>.\n"
 
-#: Output/sun/configure.c:197
 msgid "Audio control device:"
 msgstr "오디오 조정 장치:"
 
-#: Output/sun/configure.c:346
 msgid "Volume controls device:"
 msgstr "음량 조정 장치:"
 
-#: Output/sun/configure.c:359
 msgid "XMMS uses mixer exclusively."
 msgstr "XMMS가 혼자만 믹서를 사용."
 
-#: Output/sun/configure.c:486
 msgid "Status"
 msgstr "상태"
 
-#: Output/sun/configure.c:536
 msgid "Sun driver configuration"
 msgstr "Sun 드라이버 설정"
 
-#: Output/sun/sun.c:52
 #, c-format
 msgid "BSD Sun Driver %s"
 msgstr "BSD Sun 드라이버 %s"

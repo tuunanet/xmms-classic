@@ -74,7 +74,6 @@ See [plugin-system.md](plugin-system.md) for search order and basename shadowing
 | --- | --- |
 | GTK4 / GLib2 | Required UI toolkit |
 | ALSA | `Output/alsa` (default preference on modern Linux) |
-| `--disable-esd` | Skip ESD output (common in CI) |
 | Vorbis / MikMod / OpenGL | Optional Input / Vis plugins |
 | SIMD / IPv6 | Optional code paths |
 | `--enable-gtk-mcp` | [gtk-mcp](https://github.com/alex-oleshkevich/gtk-mcp) debug agent (default off) |
@@ -180,7 +179,7 @@ tested without the full codec stack.
 ### Running tests
 
 ```sh
-./configure --disable-esd
+./configure
 make -j"$(nproc)"
 make check                          # needs display for some GTK tests
 xvfb-run --auto-servernum make check
@@ -389,7 +388,7 @@ only on manual UI clicks.
 
 ## 7. Newcomer checklist
 
-1. `./configure --disable-esd && make -j && xvfb-run make check`  
+1. `./configure && make -j && xvfb-run make check`
 2. Run `xmms` from the build tree (plugins via `BUILD_PLUGIN_DIR`) or install  
 3. Read [ui-interaction.md](ui-interaction.md) then
    [processing-pipeline.md](processing-pipeline.md)  

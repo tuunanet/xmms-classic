@@ -9,6 +9,7 @@ msgstr ""
 "PO-Revision-Date: 2003-01-24 18:58+0200\n"
 "Last-Translator: Alexandr Kovalenko <never@nevermind.kiev.ua>\n"
 "Language-Team: Russian\n"
+"Language: \n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=koi8-r\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -46,13 +47,10 @@ msgstr "О расширении \"Эхо\""
 #: Input/mpg123/fileinfo.c:193 Input/mpg123/http.c:208
 #: Input/mpg123/mpg123.c:1151 Input/tonegen/tonegen.c:55
 #: Input/vorbis/configure.c:449 Input/vorbis/fileinfo.c:210
-#: Input/vorbis/http.c:208 Input/vorbis/vorbis.c:778 Output/OSS/about.c:45
-#: Output/OSS/configure.c:308 Output/disk_writer/disk_writer.c:145
-#: Output/disk_writer/disk_writer.c:438 Output/esd/about.c:44
-#: Output/esd/configure.c:208 Output/solaris/about.c:24
-#: Output/solaris/configure.c:266 Output/sun/about.c:36
-#: Output/sun/configure.c:557 Output/alsa/about.c:46
-#: Output/alsa/configure.c:437 Visualization/blur_scope/config.c:101
+#: Input/vorbis/http.c:208 Input/vorbis/vorbis.c:778
+#: Output/disk_writer/disk_writer.c:145 Output/disk_writer/disk_writer.c:438
+#: Output/alsa/about.c:46 Output/alsa/configure.c:437
+#: Visualization/blur_scope/config.c:101
 #: Visualization/opengl_spectrum/configure.c:73 libxmms/dirbrowser.c:342
 #: xmms/equalizer.c:1371 xmms/equalizer.c:1377 xmms/equalizer.c:1441
 #: xmms/equalizer.c:1450 xmms/equalizer.c:1701 xmms/input.c:254
@@ -88,9 +86,7 @@ msgstr "Объемное эхо"
 #: Input/cdaudio/cddb.c:778 Input/cdaudio/configure.c:682
 #: Input/mikmod/plugin.c:623 Input/mpg123/configure.c:592
 #: Input/mpg123/fileinfo.c:442 Input/vorbis/configure.c:455
-#: Input/vorbis/fileinfo.c:714 Output/OSS/configure.c:314
-#: Output/disk_writer/disk_writer.c:445 Output/esd/configure.c:215
-#: Output/solaris/configure.c:278 Output/sun/configure.c:565
+#: Input/vorbis/fileinfo.c:714 Output/disk_writer/disk_writer.c:445
 #: Output/alsa/configure.c:443 Visualization/blur_scope/config.c:109
 #: Visualization/opengl_spectrum/configure.c:80 libxmms/dirbrowser.c:351
 #: xmms/equalizer.c:1371 xmms/equalizer.c:1377 xmms/equalizer.c:1441
@@ -101,8 +97,7 @@ msgid "Cancel"
 msgstr "Отмена"
 
 #: Effect/echo_plugin/gui.c:150 Effect/stereo_plugin/stereo.c:136
-#: General/joystick/configure.c:285 Output/solaris/configure.c:273
-#: xmms/equalizer.c:1711 xmms/prefswin.c:1166
+#: General/joystick/configure.c:285 xmms/equalizer.c:1711 xmms/prefswin.c:1166
 msgid "Apply"
 msgstr "Применить"
 
@@ -512,7 +507,7 @@ msgstr "CD проигрыватель %s"
 msgid "CD Audio Track %02u"
 msgstr "Аудио СD запись %02u"
 
-#: Input/cdaudio/cddb.c:722 Output/esd/configure.c:161
+#: Input/cdaudio/cddb.c:722
 msgid "Server"
 msgstr "Сервер"
 
@@ -856,9 +851,9 @@ msgstr "Готовить разделение"
 msgid "Quality"
 msgstr "Качество"
 
-#: Input/mikmod/plugin.c:606 Input/mpg123/configure.c:367
-#: xmms/equalizer.c:1653 xmms/equalizer.c:1689 xmms/prefswin.c:960
-#: xmms/prefswin.c:1055 xmms/prefswin.c:1062
+#: Input/mikmod/plugin.c:606 Input/mpg123/configure.c:367 xmms/equalizer.c:1653
+#: xmms/equalizer.c:1689 xmms/prefswin.c:960 xmms/prefswin.c:1055
+#: xmms/prefswin.c:1062
 msgid "Options"
 msgstr "Настройки"
 
@@ -915,8 +910,6 @@ msgid "Decoder"
 msgstr "Декодер"
 
 #: Input/mpg123/configure.c:407 Input/vorbis/configure.c:238
-#: Output/OSS/configure.c:264 Output/esd/configure.c:163
-#: Output/solaris/configure.c:231 Output/sun/configure.c:255
 msgid "Buffering:"
 msgstr "Буферизация:"
 
@@ -925,8 +918,6 @@ msgid "Buffer size (kb):"
 msgstr "Размер буфера(КБайт):"
 
 #: Input/mpg123/configure.c:428 Input/vorbis/configure.c:257
-#: Output/OSS/configure.c:285 Output/esd/configure.c:190
-#: Output/solaris/configure.c:252 Output/sun/configure.c:286
 msgid "Pre-buffer (percent):"
 msgstr "Пребуферизация (%):"
 
@@ -939,12 +930,10 @@ msgid "Use proxy"
 msgstr "Использовать прокси"
 
 #: Input/mpg123/configure.c:455 Input/vorbis/configure.c:284
-#: Output/esd/configure.c:105 Output/esd/configure.c:136
 msgid "Host:"
 msgstr "Хост:"
 
 #: Input/mpg123/configure.c:462 Input/vorbis/configure.c:291
-#: Output/esd/configure.c:145
 msgid "Port:"
 msgstr "Порт:"
 
@@ -2062,16 +2051,13 @@ msgstr ""
 msgid "Wave Player %s"
 msgstr "Проигрыватль wav %s"
 
-#: Output/OSS/OSS.c:44
 #, c-format
 msgid "OSS Driver %s"
 msgstr "OSS драйвер %s"
 
-#: Output/OSS/about.c:30
 msgid "About OSS Driver"
 msgstr "O драйвере OSS"
 
-#: Output/OSS/about.c:31
 msgid ""
 "XMMS OSS Driver\n"
 "\n"
@@ -2110,57 +2096,42 @@ msgstr ""
 "02111-1307,\n"
 "USA."
 
-#: Output/OSS/configure.c:133
 #, c-format
 msgid "Default (%s)"
 msgstr "По умолчанию (%s)"
 
-#: Output/OSS/configure.c:151
 msgid "Default"
 msgstr "По умолчанию"
 
-#: Output/OSS/configure.c:180
 msgid "OSS Driver configuration"
 msgstr "Настройка драйвера OSS"
 
-#: Output/OSS/configure.c:194 Output/sun/configure.c:179
 #: Output/alsa/configure.c:289
 msgid "Audio device:"
 msgstr "Аудиоустройство:"
 
-#: Output/OSS/configure.c:212 Output/OSS/configure.c:246
 msgid "Use alternate device:"
 msgstr "Использовать альтернативное устройство:"
 
-#: Output/OSS/configure.c:228 Output/sun/configure.c:216
 #: Output/alsa/configure.c:334
 msgid "Mixer device:"
 msgstr "Устройство микшера:"
 
-#: Output/OSS/configure.c:262 Output/solaris/configure.c:229
-#: Output/sun/configure.c:244
 msgid "Devices"
 msgstr "Устройства"
 
-#: Output/OSS/configure.c:276 Output/esd/configure.c:176
-#: Output/solaris/configure.c:243 Output/sun/configure.c:268
 msgid "Buffer size (ms):"
 msgstr "Размер буфера (милисек):"
 
-#: Output/OSS/configure.c:292 Output/esd/configure.c:201
-#: Output/solaris/configure.c:259 Output/sun/configure.c:300
 msgid "Buffering"
 msgstr "Буферизация"
 
-#: Output/OSS/configure.c:293
 msgid "Mixer Settings:"
 msgstr "Настройки микшера:"
 
-#: Output/OSS/configure.c:298
 msgid "Volume controls Master not PCM"
 msgstr "Громкость регулируется через Мастер а не через PCM"
 
-#: Output/OSS/configure.c:301 Output/sun/configure.c:390
 msgid "Mixer"
 msgstr "Микшер"
 
@@ -2189,11 +2160,9 @@ msgstr "Настройка записи на диск"
 msgid "Don't strip file name extension"
 msgstr ""
 
-#: Output/esd/about.c:29
 msgid "About ESounD Plugin"
 msgstr "О Расширении ESounD"
 
-#: Output/esd/about.c:30
 msgid ""
 "XMMS ESounD Plugin\n"
 "\n"
@@ -2232,33 +2201,26 @@ msgstr ""
 "02111-1307,\n"
 "USA."
 
-#: Output/esd/configure.c:95
 msgid "ESD Plugin configuration"
 msgstr "Настройка расширения ESD"
 
-#: Output/esd/configure.c:117
 msgid "Use remote host"
 msgstr "Использовать удаленный хост"
 
-#: Output/esd/configure.c:124
 msgid "Volume controls OSS mixer"
 msgstr "Громкость регулирет OSS микшер"
 
-#: Output/esd/esd.c:45
 #, c-format
 msgid "eSound Output Plugin %s"
 msgstr "Расширение вывода eSound %s"
 
-#: Output/solaris/Sun.c:32
 #, c-format
 msgid "Solaris audio plugin %s"
 msgstr "Расширение для Solaris Audio %s"
 
-#: Output/solaris/about.c:20
 msgid "About Solaris Audio Driver"
 msgstr "О драйвере Solaris Audio"
 
-#: Output/solaris/about.c:21
 msgid ""
 "XMMS Solaris Audio Driver\n"
 "\n"
@@ -2270,45 +2232,35 @@ msgstr ""
 "Написал John Riddoch (jr@scms.rgu.ac.uk)\n"
 "при помощи многих других."
 
-#: Output/solaris/configure.c:101
 #, c-format
 msgid "Default - %s"
 msgstr "По умолчанию - %s"
 
-#: Output/solaris/configure.c:121
 #, c-format
 msgid "Soundcard #%d - %s"
 msgstr "Звуковая карта #%d - %s"
 
-#: Output/solaris/configure.c:154
 msgid "Configure Solaris driver"
 msgstr "Настроить драйвер Solaris"
 
-#: Output/solaris/configure.c:190
 msgid "Always use AUDIODEV environment variable"
 msgstr "Всегда использовать переменную окружения AUDIODEV"
 
-#: Output/solaris/configure.c:196
 msgid "Output ports:"
 msgstr "Порты вывода:"
 
-#: Output/solaris/configure.c:206
 msgid "Line out"
 msgstr "Линейный выход"
 
-#: Output/solaris/configure.c:207
 msgid "Headphones"
 msgstr "Наушники"
 
-#: Output/solaris/configure.c:208
 msgid "Internal speaker"
 msgstr "Внутрений динамик"
 
-#: Output/sun/about.c:32
 msgid "About the Sun Driver"
 msgstr "O драйвере Sun"
 
-#: Output/sun/about.c:33
 msgid ""
 "XMMS BSD Sun Driver\n"
 "\n"
@@ -2320,27 +2272,21 @@ msgstr ""
 "Copyright (c) 2001 CubeSoft Communications, Inc.\n"
 "Ответственный: <vedge at csoft.org>.\n"
 
-#: Output/sun/configure.c:197
 msgid "Audio control device:"
 msgstr "Устройство управления аудиоустройством:"
 
-#: Output/sun/configure.c:346
 msgid "Volume controls device:"
 msgstr "Устройство управления громкостью:"
 
-#: Output/sun/configure.c:359
 msgid "XMMS uses mixer exclusively."
 msgstr "XMMS использует микшер эксклюзивно."
 
-#: Output/sun/configure.c:486
 msgid "Status"
 msgstr "Статус"
 
-#: Output/sun/configure.c:536
 msgid "Sun driver configuration"
 msgstr "Настройка драйвера Sun"
 
-#: Output/sun/sun.c:52
 #, c-format
 msgid "BSD Sun Driver %s"
 msgstr "BSD Sun драйвер %s"

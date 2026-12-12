@@ -48,15 +48,7 @@ memleak:Input/tonegen/tonegen.c:135 # legacy error
 doubleFree:Input/vorbis/fileinfo.c:379 # legacy error (Cppcheck 2.13)
 shiftNegativeLHS:Input/vorbis/vorbis.c:598 # legacy portability
 shiftNegativeLHS:Input/vorbis/vorbis.c:599 # legacy portability
-memleak:Output/OSS/mixer.c:102 # legacy error
 leakReturnValNotUsed:Output/alsa/init.c:66 # legacy error
-invalidFunctionArg:Output/solaris/audio.c:637 # legacy warning
-selfAssignment:Output/sun/audio.c:179 # legacy warning (Cppcheck 2.13)
-uninitvar:Output/sun/configure.c:173 # legacy error
-sprintfOverlappingData:Output/sun/configure.c:496 # legacy error
-sprintfOverlappingData:Output/sun/configure.c:583 # legacy error
-sprintfOverlappingData:Output/sun/configure.c:586 # legacy error
-uninitvar:Output/sun/mixer.c:51 # legacy error
 ctunullpointer:libxmms/charset.c:112 # legacy error
 nullPointer:libxmms/charset.c:112 # legacy warning
 readdirCalled:libxmms/dirbrowser.c:191 # legacy portability (Cppcheck 2.13)

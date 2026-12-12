@@ -11,6 +11,7 @@ msgstr ""
 "PO-Revision-Date: 2004-01-21 21:51+0200\n"
 "Last-Translator: Thanos Kyritsis <djart@linux.gr>\n"
 "Language-Team: Greek Localization Team <i18ngr@lists.hellug.gr>\n"
+"Language: \n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=ISO-8859-7\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -48,13 +49,10 @@ msgstr "Σχετικά με το Βύσμα για Ηχώ"
 #: Input/mpg123/fileinfo.c:193 Input/mpg123/http.c:208
 #: Input/mpg123/mpg123.c:1151 Input/tonegen/tonegen.c:55
 #: Input/vorbis/configure.c:449 Input/vorbis/fileinfo.c:210
-#: Input/vorbis/http.c:208 Input/vorbis/vorbis.c:778 Output/OSS/about.c:45
-#: Output/OSS/configure.c:308 Output/disk_writer/disk_writer.c:145
-#: Output/disk_writer/disk_writer.c:438 Output/esd/about.c:44
-#: Output/esd/configure.c:208 Output/solaris/about.c:24
-#: Output/solaris/configure.c:266 Output/sun/about.c:36
-#: Output/sun/configure.c:557 Output/alsa/about.c:46
-#: Output/alsa/configure.c:437 Visualization/blur_scope/config.c:101
+#: Input/vorbis/http.c:208 Input/vorbis/vorbis.c:778
+#: Output/disk_writer/disk_writer.c:145 Output/disk_writer/disk_writer.c:438
+#: Output/alsa/about.c:46 Output/alsa/configure.c:437
+#: Visualization/blur_scope/config.c:101
 #: Visualization/opengl_spectrum/configure.c:73 libxmms/dirbrowser.c:342
 #: xmms/equalizer.c:1371 xmms/equalizer.c:1377 xmms/equalizer.c:1441
 #: xmms/equalizer.c:1450 xmms/equalizer.c:1701 xmms/input.c:254
@@ -90,9 +88,7 @@ msgstr "Surround ηχώ"
 #: Input/cdaudio/cddb.c:778 Input/cdaudio/configure.c:682
 #: Input/mikmod/plugin.c:623 Input/mpg123/configure.c:592
 #: Input/mpg123/fileinfo.c:442 Input/vorbis/configure.c:455
-#: Input/vorbis/fileinfo.c:714 Output/OSS/configure.c:314
-#: Output/disk_writer/disk_writer.c:445 Output/esd/configure.c:215
-#: Output/solaris/configure.c:278 Output/sun/configure.c:565
+#: Input/vorbis/fileinfo.c:714 Output/disk_writer/disk_writer.c:445
 #: Output/alsa/configure.c:443 Visualization/blur_scope/config.c:109
 #: Visualization/opengl_spectrum/configure.c:80 libxmms/dirbrowser.c:351
 #: xmms/equalizer.c:1371 xmms/equalizer.c:1377 xmms/equalizer.c:1441
@@ -103,8 +99,7 @@ msgid "Cancel"
 msgstr "¶κυρο"
 
 #: Effect/echo_plugin/gui.c:150 Effect/stereo_plugin/stereo.c:136
-#: General/joystick/configure.c:285 Output/solaris/configure.c:273
-#: xmms/equalizer.c:1711 xmms/prefswin.c:1166
+#: General/joystick/configure.c:285 xmms/equalizer.c:1711 xmms/prefswin.c:1166
 msgid "Apply"
 msgstr "Εφαρμογή"
 
@@ -522,7 +517,7 @@ msgstr "CD Audio Player %s"
 msgid "CD Audio Track %02u"
 msgstr "CD Audio κομμάτι %02u"
 
-#: Input/cdaudio/cddb.c:722 Output/esd/configure.c:161
+#: Input/cdaudio/cddb.c:722
 msgid "Server"
 msgstr "Server"
 
@@ -866,9 +861,9 @@ msgstr "Εξ ορισμού διαχωρισμός panning"
 msgid "Quality"
 msgstr "Ποιότητα"
 
-#: Input/mikmod/plugin.c:606 Input/mpg123/configure.c:367
-#: xmms/equalizer.c:1653 xmms/equalizer.c:1689 xmms/prefswin.c:960
-#: xmms/prefswin.c:1055 xmms/prefswin.c:1062
+#: Input/mikmod/plugin.c:606 Input/mpg123/configure.c:367 xmms/equalizer.c:1653
+#: xmms/equalizer.c:1689 xmms/prefswin.c:960 xmms/prefswin.c:1055
+#: xmms/prefswin.c:1062
 msgid "Options"
 msgstr "Επιλογές"
 
@@ -925,8 +920,6 @@ msgid "Decoder"
 msgstr "Αποκωδικοποιητής"
 
 #: Input/mpg123/configure.c:407 Input/vorbis/configure.c:238
-#: Output/OSS/configure.c:264 Output/esd/configure.c:163
-#: Output/solaris/configure.c:231 Output/sun/configure.c:255
 msgid "Buffering:"
 msgstr "Buffering:"
 
@@ -935,8 +928,6 @@ msgid "Buffer size (kb):"
 msgstr "Μέγεθος Buffer (kb):"
 
 #: Input/mpg123/configure.c:428 Input/vorbis/configure.c:257
-#: Output/OSS/configure.c:285 Output/esd/configure.c:190
-#: Output/solaris/configure.c:252 Output/sun/configure.c:286
 msgid "Pre-buffer (percent):"
 msgstr "Pre-buffer (ποσοστιαίο):"
 
@@ -949,12 +940,10 @@ msgid "Use proxy"
 msgstr "Χρήση proxy"
 
 #: Input/mpg123/configure.c:455 Input/vorbis/configure.c:284
-#: Output/esd/configure.c:105 Output/esd/configure.c:136
 msgid "Host:"
 msgstr "Host:"
 
 #: Input/mpg123/configure.c:462 Input/vorbis/configure.c:291
-#: Output/esd/configure.c:145
 msgid "Port:"
 msgstr "Θύρα:"
 
@@ -1862,8 +1851,8 @@ msgstr ""
 "Γεννήτρια ημιτονοειδών τόνων από τον Haavard Kvaalen <havardk@xmms.org>\n"
 "Τροποποιήθηκε από τον Daniel J. Peng <danielpeng@bigfoot.com>\n"
 "\n"
-"Για να την χρησιμοποιήσετε, προσθέστε ένα URL: tone://συχνότητα1;συχνότητα2;"
-"συχνότητα3;...\n"
+"Για να την χρησιμοποιήσετε, προσθέστε ένα URL: tone://"
+"συχνότητα1;συχνότητα2;συχνότητα3;...\n"
 "π.χ. tone://2000;2005 για να παίξετε έναν τόνο 2000Hz και έναν τονο 2005Hz"
 
 #: Input/tonegen/tonegen.c:164
@@ -2073,16 +2062,13 @@ msgstr ""
 msgid "Wave Player %s"
 msgstr "Wave Player %s"
 
-#: Output/OSS/OSS.c:44
 #, c-format
 msgid "OSS Driver %s"
 msgstr "OSS Driver 0.9 %s"
 
-#: Output/OSS/about.c:30
 msgid "About OSS Driver"
 msgstr "Σχετικά με τον OSS Driver"
 
-#: Output/OSS/about.c:31
 msgid ""
 "XMMS OSS Driver\n"
 "\n"
@@ -2118,57 +2104,42 @@ msgstr ""
 "Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307,\n"
 "USA."
 
-#: Output/OSS/configure.c:133
 #, c-format
 msgid "Default (%s)"
 msgstr "Εξ ορισμού (%s)"
 
-#: Output/OSS/configure.c:151
 msgid "Default"
 msgstr "Εξ ορισμού"
 
-#: Output/OSS/configure.c:180
 msgid "OSS Driver configuration"
 msgstr "Ρύθμιση OSS οδηγού"
 
-#: Output/OSS/configure.c:194 Output/sun/configure.c:179
 #: Output/alsa/configure.c:289
 msgid "Audio device:"
 msgstr "Συσκευή Audio:"
 
-#: Output/OSS/configure.c:212 Output/OSS/configure.c:246
 msgid "Use alternate device:"
 msgstr "Χρήση εναλλακτικής συσκευής:"
 
-#: Output/OSS/configure.c:228 Output/sun/configure.c:216
 #: Output/alsa/configure.c:334
 msgid "Mixer device:"
 msgstr "Συσκευή Μίκτη:"
 
-#: Output/OSS/configure.c:262 Output/solaris/configure.c:229
-#: Output/sun/configure.c:244
 msgid "Devices"
 msgstr "Συσκευές"
 
-#: Output/OSS/configure.c:276 Output/esd/configure.c:176
-#: Output/solaris/configure.c:243 Output/sun/configure.c:268
 msgid "Buffer size (ms):"
 msgstr "Μέγεθος Buffer (ms):"
 
-#: Output/OSS/configure.c:292 Output/esd/configure.c:201
-#: Output/solaris/configure.c:259 Output/sun/configure.c:300
 msgid "Buffering"
 msgstr "Βuffering"
 
-#: Output/OSS/configure.c:293
 msgid "Mixer Settings:"
 msgstr "Ρυθμίσεις Μίκτη:"
 
-#: Output/OSS/configure.c:298
 msgid "Volume controls Master not PCM"
 msgstr "Η Ένταση ελέγχει το Master όχι το PCM"
 
-#: Output/OSS/configure.c:301 Output/sun/configure.c:390
 msgid "Mixer"
 msgstr "Μίκτης"
 
@@ -2197,11 +2168,9 @@ msgstr "Ρύθμιση Disk Writer"
 msgid "Don't strip file name extension"
 msgstr ""
 
-#: Output/esd/about.c:29
 msgid "About ESounD Plugin"
 msgstr "Σχετικά με το ESounD Βύσμα"
 
-#: Output/esd/about.c:30
 msgid ""
 "XMMS ESounD Plugin\n"
 "\n"
@@ -2237,33 +2206,26 @@ msgstr ""
 "Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307,\n"
 "USA."
 
-#: Output/esd/configure.c:95
 msgid "ESD Plugin configuration"
 msgstr "Ρύθμιση ESD Βύσματος"
 
-#: Output/esd/configure.c:117
 msgid "Use remote host"
 msgstr "Χρήση απομακρυσμένου host"
 
-#: Output/esd/configure.c:124
 msgid "Volume controls OSS mixer"
 msgstr "Η Ένταση ελέγχει τον μείκτη OSS"
 
-#: Output/esd/esd.c:45
 #, c-format
 msgid "eSound Output Plugin %s"
 msgstr "eSound Βύσμα Εξόδου %s"
 
-#: Output/solaris/Sun.c:32
 #, c-format
 msgid "Solaris audio plugin %s"
 msgstr "Βύσμα για Solaris audio %s"
 
-#: Output/solaris/about.c:20
 msgid "About Solaris Audio Driver"
 msgstr "Σχετικά με τον Οδηγό του Solaris Audio"
 
-#: Output/solaris/about.c:21
 msgid ""
 "XMMS Solaris Audio Driver\n"
 "\n"
@@ -2275,45 +2237,35 @@ msgstr ""
 "Γράφτηκε από τον John Riddoch (jr@scms.rgu.ac.uk)\n"
 "με βοήθεια από πολλούς συνεισφέροντες."
 
-#: Output/solaris/configure.c:101
 #, c-format
 msgid "Default - %s"
 msgstr "Εξ ορισμού - %s"
 
-#: Output/solaris/configure.c:121
 #, c-format
 msgid "Soundcard #%d - %s"
 msgstr "Κάρτα ήχου #%d - %s"
 
-#: Output/solaris/configure.c:154
 msgid "Configure Solaris driver"
 msgstr "Ρύθμιση του Solaris οδηγού"
 
-#: Output/solaris/configure.c:190
 msgid "Always use AUDIODEV environment variable"
 msgstr "Πάντα χρήση της AUDIODEV μεταβλητής του περιβάλλοντος"
 
-#: Output/solaris/configure.c:196
 msgid "Output ports:"
 msgstr "Θύρες εξόδου:"
 
-#: Output/solaris/configure.c:206
 msgid "Line out"
 msgstr "Γραμμή εξόδου"
 
-#: Output/solaris/configure.c:207
 msgid "Headphones"
 msgstr "Ακουστικά"
 
-#: Output/solaris/configure.c:208
 msgid "Internal speaker"
 msgstr "Εσωτερικό μεγαφωνάκι"
 
-#: Output/sun/about.c:32
 msgid "About the Sun Driver"
 msgstr "Σχετικά με τον Οδηγό Sun"
 
-#: Output/sun/about.c:33
 msgid ""
 "XMMS BSD Sun Driver\n"
 "\n"
@@ -2325,27 +2277,21 @@ msgstr ""
 "Copyright (c) 2001 CubeSoft Communications, Inc.\n"
 "Συντηρητής: <vedge at csoft.org>.\n"
 
-#: Output/sun/configure.c:197
 msgid "Audio control device:"
 msgstr "Συσκευή ελέγχου ήχου:"
 
-#: Output/sun/configure.c:346
 msgid "Volume controls device:"
 msgstr "Συσκευή ελέγχου έντασης:"
 
-#: Output/sun/configure.c:359
 msgid "XMMS uses mixer exclusively."
 msgstr "Το XMMS χρησιμοποιεί αποκλειστικά το μίκτη"
 
-#: Output/sun/configure.c:486
 msgid "Status"
 msgstr "Κατάσταση"
 
-#: Output/sun/configure.c:536
 msgid "Sun driver configuration"
 msgstr "Ρύθμιση Sun οδηγού"
 
-#: Output/sun/sun.c:52
 #, c-format
 msgid "BSD Sun Driver %s"
 msgstr "BSD Sun Οδηγός %s"
@@ -4539,8 +4485,8 @@ msgid ""
 "To activate this you need to restart XMMS."
 msgstr ""
 "Το Realtime priority είναι ένας τρόπος για το XMMS να παίρνει υψηλότερη\n"
-"προτεραιότητα από χρόνο CPU.  Αυτό ίσως να παρουσιάσει λιγότερα \"πηδήματα"
-"\".\n"
+"προτεραιότητα από χρόνο CPU.  Αυτό ίσως να παρουσιάσει λιγότερα "
+"\"πηδήματα\".\n"
 "\n"
 "Αυτό προϋποθέτει ότι το XMMS τρέχει με root δικαιώματα και ότι\n"
 "μπορεί, παρόλο που είναι ασύνηθες, να παγώσει τον υπολογιστή σας.\n"
