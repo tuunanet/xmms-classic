@@ -21,35 +21,25 @@
 #include <errno.h>
 #include "libxmms/util.h"
 #include "sun.h"
-#include "resample.h"
+#include "output_core.h"
 
 static int sun_bps(int, int, int);
 static int sun_format(AFormat);
 
 static void sun_setformat(AFormat, int, int);
 static void sun_setparams(void);
-static void *sun_loop(void *);
-static int sun_downsample(gpointer, guint, guint, guint);
 
-static gboolean	prebuffer, remove_prebuffer;
-static pthread_t buffer_thread;
 static int (*sun_convert)(void **, int);
 static int realtime;
-static int rd_index, wr_index;
-static int buffer_size;
-static int prebuffer_size;
-static int output_time_offset;
-static int device_buffer_used;
 static int blocksize;
-static char *buffer;
-static guint64 output_bytes;
-static guint64 written;
 
 struct sun_format input;
 
 struct sun_format effect;
 
 struct sun_format output;
+
+static output_core *core;
 
 static int sun_bps(int sunfmt, int rate, int nch)
 {
@@ -102,6 +92,63 @@ static int sun_format(AFormat fmt)
 	return -1;
 }
 
+static OutputSampleKind sun_sample_kind(int sunfmt)
+{
+	switch (sunfmt)
+	{
+		case AUDIO_ENCODING_ULINEAR:
+			return OUTPUT_SAMPLE_U8;
+		case AUDIO_ENCODING_SLINEAR:
+			return OUTPUT_SAMPLE_S8;
+		case AUDIO_ENCODING_ULINEAR_BE:
+		case AUDIO_ENCODING_ULINEAR_LE:
+			return OUTPUT_SAMPLE_U16;
+		default:
+			return OUTPUT_SAMPLE_S16;
+	}
+}
+
+static gboolean sun_native_endian(int sunfmt)
+{
+	switch (sunfmt)
+	{
+		case AUDIO_ENCODING_ULINEAR_LE:
+		case AUDIO_ENCODING_SLINEAR_LE:
+			return !IS_BIG_ENDIAN;
+		case AUDIO_ENCODING_ULINEAR_BE:
+		case AUDIO_ENCODING_SLINEAR_BE:
+			return IS_BIG_ENDIAN;
+		default:
+			return TRUE;
+	}
+}
+
+static void sun_update_core_formats(void)
+{
+	OutputCoreFormat in, eff, out;
+
+	output.bps = sun_bps(output.format.sun, output.frequency,
+			     output.channels);
+
+	output_core_format_set(&in, input.format.xmms,
+			       sun_format(input.format.xmms), input.frequency,
+			       input.channels, input.bps,
+			       sun_sample_kind(sun_format(input.format.xmms)),
+			       sun_native_endian(sun_format(input.format.xmms)));
+	output_core_format_set(&eff, effect.format.xmms,
+			       effect.format.sun, effect.frequency,
+			       effect.channels, effect.bps,
+			       sun_sample_kind(effect.format.sun),
+			       sun_native_endian(effect.format.sun));
+	output_core_format_set(&out, output.format.xmms,
+			       output.format.sun, output.frequency,
+			       output.channels, output.bps,
+			       sun_sample_kind(output.format.sun),
+			       sun_native_endian(output.format.sun));
+
+	if (core)
+		output_core_set_formats(core, &in, &eff, &out);
+}
 static void sun_setformat(AFormat fmt, int rate, int nch)
 {
 	int sun;
@@ -126,6 +173,8 @@ static void sun_setformat(AFormat fmt, int rate, int nch)
 	audio.input = &input;
 	audio.output = &output;
 	audio.effect = &effect;
+
+	sun_update_core_formats();
 }
 
 void sun_setparams(void)
@@ -183,92 +232,53 @@ void sun_setparams(void)
 					   sun_format(effect.format.xmms));
 }
 
-static inline void sun_bufused(void)
+static int sun_bufused(void)
 {
 	audio_offset_t ooffs;
 
-	if (audio.paused)
-		device_buffer_used = 0;
-	else if (ioctl(audio.fd, AUDIO_GETOOFFS, &ooffs) == 0)
-		device_buffer_used = ooffs.offset;
+	if (output_core_is_paused(core))
+		return 0;
+	if (ioctl(audio.fd, AUDIO_GETOOFFS, &ooffs) == 0)
+		return ooffs.offset;
+	return 0;
 }
 
 int sun_written_time(void)
 {
-	if (!audio.going)
+	if (!core)
 		return 0;
-
-	return ((written * 1000) / effect.bps);
+	return output_core_written_time(core);
 }
 
 int sun_output_time(void)
 {
-	guint64 bytes;
-
-	if (!audio.fd || !audio.going)
+	if (!core)
 		return 0;
-
-	if (realtime)
-		sun_bufused();
-
-	bytes = output_bytes < device_buffer_used ?
-		0 : output_bytes - device_buffer_used;
-	return (output_time_offset + ((bytes * 1000) / output.bps));
-}
-
-static inline int sun_used(void)
-{
-	if (realtime)
-		return 0;
-
-	if (wr_index >= rd_index)
-		return (wr_index - rd_index);
-
-	return (buffer_size - (rd_index - wr_index));
+	return output_core_output_time(core);
 }
 
 int sun_playing(void)
 {
-	if (!audio.going)
+	if (!core)
 		return 0;
-
-	if (realtime)
-		sun_bufused();
-
-	if (!sun_used() && (device_buffer_used - (3 * blocksize)) <= 0)
-		return (FALSE);
-
-	return (TRUE);
+	return output_core_playing(core);
 }
 
 int sun_free(void)
 {
-	if (realtime)
-		return (audio.paused ? 0 : 1000000);
-
-	if (remove_prebuffer && prebuffer)
-	{
-		prebuffer = FALSE;
-		remove_prebuffer = FALSE;
-	}
-	if (prebuffer)
-		remove_prebuffer = TRUE;
-
-	if (rd_index > wr_index)
-		return ((rd_index - wr_index) - blocksize - 1);
-
-	return ((buffer_size - (wr_index - rd_index)) - blocksize - 1);
+	if (!core)
+		return 0;
+	return output_core_free(core);
 }
 
-static inline ssize_t write_all(int fd, const void *buf, size_t count)
+static int sun_write_device(void *ctx, const void *buf, int count)
 {
-	static ssize_t done;
+	int done;
 
+	(void)ctx;
 	for (done = 0; count > done; )
 	{
-		static ssize_t n;
-
-		n = write(fd, buf, count - done);
+		int n = write(audio.fd, (const char *)buf + done, count - done);
 		if (n == -1)
 		{
 			if (errno == EINTR)
@@ -279,14 +289,17 @@ static inline ssize_t write_all(int fd, const void *buf, size_t count)
 		done += n;
 	}
 
-	return (done);
+	return done;
 }
 
-static inline void sun_write_audio(gpointer data, int length)
+static int sun_process(void *ctx, const void *data_in, int length)
 {
 	AFormat new_format;
 	EffectPlugin *ep;
 	int new_frequency, new_channels;
+	gpointer data = (gpointer)data_in;
+
+	(void)ctx;
 
 	new_format = input.format.xmms;
 	new_frequency = input.frequency;
@@ -300,8 +313,7 @@ static inline void sun_write_audio(gpointer data, int length)
 	    new_frequency != effect.frequency ||
 	    new_channels != effect.channels)
 	{
-		output_time_offset += (output_bytes * 1000) / output.bps;
-		output_bytes = 0;
+		output_core_note_format_change(core);
 		close(audio.fd);
 		audio.fd = open(audio.devaudio, O_RDWR);
 		sun_setformat(new_format, new_frequency, new_channels);
@@ -315,198 +327,117 @@ static inline void sun_write_audio(gpointer data, int length)
 	if (sun_convert != NULL)
 		length = sun_convert(&data, length);
 
-	if (effect.frequency == output.frequency)
-	{
-		output_bytes += write_all(audio.fd, data, length);
-	}
-	else
-	{
-		output_bytes += sun_downsample(data, length,
-		    effect.frequency, output.frequency);
-	}
+	return output_core_play(core, data, length);
 }
 
-static void sun_bswap16(guint16 *data, int len)
+void sun_write(void *ptr, int length)
 {
-	int i;
-
-	for (i = 0; i < len; i += 2, data++)
-		*data = GUINT16_SWAP_LE_BE(*data);
+	if (core)
+		output_core_write(core, ptr, length);
 }
 
-static int sun_downsample(gpointer ob, guint length, guint speed, guint espeed)
+static void sun_close_device(void *ctx)
 {
-	guint w = 0;
-	static gpointer nbuffer = NULL;
-	static int nbuffer_size = 0;
-
-	switch (output.format.sun) {
-		case AUDIO_ENCODING_SLINEAR_BE:
-		case AUDIO_ENCODING_SLINEAR_LE:
-			if (output.channels == 2)
-				RESAMPLE_STEREO(gint16);
-			else
-				RESAMPLE_MONO(gint16);
-			break;
-		case AUDIO_ENCODING_ULINEAR_BE:
-		case AUDIO_ENCODING_ULINEAR_LE:
-			if (output.channels == 2)
-				RESAMPLE_STEREO(guint16);
-			else
-				RESAMPLE_MONO(guint16);
-			break;
-		case AUDIO_ENCODING_SLINEAR:
-			if (output.channels == 2)
-				RESAMPLE_STEREO(gint8);
-			else
-				RESAMPLE_MONO(gint8);
-			break;
-		case AUDIO_ENCODING_ULINEAR:
-			if (output.channels == 2)
-				RESAMPLE_STEREO(guint8);
-			else
-				RESAMPLE_MONO(guint8);
-			break;
-	}
-	return (w);
-}
-
-void sun_write(gpointer ptr, int length)
-{
-	int cnt, off = 0;
+	(void)ctx;
 
 	if (realtime)
-	{
-		if (audio.paused)
-			return;
-		sun_write_audio(ptr, length);
-		written += length;
-		return;
-	}
-
-	remove_prebuffer = FALSE;
-	written += length;
-	while (length > 0)
-	{
-		cnt = MIN(length, buffer_size - wr_index);
-		memcpy(buffer + wr_index, (char *) ptr + off, cnt);
-		wr_index = (wr_index + cnt) % buffer_size;
-		length -= cnt;
-		off += cnt;
-	}
+		ioctl(audio.fd, AUDIO_FLUSH, NULL);
+	close(audio.fd);
+	sun_get_convert_buffer(0);
 }
+
+static void sun_reset(void *ctx)
+{
+	(void)ctx;
+	ioctl(audio.fd, AUDIO_FLUSH, NULL);
+}
+
+static void sun_pause_begin(void *ctx)
+{
+	int used;
+
+	(void)ctx;
+
+	used = output_core_device_buffer_used(core);
+	output_core_rewind(core, used);
+	ioctl(audio.fd, AUDIO_FLUSH, NULL);
+}
+
+static void sun_unpause(void *ctx)
+{
+	(void)ctx;
+
+	close(audio.fd);
+	audio.fd = open(audio.devaudio, O_RDWR);
+	sun_setparams();
+	sun_update_core_formats();
+}
+
+static gboolean sun_wait_writable(void *ctx, int timeout_us)
+{
+	struct timeval tv;
+	fd_set set;
+
+	(void)ctx;
+
+	tv.tv_sec = 0;
+	tv.tv_usec = timeout_us;
+	FD_ZERO(&set);
+	FD_SET(audio.fd, &set);
+
+	return select(audio.fd + 1, NULL, &set, NULL, &tv) > 0;
+}
+
+static int sun_device_buffer_used(void *ctx)
+{
+	(void)ctx;
+	return sun_bufused();
+}
+
+static const OutputCoreOps sun_ops = {
+	.write = sun_write_device,
+	.process = sun_process,
+	.device_buffer_used = sun_device_buffer_used,
+	.wait_writable = sun_wait_writable,
+	.reset = sun_reset,
+	.pause_begin = sun_pause_begin,
+	.unpause = sun_unpause,
+	.flush_begin = sun_reset,
+	.close_device = sun_close_device,
+};
 
 void sun_close(void)
 {
-	if (!audio.going)
-		return;
-
-	audio.going = 0;
-
-	if (realtime)
+	if (core)
 	{
-		ioctl(audio.fd, AUDIO_FLUSH, NULL);
-		close(audio.fd);
+		output_core_stop(core);
+		output_core_destroy(core);
+		core = NULL;
 	}
-	else
-	{
-		pthread_join(buffer_thread, NULL);
-	}
-
-	sun_get_convert_buffer(0);
-	wr_index = 0;
-	rd_index = 0;
+	audio.going = FALSE;
 }
 
 void sun_flush(int time)
 {
-	ioctl(audio.fd, AUDIO_FLUSH, NULL);
+	guint64 written;
 
-	output_time_offset = time;
+	if (!core)
+		return;
+
 	written = (guint16)(time / 10) * (guint64)(input.bps / 100);
-	output_bytes = 0;
+	output_core_flush_apply(core, time, written, FALSE, FALSE);
 }
 
 void sun_pause(short p)
 {
-	if (!realtime)
-	{
-		if (p == TRUE)
-			audio.do_pause = TRUE;
-		else
-			audio.unpause = TRUE;
-	}
-	else
-		audio.paused = p;
-}
-
-static void* sun_loop(void *arg)
-{
-	struct timeval tv;
-	int length, cnt;
-	fd_set set;
-
-	while (audio.going)
-	{
-		if (sun_used() > prebuffer_size)
-			prebuffer = FALSE;
-
-		if (sun_used() > 0 && !audio.paused && !prebuffer)
-		{
-			tv.tv_sec = 0;
-			tv.tv_usec = 10000;
-			FD_ZERO(&set);
-			FD_SET(audio.fd, &set);
-
-			if (select(audio.fd + 1, NULL, &set, NULL, &tv) > 0)
-			{
-				length = MIN(blocksize, sun_used());
-				while (length > 0)
-				{
-					cnt = MIN(length,
-					    buffer_size - rd_index);
-					sun_write_audio(
-					    buffer + rd_index, cnt);
-					rd_index = (rd_index + cnt) %
-					    buffer_size;
-					length -= cnt;
-				}
-			}
-		}
-		else
-			xmms_usleep(10000);
-
-		sun_bufused();
-
-		if (audio.do_pause && !audio.paused)
-		{
-			audio.do_pause = FALSE;
-			audio.paused = TRUE;
-
-			rd_index -= device_buffer_used;
-			output_bytes -= device_buffer_used;
-			if (rd_index < 0)
-				rd_index += buffer_size;
-			ioctl(audio.fd, AUDIO_FLUSH, NULL);
-		}
-		else if (audio.unpause && audio.paused)
-		{
-			audio.unpause = FALSE;
-			close(audio.fd);
-			audio.fd = open(audio.devaudio, O_RDWR);
-			sun_setparams();
-			audio.paused = FALSE;
-		}
-	}
-
-	close(audio.fd);
-	g_free(buffer);
-	pthread_exit(NULL);
+	if (core)
+		output_core_pause(core, p);
 }
 
 int sun_open(AFormat fmt, int rate, int nch)
 {
 	audio_info_t info;
+	gint buffer_size, prebuffer_size;
 
 	AUDIO_INITINFO(&info);
 
@@ -515,6 +446,9 @@ int sun_open(AFormat fmt, int rate, int nch)
 		g_error("%s: %s", audio.devaudio, strerror(errno));
 		return 0;
 	}
+
+	if (!core)
+		core = output_core_new(&sun_ops, NULL);
 
 	input.format.xmms = fmt;
 	input.frequency = rate;
@@ -537,25 +471,18 @@ int sun_open(AFormat fmt, int rate, int nch)
 			buffer_size = SUN_MIN_BUFFER_SIZE;
 
 		prebuffer_size = (buffer_size * audio.req_prebuffer_size) / 100;
-
 		buffer_size += blocksize;
-		buffer = g_malloc0(buffer_size);
 	}
-	prebuffer = TRUE;
-	wr_index = 0;
-	rd_index = 0;
-	output_time_offset = 0;
-	written = 0;
-	output_bytes = 0;
+	else
+	{
+		buffer_size = 1;
+		prebuffer_size = 0;
+	}
 
-	audio.paused = FALSE;
-	audio.do_pause = FALSE;
-	audio.unpause = FALSE;
-	remove_prebuffer = FALSE;
-
-	audio.going++;
-	if (!realtime)
-		pthread_create(&buffer_thread, NULL, sun_loop, NULL);
+	audio.going = TRUE;
+	output_core_start(core, buffer_size, prebuffer_size,
+			  realtime ? 0 : blocksize, blocksize,
+			  realtime, !realtime);
 
 	return 1;
 }

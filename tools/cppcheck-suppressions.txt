@@ -49,8 +49,6 @@ doubleFree:Input/vorbis/fileinfo.c:379 # legacy error (Cppcheck 2.13)
 shiftNegativeLHS:Input/vorbis/vorbis.c:598 # legacy portability
 shiftNegativeLHS:Input/vorbis/vorbis.c:599 # legacy portability
 memleak:Output/OSS/mixer.c:102 # legacy error
-allocaCalled:Output/alsa/audio.c:784 # legacy warning
-allocaCalled:Output/alsa/audio.c:785 # legacy warning
 leakReturnValNotUsed:Output/alsa/init.c:66 # legacy error
 invalidFunctionArg:Output/solaris/audio.c:637 # legacy warning
 selfAssignment:Output/sun/audio.c:179 # legacy warning (Cppcheck 2.13)

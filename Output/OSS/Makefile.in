@@ -55,11 +55,11 @@ am__strip_dir = `echo $$p | sed -e 's|^.*/||'`;
 am__installdirs = "$(DESTDIR)$(libdir)"
 libLTLIBRARIES_INSTALL = $(INSTALL)
 LTLIBRARIES = $(lib_LTLIBRARIES)
-libOSS_la_DEPENDENCIES =
+libOSS_la_DEPENDENCIES = ../core/liboutputcore.la
 am__libOSS_la_SOURCES_DIST = OSS.c OSS.h mixer.c about.c configure.c \
-	audio.c init.c convert.c soundcard.h
+	audio.c init.c convert.c format.c format.h soundcard.h
 am__objects_1 = OSS.lo mixer.lo about.lo configure.lo audio.lo init.lo \
-	convert.lo
+	convert.lo format.lo
 @HAVE_OSS_TRUE@am__objects_2 = $(am__objects_1)
 am_libOSS_la_OBJECTS = $(am__objects_2)
 libOSS_la_OBJECTS = $(am_libOSS_la_OBJECTS)
@@ -291,6 +291,7 @@ configure.c \
 audio.c \
 init.c \
 convert.c \
+format.c format.h \
 soundcard.h
 
 @HAVE_OSS_FALSE@ossltlibs = 
@@ -300,9 +301,9 @@ soundcard.h
 EXTRA_DIST = $(osssources)
 lib_LTLIBRARIES = $(ossltlibs)
 libOSS_la_LDFLAGS = @PLUGIN_LDFLAGS@
-libOSS_la_LIBADD = @GTK_LIBS@ @PTHREAD_LIBS@
+libOSS_la_LIBADD = ../core/liboutputcore.la @GTK_LIBS@ @PTHREAD_LIBS@
 libOSS_la_SOURCES = $(ossbuildsources)
-INCLUDES = @GTK_CFLAGS@ -I$(top_builddir)/intl -I$(top_srcdir)
+INCLUDES = @GTK_CFLAGS@ -I$(top_builddir)/intl -I$(top_srcdir) -I$(top_srcdir)/Output/core
 all: all-am
 
 .SUFFIXES:
@@ -377,6 +378,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/audio.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/configure.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/convert.Plo@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/format.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/init.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/mixer.Plo@am__quote@
 

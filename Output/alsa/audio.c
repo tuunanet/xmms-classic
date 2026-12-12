@@ -22,95 +22,21 @@
 
 
 #include "alsa.h"
+#include "mixer.h"
+#include "pcm.h"
 #include "pcm-state.h"
-#include <ctype.h>
+#include "output_core.h"
 #include <pthread.h>
-#include <math.h>
 #include <libxmms/xconvert.h>
 
-static snd_pcm_t *alsa_pcm;
-static snd_output_t *logs;
-
-
-static guint64 alsa_total_written;
-static guint64 alsa_hw_written;
-static guint64 output_time_offset;
-
-static int hw_buffer_size, hw_period_size;
-static int hw_buffer_size_in, hw_period_size_in;
-
-static snd_mixer_elem_t *pcm_element;
-static snd_mixer_t *mixer;
-
-static gboolean going, paused, mixer_start = TRUE;
-static gboolean prebuffer, remove_prebuffer;
-
-static gboolean alsa_can_pause;
-
+static gboolean going, paused;
 static pthread_t audio_thread;
-static int thread_buffer_size;
-static char *thread_buffer;
-static int rd_index, wr_index;
 static gboolean pause_request;
-static int flush_request;
-static int prebuffer_size;
-
-static guint mixer_timeout;
-
-struct snd_format {
-	unsigned int rate;
-	unsigned int channels;
-	snd_pcm_format_t format;
-	AFormat xmms_format;
-	int sample_bits;
-	int bps;
-};
-
-static struct snd_format *inputf = NULL;
-static struct snd_format *effectf = NULL;
-static struct snd_format *outputf = NULL;
-
-static int alsa_setup(struct snd_format *f);
-static void alsa_write_audio(char *data, int length);
-static void alsa_cleanup_mixer(void);
-static int get_thread_buffer_filled(void);
-
-static struct snd_format * snd_format_from_xmms(AFormat fmt, int rate, int channels);
+static output_core *core;
 
 static struct xmms_convert_buffers *convertb;
 
-static convert_func_t alsa_convert_func;
-static convert_channel_func_t alsa_stereo_convert_func;
-static convert_freq_func_t alsa_frequency_convert_func;
-
-static const struct {
-	AFormat xmms;
-	snd_pcm_format_t alsa;
-} format_table[] =
-{{FMT_S16_LE, SND_PCM_FORMAT_S16_LE},
- {FMT_S16_BE, SND_PCM_FORMAT_S16_BE},
- {FMT_S16_NE, SND_PCM_FORMAT_S16},
- {FMT_U16_LE, SND_PCM_FORMAT_U16_LE},
- {FMT_U16_BE, SND_PCM_FORMAT_U16_BE},
- {FMT_U16_NE, SND_PCM_FORMAT_U16},
- {FMT_U8, SND_PCM_FORMAT_U8},
- {FMT_S8, SND_PCM_FORMAT_S8},
-};
-
-
-static void debug(char *str, ...) G_GNUC_PRINTF(1, 2);
-
-static void debug(char *str, ...)
-{
-	va_list args;
-
-	if (alsa_cfg.debug)
-	{
-		va_start(args, str);
-		g_logv(NULL, G_LOG_LEVEL_MESSAGE, str, args);
-		va_end(args);
-	}
-}
+static void alsa_write_audio(char *data, int length);
 
 int alsa_playing(void)
 {
@@ -120,82 +46,55 @@ int alsa_playing(void)
 	return snd_pcm_state(alsa_pcm) == SND_PCM_STATE_RUNNING;
 }
 
-static int xrun_recover(void)
+static OutputSampleKind alsa_sample_kind(snd_pcm_format_t format)
 {
-	if (alsa_cfg.debug)
-	{
-		snd_pcm_status_t *alsa_status;
-		snd_pcm_status_alloca(&alsa_status);
-		if (snd_pcm_status(alsa_pcm, alsa_status) < 0)
-			g_warning("xrun_recover(): snd_pcm_status() failed");
-		else
-		{
-			printf("Status:\n");
-			snd_pcm_status_dump(alsa_status, logs);
-		}
-	}
-	return snd_pcm_prepare(alsa_pcm);
+	if (format == SND_PCM_FORMAT_U8)
+		return OUTPUT_SAMPLE_U8;
+	if (format == SND_PCM_FORMAT_S8)
+		return OUTPUT_SAMPLE_S8;
+	if (format == SND_PCM_FORMAT_U16_LE || format == SND_PCM_FORMAT_U16_BE ||
+	    format == SND_PCM_FORMAT_U16)
+		return OUTPUT_SAMPLE_U16;
+	return OUTPUT_SAMPLE_S16;
 }
 
-static int suspend_recover(void)
+static gboolean alsa_native_endian(snd_pcm_format_t format)
 {
-	int err;
-
-	while ((err = snd_pcm_resume(alsa_pcm)) == -EAGAIN)
-		sleep(1);
-	if (err < 0)
-	{
-		g_warning("alsa_handle_error(): "
-			  "snd_pcm_resume() failed.");
-		return snd_pcm_prepare(alsa_pcm);
-	}
-	return err;
+	if (format == SND_PCM_FORMAT_S16_LE || format == SND_PCM_FORMAT_U16_LE)
+		return !IS_BIG_ENDIAN;
+	if (format == SND_PCM_FORMAT_S16_BE || format == SND_PCM_FORMAT_U16_BE)
+		return IS_BIG_ENDIAN;
+	return TRUE;
 }
 
-static int alsa_handle_error(int err)
+static void alsa_sync_core_formats(void)
 {
-	switch (err)
-	{
-		case -EPIPE:
-			return xrun_recover();
-		case -ESTRPIPE:
-			return suspend_recover();
-	}
+	OutputCoreFormat in, eff, out;
 
-	return err;
+	if (!core || !alsa_inputf || !alsa_effectf || !alsa_outputf)
+		return;
+
+	output_core_format_set(&in, alsa_inputf->xmms_format, alsa_inputf->format,
+			       alsa_inputf->rate, alsa_inputf->channels, alsa_inputf->bps,
+			       alsa_sample_kind(alsa_inputf->format),
+			       alsa_native_endian(alsa_inputf->format));
+	output_core_format_set(&eff, alsa_effectf->xmms_format, alsa_effectf->format,
+			       alsa_effectf->rate, alsa_effectf->channels, alsa_effectf->bps,
+			       alsa_sample_kind(alsa_effectf->format),
+			       alsa_native_endian(alsa_effectf->format));
+	output_core_format_set(&out, alsa_outputf->xmms_format, alsa_outputf->format,
+			       alsa_outputf->rate, alsa_outputf->channels, alsa_outputf->bps,
+			       alsa_sample_kind(alsa_outputf->format),
+			       alsa_native_endian(alsa_outputf->format));
+
+	output_core_set_formats(core, &in, &eff, &out);
+	output_core_set_written_bps(core, alsa_inputf->bps);
 }
-
-static snd_pcm_sframes_t alsa_get_avail(void)
-{
-	snd_pcm_sframes_t ret;
-
-	if (alsa_pcm == NULL)
-		return 0;
-
-	while ((ret = snd_pcm_avail_update(alsa_pcm)) < 0)
-	{
-		ret = alsa_handle_error(ret);
-		if (ret < 0)
-		{
-			g_warning("alsa_get_avail(): snd_pcm_avail_update() failed: %s",
-				  snd_strerror(-ret));
-			return 0;
-		}
-	}
-	return ret;
-}
-
 int alsa_free(void)
 {
-	if (remove_prebuffer && prebuffer)
-	{
-		prebuffer = FALSE;
-		remove_prebuffer = FALSE;
-	}
-	if (prebuffer)
-		remove_prebuffer = TRUE;
-
-	return thread_buffer_size - get_thread_buffer_filled() - 1;
+	if (!core)
+		return 0;
+	return output_core_free(core);
 }
 
 static void alsa_do_pause(gboolean p)
@@ -218,440 +117,98 @@ static void alsa_do_pause(gboolean p)
 
 void alsa_pause(short p)
 {
-	debug("alsa_pause");
+	alsa_debug("alsa_pause");
 	pause_request = p;
-}
-
-static void alsa_close_pcm(void)
-{
-	if (alsa_pcm)
-	{
-		int err;
-		snd_pcm_drop(alsa_pcm);
-		if ((err = snd_pcm_close(alsa_pcm)) < 0)
-			g_warning("alsa_pcm_close() failed: %s",
-				  snd_strerror(-err));
-		alsa_pcm = NULL;
-	}
 }
 
 void alsa_close(void)
 {
-	if (!going)
+	if (!going && !core)
 		return;
 
-	debug("Closing device");
+	alsa_debug("Closing device");
 
 	going = 0;
-
-	pthread_join(audio_thread, NULL);
+	if (core)
+	{
+		pthread_join(audio_thread, NULL);
+		output_core_stop(core);
+	}
 
 	alsa_cleanup_mixer();
 
 	xmms_convert_buffers_destroy(convertb);
 	convertb = NULL;
-	g_free(inputf);
-	inputf = NULL;
-	g_free(effectf);
-	effectf = NULL;
-	g_free(outputf);
-	outputf = NULL;
+	alsa_formats_free();
 
 	alsa_save_config();
 
+	if (core)
+	{
+		output_core_destroy(core);
+		core = NULL;
+	}
+
 	if (alsa_cfg.debug)
-		snd_output_close(logs);
-	debug("Device closed");
+		snd_output_close(alsa_logs);
+	alsa_debug("Device closed");
 }
 
 static int alsa_reopen(struct snd_format *f)
 {
-	output_time_offset += (alsa_hw_written * 1000) / outputf->bps;
-	alsa_hw_written = 0;
+	output_core_note_format_change(core);
 
 	alsa_close_pcm();
 
 	return alsa_setup(f);
 }
 
-static void alsa_do_flush(int time)
+void alsa_flush(int time)
 {
+	if (!core)
+		return;
+
+	output_core_flush(core, time, TRUE, TRUE, TRUE);
+	while (output_core_flush_pending(core))
+		xmms_usleep(10000);
+}
+
+static void alsa_flush_pcm(void *ctx)
+{
+	(void)ctx;
 	if (alsa_pcm)
 	{
 		snd_pcm_drop(alsa_pcm);
 		snd_pcm_prepare(alsa_pcm);
 	}
-	output_time_offset = time;
-	alsa_total_written = (guint64) time * inputf->bps / 1000;
-	rd_index = wr_index = alsa_hw_written = 0;
 }
 
-void alsa_flush(int time)
+static int alsa_device_buffer_used(void *ctx)
 {
-	flush_request = time;
-	while (flush_request != -1)
-		xmms_usleep(10000);
-}
+	snd_pcm_sframes_t delay;
 
-static void parse_mixer_name(char *str, char **name, int *index)
-{
-	char *end;
+	(void)ctx;
 
-	while (isspace(*str))
-		str++;
+	if (!alsa_pcm || snd_pcm_delay(alsa_pcm, &delay))
+		return 0;
 
-	if ((end = strchr(str, ',')) != NULL)
-	{
-		*name = g_strndup(str, end - str);
-		end++;
-		*index = atoi(end);
-	}
-	else
-	{
-		*name = g_strdup(str);
-		*index = 0;
-	}
-}
-
-int alsa_get_mixer(snd_mixer_t **mixer, int card)
-{
-	char *dev;
-	int err;
-
-	debug("alsa_get_mixer");
-
-	if ((err = snd_mixer_open(mixer, 0)) < 0)
-	{
-		g_warning("alsa_get_mixer(): Failed to open empty mixer: %s",
-			  snd_strerror(-err));
-		mixer = NULL;
-		return -1;
-	}
-
-	dev = g_strdup_printf("hw:%i", card);
-	if ((err = snd_mixer_attach(*mixer, dev)) < 0)
-	{
-		g_warning("alsa_get_mixer(): Attaching to mixer %s failed: %s",
-			  dev, snd_strerror(-err));
-		g_free(dev);
-		return -1;
-	}
-	g_free(dev);
-
-	if ((err = snd_mixer_selem_register(*mixer, NULL, NULL)) < 0)
-	{
-		g_warning("alsa_get_mixer(): Failed to register mixer: %s",
-			  snd_strerror(-err));
-		return -1;
-	}
-	if ((err = snd_mixer_load(*mixer)) < 0)
-	{
-		g_warning("alsa_get_mixer(): Failed to load mixer: %s",
-			  snd_strerror(-err));
-		return -1;
-	}
-
-	return (*mixer != NULL);
-}
-
-
-static snd_mixer_elem_t* alsa_get_mixer_elem(snd_mixer_t *mixer, char *name, int index)
-{
-	snd_mixer_selem_id_t *selem_id;
-	snd_mixer_elem_t* elem;
-	snd_mixer_selem_id_alloca(&selem_id);
-
-	if (index != -1)
-		snd_mixer_selem_id_set_index(selem_id, index);
-	if (name != NULL)
-		snd_mixer_selem_id_set_name(selem_id, name);
-
-	elem = snd_mixer_find_selem(mixer, selem_id);
-
-	return elem;
-}
-
-static int alsa_setup_mixer(void)
-{
-	char *name;
-	long int a, b;
-	long alsa_min_vol, alsa_max_vol;
-	int err, index;
-
-	debug("alsa_setup_mixer");
-
-	if ((err = alsa_get_mixer(&mixer, alsa_cfg.mixer_card)) < 0)
-		return err;
-
-	parse_mixer_name(alsa_cfg.mixer_device, &name, &index);
-
-	pcm_element = alsa_get_mixer_elem(mixer, name, index);
-
-	g_free(name);
-
-	if (!pcm_element)
-	{
-		g_warning("alsa_setup_mixer(): Failed to find mixer element: %s",
-			  alsa_cfg.mixer_device);
-		return -1;
-	}
-
-	snd_mixer_selem_get_playback_volume(pcm_element,
-					    SND_MIXER_SCHN_FRONT_LEFT, &a);
-	snd_mixer_selem_get_playback_volume(pcm_element,
-					    SND_MIXER_SCHN_FRONT_RIGHT, &b);
-
-	snd_mixer_selem_get_playback_volume_range(pcm_element,
-						  &alsa_min_vol, &alsa_max_vol);
-	snd_mixer_selem_set_playback_volume_range(pcm_element, 0, 100);
-
-	if (alsa_max_vol == 0)
-	{
-		pcm_element = NULL;
-		return -1;
-	}
-
-	if (!alsa_cfg.soft_volume)
-		alsa_set_volume(a * 100 / alsa_max_vol, b * 100 / alsa_max_vol);
-
-	debug("alsa_setup_mixer: end");
-
-	return 0;
-}
-
-static int alsa_mixer_timeout(void *data)
-{
-	if (mixer)
-	{
-		snd_mixer_close(mixer);
-		mixer = NULL;
-		pcm_element = NULL;
-	}
-	mixer_timeout = 0;
-	mixer_start = TRUE;
-
-	return FALSE;
-}
-
-static void alsa_cleanup_mixer(void)
-{
-	pcm_element = NULL;
-	if (mixer)
-	{
-		snd_mixer_close(mixer);
-		mixer = NULL;
-	}
-}
-
-static void alsa_ensure_volume_control(void)
-{
-	if (!mixer_start)
-		return;
-
-	mixer_start = FALSE;
-	if (alsa_cfg.soft_volume)
-		return;
-
-	if (alsa_setup_mixer() < 0)
-	{
-		alsa_cleanup_mixer();
-		alsa_cfg.soft_volume = TRUE;
-		g_warning("ALSA mixer unavailable; using software volume control");
-	}
-}
-
-void alsa_get_volume(int *l, int *r)
-{
-	long ll = *l, lr = *r;
-
-	alsa_ensure_volume_control();
-
-	if (alsa_cfg.soft_volume)
-	{
-		*l = alsa_cfg.vol.left;
-		*r = alsa_cfg.vol.right;
-		return;
-	}
-
-	if (!pcm_element)
-		return;
-
-	snd_mixer_handle_events(mixer);
-
-	if (!alsa_cfg.soft_volume)
-	{
-		snd_mixer_selem_get_playback_volume(pcm_element,
-						    SND_MIXER_SCHN_FRONT_LEFT,
-						    &ll);
-		snd_mixer_selem_get_playback_volume(pcm_element,
-						    SND_MIXER_SCHN_FRONT_RIGHT,
-						    &lr);
-		*l = ll;
-		*r = lr;
-	}
-	if (mixer_timeout)
-		g_source_remove(mixer_timeout);
-	mixer_timeout = g_timeout_add(5000, alsa_mixer_timeout, NULL);
-}
-
-
-void alsa_set_volume(int l, int r)
-{
-	alsa_ensure_volume_control();
-
-	if (alsa_cfg.soft_volume)
-	{
-		alsa_cfg.vol.left = l;
-		alsa_cfg.vol.right = r;
-		return;
-	}
-
-	if (!pcm_element)
-		return;
-
-	snd_mixer_selem_set_playback_volume(pcm_element,
-					    SND_MIXER_SCHN_FRONT_LEFT, l);
-	snd_mixer_selem_set_playback_volume(pcm_element,
-					    SND_MIXER_SCHN_FRONT_RIGHT, r);
-}
-
-
-static int get_thread_buffer_filled(void)
-{
-	if (wr_index >= rd_index)
-		return wr_index - rd_index;
-	return thread_buffer_size - (rd_index - wr_index);
+	return snd_pcm_frames_to_bytes(alsa_pcm, delay);
 }
 
 int alsa_get_output_time(void)
 {
-	snd_pcm_sframes_t delay;
-	guint64 bytes = alsa_hw_written;
-
 	if (!going || alsa_pcm == NULL)
 		return 0;
 
-	if (!snd_pcm_delay(alsa_pcm, &delay))
-	{
-		unsigned int d = snd_pcm_frames_to_bytes(alsa_pcm, delay);
-		if (bytes < d)
-			bytes = 0;
-		else
-			bytes -= d;
-	}
-	return output_time_offset + (bytes * 1000) / outputf->bps;
+	return output_core_output_time(core);
 }
 
 int alsa_get_written_time(void)
 {
 	if (!going)
 		return 0;
-	return (alsa_total_written * 1000) / inputf->bps;
+	return output_core_written_time(core);
 }
-
-#define STEREO_ADJUST(type, type2, endian)					\
-do {										\
-	type *ptr = data;							\
-	for (i = 0; i < length; i += 4)						\
-	{									\
-		*ptr = type2##_TO_##endian(type2##_FROM_## endian(*ptr) *	\
-					   lvol / 256);				\
-		ptr++;								\
-		*ptr = type2##_TO_##endian(type2##_FROM_##endian(*ptr) *	\
-					   rvol / 256);				\
-		ptr++;								\
-	}									\
-} while (0)
-
-#define MONO_ADJUST(type, type2, endian)					\
-do {										\
-	type *ptr = data;							\
-	for (i = 0; i < length; i += 2)						\
-	{									\
-		*ptr = type2##_TO_##endian(type2##_FROM_## endian(*ptr) *	\
-					   vol / 256);				\
-		ptr++;								\
-	}									\
-} while (0)
-
-#define VOLUME_ADJUST(type, type2, endian)		\
-do {							\
-	if (channels == 2)				\
-		STEREO_ADJUST(type, type2, endian);	\
-	else						\
-		MONO_ADJUST(type, type2, endian);	\
-} while (0)
-
-#define STEREO_ADJUST8(type)				\
-do {							\
-	type *ptr = data;				\
-	for (i = 0; i < length; i += 2)			\
-	{						\
-		*ptr = *ptr * lvol / 256;		\
-		ptr++;					\
-		*ptr = *ptr * rvol / 256;		\
-		ptr++;					\
-	}						\
-} while (0)
-
-#define MONO_ADJUST8(type)			\
-do {						\
-	type *ptr = data;			\
-	for (i = 0; i < length; i++)		\
-	{					\
-		*ptr = *ptr * vol / 256;	\
-		ptr++;				\
-	}					\
-} while (0)
-
-#define VOLUME_ADJUST8(type)			\
-do {						\
-	if (channels == 2)			\
-		STEREO_ADJUST8(type);		\
-	else					\
-		MONO_ADJUST8(type);		\
-} while (0)
-
-
-static void volume_adjust(void* data, int length, AFormat fmt, int channels)
-{
-	int i, vol, lvol, rvol;
-
-	if ((alsa_cfg.vol.left == 100 && alsa_cfg.vol.right == 100) ||
-	    (channels == 1 &&
-	     (alsa_cfg.vol.left == 100 || alsa_cfg.vol.right == 100)))
-		return;
-
-	lvol = pow(10, (alsa_cfg.vol.left - 100) / 40.0) * 256;
-	rvol = pow(10, (alsa_cfg.vol.right - 100) / 40.0) * 256;
-	vol = MAX(lvol, rvol);
-
-	switch (fmt)
-	{
-		case FMT_S16_LE:
-			VOLUME_ADJUST(gint16, GINT16, LE);
-			break;
-		case FMT_U16_LE:
-			VOLUME_ADJUST(guint16, GUINT16, LE);
-			break;
-		case FMT_S16_BE:
-			VOLUME_ADJUST(gint16, GINT16, BE);
-			break;
-		case FMT_U16_BE:
-			VOLUME_ADJUST(guint16, GUINT16, BE);
-			break;
-		case FMT_S8:
-			VOLUME_ADJUST8(gint8);
-			break;
-		case FMT_U8:
-			VOLUME_ADJUST8(guint8);
-			break;
-		default:
-			g_warning("volue_adjust(): unhandled format: %d", fmt);
-			break;
-	}
-}
-
 
 static void alsa_do_write(gpointer data, int length)
 {
@@ -663,32 +220,33 @@ static void alsa_do_write(gpointer data, int length)
 	if (paused)
 		return;
 
-	new_freq = inputf->rate;
-	new_chn = inputf->channels;
-	f = inputf->xmms_format;
+	new_freq = alsa_inputf->rate;
+	new_chn = alsa_inputf->channels;
+	f = alsa_inputf->xmms_format;
 
 	if (effects_enabled() && (ep = get_current_effect_plugin()) &&
 	    ep->query_format)
 		ep->query_format(&f, &new_freq, &new_chn);
 
-	if (f != effectf->xmms_format || new_freq != effectf->rate ||
-	    new_chn != effectf->channels)
+	if (f != alsa_effectf->xmms_format || new_freq != alsa_effectf->rate ||
+	    new_chn != alsa_effectf->channels)
 	{
-		debug("Changing audio format for effect plugin");
-		g_free(effectf);
-		effectf = snd_format_from_xmms(f, new_freq, new_chn);
-		if (alsa_reopen(effectf) < 0)
+		alsa_debug("Changing audio format for effect plugin");
+		g_free(alsa_effectf);
+		alsa_effectf = snd_format_from_xmms(f, new_freq, new_chn);
+		if (alsa_reopen(alsa_effectf) < 0)
 		{
-			alsa_close();
+			going = FALSE;
 			return;
 		}
+		alsa_sync_core_formats();
 	}
 
 	if (ep)
 		length = ep->mod_samples(&data, length,
-					 inputf->xmms_format,
-					 inputf->rate,
-					 inputf->channels);
+					 alsa_inputf->xmms_format,
+					 alsa_inputf->rate,
+					 alsa_inputf->channels);
 
 	if (alsa_convert_func != NULL)
 		length = alsa_convert_func(convertb, &data, length);
@@ -696,33 +254,20 @@ static void alsa_do_write(gpointer data, int length)
 		length = alsa_stereo_convert_func(convertb, &data, length);
 	if (alsa_frequency_convert_func != NULL)
 		length = alsa_frequency_convert_func(convertb, &data, length,
-						     effectf->rate,
-						     outputf->rate);
+						     alsa_effectf->rate,
+						     alsa_outputf->rate);
 
 	if (alsa_cfg.soft_volume)
-		volume_adjust(data, length, outputf->xmms_format, outputf->channels);
+		alsa_volume_adjust(data, length, alsa_outputf->xmms_format,
+				   alsa_outputf->channels);
 
 	alsa_write_audio(data, length);
 }
 
 void alsa_write(gpointer data, int length)
 {
-	int cnt;
-	char *src = (char *)data;
-
-	remove_prebuffer = FALSE;
-
-	alsa_total_written += length;
-	while (length > 0)
-	{
-		int wr;
-		cnt = MIN(length, thread_buffer_size - wr_index);
-		memcpy(thread_buffer + wr_index, src, cnt);
-		wr = (wr_index + cnt) % thread_buffer_size;
-		wr_index = wr;
-		length -= cnt;
-		src += cnt;
-	}
+	if (core)
+		output_core_write(core, data, length);
 }
 
 static void alsa_write_audio(char *data, int length)
@@ -740,7 +285,7 @@ static void alsa_write_audio(char *data, int length)
 							      written_frames);
 			length -= written;
 			data += written;
-			alsa_hw_written += written;
+			output_core_add_output_bytes(core, written);
 		}
 		else
 		{
@@ -757,39 +302,45 @@ static void alsa_write_audio(char *data, int length)
 
 static void alsa_write_out_thread_data(void)
 {
-	gint length, cnt, avail;
+	int length, avail, span;
+	char *data;
 
-	length = MIN(hw_period_size_in, get_thread_buffer_filled());
+	length = MIN(alsa_hw_period_size_in, output_core_ring_used(core));
 	avail = snd_pcm_frames_to_bytes(alsa_pcm, alsa_get_avail());
 	length = MIN(length, avail);
 	while (length > 0)
 	{
-		int rd;
-		cnt = MIN(length, thread_buffer_size - rd_index);
-		alsa_do_write(thread_buffer + rd_index, cnt);
-		rd = (rd_index + cnt) % thread_buffer_size;
-		rd_index = rd;
-		length -= cnt;
+		data = output_core_ring_span(core, length, &span);
+		if (span <= 0)
+			break;
+		alsa_do_write(data, span);
+		output_core_ring_consume(core, span);
+		length -= span;
 	}
 }
 
 static void *alsa_loop(void *arg)
 {
 	int npfds = snd_pcm_poll_descriptors_count(alsa_pcm);
-	struct pollfd *pfds;
-	unsigned short *revents;
+	struct pollfd *pfds = NULL;
+	unsigned short *revents = NULL;
+	int flush_time;
+
+	(void)arg;
 
 	if (npfds <= 0)
 		goto _error;
-	pfds = alloca(sizeof(*pfds) * npfds);
-	revents = alloca(sizeof(*revents) * npfds);
+	pfds = g_new0(struct pollfd, npfds);
+	revents = g_new0(unsigned short, npfds);
 	while (going && alsa_pcm)
 	{
-		if (get_thread_buffer_filled() > prebuffer_size)
-			prebuffer = FALSE;
+		int filled;
+
+		output_core_prebuffer_tick(core);
+		filled = output_core_ring_used(core);
 		AlsaPcmAction action = alsa_pcm_action(
-			paused, prebuffer,
-			get_thread_buffer_filled() > hw_period_size_in,
+			paused, output_core_is_prebuffering(core),
+			filled > alsa_hw_period_size_in,
 			snd_pcm_state(alsa_pcm) == SND_PCM_STATE_PREPARED);
 
 		if (action == ALSA_PCM_WRITE)
@@ -816,331 +367,80 @@ static void *alsa_loop(void *arg)
 		if (pause_request != paused)
 			alsa_do_pause(pause_request);
 
-		if (flush_request != -1)
+		if (output_core_flush_pending(core))
 		{
-			alsa_do_flush(flush_request);
-			flush_request = -1;
-			prebuffer = TRUE;
+			flush_time = output_core_flush_time(core);
+			output_core_flush_apply(core, flush_time,
+						(guint64)flush_time *
+						alsa_inputf->bps / 1000,
+						TRUE, TRUE);
 		}
 	}
 
  _error:
+	g_free(pfds);
+	g_free(revents);
 	alsa_close_pcm();
-	g_free(thread_buffer);
-	thread_buffer = NULL;
 	pthread_exit(NULL);
 }
 
+static void alsa_close_device(void *ctx)
+{
+	(void)ctx;
+	alsa_close_pcm();
+}
+
+static const OutputCoreOps alsa_ops = {
+	.device_buffer_used = alsa_device_buffer_used,
+	.flush_begin = alsa_flush_pcm,
+	.close_device = alsa_close_device,
+};
+
 int alsa_open(AFormat fmt, int rate, int nch)
 {
-	debug("Opening device");
-	inputf = snd_format_from_xmms(fmt, rate, nch);
-	effectf = snd_format_from_xmms(fmt, rate, nch);
+	gint thread_buffer_size, prebuffer_size;
+
+	alsa_debug("Opening device");
+	alsa_inputf = snd_format_from_xmms(fmt, rate, nch);
+	alsa_effectf = snd_format_from_xmms(fmt, rate, nch);
 
 	if (alsa_cfg.debug)
-		snd_output_stdio_attach(&logs, stdout, 0);
+		snd_output_stdio_attach(&alsa_logs, stdout, 0);
 
-	if (alsa_setup(inputf) < 0)
+	if (alsa_setup(alsa_inputf) < 0)
 	{
 		alsa_close();
 		return 0;
 	}
 
-	if (!mixer)
+	if (!alsa_mixer_open())
 		alsa_setup_mixer();
 
 	convertb = xmms_convert_buffers_new();
 
-	output_time_offset = 0;
-	alsa_total_written = alsa_hw_written = 0;
+	if (!core)
+		core = output_core_new(&alsa_ops, NULL);
+	alsa_sync_core_formats();
+
 	going = TRUE;
 	paused = FALSE;
-	prebuffer = TRUE;
-	remove_prebuffer = FALSE;
+	pause_request = FALSE;
 
-	thread_buffer_size = (guint64)alsa_cfg.thread_buffer_time * inputf->bps / 1000;
-	if (thread_buffer_size < hw_buffer_size)
-		thread_buffer_size = hw_buffer_size * 2;
+	thread_buffer_size = (guint64)alsa_cfg.thread_buffer_time *
+		alsa_inputf->bps / 1000;
+	if (thread_buffer_size < alsa_hw_buffer_size)
+		thread_buffer_size = alsa_hw_buffer_size * 2;
 	if (thread_buffer_size < 8192)
 		thread_buffer_size = 8192;
 	prebuffer_size = thread_buffer_size / 2;
 	if (prebuffer_size < 8192)
 		prebuffer_size = 8192;
-	thread_buffer_size += hw_buffer_size;
-	thread_buffer_size -= thread_buffer_size % hw_period_size;
-	thread_buffer = g_malloc0(thread_buffer_size);
-	wr_index = rd_index = 0;
-	pause_request = FALSE;
-	flush_request = -1;
+	thread_buffer_size += alsa_hw_buffer_size;
+	thread_buffer_size -= thread_buffer_size % alsa_hw_period_size;
+
+	output_core_start(core, thread_buffer_size, prebuffer_size, 0,
+			  alsa_hw_period_size_in, FALSE, FALSE);
 
 	pthread_create(&audio_thread, NULL, alsa_loop, NULL);
 	return 1;
-}
-
-static struct snd_format * snd_format_from_xmms(AFormat fmt, int rate, int channels)
-{
-	struct snd_format *f = g_malloc(sizeof(struct snd_format));
-	int i;
-
-	f->xmms_format = fmt;
-	f->format = SND_PCM_FORMAT_UNKNOWN;
-
-	for (i = 0; i < sizeof(format_table) / sizeof(format_table[0]); i++)
-		if (format_table[i].xmms == fmt)
-		{
-			f->format = format_table[i].alsa;
-			break;
-		}
-
-	for (i = 0; i < sizeof(format_table) / sizeof(format_table[0]); i++)
-		if (format_table[i].alsa == f->format)
-		{
-			f->xmms_format = format_table[i].xmms;
-			break;
-		}
-
-
-	f->rate = rate;
-	f->channels = channels;
-	f->sample_bits = snd_pcm_format_physical_width(f->format);
-	f->bps = (rate * f->sample_bits * channels) >> 3;
-
-	return f;
-}
-
-static int format_from_alsa(snd_pcm_format_t fmt)
-{
-	int i;
-	for (i = 0; i < sizeof(format_table) / sizeof(format_table[0]); i++)
-		if (format_table[i].alsa == fmt)
-			return format_table[i].xmms;
-	g_warning("Unsupported format: %s", snd_pcm_format_name(fmt));
-	return -1;
-}
-
-static int alsa_setup(struct snd_format *f)
-{
-	int err;
-	snd_pcm_hw_params_t *hwparams;
-	snd_pcm_sw_params_t *swparams;
-	unsigned int alsa_buffer_time, alsa_period_time;
-	snd_pcm_uframes_t alsa_buffer_size, alsa_period_size;
-
-	debug("alsa_setup");
-
-	alsa_convert_func = NULL;
-	alsa_stereo_convert_func = NULL;
-	alsa_frequency_convert_func = NULL;
-
-	g_free(outputf);
-	outputf = snd_format_from_xmms(f->xmms_format, f->rate, f->channels);
-
-	debug("Opening device: %s", alsa_cfg.pcm_device);
-	if ((err = snd_pcm_open(&alsa_pcm, alsa_cfg.pcm_device,
-				SND_PCM_STREAM_PLAYBACK,
-				SND_PCM_NONBLOCK)) < 0)
-	{
-		g_warning("alsa_setup(): Failed to open pcm device (%s): %s",
-			  alsa_cfg.pcm_device, snd_strerror(-err));
-		alsa_pcm = NULL;
-		g_free(outputf);
-		outputf = NULL;
-		return -1;
-	}
-
-
-	if (alsa_cfg.debug)
-	{
-		snd_pcm_info_t *info;
-		int alsa_card, alsa_device, alsa_subdevice;
-
-		snd_pcm_info_alloca(&info);
-		snd_pcm_info(alsa_pcm, info);
-		alsa_card =  snd_pcm_info_get_card(info);
-		alsa_device = snd_pcm_info_get_device(info);
-		alsa_subdevice = snd_pcm_info_get_subdevice(info);
-		printf("Card %i, Device %i, Subdevice %i\n",
-		       alsa_card, alsa_device, alsa_subdevice);
-	}
-
-	snd_pcm_hw_params_alloca(&hwparams);
-
-	if ((err = snd_pcm_hw_params_any(alsa_pcm, hwparams)) < 0)
-	{
-		g_warning("alsa_setup(): No configuration available for "
-			  "playback: %s", snd_strerror(-err));
-		return -1;
-	}
-
-	if ((err = snd_pcm_hw_params_set_access(alsa_pcm, hwparams,
-						SND_PCM_ACCESS_RW_INTERLEAVED)) < 0)
-	{
-		g_warning("alsa_setup(): Cannot set direct write mode: %s",
-			  snd_strerror(-err));
-		return -1;
-	}
-
-	if ((err = snd_pcm_hw_params_set_format(alsa_pcm, hwparams, outputf->format)) < 0)
-	{
-		snd_pcm_format_t formats[] = {SND_PCM_FORMAT_S16_LE,
-					      SND_PCM_FORMAT_S16_BE,
-					      SND_PCM_FORMAT_U8};
-		int i;
-
-		for (i = 0; i < sizeof(formats) / sizeof(formats[0]); i++)
-		{
-			if (snd_pcm_hw_params_set_format(alsa_pcm, hwparams,
-							 formats[i]) == 0)
-			{
-				outputf->format = formats[i];
-				break;
-			}
-		}
-		if (outputf->format != f->format)
-		{
-			outputf->xmms_format =
-				format_from_alsa(outputf->format);
-			debug("Converting format from %d to %d",
-			      f->xmms_format, outputf->xmms_format);
-			if (outputf->xmms_format < 0)
-				return -1;
-			alsa_convert_func =
-				xmms_convert_get_func(outputf->xmms_format,
-						      f->xmms_format);
-			if (alsa_convert_func == NULL)
-				return -1;
-		}
-		else
-		{
-			g_warning("alsa_setup(): Sample format not "
-				  "available for playback: %s",
-				  snd_strerror(-err));
-			return -1;
-		}
-	}
-
-	snd_pcm_hw_params_set_channels_near(alsa_pcm, hwparams, &outputf->channels);
-	if (outputf->channels != f->channels)
-	{
-		debug("Converting channels from %d to %d",
-		      f->channels, outputf->channels);
-		alsa_stereo_convert_func =
-			xmms_convert_get_channel_func(outputf->xmms_format,
-						      outputf->channels,
-						      f->channels);
-		if (alsa_stereo_convert_func == NULL)
-			return -1;
-	}
-
-	snd_pcm_hw_params_set_rate_near(alsa_pcm, hwparams, &outputf->rate, 0);
-	if (outputf->rate == 0)
-	{
-		g_warning("alsa_setup(): No usable samplerate available.");
-		return -1;
-	}
-	if (outputf->rate != f->rate)
-	{
-		debug("Converting samplerate from %d to %d",
-		      f->rate, outputf->rate);
-		alsa_frequency_convert_func =
-			xmms_convert_get_frequency_func(outputf->xmms_format,
-							outputf->channels);
-		if (alsa_frequency_convert_func == NULL)
-			return -1;
-	}
-
-	outputf->sample_bits = snd_pcm_format_physical_width(outputf->format);
-	outputf->bps = (outputf->rate * outputf->sample_bits * outputf->channels) >> 3;
-
-	alsa_buffer_time = alsa_cfg.buffer_time * 1000;
-	if ((err = snd_pcm_hw_params_set_buffer_time_near(alsa_pcm, hwparams,
-							  &alsa_buffer_time, 0)) < 0)
-	{
-		g_warning("alsa_setup(): Set buffer time failed: %s.",
-			  snd_strerror(-err));
-		return -1;
-	}
-
-	alsa_period_time = alsa_cfg.period_time * 1000;
-	if ((err = snd_pcm_hw_params_set_period_time_near(alsa_pcm, hwparams,
-							  &alsa_period_time, 0)) < 0)
-	{
-		g_warning("alsa_setup(): Set period time failed: %s.",
-			  snd_strerror(-err));
-		return -1;
-	}
-
-	if (snd_pcm_hw_params(alsa_pcm, hwparams) < 0)
-	{
-		if (alsa_cfg.debug)
-			snd_pcm_hw_params_dump(hwparams, logs);
-		g_warning("alsa_setup(): Unable to install hw params");
-		return -1;
-	}
-
-	if ((err = snd_pcm_hw_params_get_buffer_size(hwparams, &alsa_buffer_size)) < 0)
-	{
-		g_warning("alsa_setup(): snd_pcm_hw_params_get_buffer_size() "
-			  "failed: %s",
-			  snd_strerror(-err));
-		return -1;
-	}
-
-	if ((err = snd_pcm_hw_params_get_period_size(hwparams, &alsa_period_size, 0)) < 0)
-	{
-		g_warning("alsa_setup(): snd_pcm_hw_params_get_period_size() "
-			  "failed: %s",
-			  snd_strerror(-err));
-		return -1;
-	}
-
-	alsa_can_pause = snd_pcm_hw_params_can_pause(hwparams);
-	debug("can pause: %d", alsa_can_pause);
-
-	snd_pcm_sw_params_alloca(&swparams);
-	snd_pcm_sw_params_current(alsa_pcm, swparams);
-
-	if ((err = snd_pcm_sw_params_set_start_threshold(alsa_pcm,
-			swparams, alsa_buffer_size - alsa_period_size) < 0))
-		g_warning("alsa_setup(): setting start "
-			  "threshold failed: %s", snd_strerror(-err));
-	if (snd_pcm_sw_params(alsa_pcm, swparams) < 0)
-	{
-		g_warning("alsa_setup(): Unable to install sw params");
-		return -1;
-	}
-
-	if (alsa_cfg.debug)
-	{
-		snd_pcm_sw_params_dump(swparams, logs);
-		snd_pcm_dump(alsa_pcm, logs);
-	}
-
-	hw_buffer_size = snd_pcm_frames_to_bytes(alsa_pcm, alsa_buffer_size);
-	hw_period_size = snd_pcm_frames_to_bytes(alsa_pcm, alsa_period_size);
-	if (inputf->bps != outputf->bps)
-	{
-		int align = (inputf->sample_bits * inputf->channels) / 8;
-		hw_buffer_size_in = ((guint64)hw_buffer_size * inputf->bps +
-				     outputf->bps/2) / outputf->bps;
-		hw_period_size_in = ((guint64)hw_period_size * inputf->bps +
-				     outputf->bps/2) / outputf->bps;
-		hw_buffer_size_in -= hw_buffer_size_in % align;
-		hw_period_size_in -= hw_period_size_in % align;
-	}
-	else
-	{
-		hw_buffer_size_in = hw_buffer_size;
-		hw_period_size_in = hw_period_size;
-	}
-
-	debug("Device setup: buffer time: %i, size: %i.", alsa_buffer_time,
-	      hw_buffer_size);
-	debug("Device setup: period time: %i, size: %i.", alsa_period_time,
-	      hw_period_size);
-	debug("bits per sample: %i; frame size: %i; Bps: %i",
-	      snd_pcm_format_physical_width(outputf->format),
-	      snd_pcm_frames_to_bytes(alsa_pcm, 1), outputf->bps);
-
-	return 0;
 }
