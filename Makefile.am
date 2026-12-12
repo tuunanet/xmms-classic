@@ -107,6 +107,7 @@ EXTRA_DIST = \
 	tests/test-playlist-font-scale.c \
 	tests/test-popup-position.c \
 	tests/test-popup-interaction.c \
+	tests/test-prefplugin.c \
 	tests/test-save-dialog.c \
 	tests/mini-wm.c \
 	tests/mini-wm.h \

@@ -81,7 +81,9 @@ am_xmms_OBJECTS = bmp.$(OBJEXT) skin.$(OBJEXT) \
 	mainwin_queue.$(OBJEXT) mainwin_controls.$(OBJEXT) \
 	mainwin_menu_cb.$(OBJEXT) mainwin_icons.$(OBJEXT) \
 	mainwin_create.$(OBJEXT) mainwin_idle.$(OBJEXT) cmdline.$(OBJEXT) \
-	gtk_mcp.$(OBJEXT) skinwin.$(OBJEXT) prefswin.$(OBJEXT) \
+	gtk_mcp.$(OBJEXT) skinwin.$(OBJEXT) prefplugin.$(OBJEXT) \
+	prefplugin_adapters.$(OBJEXT) prefs_options.$(OBJEXT) \
+	prefswin.$(OBJEXT) \
 	playlistwin.$(OBJEXT) \
 	playlistwin_content.$(OBJEXT) playlistwin_input.$(OBJEXT) \
 	playlistwin_dialogs.$(OBJEXT) playlistwin_menu.$(OBJEXT) \
@@ -409,6 +411,9 @@ mainwin_idle.c mainwin_idle.h \
 cmdline.c cmdline.h \
 gtk_mcp.c \
 skinwin.c skinwin.h \
+prefplugin.c prefplugin.h \
+prefplugin_adapters.c \
+prefs_options.c prefs_options.h \
 prefswin.c prefswin.h \
 playlistwin.c playlistwin.h \
 playlistwin_internal.h \
@@ -598,6 +603,9 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/sbutton.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/skin.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/skinwin.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/prefplugin.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/prefplugin_adapters.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/prefs_options.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/sm.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/svis.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/tbutton.Po@am__quote@

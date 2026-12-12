@@ -49,6 +49,7 @@ autom4te.cache/
 /tests/test-menu-popup
 /tests/test-playlist-font-scale
 /tests/test-equalizer-presets
+/tests/test-prefplugin
 /tests/test-golden-parity
 /tests/test-mpg123-fileinfo
 /tests/test-hidpi-scale
